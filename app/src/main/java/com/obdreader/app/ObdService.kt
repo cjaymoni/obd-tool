@@ -1,0 +1,116 @@
+package com.obdreader.app
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.os.Build
+import android.os.Handler
+import android.os.IBinder
+import android.os.Looper
+import android.os.PowerManager
+
+/**
+ * Keeps the adapter connection, live polling, recording and the Wi-Fi bridge running while the
+ * screen is off or another app is in front. Shows an ongoing notification with live figures.
+ *
+ * It holds no OBD logic itself: the work happens in ObdController / Session.worker. This service
+ * only keeps the process in the foreground and the CPU awake (partial wake lock).
+ * Started by ObdController when a real adapter connects; stopped when it disconnects.
+ */
+class ObdService : Service() {
+
+    companion object {
+        private const val CHANNEL = "obd_connection"
+        private const val NOTIF_ID = 1
+
+        fun start(ctx: Context) {
+            try {
+                ctx.startForegroundService(Intent(ctx, ObdService::class.java))
+            } catch (e: Exception) {
+                // e.g. Android 12+ refuses to start foreground services from the background
+                Session.log("Background service not started: ${e.message}")
+            }
+        }
+
+        fun stop(ctx: Context) {
+            ctx.stopService(Intent(ctx, ObdService::class.java))
+        }
+    }
+
+    private val main = Handler(Looper.getMainLooper())
+    private var wakeLock: PowerManager.WakeLock? = null
+    private val refresh = object : Runnable {
+        override fun run() {
+            getSystemService(NotificationManager::class.java)?.notify(NOTIF_ID, build())
+            main.postDelayed(this, 5_000)
+        }
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        val nm = getSystemService(NotificationManager::class.java)
+        nm?.createNotificationChannel(NotificationChannel(CHANNEL, "Adapter connection",
+            NotificationManager.IMPORTANCE_LOW).apply { description = "Shown while the app is connected to the car" })
+        wakeLock = getSystemService(PowerManager::class.java)
+            ?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "ObdReader:connection")
+            ?.apply { setReferenceCounted(false); acquire(6 * 60 * 60 * 1000L) } // safety cap: 6 h
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                startForeground(NOTIF_ID, build(), ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
+            } else {
+                startForeground(NOTIF_ID, build())
+            }
+        } catch (e: Exception) {
+            Session.log("Could not keep running in background: ${e.message}")
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        main.removeCallbacks(refresh)
+        main.postDelayed(refresh, 5_000)
+        return START_NOT_STICKY
+    }
+
+    override fun onDestroy() {
+        main.removeCallbacks(refresh)
+        wakeLock?.let { if (it.isHeld) it.release() }
+        wakeLock = null
+        super.onDestroy()
+    }
+
+    private fun build(): Notification {
+        val rpm = History.latest(Pids.RPM)
+        val speed = History.latest(Pids.SPEED)
+        val trip = Trip.snapshot()
+        val parts = mutableListOf<String>()
+        if (rpm != null) parts += "%.0f rpm".format(rpm)
+        if (speed != null) parts += "%.0f km/h".format(speed)
+        if (trip.distanceKm >= 0.1) parts += "%.1f km".format(trip.distanceKm)
+        if (Recorder.isRecording) parts += "● recording"
+        if (Session.bridgeBusy) parts += "laptop connected"
+        val text = parts.joinToString("  ·  ").ifEmpty { "Connected" }
+
+        val open = PendingIntent.getActivity(this, 0,
+            packageManager.getLaunchIntentForPackage(packageName)?.apply {
+                flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_NEW_TASK
+            } ?: Intent(), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+
+        return Notification.Builder(this, CHANNEL)
+            .setSmallIcon(R.drawable.ic_engine)
+            .setContentTitle("OBD Reader · ${Session.link?.elmVersion ?: "connected"}")
+            .setContentText(text)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setContentIntent(open)
+            .build()
+    }
+}

@@ -1,0 +1,97 @@
+package com.obdreader.app
+
+import android.app.Activity
+import android.app.AlertDialog
+import android.content.Intent
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+/**
+ * Developer menu (long-press the app header). Owned by the functionality side.
+ *
+ * Plain dialogs that expose features before the UI has proper screens for them:
+ * modules, codes per module, Mode 06 tests, trip computer, recording/sharing.
+ * The UI may replace these with real screens and then remove the long-press hook.
+ */
+object DevActions {
+
+    private val ctl = ObdController
+
+    fun show(a: Activity) {
+        val items = listOf(
+            "Modules answering" to { info(a, "Modules", modules()) },
+            "Codes by module" to { info(a, "Codes by module", codes()) },
+            "Read test results (Mode 06)" to {
+                ctl.readTests()
+                info(a, "Test results", "Reading… this takes a few seconds.\nOpen \"Show test results\" afterwards.")
+            },
+            "Show test results" to { info(a, "Test results", tests()) },
+            "Trip computer" to { info(a, "Trip", trip()) },
+            "Reset trip" to { ctl.resetTrip(); info(a, "Trip", "Trip reset.") },
+            (if (ctl.isRecording) "Stop recording" else "Start recording") to {
+                if (ctl.isRecording) ctl.stopRecording() else ctl.startRecording()
+                info(a, "Recording", if (ctl.isRecording) "Recording to ${ctl.currentRecording?.name}" else "Recording stopped.")
+            },
+            "Recordings / share" to { recordings(a) },
+        )
+        AlertDialog.Builder(a)
+            .setTitle("Developer tools")
+            .setItems(items.map { it.first }.toTypedArray()) { _, i -> items[i].second() }
+            .show()
+    }
+
+    private fun info(a: Activity, title: String, text: String) {
+        AlertDialog.Builder(a).setTitle(title).setMessage(text).setPositiveButton("OK", null).show()
+    }
+
+    private fun modules(): String = Session.modules.ifEmpty { return "Not connected, or no module answered." }
+        .joinToString("\n") { "${it.name}\n   address ${it.address} · ${it.pidCount} PIDs" }
+
+    private fun codes(): String {
+        if (Session.codes == null) return "Scan for codes first (Codes tab)."
+        if (Session.dtcList.isEmpty()) return "No codes in any module."
+        return Session.dtcList.groupBy { it.module }.entries.joinToString("\n\n") { (module, list) ->
+            module + "\n" + list.joinToString("\n") { "   ${it.code} · ${it.kind.name.lowercase()} · ${DtcDescriptions.describe(it.code)}" }
+        }
+    }
+
+    private fun tests(): String {
+        val t = Session.tests ?: return "Not read yet."
+        if (t.isEmpty()) return "The car reported no test results."
+        val failed = t.count { !it.passed }
+        return "${t.size} results · $failed outside limits\n\n" + t.groupBy { it.monitor }.entries.joinToString("\n\n") { (mon, list) ->
+            mon + "\n" + list.joinToString("\n") { r ->
+                val f = { v: Double -> if (r.unit == "counts" || r.unit.isEmpty()) "%.0f".format(v) else "%.3f".format(v) }
+                "   ${if (r.passed) "✓" else "✗"} ${r.test}: ${f(r.value)} ${r.unit}  (limits ${f(r.min)}–${f(r.max)})"
+            }
+        }
+    }
+
+    private fun trip(): String {
+        val t = ctl.trip
+        fun hms(s: Double) = "%d:%02d:%02d".format((s / 3600).toInt(), (s / 60 % 60).toInt(), (s % 60).toInt())
+        return buildString {
+            appendLine("Duration      ${hms(t.durationS)}  (moving ${hms(t.movingS)}, idle ${hms(t.idleS)})")
+            appendLine("Distance      %.2f km".format(t.distanceKm))
+            appendLine("Avg speed     %.1f km/h   ·   max %.0f km/h".format(t.avgSpeedKmh, t.maxSpeedKmh))
+            appendLine("Max RPM       %.0f".format(t.maxRpm))
+            appendLine("Fuel used     ${t.fuelUsedL?.let { "%.2f L".format(it) } ?: "not available"}")
+            appendLine("Average       ${t.avgLPer100km?.let { "%.1f L/100 km".format(it) } ?: "—"}")
+            appendLine("Right now     ${t.instantLPer100km?.let { "%.1f L/100 km".format(it) } ?: t.instantLPerHour?.let { "%.2f L/h (stopped)".format(it) } ?: "—"}")
+            append("Fuel source   ${t.fuelSource ?: "none (car reports neither fuel rate nor air flow)"}")
+        }
+    }
+
+    private fun recordings(a: Activity) {
+        val files = ctl.recordings()
+        if (files.isEmpty()) { info(a, "Recordings", "No recordings yet."); return }
+        val fmt = SimpleDateFormat("d MMM HH:mm", Locale.getDefault())
+        AlertDialog.Builder(a)
+            .setTitle("Tap a recording to share it")
+            .setItems(files.map { "${it.name}\n${fmt.format(Date(it.lastModified()))} · ${it.length() / 1024} KB" }.toTypedArray()) { _, i ->
+                ctl.shareIntent(files[i])?.let { a.startActivity(Intent.createChooser(it, "Share recording")) }
+            }
+            .show()
+    }
+}

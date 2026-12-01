@@ -65,6 +65,22 @@ class Elm327Connection(private val log: (String) -> Unit) : ObdLink {
         log("Protocol: $protocol (${if (isCan) "CAN" else "legacy"})")
     }
 
+    override fun <T> engineOnly(block: () -> T): T {
+        if (!isCan) return block()
+        // physical request to the engine ECU, and listen only to its reply address
+        send(if (is29bit) "ATSHDA10F1" else "ATSH7E0")
+        send(if (is29bit) "ATCRA18DAF110" else "ATCRA7E8")
+        try {
+            return block()
+        } finally {
+            // back to broadcast (functional) requests and all reply addresses
+            try {
+                send("ATAR")
+                send(if (is29bit) "ATSHDB33F1" else "ATSH7DF")
+            } catch (_: Exception) { }
+        }
+    }
+
     /** After a laptop used the bridge: echo, linefeeds, spaces and headers back off. */
     override fun restoreFormat() {
         send("ATE0"); send("ATL0"); send("ATS0"); send("ATH0")

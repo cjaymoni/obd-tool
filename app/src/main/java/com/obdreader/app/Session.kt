@@ -43,6 +43,14 @@ object Session {
     var ecu: List<Pair<String, String>> = emptyList()
     /** Permanent codes (mode 0A) from the last scan */
     var permanent: List<String> = emptyList()
+    /** Every code from the last scan with its kind and the module it came from */
+    var dtcList: List<Dtc> = emptyList()
+    /** Modules (ECUs) that answer OBD requests, found when connecting */
+    var modules: List<Module> = emptyList()
+    /** Mode 06 test results (null = not read yet) */
+    var tests: List<TestResult>? = null
+    /** Fuel type code from PID 51 (1 = petrol, 4 = diesel …), null if the car doesn't say */
+    @Volatile var fuelType: Int? = null
     /** When we last reconnected automatically (to avoid reconnect loops) */
     @Volatile var lastAutoReconnect = 0L
 
@@ -66,6 +74,7 @@ object Session {
     fun resetVehicle(keepIds: Boolean = false) {
         if (!keepIds) { vin = "—"; ecu = emptyList() }
         battery = "—"; mil = Triple(null, 0, 0); codes = null; permanent = emptyList()
+        dtcList = emptyList(); modules = emptyList(); tests = null; fuelType = null
         info = emptyList(); readiness = null; freeze = null
         supported = emptySet(); activePids = emptyList(); liveOn = false
     }

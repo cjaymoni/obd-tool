@@ -9,6 +9,8 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.content.Intent
+import java.io.File
 import java.io.IOException
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
@@ -35,6 +37,9 @@ object ObdController {
     private val main = Handler(Looper.getMainLooper())
     private val worker get() = Session.worker
     @Volatile private var view: ObdView? = null
+    /** Application context (for the background service and recordings), taken from the first attached screen. */
+    @Volatile private var appContext: Context? = null
+    private var lastTripEmit = 0L
     @Volatile private var pollTask: ScheduledFuture<*>? = null
     private val misses = mutableMapOf<Int, Int>()
     private var rr = 0
@@ -46,13 +51,18 @@ object ObdController {
 
     // ================================================================ screen attach / detach
 
-    fun attach(v: ObdView) { view = v }
+    fun attach(v: ObdView) {
+        view = v
+        if (v is Context) appContext = v.applicationContext
+    }
 
     fun detach(v: ObdView) { if (view === v) view = null }
 
     /** Call when the app is really closing (not on a theme change): stops everything. */
     fun shutdown() {
         stopPolling()
+        Recorder.stop()
+        appContext?.let { ObdService.stop(it) }
         Session.stopBridge()
         val l = Session.link; Session.link = null
         Session.resetVehicle()
@@ -75,6 +85,13 @@ object ObdController {
 
     fun hasBluetoothPermissions(ctx: Context) =
         bluetoothPermissions().all { ctx.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
+
+    /**
+     * Permission for the "connected" notification shown while running in the background
+     * (Android 13+). Optional: without it the connection still survives, the notification is just hidden.
+     */
+    fun notificationPermissions(): Array<String> =
+        if (Build.VERSION.SDK_INT >= 33) arrayOf(Manifest.permission.POST_NOTIFICATIONS) else emptyArray()
 
     sealed class Paired {
         object NoBluetooth : Paired()
@@ -131,13 +148,20 @@ object ObdController {
                 misses.clear()
                 Session.activePids = Pids.LIVE.filter { it.pid in sup }.ifEmpty { Pids.LIVE.take(8) }
                 Session.log("Car supports ${sup.size} mode-01 PIDs; ${Session.activePids.size} live values to show")
+                Session.modules = discoverModules(l)
+                Session.log("Modules answering: " + Session.modules.joinToString { "${it.name} [${it.address}]" })
+                if (!keepIds) { Trip.reset(); History.clear() }
                 val mil = readMil(l)
                 Session.mil = Triple(mil?.first, mil?.second ?: 0, 0)
                 readBasics(l)
+                Recorder.event("connected", "${l.elmVersion}, protocol ${l.protocol}, ${Session.modules.size} module(s)")
                 main.post {
                     setState(State.CONNECTED)
                     val pids = Session.activePids
-                    emit { it.onLivePidsChanged(pids); it.onMilChanged(); it.onCodesChanged(); it.onVehicleChanged(); it.onFreezeChanged() }
+                    emit { it.onLivePidsChanged(pids); it.onMilChanged(); it.onCodesChanged(); it.onVehicleChanged()
+                        it.onFreezeChanged(); it.onModulesChanged(); it.onTripChanged() }
+                    // keep running with the screen off (real adapter only; the demo doesn't need it)
+                    if (!Session.isDemo) appContext?.let { ObdService.start(it) }
                     if (pollTask == null) startLive() // live data straight away
                 }
             } catch (e: Exception) {
@@ -152,17 +176,24 @@ object ObdController {
 
     private fun disconnect(message: String, keepIds: Boolean) {
         stopPolling()
+        Recorder.event("disconnected", message)
+        if (!keepIds) {
+            // a real disconnect (not an automatic reconnect): stop recording and the background service
+            if (Recorder.isRecording) { Recorder.stop(); emit { it.onRecordingChanged() } }
+            appContext?.let { ObdService.stop(it) }
+        }
         Session.stopBridge()
         val l = Session.link; Session.link = null
         Session.resetVehicle(keepIds)
         worker.execute { l?.close() }
         setState(State.OFFLINE, message)
-        emit { it.onMilChanged(); it.onCodesChanged(); it.onFreezeChanged(); it.onVehicleChanged() }
+        emit { it.onMilChanged(); it.onCodesChanged(); it.onFreezeChanged(); it.onVehicleChanged(); it.onModulesChanged() }
     }
 
     /** Called from the worker thread when the adapter link breaks. */
     private fun onLinkLost(e: Exception) {
         Session.log("Link lost: ${e.message}")
+        Recorder.event("link lost", e.message ?: "")
         main.post {
             if (state != State.CONNECTED) return@post
             val device = Session.lastDevice
@@ -229,6 +260,12 @@ object ObdController {
                         continue
                     }
                 } else misses[p.pid] = 0
+                if (v != null) History.add(p.pid, v)
+                if (p.pid == Pids.RPM || p.pid == Pids.SPEED) {
+                    Trip.tick()
+                    val now = System.currentTimeMillis()
+                    if (now - lastTripEmit >= 1000) { lastTripEmit = now; emit { it.onTripChanged() } }
+                }
                 emit { it.onLiveValue(p, v, extra) }
             } catch (e: IOException) {
                 onLinkLost(e); return
@@ -254,12 +291,16 @@ object ObdController {
         worker.execute {
             try {
                 val mil = readMil(l)
-                val stored = ObdParser.parseDtcs(l.send("03", 6000), "43", l.isCan)
-                val pending = ObdParser.parseDtcs(l.send("07", 6000), "47", l.isCan)
-                val permanent = ObdParser.parseDtcs(l.send("0A", 6000), "4A", l.isCan)
+                val list = readDtcsByModule(l)
+                fun of(k: Dtc.Kind) = list.filter { it.kind == k }.map { it.code }.distinct()
+                val stored = of(Dtc.Kind.STORED)
+                val pending = of(Dtc.Kind.PENDING)
+                val permanent = of(Dtc.Kind.PERMANENT)
+                Session.dtcList = list
                 Session.mil = Triple(mil?.first, stored.size, pending.size)
                 Session.codes = Pair(stored, pending)
                 Session.permanent = permanent
+                Recorder.event("codes scanned", if (list.isEmpty()) "none" else list.joinToString("; ") { "${it.code} ${it.kind.name.lowercase()} (${it.module})" })
                 emit { it.onMilChanged(); it.onCodesChanged() }
                 Session.freeze = readFreezeFrame(l)
                 emit { it.onFreezeChanged(); it.onScanRunning(false) }
@@ -281,7 +322,11 @@ object ObdController {
                 val mil = readMil(l)
                 Session.mil = Triple(mil?.first, mil?.second ?: 0, 0)
                 // permanent codes are NOT cleared by mode 04; the car removes them after re-testing
-                if (ok) { Session.codes = Pair(emptyList(), emptyList()); Session.freeze = null }
+                if (ok) {
+                    Session.codes = Pair(emptyList(), emptyList()); Session.freeze = null
+                    Session.dtcList = Session.dtcList.filter { it.kind == Dtc.Kind.PERMANENT }
+                }
+                Recorder.event("codes cleared", if (ok) "ok" else "refused: ${r.trim()}")
                 emit { it.onMilChanged(); it.onFreezeChanged(); it.onCodesCleared(ok, r.trim()) }
             } catch (e: IOException) { onLinkLost(e) }
         }
@@ -323,6 +368,7 @@ object ObdController {
             if (ip.pid !in Session.supported) continue
             val d = ObdParser.mode01Data(l.send("01%02X".format(ip.pid)), ip.pid, ip.bytes) ?: continue
             info += ip.label to ip.decode(d)
+            if (ip.pid == 0x51) Session.fuelType = d[0]
         }
         Session.info = info
         ObdParser.mode01Data(l.send("0101"), 0x01, 4)?.let { Session.readiness = Readiness.decode(it) }
@@ -337,7 +383,7 @@ object ObdController {
         val l = Session.link ?: return
         emit { it.onEcuReadRunning(true) }
         worker.execute {
-            try {
+            try { l.engineOnly {
                 val sup9 = ObdParser.supportedPids(l.send("0900"), 0x00, "49")
                 Session.log("Mode 09 supports: ${sup9.sorted().joinToString { "%02X".format(it) }}")
                 fun save(label: String, value: String) {
@@ -353,12 +399,172 @@ object ObdController {
                 if (0x0A in sup9) ObdParser.parseAscii(l.send("090A", 8000), 0x0A, l.isCan)
                     .takeIf { it.isNotEmpty() }?.let { save("Computer name", it.joinToString("\n")) }
                 if (sup9.isEmpty() && Session.ecu.isEmpty()) save("Computer IDs", "Not reported by this car")
+                Unit
+                }
                 emit { it.onEcuReadRunning(false) }
             } catch (e: IOException) {
                 emit { it.onEcuReadRunning(false) }
                 onLinkLost(e)
             }
         }
+    }
+
+    // ================================================================ modules & codes per module
+
+    /** Turn headers on for [block] so replies show which module sent them. Worker thread. */
+    private fun <T> withHeaders(l: ObdLink, block: () -> T): T {
+        l.send("ATH1")
+        try { return block() } finally { l.send("ATH0") }
+    }
+
+    /** Which modules answer, and how many PIDs each supports. Worker thread. */
+    private fun discoverModules(l: ObdLink): List<Module> = try {
+        val raw = withHeaders(l) { l.send("0100", 6000) }
+        Diagnostics.messages(raw, l.isCan, l.is29bit)
+            .filter { it.data.size >= 6 && it.data[0] == 0x41 && it.data[1] == 0x00 }
+            .map { m ->
+                val bits = (2 until 6).sumOf { Integer.bitCount(m.data[it]) }
+                Module(m.header, Diagnostics.moduleName(m.header, l.isCan, l.is29bit), bits)
+            }
+            .distinctBy { it.address }
+            .sortedBy { it.address }
+    } catch (e: IOException) { throw e } catch (e: Exception) {
+        Session.log("Module discovery failed: ${e.message}"); emptyList()
+    }
+
+    /**
+     * Stored (03), pending (07) and permanent (0A) codes, tagged with the module that reported them.
+     * Falls back to the plain (headers off) parser if the tagged replies can't be read.
+     */
+    private fun readDtcsByModule(l: ObdLink): List<Dtc> {
+        val modes = listOf(Triple("03", 0x43, Dtc.Kind.STORED), Triple("07", 0x47, Dtc.Kind.PENDING),
+            Triple("0A", 0x4A, Dtc.Kind.PERMANENT))
+        val out = mutableListOf<Dtc>()
+        try {
+            val raws = withHeaders(l) { modes.map { l.send(it.first, 6000) } }
+            var understood = false
+            modes.forEachIndexed { i, (_, modeByte, kind) ->
+                for (m in Diagnostics.messages(raws[i], l.isCan, l.is29bit)) {
+                    if (m.data.isEmpty() || m.data[0] != modeByte) continue
+                    understood = true
+                    val module = Diagnostics.moduleName(m.header, l.isCan, l.is29bit)
+                    Diagnostics.dtcsIn(m, modeByte, l.isCan).forEach { out += Dtc(it, kind, module) }
+                }
+            }
+            if (understood) return out.distinct()
+            Session.log("Tagged code replies not understood; using the plain reader")
+        } catch (e: IOException) { throw e } catch (e: Exception) {
+            Session.log("Tagged code read failed (${e.message}); using the plain reader")
+        }
+        out.clear()
+        for ((cmd, modeByte, kind) in modes) {
+            ObdParser.parseDtcs(l.send(cmd, 6000), "%02X".format(modeByte), l.isCan)
+                .forEach { out += Dtc(it, kind, "Unknown module") }
+        }
+        return out
+    }
+
+    // ================================================================ Mode 06 test results
+
+    /**
+     * Reads the car's own self-test results: misfire counts per cylinder, catalyst, O2 sensors…
+     * CAN cars only (most 2008+ cars). Sent to the engine computer only (long replies).
+     */
+    fun readTests() {
+        if (bridgeBlocks()) return
+        val l = Session.link ?: return
+        if (!l.isCan) {
+            Session.tests = emptyList()
+            emit { it.onTestsChanged(); it.onMessage("Test results are only available on CAN cars (most 2008 and newer)") }
+            return
+        }
+        emit { it.onTestsRunning(true) }
+        worker.execute {
+            try {
+                val results = l.engineOnly {
+                    withHeaders(l) {
+                        val mids = mutableSetOf<Int>()
+                        var base = 0x00
+                        while (base <= 0xE0) {
+                            if (base != 0 && base !in mids) break
+                            val raw = l.send("06%02X".format(base), 6000)
+                            for (m in Diagnostics.messages(raw, l.isCan, l.is29bit)) {
+                                val d = m.data
+                                if (d.size >= 6 && d[0] == 0x46 && d[1] == base) {
+                                    for (byteIdx in 0 until 4) for (bit in 0 until 8)
+                                        if (d[2 + byteIdx] and (0x80 shr bit) != 0) mids += base + byteIdx * 8 + bit + 1
+                                }
+                            }
+                            base += 0x20
+                        }
+                        Session.log("Mode 06 monitors: ${mids.sorted().joinToString { "%02X".format(it) }}")
+                        val all = mutableListOf<TestResult>()
+                        for (mid in mids.sorted()) {
+                            if (mid % 0x20 == 0) continue // range markers, not monitors
+                            all += Diagnostics.testResults(
+                                Diagnostics.messages(l.send("06%02X".format(mid), 8000), l.isCan, l.is29bit),
+                                l.isCan, l.is29bit)
+                        }
+                        all
+                    }
+                }
+                Session.tests = results
+                val failed = results.filter { !it.passed }
+                Recorder.event("tests read", "${results.size} results, ${failed.size} outside limits" +
+                    if (failed.isEmpty()) "" else ": " + failed.joinToString("; ") { "${it.monitor} / ${it.test}" })
+                emit { it.onTestsChanged(); it.onTestsRunning(false) }
+            } catch (e: IOException) {
+                emit { it.onTestsRunning(false) }
+                onLinkLost(e)
+            }
+        }
+    }
+
+    // ================================================================ trip computer
+
+    /** Current trip figures (distance, fuel, consumption…). */
+    val trip: TripStats get() = Trip.snapshot()
+
+    fun resetTrip() {
+        Trip.reset()
+        Recorder.event("trip reset", "")
+        emit { it.onTripChanged() }
+    }
+
+    // ================================================================ recording
+
+    val isRecording get() = Recorder.isRecording
+
+    /** The file being recorded right now, or null. */
+    val currentRecording: File? get() = Recorder.current
+
+    /** Start recording every live value (1 row per second) plus an events log. */
+    fun startRecording() {
+        val ctx = appContext ?: return
+        if (state != State.CONNECTED) { emit { it.onMessage("Connect first to record a drive") }; return }
+        try {
+            val f = Recorder.start(ctx, Session.activePids)
+            Session.log("Recording to ${f.name}")
+        } catch (e: Exception) {
+            emit { it.onMessage("Couldn't start recording: ${e.message}") }
+        }
+        emit { it.onRecordingChanged() }
+    }
+
+    fun stopRecording() {
+        Recorder.stop()
+        emit { it.onRecordingChanged() }
+    }
+
+    /** Saved recordings, newest first. */
+    fun recordings(): List<File> = appContext?.let { Recorder.files(it) } ?: emptyList()
+
+    /** Intent to share a recording (CSV + events). Show it with Intent.createChooser. */
+    fun shareIntent(file: File): Intent? = appContext?.let { Recorder.shareIntent(it, file) }
+
+    fun deleteRecording(file: File) {
+        Recorder.delete(file)
+        emit { it.onRecordingChanged() }
     }
 
     // ================================================================ Wi-Fi bridge

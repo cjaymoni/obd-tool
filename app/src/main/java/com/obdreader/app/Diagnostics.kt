@@ -1,0 +1,249 @@
+package com.obdreader.app
+
+/**
+ * Deeper diagnostics: which modules (ECUs) answer, fault codes per module, and Mode 06
+ * on-board test results. Pure Kotlin (no Android), so it can be unit-tested on a JVM.
+ */
+
+/** A computer in the car that answers OBD requests. */
+data class Module(
+    /** Address as printed by the adapter with headers on, e.g. "7E8", "18DAF110", "10". */
+    val address: String,
+    /** Friendly name, e.g. "Engine (ECM)". */
+    val name: String,
+    /** How many Mode 01 PIDs this module says it supports (0 if unknown). */
+    val pidCount: Int = 0,
+)
+
+/** A fault code with where it came from. */
+data class Dtc(val code: String, val kind: Kind, val module: String) {
+    enum class Kind { STORED, PENDING, PERMANENT }
+}
+
+/** One Mode 06 test result. */
+data class TestResult(
+    val mid: Int,          // which monitor (e.g. 0xA2 = misfire cylinder 1)
+    val tid: Int,          // which test within it
+    val monitor: String,   // "Misfire cylinder 1"
+    val test: String,      // "Misfires, last/current drive cycle"
+    val value: Double,
+    val min: Double,
+    val max: Double,
+    val unit: String,
+    val module: String,
+) {
+    val passed: Boolean get() = value >= min && value <= max
+}
+
+object Diagnostics {
+
+    // ------------------------------------------------------------------ messages per module
+
+    /** One reassembled reply from one module. */
+    data class Message(val header: String, val data: IntArray)
+
+    /**
+     * Parse a reply captured with headers ON (ATH1) into whole messages per module.
+     * CAN: reassembles ISO-TP single/first/consecutive frames.
+     * Legacy (J1850 / ISO 9141 / KWP): 3 header bytes, data, 1 checksum byte per line.
+     */
+    fun messages(raw: String, isCan: Boolean, is29bit: Boolean): List<Message> {
+        val lines = raw.split('\r', '\n')
+            .map { it.trim().replace(" ", "").uppercase() }
+            .filter { it.isNotEmpty() && it.all(ObdParser::isHex) }
+        val out = mutableListOf<Message>()
+        if (!isCan) {
+            for (l in lines) {
+                if (l.length < 10) continue
+                val b = ObdParser.hexToBytes(l)
+                out += Message("%02X".format(b[2]), b.copyOfRange(3, b.size - 1))
+            }
+            return out
+        }
+        val hLen = if (is29bit) 8 else 3
+        // in-progress multi-frame messages per header
+        val pending = mutableMapOf<String, Pair<Int, MutableList<Int>>>()
+        for (l in lines) {
+            if (l.length <= hLen + 2) continue
+            val header = l.substring(0, hLen)
+            val b = ObdParser.hexToBytes(l.substring(hLen))
+            if (b.isEmpty()) continue
+            when (b[0] shr 4) {
+                0x0 -> { // single frame
+                    val len = b[0] and 0x0F
+                    if (len in 1..(b.size - 1)) out += Message(header, b.copyOfRange(1, 1 + len))
+                }
+                0x1 -> { // first frame
+                    if (b.size < 2) continue
+                    val len = ((b[0] and 0x0F) shl 8) or b[1]
+                    pending[header] = len to b.drop(2).toMutableList()
+                }
+                0x2 -> { // consecutive frame
+                    val p = pending[header] ?: continue
+                    p.second += b.drop(1)
+                    if (p.second.size >= p.first) {
+                        out += Message(header, p.second.take(p.first).toIntArray())
+                        pending.remove(header)
+                    }
+                }
+            }
+        }
+        // incomplete multi-frame: keep what arrived
+        pending.forEach { (h, p) -> out += Message(h, p.second.toIntArray()) }
+        return out
+    }
+
+    /** Friendly module name from its reply address. */
+    fun moduleName(header: String, isCan: Boolean, is29bit: Boolean): String {
+        if (isCan && !is29bit) return when (header) {
+            "7E8" -> "Engine (ECM)"
+            "7E9" -> "Transmission (TCM)"
+            else -> "Module $header"
+        }
+        val src = if (isCan) header.takeLast(2) else header // 18DAF1xx → source xx
+        return when (src) {
+            "10" -> "Engine (ECM)"
+            "18" -> "Transmission (TCM)"
+            "28" -> "Brakes (ABS)"
+            else -> "Module $src"
+        }
+    }
+
+    /** Fault codes inside one message that starts with [modeByte] (0x43 / 0x47 / 0x4A). */
+    fun dtcsIn(m: Message, modeByte: Int, isCan: Boolean): List<String> {
+        val d = m.data
+        if (d.isEmpty() || d[0] != modeByte) return emptyList()
+        val codes = mutableListOf<String>()
+        if (isCan) {
+            if (d.size < 2) return emptyList()
+            val count = d[1]
+            var i = 2
+            while (i + 1 < d.size && codes.size < count) {
+                ObdParser.decodeDtc(d[i], d[i + 1])?.let { codes += it }
+                i += 2
+            }
+        } else {
+            var i = 1
+            while (i + 1 < d.size) {
+                ObdParser.decodeDtc(d[i], d[i + 1])?.let { codes += it }
+                i += 2
+            }
+        }
+        return codes
+    }
+
+    // ------------------------------------------------------------------ Mode 06
+
+    /** Decode Mode 06 (CAN format) messages: 46 then 9-byte records MID TID UASID value min max. */
+    fun testResults(msgs: List<Message>, isCan: Boolean, is29bit: Boolean): List<TestResult> {
+        val out = mutableListOf<TestResult>()
+        for (m in msgs) {
+            val d = m.data
+            if (d.isEmpty() || d[0] != 0x46) continue
+            val module = moduleName(m.header, isCan, is29bit)
+            var i = 1
+            while (i + 8 < d.size) {
+                val mid = d[i]; val tid = d[i + 1]; val uas = d[i + 2]
+                val (scale, unit, offset) = UAS[uas] ?: Triple(1.0, "(UASID %02X)".format(uas), 0.0)
+                val signed = uas >= 0x80
+                fun v(hi: Int, lo: Int): Double {
+                    var raw = hi * 256 + lo
+                    if (signed && raw >= 32768) raw -= 65536
+                    return raw * scale + offset
+                }
+                // the supported-MIDs bitmask records (MID 00, 20, 40 …) are not tests
+                if (mid % 0x20 != 0 || tid != 0) {
+                    out += TestResult(mid, tid, midName(mid), tidName(mid, tid),
+                        v(d[i + 3], d[i + 4]), v(d[i + 5], d[i + 6]), v(d[i + 7], d[i + 8]), unit, module)
+                }
+                i += 9
+            }
+        }
+        return out
+    }
+
+    fun midName(mid: Int): String = when (mid) {
+        in 0x01..0x10 -> "Oxygen sensor B${(mid - 1) / 4 + 1}S${(mid - 1) % 4 + 1}"
+        0x21 -> "Catalyst bank 1"
+        0x22 -> "Catalyst bank 2"
+        0x23 -> "Catalyst bank 3"
+        0x24 -> "Catalyst bank 4"
+        in 0x31..0x34 -> "EGR system ${mid - 0x30}"
+        in 0x35..0x38 -> "Variable valve timing ${mid - 0x34}"
+        0x39 -> "EVAP leak (cap off / 0.150\")"
+        0x3A -> "EVAP leak (0.090\")"
+        0x3B -> "EVAP leak (0.040\")"
+        0x3C -> "EVAP leak (0.020\")"
+        0x3D -> "EVAP purge flow"
+        in 0x41..0x48 -> "O2 sensor heater B${(mid - 0x41) / 4 + 1}S${(mid - 0x41) % 4 + 1}"
+        in 0x61..0x64 -> "Heated catalyst bank ${mid - 0x60}"
+        in 0x71..0x74 -> "Secondary air ${mid - 0x70}"
+        0x81 -> "Fuel system bank 1"
+        0x82 -> "Fuel system bank 2"
+        0x83 -> "Fuel system bank 3"
+        0x84 -> "Fuel system bank 4"
+        0x85 -> "Boost pressure bank 1"
+        0x86 -> "Boost pressure bank 2"
+        0x90 -> "NOx adsorber bank 1"
+        0x91 -> "NOx adsorber bank 2"
+        0x98 -> "NOx catalyst bank 1"
+        0x99 -> "NOx catalyst bank 2"
+        0xA1 -> "Misfire, all cylinders"
+        in 0xA2..0xAD -> "Misfire cylinder ${mid - 0xA1}"
+        0xB0 -> "Particulate filter bank 1"
+        0xB1 -> "Particulate filter bank 2"
+        else -> "Monitor %02X".format(mid)
+    }
+
+    fun tidName(mid: Int, tid: Int): String {
+        if (mid in 0xA1..0xAD) return when (tid) {
+            0x0B -> "Misfires, average of last 10 drive cycles"
+            0x0C -> "Misfires, last/current drive cycle"
+            else -> "Test %02X".format(tid)
+        }
+        if (mid in 0x01..0x10) when (tid) {
+            0x01 -> return "Rich-to-lean threshold voltage"
+            0x02 -> return "Lean-to-rich threshold voltage"
+            0x03 -> return "Low voltage for switch time"
+            0x04 -> return "High voltage for switch time"
+            0x05 -> return "Rich-to-lean switch time"
+            0x06 -> return "Lean-to-rich switch time"
+            0x07 -> return "Minimum sensor voltage"
+            0x08 -> return "Maximum sensor voltage"
+            0x09 -> return "Time between transitions"
+            0x0A -> return "Sensor period"
+        }
+        return if (tid >= 0x80) "Manufacturer test %02X".format(tid) else "Test %02X".format(tid)
+    }
+
+    /** Unit and Scaling IDs (SAE J1979): scale, unit, offset. IDs ≥ 0x80 are signed. */
+    private val UAS: Map<Int, Triple<Double, String, Double>> = mapOf(
+        0x01 to Triple(1.0, "", 0.0), 0x02 to Triple(0.1, "", 0.0), 0x03 to Triple(0.01, "", 0.0),
+        0x04 to Triple(0.001, "", 0.0), 0x05 to Triple(0.0000305, "", 0.0), 0x06 to Triple(0.000305, "", 0.0),
+        0x07 to Triple(0.25, "rpm", 0.0), 0x08 to Triple(0.01, "km/h", 0.0), 0x09 to Triple(1.0, "km/h", 0.0),
+        0x0A to Triple(0.122, "mV", 0.0), 0x0B to Triple(0.001, "V", 0.0), 0x0C to Triple(0.01, "V", 0.0),
+        0x0D to Triple(0.00390625, "mA", 0.0), 0x0E to Triple(0.001, "A", 0.0), 0x0F to Triple(0.01, "A", 0.0),
+        0x10 to Triple(1.0, "ms", 0.0), 0x11 to Triple(100.0, "ms", 0.0), 0x12 to Triple(1.0, "s", 0.0),
+        0x13 to Triple(1.0, "mΩ", 0.0), 0x14 to Triple(1.0, "Ω", 0.0), 0x15 to Triple(1.0, "kΩ", 0.0),
+        0x16 to Triple(0.1, "°C", -40.0), 0x17 to Triple(0.01, "kPa", 0.0), 0x18 to Triple(0.0117, "kPa", 0.0),
+        0x19 to Triple(0.079, "kPa", 0.0), 0x1A to Triple(1.0, "kPa", 0.0), 0x1B to Triple(10.0, "kPa", 0.0),
+        0x1C to Triple(0.01, "°", 0.0), 0x1D to Triple(0.5, "°", 0.0), 0x1E to Triple(0.0000305, "λ", 0.0),
+        0x1F to Triple(0.05, "A/F", 0.0), 0x20 to Triple(0.0039062, "", 0.0), 0x21 to Triple(0.001, "Hz", 0.0),
+        0x22 to Triple(1.0, "Hz", 0.0), 0x23 to Triple(1.0, "kHz", 0.0), 0x24 to Triple(1.0, "counts", 0.0),
+        0x25 to Triple(1.0, "km", 0.0), 0x27 to Triple(0.01, "g/s", 0.0), 0x28 to Triple(1.0, "g/s", 0.0),
+        0x29 to Triple(0.25, "Pa/s", 0.0), 0x2A to Triple(0.001, "kg/h", 0.0), 0x2B to Triple(1.0, "switches", 0.0),
+        0x2C to Triple(0.01, "g/cyl", 0.0), 0x2D to Triple(0.01, "mg/stroke", 0.0), 0x2F to Triple(0.01, "%", 0.0),
+        0x30 to Triple(0.001526, "%", 0.0), 0x31 to Triple(0.001, "L", 0.0), 0x34 to Triple(1.0, "min", 0.0),
+        0x35 to Triple(10.0, "ms", 0.0), 0x36 to Triple(0.01, "g", 0.0), 0x37 to Triple(0.1, "g", 0.0),
+        0x38 to Triple(1.0, "g", 0.0), 0x3D to Triple(0.01, "mA", 0.0), 0x3F to Triple(0.01, "L", 0.0),
+        // signed
+        0x81 to Triple(1.0, "", 0.0), 0x82 to Triple(0.1, "", 0.0), 0x83 to Triple(0.01, "", 0.0),
+        0x84 to Triple(0.001, "", 0.0), 0x85 to Triple(0.0000305, "", 0.0), 0x86 to Triple(0.000305, "", 0.0),
+        0x8A to Triple(0.122, "mV", 0.0), 0x8B to Triple(0.001, "V", 0.0), 0x8C to Triple(0.01, "V", 0.0),
+        0x8D to Triple(0.00390625, "mA", 0.0), 0x8E to Triple(0.001, "A", 0.0), 0x90 to Triple(1.0, "ms", 0.0),
+        0x96 to Triple(0.1, "°C", 0.0), 0x9C to Triple(0.01, "°", 0.0), 0x9D to Triple(0.5, "°", 0.0),
+        0xA8 to Triple(1.0, "g/s", 0.0), 0xA9 to Triple(0.25, "Pa/s", 0.0), 0xAF to Triple(0.01, "%", 0.0),
+        0xB0 to Triple(0.003052, "%", 0.0), 0xFC to Triple(0.01, "kPa", 0.0), 0xFD to Triple(0.001, "kPa", 0.0),
+        0xFE to Triple(0.25, "Pa", 0.0),
+    )
+}

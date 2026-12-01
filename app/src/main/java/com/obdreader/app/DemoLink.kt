@@ -14,6 +14,14 @@ interface ObdLink {
     fun send(cmd: String, timeoutMs: Long = 4000): String
     /** Put echo/spaces/headers back to what the app's parser expects (after a laptop used the bridge). */
     fun restoreFormat() {}
+    /** True for 29-bit CAN (protocols 7 and 9): longer headers. */
+    val is29bit: Boolean get() = protocol == "7" || protocol == "9"
+    /**
+     * Run [block] with requests sent to the engine computer only and only its replies accepted.
+     * Used for long multi-part replies (VIN, Mode 06): when several modules answer such a
+     * request at once, cheap clone adapters can overflow and reboot.
+     */
+    fun <T> engineOnly(block: () -> T): T = block()
     fun close()
 }
 
@@ -32,6 +40,8 @@ class DemoLink(private val log: (String) -> Unit) : ObdLink {
     private var echo = false
     private var spaces = false
     private var headers = false
+    /** set by ATCRA 7E8 (engine-only replies), cleared by ATAR */
+    private var onlyEngine = false
 
     override val isConnected get() = open
     override val isCan = true
@@ -58,7 +68,13 @@ class DemoLink(private val log: (String) -> Unit) : ObdLink {
         return reply
     }
 
-    override fun restoreFormat() { echo = false; spaces = false; headers = false }
+    override fun restoreFormat() { echo = false; spaces = false; headers = false; onlyEngine = false }
+
+    // demo supports the same engine-only addressing as the real adapter
+    override fun <T> engineOnly(block: () -> T): T {
+        send("ATSH7E0"); send("ATCRA7E8")
+        try { return block() } finally { send("ATAR"); send("ATSH7DF") }
+    }
 
     // ------------------------------------------------------------------ AT commands
 
@@ -75,6 +91,8 @@ class DemoLink(private val log: (String) -> Unit) : ObdLink {
             c.startsWith("ATE") -> { echo = c.endsWith("1"); "OK" }
             c.startsWith("ATS") && c.length == 4 && c[3] in "01" -> { spaces = c.endsWith("1"); "OK" }
             c.startsWith("ATH") -> { headers = c.endsWith("1"); "OK" }
+            c.startsWith("ATCRA") -> { onlyEngine = c.length > 5; "OK" }
+            c == "ATAR" -> { onlyEngine = false; "OK" }
             else -> "OK"
         }
     }
@@ -85,14 +103,41 @@ class DemoLink(private val log: (String) -> Unit) : ObdLink {
         // some programs append a response count, e.g. "010C1"
         val req = if (c.length == 5 && c.startsWith("01")) c.substring(0, 4) else c
         if (req.startsWith("02") && req.length == 6) return freeze(req)
+        if (req.startsWith("06")) return mode06(req)
         val data = obdData(req) ?: return "NO DATA"
         val reply = format(data)
-        // second module answering "not available", only shown with headers off (like the real car)
-        if (req in fillerPids && !headers) {
-            val filler = data.substring(0, 4) + "FF".repeat(data.length / 2 - 2)
-            return reply + "\r" + format(filler)
+        if (onlyEngine) return reply
+        // a second module (transmission, 7E9) also answers some requests, like the real car does:
+        // with "not available" filler for live values, its own small PID list, and no codes
+        val second = when {
+            req in fillerPids -> data.substring(0, 4) + "FF".repeat(data.length / 2 - 2)
+            req == "0100" -> "4100" + "98180001"
+            req == "03" || req == "07" || req == "0A" -> "4" + req.last() + "00"
+            else -> null
         }
-        return reply
+        return if (second != null) reply + "\r" + format(second, "7E9") else reply
+    }
+
+    /** Mode 06: on-board test results (engine only). */
+    private fun mode06(req: String): String {
+        val mid = req.substring(2).toIntOrNull(16) ?: return "?"
+        val supported = setOf(0x01, 0x02, 0x20, 0x21, 0x40, 0x41, 0x60, 0x80, 0xA0, 0xA1, 0xA2, 0xA3, 0xA4, 0xA5)
+        if (mid % 0x20 == 0) return format("46%02X".format(mid) + mask(mid, supported))
+        fun rec(tid: Int, uas: Int, v: Int, mn: Int, mx: Int) = "%02X%02X%02X%04X%04X%04X".format(mid, tid, uas, v, mn, mx)
+        val body = when (mid) {
+            0x01 -> rec(0x01, 0x0B, 450, 0, 0xFFFF) + rec(0x02, 0x0B, 450, 0, 0xFFFF) +
+                rec(0x05, 0x10, 72, 0, 160) + rec(0x06, 0x10, 64, 0, 160)
+            0x02 -> rec(0x07, 0x0B, 120, 0, 400) + rec(0x08, 0x0B, 820, 600, 0xFFFF)
+            0x21 -> rec(0x81, 0x24, if (cleared) 40 else 214, 0, 200) // catalyst over the limit: fails (P0420)
+            0x41 -> rec(0x81, 0x14, 9, 2, 20)
+            0xA1 -> rec(0x0B, 0x24, if (cleared) 0 else 12, 0, 65535) + rec(0x0C, 0x24, if (cleared) 0 else 31, 0, 65535)
+            in 0xA2..0xA5 -> {
+                val cyl1 = mid == 0xA2 && !cleared
+                rec(0x0B, 0x24, if (cyl1) 12 else 0, 0, 65535) + rec(0x0C, 0x24, if (cyl1) 31 else 0, 0, 65535)
+            }
+            else -> return "NO DATA"
+        }
+        return format("46$body")
     }
 
     /** Mode 02: freeze frame 0, a fixed snapshot taken when P0171 was set. */
@@ -171,7 +216,7 @@ class DemoLink(private val log: (String) -> Unit) : ObdLink {
      * Headers off: plain bytes, or "len / 0: / 1: …" for multi-frame.
      * Headers on: ISO-TP frames from ECU 7E8.
      */
-    private fun format(dataHex: String): String {
+    private fun format(dataHex: String, head: String = "7E8"): String {
         val bytes = dataHex.chunked(2)
         val sep = if (spaces) " " else ""
         fun join(b: List<String>) = b.joinToString(sep)
@@ -186,7 +231,6 @@ class DemoLink(private val log: (String) -> Unit) : ObdLink {
             return lines.joinToString("\r")
         }
 
-        val head = "7E8"
         if (bytes.size <= 7) {
             return head + sep + join(listOf("%02X".format(bytes.size)) + bytes + List(7 - bytes.size) { "00" })
         }
