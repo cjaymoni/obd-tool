@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generated stroke drawing; tint it from code. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path android:pathData="M4,10 h2 V8 h4 V6 h4 v2 h3 l2,3 h1 v5 h-1 l-2,3 H8 l-2,-2 H4 Z" android:strokeColor="#FFFFFFFF" android:strokeWidth="1.9" android:strokeAlpha="1" android:fillColor="#00000000" android:strokeLineCap="round" android:strokeLineJoin="round" />
+</vector>
