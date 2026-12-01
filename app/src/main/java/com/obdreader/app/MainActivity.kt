@@ -182,6 +182,9 @@ class MainActivity : Activity(), ObdView {
         btnEcu.setOnClickListener { confirmEcuRead() }
         btnBridge.setOnClickListener { ctl.toggleBridge() }
 
+        // developer menu (functionality side): long-press the header
+        findViewById<View>(R.id.header).setOnLongClickListener { DevActions.show(this); true }
+
         // draw everything from the current state (also restores the screen after a theme change)
         ctl.attach(this)
         renderAll()
@@ -196,8 +199,9 @@ class MainActivity : Activity(), ObdView {
     override fun onDestroy() {
         super.onDestroy()
         ctl.detach(this)
-        // Really leaving the app (not a theme change): stop the bridge and close the adapter.
-        if (!isChangingConfigurations) ctl.shutdown()
+        // Only when the user really closes the app (not a theme change, and not Android tidying up
+        // a backgrounded screen: the connection keeps running in ObdService then).
+        if (isFinishing) ctl.shutdown()
     }
 
     /** Draw every section from Session / controller state. */
