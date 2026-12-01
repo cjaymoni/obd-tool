@@ -58,4 +58,19 @@ interface ObdView {
 
     /** A short message for the user (e.g. "A laptop is using the adapter"). */
     fun onMessage(text: String) {}
+
+    /** [Session.modules] changed: which computers in the car answer. */
+    fun onModulesChanged() {}
+
+    /** Reading Mode 06 test results started (true) or finished (false). */
+    fun onTestsRunning(running: Boolean) {}
+
+    /** [Session.tests] changed. */
+    fun onTestsChanged() {}
+
+    /** Trip computer figures changed ([ObdController.trip]); at most about once a second. */
+    fun onTripChanged() {}
+
+    /** Recording started or stopped ([ObdController.isRecording], [ObdController.recordings]). */
+    fun onRecordingChanged() {}
 }
