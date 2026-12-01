@@ -247,3 +247,67 @@ object Diagnostics {
         0xFE to Triple(0.25, "Pa", 0.0),
     )
 }
+
+/**
+ * The app's own judgement of misfire counts (Mode 06 monitors A2–AD).
+ *
+ * Cars often report the misfire "limit" as 65535 (i.e. no limit), so every count "passes".
+ * This compares cylinders with each other instead. It is a rough guide, not a diagnosis:
+ * a few misfires now and then are normal, especially on a cold engine.
+ */
+data class MisfireSummary(
+    /** (cylinder number, misfire count), cylinder order */
+    val cylinders: List<Pair<Int, Int>>,
+    /** Which counter was used: "this drive" (TID 0C) or "average of last 10 drives" (TID 0B) */
+    val source: String,
+    val verdict: Verdict,
+    /** The cylinder that stands out, or null (none, or all cylinders together) */
+    val worstCylinder: Int?,
+    /** One plain-English sentence explaining the verdict */
+    val reason: String,
+) {
+    enum class Verdict { OK, WATCH, PROBLEM }
+}
+
+object Misfire {
+    /** Below this, a cylinder's count is treated as noise. */
+    private const val WATCH_COUNT = 5
+    private const val PROBLEM_COUNT = 20
+
+    fun summarize(tests: List<TestResult>): MisfireSummary? {
+        val perCyl = tests.filter { it.mid in 0xA2..0xAD }
+        if (perCyl.isEmpty()) return null
+        // prefer this drive's count (0C); fall back to the 10-drive average (0B)
+        val tid = if (perCyl.any { it.tid == 0x0C }) 0x0C else 0x0B
+        val source = if (tid == 0x0C) "this drive" else "average of last 10 drives"
+        val counts = perCyl.filter { it.tid == tid }
+            .associate { (it.mid - 0xA1) to it.value.toInt() }
+            .toSortedMap().map { it.key to it.value }
+        if (counts.isEmpty()) return null
+
+        // a real limit that was exceeded is always a problem
+        perCyl.firstOrNull { it.tid == tid && it.max < 65535 && !it.passed }?.let { failed ->
+            val cyl = failed.mid - 0xA1
+            return MisfireSummary(counts, source, MisfireSummary.Verdict.PROBLEM, cyl,
+                "Cylinder $cyl is over the misfire limit the car itself sets.")
+        }
+
+        val (worstCyl, worst) = counts.maxBy { it.second }
+        val others = counts.filter { it.first != worstCyl }.map { it.second }.sorted()
+        val typical = if (others.isEmpty()) 0 else others[others.size / 2] // median of the rest
+        val allHigh = counts.size > 1 && counts.all { it.second >= PROBLEM_COUNT }
+
+        return when {
+            allHigh -> MisfireSummary(counts, source, MisfireSummary.Verdict.PROBLEM, null,
+                "All cylinders are misfiring, which points to something they share (fuel, air or ignition supply).")
+            worst >= PROBLEM_COUNT && worst >= 3 * (typical + 1) -> MisfireSummary(counts, source,
+                MisfireSummary.Verdict.PROBLEM, worstCyl,
+                "Cylinder $worstCyl is misfiring far more than the others ($worst vs about $typical).")
+            worst >= WATCH_COUNT && worst >= 2 * (typical + 1) -> MisfireSummary(counts, source,
+                MisfireSummary.Verdict.WATCH, worstCyl,
+                "Cylinder $worstCyl has a few more misfires than the others ($worst vs about $typical). Worth checking again.")
+            else -> MisfireSummary(counts, source, MisfireSummary.Verdict.OK, null,
+                if (worst == 0) "No misfires counted." else "Misfire counts are low and even across cylinders.")
+        }
+    }
+}

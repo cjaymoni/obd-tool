@@ -27,6 +27,8 @@ object DevActions {
                 info(a, "Test results", "Reading… this takes a few seconds.\nOpen \"Show test results\" afterwards.")
             },
             "Show test results" to { info(a, "Test results", tests()) },
+            "Misfire verdict" to { info(a, "Misfire", misfire()) },
+            "Check history" to { info(a, "Check history", history()) },
             "Trip computer" to { info(a, "Trip", trip()) },
             "Reset trip" to { ctl.resetTrip(); info(a, "Trip", "Trip reset.") },
             (if (ctl.isRecording) "Stop recording" else "Start recording") to {
@@ -64,6 +66,36 @@ object DevActions {
             mon + "\n" + list.joinToString("\n") { r ->
                 val f = { v: Double -> if (r.unit == "counts" || r.unit.isEmpty()) "%.0f".format(v) else "%.3f".format(v) }
                 "   ${if (r.passed) "✓" else "✗"} ${r.test}: ${f(r.value)} ${r.unit}  (limits ${f(r.min)}–${f(r.max)})"
+            }
+        }
+    }
+
+    private fun misfire(): String {
+        val m = Session.misfire ?: return "Read test results first (the car must report misfire counts)."
+        return "${m.verdict}\n${m.reason}\n\nCounts (${m.source}):\n" +
+            m.cylinders.joinToString("\n") { (c, n) -> "   Cylinder $c: $n" + if (c == m.worstCylinder) "  ←" else "" }
+    }
+
+    private fun history(): String {
+        val all = ctl.checkHistory()
+        if (all.isEmpty()) return "No checks saved yet. Each \"Scan for codes\" saves one."
+        val fmt = SimpleDateFormat("d MMM HH:mm", Locale.getDefault())
+        val back = ctl.comebacks()
+        return buildString {
+            if (back.isNotEmpty()) {
+                appendLine("Cleared but came back:")
+                back.forEach { appendLine("   ${it.code} (cleared ${fmt.format(Date(it.clearedAtMs))}, back ${fmt.format(Date(it.backAtMs))})") }
+                appendLine()
+            }
+            all.take(15).forEach { r ->
+                val d = ctl.checkDiff(r)
+                append(fmt.format(Date(r.timeMs)) + (if (r.demo) " (demo)" else "") + ": ")
+                append(if (r.codes.isEmpty()) "no codes" else r.codes.joinToString())
+                r.batteryV?.let { append(" · %.1f V".format(it)) }
+                r.misfire?.let { append(" · misfire ${it.name.lowercase()}") }
+                if (d != null && (d.newCodes.isNotEmpty() || d.goneCodes.isNotEmpty()))
+                    append("\n      new: ${d.newCodes.ifEmpty { listOf("—") }.joinToString()} · gone: ${d.goneCodes.ifEmpty { listOf("—") }.joinToString()}")
+                appendLine()
             }
         }
     }

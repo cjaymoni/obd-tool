@@ -303,7 +303,8 @@ object ObdController {
                 Recorder.event("codes scanned", if (list.isEmpty()) "none" else list.joinToString("; ") { "${it.code} ${it.kind.name.lowercase()} (${it.module})" })
                 emit { it.onMilChanged(); it.onCodesChanged() }
                 Session.freeze = readFreezeFrame(l)
-                emit { it.onFreezeChanged(); it.onScanRunning(false) }
+                saveCheck(l)
+                emit { it.onFreezeChanged(); it.onScanRunning(false); it.onHistoryChanged() }
             } catch (e: IOException) {
                 emit { it.onScanRunning(false) }
                 onLinkLost(e)
@@ -315,6 +316,7 @@ object ObdController {
     fun clearCodes() {
         if (bridgeBlocks()) return
         val l = Session.link ?: return
+        val codesBefore = (Session.codes?.let { it.first + it.second } ?: emptyList()).distinct()
         worker.execute {
             try {
                 val r = l.send("04", 8000)
@@ -327,6 +329,10 @@ object ObdController {
                     Session.dtcList = Session.dtcList.filter { it.kind == Dtc.Kind.PERMANENT }
                 }
                 Recorder.event("codes cleared", if (ok) "ok" else "refused: ${r.trim()}")
+                if (ok) appContext?.let {
+                    CheckHistory.addClear(it, codesBefore, Session.isDemo)
+                    emit { v -> v.onHistoryChanged() }
+                }
                 emit { it.onMilChanged(); it.onFreezeChanged(); it.onCodesCleared(ok, r.trim()) }
             } catch (e: IOException) { onLinkLost(e) }
         }
@@ -509,6 +515,8 @@ object ObdController {
                     }
                 }
                 Session.tests = results
+                Session.misfire = Misfire.summarize(results)
+                Session.misfire?.let { Session.log("Misfire verdict: ${it.verdict} — ${it.reason}") }
                 val failed = results.filter { !it.passed }
                 Recorder.event("tests read", "${results.size} results, ${failed.size} outside limits" +
                     if (failed.isEmpty()) "" else ": " + failed.joinToString("; ") { "${it.monitor} / ${it.test}" })
@@ -565,6 +573,56 @@ object ObdController {
     fun deleteRecording(file: File) {
         Recorder.delete(file)
         emit { it.onRecordingChanged() }
+    }
+
+    // ================================================================ check history
+
+    /** Save the scan that just finished. Worker thread. */
+    private fun saveCheck(l: ObdLink) {
+        val ctx = appContext ?: return
+        val now = System.currentTimeMillis()
+        val ready = Session.readiness?.second?.filter { it.state != Readiness.State.NOT_SUPPORTED }
+        val tests = Session.tests
+        val record = CheckRecord(
+            id = now, timeMs = now, demo = Session.isDemo,
+            vin = Session.vin.takeIf { it.length == 17 },
+            adapter = l.elmVersion,
+            milOn = Session.mil.first,
+            dtcs = Session.dtcList,
+            readinessComplete = ready?.count { it.state == Readiness.State.COMPLETE },
+            readinessTotal = ready?.size,
+            batteryV = Session.battery.filter { it.isDigit() || it == '.' }.toDoubleOrNull(),
+            coolantC = History.latest(0x05, 60_000),
+            misfire = Session.misfire?.verdict,
+            misfireCylinder = Session.misfire?.worstCylinder,
+            testsFailed = tests?.count { !it.passed },
+        )
+        try {
+            CheckHistory.add(ctx, record)
+            Session.log("Check saved (${record.codes.size} code(s))")
+        } catch (e: Exception) {
+            Session.log("Couldn't save check: ${e.message}")
+        }
+    }
+
+    /** Saved checks, newest first. Includes demo checks (see CheckRecord.demo). */
+    fun checkHistory(): List<CheckRecord> = appContext?.let { CheckHistory.all(it) } ?: emptyList()
+
+    /** What changed since the previous check of the same car, or null for the first one. */
+    fun checkDiff(r: CheckRecord): CheckDiff? = appContext?.let { CheckHistory.diff(it, r) }
+
+    /** Codes that were cleared and came back: "switched off but never fixed". */
+    fun comebacks(demo: Boolean = Session.isDemo): List<Comeback> =
+        appContext?.let { CheckHistory.comebacks(it, demo) } ?: emptyList()
+
+    fun deleteCheck(id: Long) {
+        appContext?.let { CheckHistory.delete(it, id) }
+        emit { it.onHistoryChanged() }
+    }
+
+    fun clearHistory() {
+        appContext?.let { CheckHistory.clearAll(it) }
+        emit { it.onHistoryChanged() }
     }
 
     // ================================================================ Wi-Fi bridge

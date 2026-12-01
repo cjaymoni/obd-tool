@@ -49,6 +49,8 @@ object Session {
     var modules: List<Module> = emptyList()
     /** Mode 06 test results (null = not read yet) */
     var tests: List<TestResult>? = null
+    /** The app's own misfire judgement from [tests] (null = not read / car doesn't report misfires) */
+    var misfire: MisfireSummary? = null
     /** Fuel type code from PID 51 (1 = petrol, 4 = diesel …), null if the car doesn't say */
     @Volatile var fuelType: Int? = null
     /** When we last reconnected automatically (to avoid reconnect loops) */
@@ -74,7 +76,7 @@ object Session {
     fun resetVehicle(keepIds: Boolean = false) {
         if (!keepIds) { vin = "—"; ecu = emptyList() }
         battery = "—"; mil = Triple(null, 0, 0); codes = null; permanent = emptyList()
-        dtcList = emptyList(); modules = emptyList(); tests = null; fuelType = null
+        dtcList = emptyList(); modules = emptyList(); tests = null; misfire = null; fuelType = null
         info = emptyList(); readiness = null; freeze = null
         supported = emptySet(); activePids = emptyList(); liveOn = false
     }
