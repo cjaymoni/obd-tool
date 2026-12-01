@@ -40,6 +40,13 @@ under "Data the UI can display" below.
 - **Background connection:** stays connected with the screen off, with a status notification
   (needs a notification-permission prompt on Android 13+).
 
+**New data the UI doesn't use yet: UI to-do**
+- **Misfire verdict:** `Session.misfire`. The self-test screen should show this instead of
+  "all within limits": cars often report a misfire limit of 65535, so the raw `passed` flag
+  is meaningless for misfires.
+- **Check history:** `ObdController.checkHistory()`, `checkDiff()`, `comebacks()` for the History
+  tab (every scan is saved; clears are remembered).
+
 ---
 
 **Work is split between two people:**
@@ -116,7 +123,8 @@ MainActivity (UI)  ──calls──▶  ObdController (functionality)  ──fi
   `connectDemo()`, `connectBluetooth(device)`, `disconnect()`, `toggleLive()`, `scanCodes()`,
   `clearCodes()`, `refreshVehicleInfo()`, `readEcuIds()`, `toggleBridge()`, `readTests()`,
   `resetTrip()`, `startRecording()`, `stopRecording()`, `recordings()`, `shareIntent(file)`,
-  `deleteRecording(file)`,
+  `deleteRecording(file)`, `checkHistory()`, `checkDiff(record)`, `comebacks()`,
+  `deleteCheck(id)`, `clearHistory()`,
   plus helpers for the device picker: `bluetoothPermissions()`, `hasBluetoothPermissions(ctx)`,
   `pairedAdapters(ctx)` (→ `Paired.NoBluetooth` / `BluetoothOff` / `Devices(list)`),
   `deviceName(device)`, and `notificationPermissions()` (see Background below).
@@ -137,7 +145,9 @@ MainActivity (UI)  ──calls──▶  ObdController (functionality)  ──fi
 ObdController.kt      connect/disconnect, auto-reconnect, live polling, codes, freeze frame,
                       vehicle info, VIN/IDs, Mode 06 tests, trip, recording, bridge;
                       calls ObdView callbacks
-Diagnostics.kt        modules, codes per module, Mode 06 decoding (Module, Dtc, TestResult)
+Diagnostics.kt        modules, codes per module, Mode 06 decoding (Module, Dtc, TestResult),
+                      misfire verdict (Misfire, MisfireSummary)
+CheckHistory.kt       saved checks and clears on the phone (CheckRecord, CheckDiff, Comeback)
 Trip.kt               History (value history for graphs), Trip / TripStats (trip computer)
 Recorder.kt           drive recording to CSV + RecordingsProvider (sharing files)
 ObdService.kt         foreground service + notification: stays connected in the background
@@ -230,6 +240,26 @@ answers alongside the engine.
 `unit`, `passed`, `module` → `onTestsRunning(Boolean)`, `onTestsChanged()`. Group by `monitor`;
 misfire counts per cylinder are the headline. Only CAN cars report these.
 
+**Misfire verdict:** `Session.misfire: MisfireSummary?` (`null` = tests not read, or the car
+reports no misfire counts), filled together with `Session.tests` → `onTestsChanged()`.
+`cylinders: List<(cylinder, count)>`, `source` ("this drive" / "average of last 10 drives"),
+`verdict` OK / WATCH / PROBLEM, `worstCylinder` (null = none, or all cylinders together) and
+`reason` (one plain sentence you can show as is, or rewrite). **Use this for the misfire card,
+not `TestResult.passed`:** cars often report the misfire limit as 65535 ("no limit"), so every
+count passes. Colours: OK green, WATCH amber, PROBLEM red.
+
+**Check history (History tab):** every "scan for codes" saves a `CheckRecord`; code clears are
+remembered too. `ObdController.checkHistory(): List<CheckRecord>` (newest first): `timeMs`,
+`demo` (made with the demo car; hide or label these), `vin?`, `milOn?`, `dtcs` (with kind and
+module), `codes` (stored + pending), `readinessComplete?` / `readinessTotal?`, `batteryV?`,
+`coolantC?`, `misfire?` + `misfireCylinder?` (if self-tests were read in that session),
+`testsFailed?`. `checkDiff(record): CheckDiff?` → `newCodes`, `goneCodes`, `stillThere` vs
+the previous check of the same car (`null` for the first). `comebacks(): List<Comeback>`
+(`code`, `clearedAtMs`, `backAtMs`, `module`): codes that were cleared and showed up again,
+"switched off but never fixed", which is the History headline when present.
+`deleteCheck(id)`, `clearHistory()`. Changes arrive via `onHistoryChanged()`.
+These calls read a small file; calling them on the main thread is fine.
+
 **Trip computer:** `ObdController.trip: TripStats` (`durationS`, `movingS`, `idleS`,
 `distanceKm`, `avgSpeedKmh`, `maxSpeedKmh`, `maxRpm`, `fuelUsedL?`, `avgLPer100km?`,
 `instantLPer100km?` (null when stopped), `instantLPerHour?`, `fuelSource?`) →
@@ -257,6 +287,31 @@ the first successful connection. The connection works either way.
 
 If you need something that isn't here (a history of values for graphs, units in °F, a list of
 which module answered…), ask the owner for it instead of computing it from raw replies.
+
+---
+
+## Known UI issues (to fix)
+
+**Adapter log screen jumps and can't be read while live data is on** (`LogScreen` in
+`ScreensMore.kt`). Seen on the S22 with live data running:
+- The text slides under your finger. Snapshots under a second apart, with no touch input,
+  showed completely different lines. Scrolling barely works, and selecting text is
+  impossible.
+- Cause: `refreshesOn(Ev.LOG)` rebuilds the whole screen for *every* log line, which happens
+  several times a second while polling. `render(keepScroll = true)` keeps the pixel offset,
+  but `Session` keeps only the last 200 lines. Old lines drop off the top each time, so the
+  same offset shows different text.
+- The Copy and Share buttons sit below the whole 200-line log, so you have to scroll through
+  all of it to reach them.
+
+Suggested fix (UI-only, no contract change):
+- Build the screen once. On `Ev.LOG`, update only the log `TextView`'s text, without calling
+  `render()`, and throttle updates to about 2 per second.
+- Follow new lines when the user is at the bottom. If they have scrolled up, freeze the view
+  and show a "New lines ↓" / "Resume" chip. Freeze it while text is selected, too.
+- Alternatively, show newest-first, or add a Pause button.
+- Keep Copy and Share pinned (header actions or a fixed bottom bar), not after the log.
+- Test in demo mode with live data on, since that's when the log is busiest.
 
 ---
 
