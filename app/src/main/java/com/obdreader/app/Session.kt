@@ -1,0 +1,72 @@
+package com.obdreader.app
+
+import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledExecutorService
+
+/**
+ * Connection state that must outlive the screen. When the theme changes (or the phone
+ * switches light/dark), Android rebuilds the Activity; keeping the link here means the
+ * adapter connection, codes and log are not lost.
+ */
+object Session {
+    /** One background thread: every adapter command goes through it, so commands never overlap. */
+    val worker: ScheduledExecutorService = Executors.newSingleThreadScheduledExecutor()
+
+    @Volatile var link: ObdLink? = null
+    @Volatile var isDemo = false
+    @Volatile var supported: Set<Int> = emptySet()
+    @Volatile var activePids: List<Pid> = emptyList()
+    @Volatile var liveOn = false
+
+    /** Wi-Fi bridge (null when never started). bridgeBusy = a laptop is connected right now. */
+    @Volatile var bridge: BridgeServer? = null
+    @Volatile var bridgeBusy = false
+    @Volatile var onBridge: (() -> Unit)? = null
+
+    fun stopBridge() { bridge?.stop() }
+
+    var vin = "—"
+    var battery = "—"
+    var tab = 0
+    /** Check-engine light: (on?, stored count, pending count); on = null when unknown */
+    var mil: Triple<Boolean?, Int, Int> = Triple(null, 0, 0)
+    /** Last scan result (stored, pending), or null if never scanned this connection */
+    var codes: Pair<List<String>, List<String>>? = null
+
+    /** Vehicle tab: (label, value) rows from status PIDs */
+    var info: List<Pair<String, String>> = emptyList()
+    /** Readiness monitors (diesel?, monitors), null until read */
+    var readiness: Pair<Boolean, List<Readiness.Monitor>>? = null
+    /** Freeze frame: (code that caused it, (label, value) rows), null until read */
+    var freeze: Pair<String?, List<Pair<String, String>>>? = null
+    /** Mode 09 results: (label, value) */
+    var ecu: List<Pair<String, String>> = emptyList()
+    /** Permanent codes (mode 0A) from the last scan */
+    var permanent: List<String> = emptyList()
+    /** When we last reconnected automatically (to avoid reconnect loops) */
+    @Volatile var lastAutoReconnect = 0L
+
+    /** Last Bluetooth adapter, for automatic reconnection after the adapter drops out */
+    @Volatile var lastDevice: android.bluetooth.BluetoothDevice? = null
+
+    private val logLines = ArrayDeque<String>()
+    @Volatile var onLog: (() -> Unit)? = null
+
+    fun log(line: String) {
+        synchronized(logLines) {
+            logLines.addLast(line)
+            while (logLines.size > 200) logLines.removeFirst()
+        }
+        onLog?.invoke()
+    }
+
+    fun logText(): String = synchronized(logLines) { logLines.joinToString("\n") }
+
+    /** keepIds = keep VIN / computer IDs (used when reconnecting to the same car) */
+    fun resetVehicle(keepIds: Boolean = false) {
+        if (!keepIds) { vin = "—"; ecu = emptyList() }
+        battery = "—"; mil = Triple(null, 0, 0); codes = null; permanent = emptyList()
+        info = emptyList(); readiness = null; freeze = null
+        supported = emptySet(); activePids = emptyList(); liveOn = false
+    }
+}

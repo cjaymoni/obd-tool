@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg">#0B0F17</color>
+    <color name="surface">#151B27</color>
+    <color name="surface2">#1C2433</color>
+    <color name="stroke">#263042</color>
+    <color name="text">#F3F4F6</color>
+    <color name="muted">#8B95A7</color>
+    <color name="accent">#FF7A1A</color>
+    <color name="blue">#3B82F6</color>
+    <color name="green">#22C55E</color>
+    <color name="red">#EF4444</color>
+    <color name="amber">#F59E0B</color>
+
+    <color name="tabs_bg">#151B27</color>
+    <color name="tab_selected">#263042</color>
+    <color name="gauge_track">#232C3D</color>
+    <color name="gauge_red">#4A1F24</color>
+    <color name="gauge_tick">#3A465C</color>
+    <color name="btn_outline_stroke">#3A465C</color>
+    <color name="danger_bg">#1A1416</color>
+    <color name="danger_stroke">#7F2A2A</color>
+    <color name="terminal_bg">#05070B</color>
+    <color name="terminal_text">#86EFAC</color>
+</resources>

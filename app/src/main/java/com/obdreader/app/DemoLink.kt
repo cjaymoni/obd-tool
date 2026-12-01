@@ -1,0 +1,218 @@
+package com.obdreader.app
+
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+import kotlin.math.sin
+
+/** Anything that can answer ELM327 commands: the real adapter or the demo simulator. */
+interface ObdLink {
+    val isConnected: Boolean
+    val isCan: Boolean
+    val protocol: String
+    val elmVersion: String
+    fun send(cmd: String, timeoutMs: Long = 4000): String
+    /** Put echo/spaces/headers back to what the app's parser expects (after a laptop used the bridge). */
+    fun restoreFormat() {}
+    fun close()
+}
+
+/**
+ * Simulated car, so the app (and the Wi-Fi bridge) can be tried without an adapter.
+ * It answers with the same raw text a real ELM327 would — including echo, spaces and
+ * CAN headers when a laptop program turns them on — so normal OBD software works with it.
+ */
+class DemoLink(private val log: (String) -> Unit) : ObdLink {
+
+    private var open = true
+    private var cleared = false
+    private val t0 = System.currentTimeMillis()
+
+    // ELM327 output settings (the app runs with all three off)
+    private var echo = false
+    private var spaces = false
+    private var headers = false
+
+    override val isConnected get() = open
+    override val isCan = true
+    override val protocol = "6"
+    override val elmVersion = "ELM327 v1.5 (demo)"
+
+    private val supported = setOf(
+        0x01, 0x03, 0x04, 0x05, 0x06, 0x07, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F, 0x10, 0x11, 0x13, 0x14, 0x15,
+        0x1C, 0x1F, 0x20, 0x21, 0x2F, 0x30, 0x31, 0x33, 0x3C, 0x40, 0x42, 0x46, 0x4E, 0x51, 0x5C,
+        0x60, 0x80, 0xA0, 0xA6
+    )
+    private val freezeSupported = setOf(0x02, 0x04, 0x05, 0x06, 0x07, 0x0B, 0x0C, 0x0D, 0x0F, 0x11)
+    private val mode9Supported = setOf(0x02, 0x04, 0x0A)
+    /** PIDs where a second module answers with FF filler, like the user's real car */
+    private val fillerPids = setOf("010C", "0104", "0105")
+
+    override fun send(cmd: String, timeoutMs: Long): String {
+        Thread.sleep(30) // feel like a real adapter
+        val c = cmd.uppercase().replace(" ", "")
+        log("> $cmd")
+        var reply = if (c.startsWith("AT")) atCommand(c) else obdCommand(c)
+        if (echo) reply = cmd + "\r" + reply
+        log("< ${reply.replace("\r", " | ")}")
+        return reply
+    }
+
+    override fun restoreFormat() { echo = false; spaces = false; headers = false }
+
+    // ------------------------------------------------------------------ AT commands
+
+    private fun atCommand(c: String): String {
+        val t = (System.currentTimeMillis() - t0) / 1000.0
+        return when {
+            c == "ATZ" || c == "ATWS" -> { echo = true; spaces = true; headers = false; "ELM327 v1.5" }
+            c == "ATD" -> { spaces = true; headers = false; "OK" }
+            c == "ATI" -> "ELM327 v1.5"
+            c == "AT@1" -> "OBDII to RS232 Interpreter"
+            c == "ATRV" -> "%.1fV".format(14.1 + 0.1 * sin(t))
+            c == "ATDP" -> "AUTO, ISO 15765-4 (CAN 11/500)"
+            c == "ATDPN" -> "A6"
+            c.startsWith("ATE") -> { echo = c.endsWith("1"); "OK" }
+            c.startsWith("ATS") && c.length == 4 && c[3] in "01" -> { spaces = c.endsWith("1"); "OK" }
+            c.startsWith("ATH") -> { headers = c.endsWith("1"); "OK" }
+            else -> "OK"
+        }
+    }
+
+    // ------------------------------------------------------------------ OBD requests
+
+    private fun obdCommand(c: String): String {
+        // some programs append a response count, e.g. "010C1"
+        val req = if (c.length == 5 && c.startsWith("01")) c.substring(0, 4) else c
+        if (req.startsWith("02") && req.length == 6) return freeze(req)
+        val data = obdData(req) ?: return "NO DATA"
+        val reply = format(data)
+        // second module answering "not available", only shown with headers off (like the real car)
+        if (req in fillerPids && !headers) {
+            val filler = data.substring(0, 4) + "FF".repeat(data.length / 2 - 2)
+            return reply + "\r" + format(filler)
+        }
+        return reply
+    }
+
+    /** Mode 02: freeze frame 0, a fixed snapshot taken when P0171 was set. */
+    private fun freeze(req: String): String {
+        if (cleared) return "NO DATA"
+        val pid = req.substring(2, 4).toInt(16)
+        return when (pid) {
+            0x00 -> format("420000" + mask(0x00, freezeSupported))
+            0x02 -> format("4202000171")
+            in freezeSupported -> obdData("01%02X".format(pid), 9.0)?.let { format("42%02X00".format(pid) + it.substring(4)) } ?: "NO DATA"
+            else -> "NO DATA"
+        }
+    }
+
+    /** The response message bytes (as hex, no spaces), or null for NO DATA. */
+    private fun obdData(cmd: String, fixedT: Double? = null): String? {
+        val t = fixedT ?: ((System.currentTimeMillis() - t0) / 1000.0)
+        // a car pulling away, cruising and slowing in a loop
+        val drive = 0.5 + 0.5 * sin(t / 4.0)
+        val rpm = 780 + 3600 * drive + 120 * sin(t * 1.7)
+        val speed = max(0.0, 110 * drive - 8)
+        val throttle = 12 + 60 * max(0.0, sin(t / 4.0 + 0.6))
+        val coolant = min(92.0, 38 + t * 1.5)
+
+        return when (cmd) {
+            "0100" -> "4100" + mask(0x00)
+            "0120" -> "4120" + mask(0x20)
+            "0140" -> "4140" + mask(0x40)
+            "0160" -> "4160" + mask(0x60)
+            "0180" -> "4180" + mask(0x80)
+            "01A0" -> "41A0" + mask(0xA0)
+            "0101" -> if (cleared) "41010007E565" else "41018207E504"
+            "0103" -> "41030200"
+            "0113" -> "411303"
+            "011C" -> "411C06"
+            "0151" -> "415101"
+            "0114" -> "4114" + hex1((90 + 80 * sin(t * 3)).roundToInt()) + hex1((100 + 2.5 * sin(t)).times(1.28).roundToInt())
+            "0115" -> "4115" + hex1(140) + "FF"
+            "0121" -> "41210000"
+            "0130" -> "413012"
+            "0131" -> "413104D8"
+            "0133" -> "413364"
+            "013C" -> "413C" + hex2(((min(450.0, 120 + t * 8) + 40) * 10).roundToInt())
+            "0142" -> "4142" + hex2(14100 + (100 * sin(t)).roundToInt())
+            "014E" -> "414E" + hex2(1830)
+            "01A6" -> "41A6" + "%08X".format(1_234_567)
+            "010C" -> "410C" + hex2((rpm * 4).roundToInt())
+            "010D" -> "410D" + hex1(speed.roundToInt())
+            "0105" -> "4105" + hex1((coolant + 40).roundToInt())
+            "0104" -> "4104" + hex1((20 + 55 * drive).times(2.55).roundToInt())
+            "0111" -> "4111" + hex1(throttle.times(2.55).roundToInt())
+            "010F" -> "410F" + hex1(34 + 40)
+            "010B" -> "410B" + hex1((32 + 60 * drive).roundToInt())
+            "0110" -> "4110" + hex2(((3 + 40 * drive) * 100).roundToInt())
+            "010E" -> "410E" + hex1(((14 + 10 * sin(t / 2)) + 64).times(2).roundToInt())
+            "0106" -> "4106" + hex1(((2.5 * sin(t * 0.9)) + 100).times(1.28).roundToInt())
+            "0107" -> "4107" + hex1((3.1 + 100).times(1.28).roundToInt())
+            "012F" -> "412F" + hex1(158)
+            "0146" -> "4146" + hex1(31 + 40)
+            "015C" -> "415C" + hex1((min(98.0, 35 + t * 1.2) + 40).roundToInt())
+            "011F" -> "411F" + hex2((600 + t).roundToInt())
+            "03" -> if (cleared) "4300" else "430203010420"
+            "07" -> if (cleared) "4700" else "47010171"
+            "0A" -> "4A00"
+            "04" -> { cleared = true; "44" }
+            "0900" -> "4900" + mask(0x00, mode9Supported)
+            "0902" -> "490201" + ascii("1HGCM82633A004352")
+            "0904" -> "490401" + ascii("DEMO-CAL-0123456")
+            "090A" -> "490A01" + ascii("ECM\u0000-EngineControl".padEnd(20, '\u0000'))
+            else -> null
+        }
+    }
+
+    /**
+     * Print one CAN message the way an ELM327 does.
+     * Headers off: plain bytes, or "len / 0: / 1: …" for multi-frame.
+     * Headers on: ISO-TP frames from ECU 7E8.
+     */
+    private fun format(dataHex: String): String {
+        val bytes = dataHex.chunked(2)
+        val sep = if (spaces) " " else ""
+        fun join(b: List<String>) = b.joinToString(sep)
+
+        if (!headers) {
+            if (bytes.size <= 7) return join(bytes)
+            val lines = mutableListOf("%03X".format(bytes.size))
+            lines += "0:$sep" + join(bytes.take(6))
+            bytes.drop(6).chunked(7).forEachIndexed { i, chunk ->
+                lines += "%X:".format((i + 1) % 16) + sep + join(chunk)
+            }
+            return lines.joinToString("\r")
+        }
+
+        val head = "7E8"
+        if (bytes.size <= 7) {
+            return head + sep + join(listOf("%02X".format(bytes.size)) + bytes + List(7 - bytes.size) { "00" })
+        }
+        val lines = mutableListOf(
+            head + sep + join(listOf("10", "%02X".format(bytes.size)) + bytes.take(6))
+        )
+        bytes.drop(6).chunked(7).forEachIndexed { i, chunk ->
+            val padded = chunk + List(7 - chunk.size) { "00" }
+            lines += head + sep + join(listOf("%02X".format(0x20 + (i + 1) % 16)) + padded)
+        }
+        return lines.joinToString("\r")
+    }
+
+    private fun ascii(text: String) = text.map { "%02X".format(it.code) }.joinToString("")
+
+    private fun mask(base: Int, set: Set<Int> = supported): String {
+        val b = IntArray(4)
+        for (p in set) {
+            val idx = p - base - 1
+            if (idx in 0..31) b[idx / 8] = b[idx / 8] or (0x80 shr (idx % 8))
+        }
+        return b.joinToString("") { "%02X".format(it) }
+    }
+
+    private fun hex1(v: Int) = "%02X".format(v.coerceIn(0, 255))
+    private fun hex2(v: Int) = "%04X".format(v.coerceIn(0, 65535))
+
+    override fun close() { open = false }
+}

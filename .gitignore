@@ -1,0 +1,22 @@
+# Gradle / build output
+.gradle/
+.kotlin/
+build/
+**/build/
+captures/
+*.apk
+*.aab
+
+# Android Studio / IntelliJ
+.idea/
+*.iml
+.externalNativeBuild/
+.cxx/
+
+# Machine-specific (contains your SDK path)
+local.properties
+
+# OS / editors
+.DS_Store
+*.swp
+__pycache__/
