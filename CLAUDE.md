@@ -4,6 +4,44 @@ Android app (Kotlin) that talks to an ELM327 OBD-II adapter over Bluetooth Class
 live engine data, fault codes, freeze frame, readiness monitors and vehicle info. It can also
 share the adapter with a laptop over Wi-Fi (the "bridge").
 
+## What the app does
+
+**On screen now (5 tabs)**
+- **Live:** RPM and speed dials, plus a tile for every sensor the car supports (coolant, load,
+  throttle, air flow, fuel trims, O2 sensors, temperatures, pressures… about 75 are built in;
+  only the ones the car reports are shown).
+- **Codes:** check-engine light status; stored, pending and permanent fault codes with
+  plain-English descriptions; freeze frame (sensor snapshot from when a fault was set); clearing
+  codes, behind a safety warning.
+- **Bridge:** shares the adapter with a laptop over Wi-Fi (TCP 35000), so PC diagnostic software
+  or `tools/bridge_test.py` can use it.
+- **Vehicle:** VIN, battery voltage, fuel system status, OBD standard, fuel type, protocol,
+  emissions readiness monitors, engine computer IDs.
+- **Log:** raw adapter traffic, for troubleshooting.
+
+**Across the app**
+- Light, dark and system themes.
+- **Demo mode** with a simulated car, so every screen can be tested without a vehicle.
+- Automatic reconnect when a cheap adapter drops out.
+- Handles cars where two computers answer at once, including one that sends "not available"
+  filler values.
+
+**Built, but no proper screens yet: UI to-do.** These are reachable only through the temporary
+developer menu (long-press the header, `DevActions.kt`). Their data and callbacks are described
+under "Data the UI can display" below.
+- **Modules:** which computers in the car answer (engine, transmission…), and fault codes per
+  computer.
+- **Self-test results (Mode 06):** misfire counts per cylinder, catalyst and oxygen-sensor tests,
+  each with pass/fail against its limits.
+- **Trip computer:** distance, fuel used, L/100 km now and on average, average and max speed,
+  idle time.
+- **Drive recording:** CSV files (1 row per second plus an events log), shareable from the phone.
+- **Value history:** the last 15 minutes of every live value, ready for graphs.
+- **Background connection:** stays connected with the screen off, with a status notification
+  (needs a notification-permission prompt on Android 13+).
+
+---
+
 **Work is split between two people:**
 
 | Area | Owner | What it covers |
@@ -76,14 +114,18 @@ MainActivity (UI)  ──calls──▶  ObdController (functionality)  ──fi
   it however you like: fragments, custom views, a new layout system.
 - User actions call **`ObdController`** methods:
   `connectDemo()`, `connectBluetooth(device)`, `disconnect()`, `toggleLive()`, `scanCodes()`,
-  `clearCodes()`, `refreshVehicleInfo()`, `readEcuIds()`, `toggleBridge()`,
+  `clearCodes()`, `refreshVehicleInfo()`, `readEcuIds()`, `toggleBridge()`, `readTests()`,
+  `resetTrip()`, `startRecording()`, `stopRecording()`, `recordings()`, `shareIntent(file)`,
+  `deleteRecording(file)`,
   plus helpers for the device picker: `bluetoothPermissions()`, `hasBluetoothPermissions(ctx)`,
   `pairedAdapters(ctx)` (→ `Paired.NoBluetooth` / `BluetoothOff` / `Devices(list)`),
-  `deviceName(device)`. Read `ObdController.state` and `ObdController.isLive`.
-- The screen implements **`ObdView`** and calls `ObdController.attach(this)` in `onCreate`,
-  `detach(this)` in `onDestroy`, and `shutdown()` in `onDestroy` only when
-  `!isChangingConfigurations` (the app is really closing; a theme change must not drop the
-  connection). Every `ObdView` callback has an empty default, arrives on the main thread, and
+  `deviceName(device)`, and `notificationPermissions()` (see Background below).
+  Read `ObdController.state`, `isLive`, `isRecording`, `currentRecording`, `trip`.
+- The screen implements **`ObdView`** and calls `ObdController.attach(this)` in `onCreate`
+  (the controller takes its application context from the attached Activity),
+  `detach(this)` in `onDestroy`, and `shutdown()` in `onDestroy` **only when `isFinishing`**
+  (the user really closed the app). A theme change, or Android destroying a backgrounded
+  screen, must not drop the connection. Every `ObdView` callback has an empty default, arrives on the main thread, and
   says *what* changed. Read the data from `Session` (see the contract below).
 - After `attach`, redraw everything from current state (`renderAll()` does this), because a
   screen rebuilt mid-session receives no replay of earlier callbacks.
@@ -93,7 +135,14 @@ MainActivity (UI)  ──calls──▶  ObdController (functionality)  ──fi
 ### Functionality-owned (do not edit)
 ```
 ObdController.kt      connect/disconnect, auto-reconnect, live polling, codes, freeze frame,
-                      vehicle info, VIN/IDs, bridge start/stop; calls ObdView callbacks
+                      vehicle info, VIN/IDs, Mode 06 tests, trip, recording, bridge;
+                      calls ObdView callbacks
+Diagnostics.kt        modules, codes per module, Mode 06 decoding (Module, Dtc, TestResult)
+Trip.kt               History (value history for graphs), Trip / TripStats (trip computer)
+Recorder.kt           drive recording to CSV + RecordingsProvider (sharing files)
+ObdService.kt         foreground service + notification: stays connected in the background
+DevActions.kt         developer menu (long-press header): plain dialogs for the features
+                      above until the UI has real screens for them
 Elm327Connection.kt   Bluetooth socket, ELM327 init and command/reply I/O
 ObdParser.kt          reply cleaning, data extraction (FF-filler handling), DTC/VIN/ASCII parsing
 PidTable.kt           Pids (all live values + formulas), InfoPids, Readiness decoding
@@ -168,6 +217,38 @@ name), `Session.supported` (all supported PID numbers).
 `BridgeServer.localAddresses()` → `(label, ip)`, `BridgeServer.DEFAULT_PORT`.
 
 **Log tab:** `Session.logText()`; new lines → `onLogChanged()`.
+
+**Modules:** `Session.modules: List<Module>` (`address` e.g. "7E8", `name` e.g. "Engine (ECM)",
+`pidCount`) → `onModulesChanged()`. Many cars have a second module (e.g. transmission) that
+answers alongside the engine.
+
+**Codes per module:** `Session.dtcList: List<Dtc>` (`code`, `kind` STORED / PENDING / PERMANENT,
+`module` name). `Session.codes` / `Session.permanent` still hold the plain lists.
+
+**Test results (Mode 06):** `Session.tests: List<TestResult>?` (`null` = not read). Each has
+`monitor` (e.g. "Misfire cylinder 1", "Catalyst bank 1"), `test`, `value`, `min`, `max`,
+`unit`, `passed`, `module` → `onTestsRunning(Boolean)`, `onTestsChanged()`. Group by `monitor`;
+misfire counts per cylinder are the headline. Only CAN cars report these.
+
+**Trip computer:** `ObdController.trip: TripStats` (`durationS`, `movingS`, `idleS`,
+`distanceKm`, `avgSpeedKmh`, `maxSpeedKmh`, `maxRpm`, `fuelUsedL?`, `avgLPer100km?`,
+`instantLPer100km?` (null when stopped), `instantLPerHour?`, `fuelSource?`) →
+`onTripChanged()` about once a second. Fuel values are `null` when the car reports neither fuel
+rate nor air flow, or is not petrol (MAF estimate). Say "not available" rather than 0.
+
+**Graphs:** `History.series(pid, windowMs)` → `List<Sample(timeMs, value)>` (last 15 minutes),
+`History.latest(pid)`. Read on the main thread when drawing; new points arrive with
+`onLiveValue`.
+
+**Recording:** `ObdController.isRecording`, `currentRecording`, `recordings(): List<File>`
+(newest first), `shareIntent(file)`: show it with
+`startActivity(Intent.createChooser(intent, "Share recording"))` → `onRecordingChanged()`.
+Recording stops when the user disconnects. Files are CSV (1 row per second) plus `_events.csv`.
+
+**Background:** while a real adapter is connected, `ObdService` keeps the app running with a
+notification (screen off / other app in front). On Android 13+ the notification is only visible
+if the user grants `ObdController.notificationPermissions()`; ask for it once, for example after
+the first successful connection. The connection works either way.
 
 **Progress and messages:** `onScanRunning`, `onEcuReadRunning`, `onCodesCleared(ok, reply)`,
 `onMessage(text)` (short notices such as "a laptop is using the adapter").
