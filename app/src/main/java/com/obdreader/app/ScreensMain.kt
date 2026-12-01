@@ -102,21 +102,17 @@ class HomeScreen(a: MainActivity) : Screen(a) {
         val connected = a.ctl.state == State.CONNECTED
         page {
             // greeting
-            add(hbox(12) {
-                val name = a.carName
-                add(FrameLayout(c).apply {
-                    background = shape(color(R.color.ink), 22f)
-                    if (name.isEmpty()) addView(icon(R.drawable.ic_engine_line, R.color.on_ink, 22), FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER))
-                    else addView(text(name.first().uppercase(), 16f, R.color.on_ink, Ui.Weight.MEDIUM, center = true),
-                        FrameLayout.LayoutParams(dp(44), dp(44)))
-                    isClickable = true; contentDescription = "Your car"
-                    setOnClickListener { a.openTab(3) }
-                }, width = 44, height = 44)
-                add(vbox(2) {
-                    add(text(greeting(), 17f, weight = Ui.Weight.MEDIUM))
-                    add(text(name.ifEmpty { "Your car" } + if (Session.vin != "—") " · …" + Session.vin.takeLast(4) else "", 13f, R.color.muted, maxLines = 1))
-                    add(connectionLine())
-                }, weight = 1f)
+            // greeting: one bold line, then the car name with the connection status inline
+            add(vbox(4) {
+                setPadding(dp(4), 0, dp(4), 0)
+                add(text(greeting(), 22f, weight = Ui.Weight.MEDIUM).apply { letterSpacing = -0.02f })
+                add(hbox(8) {
+                    add(text(a.carName.ifEmpty { "Your car" }, 13.5f, R.color.muted, maxLines = 1).apply {
+                        isClickable = true; contentDescription = "Your car. Tap to name it."
+                        setOnClickListener { a.openTab(3) }
+                    })
+                    add(connectionStatus())
+                })
                 setOnLongClickListener { a.openDevMenu(); true }
             })
 
@@ -215,15 +211,20 @@ class HomeScreen(a: MainActivity) : Screen(a) {
 
     override fun refreshesOn(e: Ev) = e in setOf(Ev.STATE, Ev.MIL, Ev.CODES, Ev.SCAN, Ev.CLEARED, Ev.VEHICLE, Ev.BRIDGE, Ev.LIVE_PIDS)
 
-    private fun Ui.connectionLine(): View {
+    /** Coloured dot plus a word or two: the adapter's state, shown next to the car name. */
+    private fun Ui.connectionStatus(): View {
         val (label, dotRes, textRes) = when {
-            a.ctl.state == State.CONNECTING -> Triple("Connecting to the adapter…", R.color.amber, R.color.amber_text)
-            a.ctl.state == State.OFFLINE -> Triple("Adapter not connected", R.color.muted, R.color.muted)
-            Session.bridgeBusy -> Triple("A laptop is using the adapter", R.color.blue, R.color.blue_text)
-            Session.isDemo -> Triple("Demo car (not your real car)", R.color.blue, R.color.blue_text)
-            else -> Triple("Adapter connected", R.color.green, R.color.green_text)
+            a.ctl.state == State.CONNECTING -> Triple("Connecting…", R.color.amber, R.color.amber_text)
+            a.ctl.state == State.OFFLINE -> Triple("Not connected", R.color.muted, R.color.muted)
+            Session.bridgeBusy -> Triple("Laptop in use", R.color.blue, R.color.blue_text)
+            Session.isDemo -> Triple("Demo car", R.color.blue, R.color.blue_text)
+            else -> Triple("Connected", R.color.green, R.color.green_text)
         }
-        return hbox(6) { add(dot(color(dotRes), 7)); add(text(label, 12.5f, textRes, Ui.Weight.MEDIUM, maxLines = 1)) }
+        return hbox(5) {
+            add(dot(color(dotRes), 7))
+            add(text(label, 13.5f, textRes, Ui.Weight.MEDIUM, maxLines = 1))
+            contentDescription = "Adapter: $label"
+        }
     }
 
     private fun greeting(): String = when (Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) {
