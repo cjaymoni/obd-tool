@@ -1,0 +1,379 @@
+package com.obdreader.app
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothManager
+import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import java.io.IOException
+import java.util.concurrent.ScheduledFuture
+import java.util.concurrent.TimeUnit
+
+/**
+ * Everything the app *does*: connecting, live polling, fault codes, freeze frame, vehicle info,
+ * VIN/computer IDs, the Wi-Fi bridge and automatic reconnection.
+ *
+ * Owned by the functionality side. It never touches views: it updates [Session] and tells the
+ * attached [ObdView] what changed. It is a process-wide singleton, so the connection and polling
+ * keep running while the screen is rebuilt (e.g. on a theme change).
+ *
+ * Threading: all adapter I/O runs on [Session.worker]. Public methods are called from the main
+ * thread; callbacks to the view are posted back to the main thread.
+ */
+object ObdController {
+
+    enum class State { OFFLINE, CONNECTING, CONNECTED }
+
+    /** Current connection state (read it on the main thread). */
+    @Volatile var state = State.OFFLINE
+        private set
+
+    private val main = Handler(Looper.getMainLooper())
+    private val worker get() = Session.worker
+    @Volatile private var view: ObdView? = null
+    @Volatile private var pollTask: ScheduledFuture<*>? = null
+    private val misses = mutableMapOf<Int, Int>()
+    private var rr = 0
+
+    init {
+        Session.onLog = { emit { it.onLogChanged() } }
+        Session.onBridge = { emit { it.onBridgeChanged(); it.onLiveRunningChanged(pollTask != null) } }
+    }
+
+    // ================================================================ screen attach / detach
+
+    fun attach(v: ObdView) { view = v }
+
+    fun detach(v: ObdView) { if (view === v) view = null }
+
+    /** Call when the app is really closing (not on a theme change): stops everything. */
+    fun shutdown() {
+        stopPolling()
+        Session.stopBridge()
+        val l = Session.link; Session.link = null
+        Session.resetVehicle()
+        state = State.OFFLINE
+        worker.execute { l?.close() }
+    }
+
+    private fun emit(block: (ObdView) -> Unit) { main.post { view?.let(block) } }
+
+    private fun setState(s: State, detail: String? = null) {
+        state = s
+        emit { it.onStateChanged(s, detail) }
+    }
+
+    // ================================================================ Bluetooth helpers for the UI
+
+    /** Runtime permissions needed before listing / connecting to adapters (empty = none). */
+    fun bluetoothPermissions(): Array<String> =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) arrayOf(Manifest.permission.BLUETOOTH_CONNECT) else emptyArray()
+
+    fun hasBluetoothPermissions(ctx: Context) =
+        bluetoothPermissions().all { ctx.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
+
+    sealed class Paired {
+        object NoBluetooth : Paired()
+        object BluetoothOff : Paired()
+        /** Paired devices, likely OBD adapters first. */
+        class Devices(val list: List<BluetoothDevice>) : Paired()
+    }
+
+    @SuppressLint("MissingPermission")
+    fun pairedAdapters(ctx: Context): Paired {
+        val adapter = ctx.getSystemService(BluetoothManager::class.java)?.adapter ?: return Paired.NoBluetooth
+        if (!adapter.isEnabled) return Paired.BluetoothOff
+        return Paired.Devices(adapter.bondedDevices.sortedByDescending { d ->
+            val n = (d.name ?: "").uppercase()
+            n.contains("OBD") || n.contains("ELM") || n.contains("VLINK") || n.contains("V-LINK")
+        })
+    }
+
+    @SuppressLint("MissingPermission")
+    fun deviceName(d: BluetoothDevice): String = d.name ?: "Unknown"
+
+    // ================================================================ connecting
+
+    fun connectDemo() {
+        Session.isDemo = true
+        runConnect { DemoLink { Session.log(it) } }
+    }
+
+    fun connectBluetooth(device: BluetoothDevice) {
+        Session.isDemo = false
+        Session.lastDevice = device
+        runConnect { Elm327Connection { Session.log(it) }.also { c -> c.connect(device) } }
+    }
+
+    fun disconnect(message: String = "Disconnected") = disconnect(message, keepIds = false)
+
+    /** Opens a link on the worker thread, discovers supported PIDs, reads basics, starts live data. */
+    private fun runConnect(keepIds: Boolean = false, open: () -> ObdLink) {
+        Session.resetVehicle(keepIds)
+        setState(State.CONNECTING)
+        worker.execute {
+            try {
+                val l = open()
+                Session.link = l
+                // Ask which PIDs exist: 0100, then 0120, 0140 … while the car says the next block exists
+                val sup = mutableSetOf<Int>()
+                var base = 0x00
+                while (base <= 0xC0) {
+                    if (base != 0 && base !in sup) break
+                    sup += ObdParser.supportedPids(l.send("01%02X".format(base)), base)
+                    base += 0x20
+                }
+                Session.supported = sup
+                misses.clear()
+                Session.activePids = Pids.LIVE.filter { it.pid in sup }.ifEmpty { Pids.LIVE.take(8) }
+                Session.log("Car supports ${sup.size} mode-01 PIDs; ${Session.activePids.size} live values to show")
+                val mil = readMil(l)
+                Session.mil = Triple(mil?.first, mil?.second ?: 0, 0)
+                readBasics(l)
+                main.post {
+                    setState(State.CONNECTED)
+                    val pids = Session.activePids
+                    emit { it.onLivePidsChanged(pids); it.onMilChanged(); it.onCodesChanged(); it.onVehicleChanged(); it.onFreezeChanged() }
+                    if (pollTask == null) startLive() // live data straight away
+                }
+            } catch (e: Exception) {
+                Session.link?.close(); Session.link = null
+                main.post {
+                    setState(State.OFFLINE)
+                    emit { it.onConnectFailed(e.message ?: e.toString()) }
+                }
+            }
+        }
+    }
+
+    private fun disconnect(message: String, keepIds: Boolean) {
+        stopPolling()
+        Session.stopBridge()
+        val l = Session.link; Session.link = null
+        Session.resetVehicle(keepIds)
+        worker.execute { l?.close() }
+        setState(State.OFFLINE, message)
+        emit { it.onMilChanged(); it.onCodesChanged(); it.onFreezeChanged(); it.onVehicleChanged() }
+    }
+
+    /** Called from the worker thread when the adapter link breaks. */
+    private fun onLinkLost(e: Exception) {
+        Session.log("Link lost: ${e.message}")
+        main.post {
+            if (state != State.CONNECTED) return@post
+            val device = Session.lastDevice
+            val canRetry = !Session.isDemo && device != null &&
+                System.currentTimeMillis() - Session.lastAutoReconnect > 20_000
+            if (device == null || !canRetry) { disconnect("Connection lost. Tap Connect to retry.", false); return@post }
+            // Cheap adapters often reboot after a long reply: reconnect by ourselves.
+            Session.lastAutoReconnect = System.currentTimeMillis()
+            disconnect("Adapter dropped out. Reconnecting…", keepIds = true)
+            Session.log("Reconnecting automatically…")
+            main.postDelayed({
+                if (state == State.OFFLINE) {
+                    Session.isDemo = false
+                    runConnect(keepIds = true) { Elm327Connection { Session.log(it) }.also { c -> c.connect(device) } }
+                }
+            }, 2500)
+        }
+    }
+
+    // ================================================================ live data
+
+    val isLive get() = pollTask != null
+
+    fun toggleLive() { if (pollTask != null) stopPolling() else startLive() }
+
+    fun startLive() {
+        if (pollTask != null || Session.link == null) return
+        Session.liveOn = true
+        pollTask = worker.scheduleWithFixedDelay({ pollOnce() }, 0, 120, TimeUnit.MILLISECONDS)
+        emit { it.onLiveRunningChanged(true) }
+    }
+
+    private fun stopPolling() {
+        pollTask?.cancel(false)
+        pollTask = null
+        Session.liveOn = false
+        emit { it.onLiveRunningChanged(false) }
+    }
+
+    private fun pollOnce() {
+        if (Session.bridgeBusy) return // the laptop has the adapter
+        val l = Session.link ?: return
+        val pids = Session.activePids
+        // RPM and speed every cycle; the other values take turns, 4 per cycle
+        val fast = pids.filter { it.pid == Pids.RPM || it.pid == Pids.SPEED }
+        val slow = pids - fast.toSet()
+        val batch = fast + if (slow.isEmpty()) emptyList() else List(minOf(4, slow.size)) { slow[(rr + it) % slow.size] }
+        rr = if (slow.isEmpty()) 0 else (rr + 4) % slow.size
+        for (p in batch) {
+            if (pollTask == null) return
+            try {
+                val data = ObdParser.mode01Data(l.send("01%02X".format(p.pid), 2000), p.pid, p.bytes)
+                val v = data?.let { p.decode(it) }
+                val extra = data?.let { d -> p.extra?.invoke(d) }
+                if (data == null) {
+                    val n = (misses[p.pid] ?: 0) + 1
+                    misses[p.pid] = n
+                    if (n >= 3 && p.pid != Pids.RPM && p.pid != Pids.SPEED) {
+                        // the car listed it but never answers: hide it
+                        Session.activePids = Session.activePids.filter { it.pid != p.pid }
+                        Session.log("PID ${"%02X".format(p.pid)} never answers; hiding it")
+                        val now = Session.activePids
+                        emit { it.onLivePidsChanged(now) }
+                        continue
+                    }
+                } else misses[p.pid] = 0
+                emit { it.onLiveValue(p, v, extra) }
+            } catch (e: IOException) {
+                onLinkLost(e); return
+            } catch (e: Exception) {
+                Session.log("Bad reply for PID ${"%02X".format(p.pid)}: ${e.message}")
+            }
+        }
+    }
+
+    // ================================================================ fault codes
+
+    /** Mode 01 PID 01 → (check-engine light on?, stored code count). Worker thread. */
+    private fun readMil(l: ObdLink): Pair<Boolean, Int>? {
+        val d = ObdParser.mode01Data(l.send("0101"), 0x01)?.takeIf { it.isNotEmpty() } ?: return null
+        return Pair(d[0] and 0x80 != 0, d[0] and 0x7F)
+    }
+
+    /** Stored, pending and permanent codes, then the freeze frame. */
+    fun scanCodes() {
+        if (bridgeBlocks()) return
+        val l = Session.link ?: return
+        emit { it.onScanRunning(true) }
+        worker.execute {
+            try {
+                val mil = readMil(l)
+                val stored = ObdParser.parseDtcs(l.send("03", 6000), "43", l.isCan)
+                val pending = ObdParser.parseDtcs(l.send("07", 6000), "47", l.isCan)
+                val permanent = ObdParser.parseDtcs(l.send("0A", 6000), "4A", l.isCan)
+                Session.mil = Triple(mil?.first, stored.size, pending.size)
+                Session.codes = Pair(stored, pending)
+                Session.permanent = permanent
+                emit { it.onMilChanged(); it.onCodesChanged() }
+                Session.freeze = readFreezeFrame(l)
+                emit { it.onFreezeChanged(); it.onScanRunning(false) }
+            } catch (e: IOException) {
+                emit { it.onScanRunning(false) }
+                onLinkLost(e)
+            }
+        }
+    }
+
+    /** Mode 04. The UI must confirm with the user first (see CLAUDE.md, safety text). */
+    fun clearCodes() {
+        if (bridgeBlocks()) return
+        val l = Session.link ?: return
+        worker.execute {
+            try {
+                val r = l.send("04", 8000)
+                val ok = ObdParser.cleanLines(r).any { it.startsWith("44") }
+                val mil = readMil(l)
+                Session.mil = Triple(mil?.first, mil?.second ?: 0, 0)
+                // permanent codes are NOT cleared by mode 04; the car removes them after re-testing
+                if (ok) { Session.codes = Pair(emptyList(), emptyList()); Session.freeze = null }
+                emit { it.onMilChanged(); it.onFreezeChanged(); it.onCodesCleared(ok, r.trim()) }
+            } catch (e: IOException) { onLinkLost(e) }
+        }
+    }
+
+    /** Mode 02: the snapshot saved when a fault code was set. Worker thread. */
+    private fun readFreezeFrame(l: ObdLink): Pair<String?, List<Pair<String, String>>> {
+        val sup = ObdParser.supportedPids(l.send("020000"), 0x00, "42")
+        val dtc = ObdParser.freezeData(l.send("020200"), 0x02, 2)?.let { ObdParser.decodeDtc(it[0], it[1]) }
+        if (sup.isEmpty() && dtc == null) return null to emptyList()
+        val rows = mutableListOf<Pair<String, String>>()
+        for (p in Pids.LIVE) {
+            if (p.pid !in sup) continue
+            val d = ObdParser.freezeData(l.send("02%02X00".format(p.pid)), p.pid, p.bytes) ?: continue
+            rows += p.label to ("%.${p.decimals}f".format(p.decode(d)) + if (p.unit.isEmpty()) "" else " ${p.unit}")
+        }
+        return dtc to rows
+    }
+
+    // ================================================================ vehicle info
+
+    /** Battery, status PIDs and readiness (short, safe requests). */
+    fun refreshVehicleInfo() {
+        if (bridgeBlocks()) return
+        val l = Session.link ?: return
+        worker.execute {
+            try {
+                readBasics(l)
+                emit { it.onVehicleChanged() }
+            } catch (e: IOException) { onLinkLost(e) }
+        }
+    }
+
+    /** Worker thread. */
+    private fun readBasics(l: ObdLink) {
+        Session.battery = l.send("ATRV").trim().ifEmpty { "—" }
+        val info = mutableListOf<Pair<String, String>>()
+        for (ip in InfoPids.ALL) {
+            if (ip.pid !in Session.supported) continue
+            val d = ObdParser.mode01Data(l.send("01%02X".format(ip.pid)), ip.pid, ip.bytes) ?: continue
+            info += ip.label to ip.decode(d)
+        }
+        Session.info = info
+        ObdParser.mode01Data(l.send("0101"), 0x01, 4)?.let { Session.readiness = Readiness.decode(it) }
+    }
+
+    /**
+     * Mode 09: VIN, calibration IDs, computer name. Each result is saved as soon as it arrives.
+     * Long replies can make clone adapters reboot; the UI must warn first (see CLAUDE.md).
+     */
+    fun readEcuIds() {
+        if (bridgeBlocks()) return
+        val l = Session.link ?: return
+        emit { it.onEcuReadRunning(true) }
+        worker.execute {
+            try {
+                val sup9 = ObdParser.supportedPids(l.send("0900"), 0x00, "49")
+                Session.log("Mode 09 supports: ${sup9.sorted().joinToString { "%02X".format(it) }}")
+                fun save(label: String, value: String) {
+                    Session.ecu = Session.ecu.filter { it.first != label } + (label to value)
+                    emit { it.onVehicleChanged() }
+                }
+                if (sup9.isEmpty() || 0x02 in sup9) {
+                    Session.vin = ObdParser.parseVin(l.send("0902", 8000)) ?: "Not reported by this car"
+                    emit { it.onVehicleChanged() }
+                }
+                if (0x04 in sup9) ObdParser.parseAscii(l.send("0904", 8000), 0x04, l.isCan)
+                    .takeIf { it.isNotEmpty() }?.let { save("Calibration ID", it.joinToString("\n")) }
+                if (0x0A in sup9) ObdParser.parseAscii(l.send("090A", 8000), 0x0A, l.isCan)
+                    .takeIf { it.isNotEmpty() }?.let { save("Computer name", it.joinToString("\n")) }
+                if (sup9.isEmpty() && Session.ecu.isEmpty()) save("Computer IDs", "Not reported by this car")
+                emit { it.onEcuReadRunning(false) }
+            } catch (e: IOException) {
+                emit { it.onEcuReadRunning(false) }
+                onLinkLost(e)
+            }
+        }
+    }
+
+    // ================================================================ Wi-Fi bridge
+
+    fun toggleBridge() {
+        val b = Session.bridge
+        if (b?.isRunning == true) { b.stop(); return }
+        if (Session.link == null) { emit { it.onMessage("Connect to the adapter (or demo mode) first") }; return }
+        Session.bridge = BridgeServer().also { it.start() }
+    }
+
+    /** While a laptop uses the adapter, the app's own requests would clash with it. */
+    private fun bridgeBlocks(): Boolean {
+        if (!Session.bridgeBusy) return false
+        emit { it.onMessage("A laptop is using the adapter through the bridge") }
+        return true
+    }
+}

@@ -1,12 +1,7 @@
 package com.obdreader.app
 
-import android.Manifest
-import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.AlertDialog
-import android.bluetooth.BluetoothAdapter
-import android.bluetooth.BluetoothDevice
-import android.bluetooth.BluetoothManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -17,8 +12,6 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
 import android.provider.Settings
 import android.view.Gravity
 import android.view.View
@@ -29,35 +22,28 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
-import java.io.IOException
-import java.util.concurrent.ScheduledFuture
-import java.util.concurrent.TimeUnit
+import com.obdreader.app.ObdController.State
 
-class MainActivity : Activity() {
+/**
+ * The screen. UI-owned: views, rendering, dialogs and theme.
+ *
+ * It never talks to the adapter. User actions call [ObdController]; the controller reports
+ * back through the [ObdView] callbacks below, and the data itself is read from [Session].
+ * See CLAUDE.md for what each side owns.
+ */
+class MainActivity : Activity(), ObdView {
 
-    private enum class State { OFFLINE, CONNECTING, CONNECTED }
+    private val ctl = ObdController
 
-    private val ui = Handler(Looper.getMainLooper())
-    private val worker get() = Session.worker
-    @Volatile private var pollTask: ScheduledFuture<*>? = null
-
-    private var link: ObdLink?
-        get() = Session.link
-        set(v) { Session.link = v }
-    private var isDemo: Boolean
-        get() = Session.isDemo
-        set(v) { Session.isDemo = v }
-    private var supported: Set<Int>
-        get() = Session.supported
-        set(v) { Session.supported = v }
-    private var activePids: List<Pid>
-        get() = Session.activePids
-        set(v) { Session.activePids = v }
-    private var state = State.OFFLINE
+    // read-only shortcuts to the data the functionality side fills in
+    private val state: State get() = ctl.state
+    private val link: ObdLink? get() = Session.link
+    private val isDemo: Boolean get() = Session.isDemo
+    private val supported: Set<Int> get() = Session.supported
+    private val vin: String get() = Session.vin
+    private val battery: String get() = Session.battery
 
     private class Tile(val pid: Pid, val value: TextView, val bar: BarView, val extra: TextView)
-    private val misses = mutableMapOf<Int, Int>()
-    private var rr = 0
     private val tiles = mutableMapOf<Int, Tile>()
 
     // views
@@ -99,13 +85,6 @@ class MainActivity : Activity() {
     private lateinit var bridgeCode: TextView
     private var bridgeWasRunning: Boolean? = null
 
-    private var vin: String
-        get() = Session.vin
-        set(v) { Session.vin = v }
-    private var battery: String
-        get() = Session.battery
-        set(v) { Session.battery = v }
-
     // ================================================================ theme
 
     /** Applies the user's Light / Dark choice (or follows the phone when set to System). */
@@ -133,6 +112,8 @@ class MainActivity : Activity() {
             }
             .show()
     }
+
+    // ================================================================ lifecycle
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -176,7 +157,7 @@ class MainActivity : Activity() {
         btnBridge = findViewById(R.id.btnBridge)
         bridgeHelp = findViewById(R.id.bridgeHelp)
         bridgeCode = findViewById(R.id.bridgeCode)
-        btnBridge.setOnClickListener { toggleBridge() }
+
         btnTheme.setImageResource(when (themeMode()) {
             THEME_LIGHT -> R.drawable.ic_theme_light
             THEME_DARK -> R.drawable.ic_theme_dark
@@ -192,37 +173,18 @@ class MainActivity : Activity() {
         tabs.forEachIndexed { i, t -> t.setOnClickListener { selectTab(i) } }
         selectTab(Session.tab)
 
-        btnConnect.setOnClickListener { if (state == State.OFFLINE) chooseSource() else disconnect("Disconnected") }
-        btnLive.setOnClickListener { toggleLive() }
-        btnScan.setOnClickListener { readCodes() }
+        // user actions → controller
+        btnConnect.setOnClickListener { if (state == State.OFFLINE) chooseSource() else ctl.disconnect() }
+        btnLive.setOnClickListener { ctl.toggleLive() }
+        btnScan.setOnClickListener { ctl.scanCodes() }
         btnClear.setOnClickListener { confirmClear() }
-        btnVehicle.setOnClickListener { readVehicleInfo() }
+        btnVehicle.setOnClickListener { ctl.refreshVehicleInfo() }
         btnEcu.setOnClickListener { confirmEcuRead() }
+        btnBridge.setOnClickListener { ctl.toggleBridge() }
 
-        Session.onLog = { ui.post { renderLog() } }
-        renderLog()
-        Session.onBridge = { ui.post { renderBridge(); refreshLiveHint() } }
-
-        if (link?.isConnected == true) {
-            // Screen was rebuilt (theme change) while connected: restore everything.
-            applyState(State.CONNECTED)
-            buildTiles(activePids.filter { it.pid != Pids.RPM && it.pid != Pids.SPEED })
-            val (on, stored, pending) = Session.mil
-            showMil(on, stored, pending)
-            Session.codes?.let { (s, p) -> showCodes(s, p, Session.permanent) }
-                ?: showCodesPlaceholder("Ready to scan", "Tap Scan for codes to read the car's fault memory.")
-            refreshVehicle()
-            renderFreeze()
-            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-            if (Session.liveOn) startLive() else liveHint.text = "Live data paused"
-        } else {
-            buildTiles(Pids.LIVE.filter { it.pid != Pids.RPM && it.pid != Pids.SPEED }.take(6))
-            showMil(null, 0, 0)
-            showCodesPlaceholder("No scan yet", "Connect to your adapter, then tap Scan for codes.")
-            refreshVehicle()
-            renderFreeze()
-            applyState(State.OFFLINE)
-        }
+        // draw everything from the current state (also restores the screen after a theme change)
+        ctl.attach(this)
+        renderAll()
     }
 
     override fun onResume() {
@@ -233,18 +195,98 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         super.onDestroy()
-        pollTask?.cancel(false)
-        pollTask = null
-        Session.onLog = null
-        Session.onBridge = null
-        if (!isChangingConfigurations) {
-            // Really leaving the app: stop the bridge and close the adapter connection.
-            Session.stopBridge()
-            val l = link; link = null
-            Session.resetVehicle()
-            worker.execute { l?.close() }
+        ctl.detach(this)
+        // Really leaving the app (not a theme change): stop the bridge and close the adapter.
+        if (!isChangingConfigurations) ctl.shutdown()
+    }
+
+    /** Draw every section from Session / controller state. */
+    private fun renderAll() {
+        val connected = state == State.CONNECTED
+        buildTiles(if (connected) livePidsForTiles(Session.activePids)
+            else Pids.LIVE.filter { it.pid != Pids.RPM && it.pid != Pids.SPEED }.take(6))
+        renderState(state, null)
+        onMilChanged()
+        onCodesChanged()
+        renderFreeze()
+        refreshVehicle()
+        renderLog()
+        renderBridge()
+        refreshLiveHint()
+    }
+
+    private fun livePidsForTiles(pids: List<Pid>) = pids.filter { it.pid != Pids.RPM && it.pid != Pids.SPEED }
+
+    // ================================================================ ObdView callbacks (from the controller)
+
+    override fun onStateChanged(state: State, detail: String?) {
+        renderState(state, detail)
+        if (state == State.CONNECTED) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    }
+
+    override fun onConnectFailed(reason: String) {
+        AlertDialog.Builder(this)
+            .setTitle("Couldn't connect")
+            .setMessage(reason +
+                "\n\n• Ignition must be ON (engine running is best)\n" +
+                "• Close other OBD apps that may hold the adapter\n" +
+                "• Unplug the adapter for 5 seconds and try again")
+            .setPositiveButton("OK", null)
+            .show()
+    }
+
+    override fun onLivePidsChanged(pids: List<Pid>) = buildTiles(livePidsForTiles(pids))
+
+    override fun onLiveValue(pid: Pid, value: Double?, extra: String?) = showValue(pid, value, extra)
+
+    override fun onLiveRunningChanged(running: Boolean) {
+        btnLive.text = if (running) "Pause live data" else "Start live data"
+        refreshLiveHint()
+    }
+
+    override fun onMilChanged() {
+        val (on, stored, pending) = Session.mil
+        showMil(on, stored, pending)
+    }
+
+    override fun onCodesChanged() {
+        val codes = Session.codes
+        when {
+            codes != null -> showCodes(codes.first, codes.second, Session.permanent)
+            state == State.CONNECTED -> showCodesPlaceholder("Ready to scan", "Tap Scan for codes to read the car's fault memory.")
+            else -> showCodesPlaceholder("No scan yet", "Connect to your adapter, then tap Scan for codes.")
         }
     }
+
+    override fun onScanRunning(running: Boolean) {
+        btnScan.text = when {
+            running -> "Scanning…"
+            Session.codes != null -> "Scan again"
+            else -> "Scan for codes"
+        }
+        setEnabledLook(btnScan, !running && state == State.CONNECTED)
+    }
+
+    override fun onCodesCleared(ok: Boolean, reply: String) {
+        if (ok) showCodesPlaceholder("Codes cleared", "The check-engine light has been reset.", ok = true)
+        else showCodesPlaceholder("Car refused to clear", "Try with the ignition ON and the engine OFF.\nReply: $reply")
+    }
+
+    override fun onFreezeChanged() = renderFreeze()
+
+    override fun onVehicleChanged() = refreshVehicle()
+
+    override fun onEcuReadRunning(running: Boolean) {
+        btnEcu.text = if (running) "Reading…" else "Read VIN & computer IDs"
+        setEnabledLook(btnEcu, !running && state == State.CONNECTED)
+    }
+
+    override fun onBridgeChanged() = renderBridge()
+
+    override fun onLogChanged() = renderLog()
+
+    override fun onMessage(text: String) = toast(text)
 
     // ================================================================ tabs & state
 
@@ -260,8 +302,7 @@ class MainActivity : Activity() {
         if (index == 4) scrollLogToEnd()
     }
 
-    private fun applyState(s: State, detail: String? = null) {
-        state = s
+    private fun renderState(s: State, detail: String?) {
         val (dotColor, label) = when (s) {
             State.OFFLINE -> R.color.muted to "Offline"
             State.CONNECTING -> R.color.amber to "Connecting"
@@ -288,15 +329,25 @@ class MainActivity : Activity() {
                 btnConnect.setTextColor(getColor(R.color.text))
             }
         }
-        btnConnect.isEnabled = s != State.CONNECTING
         val on = s == State.CONNECTED
         listOf(btnLive, btnScan, btnClear, btnVehicle, btnEcu).forEach { setEnabledLook(it, on) }
-        if (::btnBridge.isInitialized) renderBridge()
         setEnabledLook(btnConnect, s != State.CONNECTING)
+        btnLive.text = if (ctl.isLive) "Pause live data" else "Start live data"
+        renderBridge()
         if (!on) {
             gaugeRpm.setValue(null); gaugeSpeed.setValue(null)
             tiles.values.forEach { it.value.text = "—"; it.bar.setFraction(0f) }
-            liveHint.text = "Connect to your adapter to see live data"
+        }
+        refreshLiveHint()
+    }
+
+    private fun refreshLiveHint() {
+        liveHint.text = when {
+            state != State.CONNECTED -> "Connect to your adapter to see live data"
+            Session.bridgeBusy -> "Paused · a laptop is using the adapter"
+            !ctl.isLive -> "Live data paused"
+            isDemo -> "Simulated drive · live"
+            else -> "Live from your car"
         }
     }
 
@@ -305,27 +356,20 @@ class MainActivity : Activity() {
         v.alpha = if (enabled) 1f else 0.4f
     }
 
-    // ================================================================ connecting
+    // ================================================================ connecting (dialogs)
 
     private fun chooseSource() {
         AlertDialog.Builder(this)
             .setTitle("Connect")
             .setItems(arrayOf("Bluetooth OBD adapter", "Demo mode (simulated car)")) { _, which ->
-                if (which == 0) connectBluetooth() else startDemo()
+                if (which == 0) connectBluetooth() else ctl.connectDemo()
             }
             .show()
     }
 
-    private fun startDemo() {
-        isDemo = true
-        runConnect { DemoLink { Session.log(it) } }
-    }
-
     private fun connectBluetooth() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-            checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
-        ) {
-            requestPermissions(arrayOf(Manifest.permission.BLUETOOTH_CONNECT), REQ_BT)
+        if (!ctl.hasBluetoothPermissions(this)) {
+            requestPermissions(ctl.bluetoothPermissions(), REQ_BT)
             return
         }
         showDevicePicker()
@@ -334,200 +378,66 @@ class MainActivity : Activity() {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == REQ_BT) {
-            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) showDevicePicker()
+            if (grantResults.isNotEmpty() && grantResults.all { it == PackageManager.PERMISSION_GRANTED }) showDevicePicker()
             else toast("Bluetooth permission is needed to talk to the adapter")
         }
     }
 
-    @SuppressLint("MissingPermission")
     private fun showDevicePicker() {
-        val adapter: BluetoothAdapter? = getSystemService(BluetoothManager::class.java)?.adapter
-        if (adapter == null) { toast("This device has no Bluetooth. Try demo mode."); return }
-        if (!adapter.isEnabled) {
-            toast("Turn Bluetooth on first")
-            startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
-            return
-        }
-        val devices = adapter.bondedDevices.sortedByDescending { d ->
-            val n = (d.name ?: "").uppercase()
-            n.contains("OBD") || n.contains("ELM") || n.contains("VLINK") || n.contains("V-LINK")
-        }
-        val dialog = AlertDialog.Builder(this)
-        if (devices.isEmpty()) {
-            dialog.setTitle("No paired adapter")
-                .setMessage("Plug the adapter into the car, turn the ignition on, then pair it in " +
-                    "Bluetooth settings. It usually appears as \"OBDII\" with PIN 1234 or 0000.")
-                .setPositiveButton("Bluetooth settings") { _, _ -> startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }
-                .setNegativeButton("Cancel", null)
-                .show()
-            return
-        }
-        dialog.setTitle("Choose your adapter")
-            .setItems(devices.map { "${it.name ?: "Unknown"}  ·  ${it.address}" }.toTypedArray()) { _, which ->
-                isDemo = false
-                val device = devices[which]
-                Session.lastDevice = device
-                runConnect { Elm327Connection { Session.log(it) }.also { c -> c.connect(device) } }
+        when (val paired = ctl.pairedAdapters(this)) {
+            is ObdController.Paired.NoBluetooth -> toast("This device has no Bluetooth. Try demo mode.")
+            is ObdController.Paired.BluetoothOff -> {
+                toast("Turn Bluetooth on first")
+                startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
             }
-            .setNeutralButton("Pair new…") { _, _ -> startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }
+            is ObdController.Paired.Devices -> {
+                val devices = paired.list
+                val dialog = AlertDialog.Builder(this)
+                if (devices.isEmpty()) {
+                    dialog.setTitle("No paired adapter")
+                        .setMessage("Plug the adapter into the car, turn the ignition on, then pair it in " +
+                            "Bluetooth settings. It usually appears as \"OBDII\" with PIN 1234 or 0000.")
+                        .setPositiveButton("Bluetooth settings") { _, _ -> startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }
+                        .setNegativeButton("Cancel", null)
+                        .show()
+                    return
+                }
+                dialog.setTitle("Choose your adapter")
+                    .setItems(devices.map { "${ctl.deviceName(it)}  ·  ${it.address}" }.toTypedArray()) { _, which ->
+                        ctl.connectBluetooth(devices[which])
+                    }
+                    .setNeutralButton("Pair new…") { _, _ -> startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }
+                    .show()
+            }
+        }
+    }
+
+    // ================================================================ confirmations (safety text: see CLAUDE.md)
+
+    private fun confirmClear() {
+        AlertDialog.Builder(this)
+            .setTitle("Clear fault codes?")
+            .setMessage("This turns off the check-engine light and erases stored codes and freeze-frame data. " +
+                "It also resets emissions readiness monitors, so the car may fail an inspection until it " +
+                "has been driven for a while.\n\nDo this with the ignition ON and the engine OFF. " +
+                "If the fault is still there, the light will come back.")
+            .setPositiveButton("Clear codes") { _, _ -> ctl.clearCodes() }
+            .setNegativeButton("Cancel", null)
             .show()
     }
 
-    /** Opens a link on the worker thread, discovers supported PIDs, then updates the UI. */
-    private fun runConnect(keepIds: Boolean = false, open: () -> ObdLink) {
-        Session.resetVehicle(keepIds)
-        applyState(State.CONNECTING)
-        worker.execute {
-            try {
-                val l = open()
-                link = l
-                // Ask which PIDs exist: 0100, then 0120, 0140 … while the car says the next block exists
-                val sup = mutableSetOf<Int>()
-                var base = 0x00
-                while (base <= 0xC0) {
-                    if (base != 0 && base !in sup) break
-                    sup += ObdParser.supportedPids(l.send("01%02X".format(base)), base)
-                    base += 0x20
-                }
-                supported = sup
-                misses.clear()
-                activePids = Pids.LIVE.filter { it.pid in sup }.ifEmpty { Pids.LIVE.take(8) }
-                Session.log("Car supports ${sup.size} mode-01 PIDs; ${activePids.size} live values to show")
-                val mil = readMil(l)
-                readBasics(l)
-                ui.post {
-                    applyState(State.CONNECTED)
-                    buildTiles(activePids.filter { it.pid != Pids.RPM && it.pid != Pids.SPEED })
-                    Session.mil = Triple(mil?.first, mil?.second ?: 0, 0)
-                    showMil(mil?.first, mil?.second ?: 0, 0)
-                    showCodesPlaceholder("Ready to scan", "Tap Scan for codes to read the car's fault memory.")
-                    refreshVehicle()
-                    renderFreeze()
-                    window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                    if (pollTask == null) startLive() // start live data straight away
-                }
-            } catch (e: Exception) {
-                link?.close(); link = null
-                ui.post {
-                    applyState(State.OFFLINE)
-                    AlertDialog.Builder(this)
-                        .setTitle("Couldn't connect")
-                        .setMessage((e.message ?: e.toString()) +
-                            "\n\n• Ignition must be ON (engine running is best)\n" +
-                            "• Close other OBD apps that may hold the adapter\n" +
-                            "• Unplug the adapter for 5 seconds and try again")
-                        .setPositiveButton("OK", null)
-                        .show()
-                }
-            }
-        }
-    }
-
-    private fun disconnect(message: String, keepIds: Boolean = false) {
-        pollTask?.cancel(false)
-        pollTask = null
-        Session.stopBridge()
-        val l = link; link = null
-        Session.resetVehicle(keepIds)
-        worker.execute { l?.close() }
-        btnLive.text = "Start live data"
-        applyState(State.OFFLINE, message)
-        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-    }
-
-    private fun onLinkLost(e: Exception) {
-        Session.log("Link lost: ${e.message}")
-        ui.post {
-            if (isDestroyed || state != State.CONNECTED) return@post
-            val device = Session.lastDevice
-            val canRetry = !isDemo && device != null &&
-                System.currentTimeMillis() - Session.lastAutoReconnect > 20_000
-            if (!canRetry) { disconnect("Connection lost. Tap Connect to retry."); return@post }
-            // Cheap adapters often reboot after a long reply: reconnect by ourselves.
-            Session.lastAutoReconnect = System.currentTimeMillis()
-            disconnect("Adapter dropped out. Reconnecting…", keepIds = true)
-            Session.log("Reconnecting automatically…")
-            ui.postDelayed({
-                if (!isDestroyed && state == State.OFFLINE) {
-                    isDemo = false
-                    runConnect(keepIds = true) { Elm327Connection { Session.log(it) }.also { c -> c.connect(device!!) } }
-                }
-            }, 2500)
-        }
+    private fun confirmEcuRead() {
+        AlertDialog.Builder(this)
+            .setTitle("Read VIN & computer IDs?")
+            .setMessage("These are long replies, and some cheap adapters (including clones like yours) " +
+                "reboot when they get them. If that happens the app reconnects by itself, and whatever " +
+                "was read before the drop is kept.")
+            .setPositiveButton("Read") { _, _ -> ctl.readEcuIds() }
+            .setNegativeButton("Cancel", null)
+            .show()
     }
 
     // ================================================================ live data
-
-    private fun toggleLive() {
-        if (pollTask != null) {
-            pollTask?.cancel(false)
-            pollTask = null
-            Session.liveOn = false
-            btnLive.text = "Start live data"
-            liveHint.text = "Live data paused"
-            return
-        }
-        startLive()
-    }
-
-    private fun startLive() {
-        Session.liveOn = true
-        btnLive.text = "Pause live data"
-        pollTask = worker.scheduleWithFixedDelay({ pollOnce() }, 0, 120, TimeUnit.MILLISECONDS)
-        refreshLiveHint()
-    }
-
-    private fun refreshLiveHint() {
-        if (state != State.CONNECTED) return
-        liveHint.text = when {
-            Session.bridgeBusy -> "Paused · a laptop is using the adapter"
-            pollTask == null -> "Live data paused"
-            isDemo -> "Simulated drive · live"
-            else -> "Live from your car"
-        }
-    }
-
-    /** The adapter is shared with a laptop right now: app requests would clash with it. */
-    private fun bridgeBlocks(): Boolean {
-        if (!Session.bridgeBusy) return false
-        toast("A laptop is using the adapter through the bridge")
-        return true
-    }
-
-    private fun pollOnce() {
-        if (Session.bridgeBusy) return // the laptop has the adapter
-        val l = link ?: return
-        val pids = activePids
-        // RPM and speed every cycle; the other values take turns, 4 per cycle
-        val fast = pids.filter { it.pid == Pids.RPM || it.pid == Pids.SPEED }
-        val slow = pids - fast.toSet()
-        val batch = fast + if (slow.isEmpty()) emptyList() else List(minOf(4, slow.size)) { slow[(rr + it) % slow.size] }
-        rr = if (slow.isEmpty()) 0 else (rr + 4) % slow.size
-        for (p in batch) {
-            if (pollTask == null) return
-            try {
-                val data = ObdParser.mode01Data(l.send("01%02X".format(p.pid), 2000), p.pid, p.bytes)
-                val v = data?.let { p.decode(it) }
-                val extra = data?.let { d -> p.extra?.invoke(d) }
-                if (data == null) {
-                    val n = (misses[p.pid] ?: 0) + 1
-                    misses[p.pid] = n
-                    if (n >= 3 && p.pid != Pids.RPM && p.pid != Pids.SPEED) {
-                        // the car listed it but never answers: hide it
-                        activePids = activePids.filter { it.pid != p.pid }
-                        Session.log("PID ${"%02X".format(p.pid)} never answers; hiding it")
-                        ui.post { buildTiles(activePids.filter { it.pid != Pids.RPM && it.pid != Pids.SPEED }) }
-                        continue
-                    }
-                } else misses[p.pid] = 0
-                ui.post { showValue(p, v, extra) }
-            } catch (e: IOException) {
-                onLinkLost(e); return
-            } catch (e: Exception) {
-                Session.log("Bad reply for PID ${"%02X".format(p.pid)}: ${e.message}")
-            }
-        }
-    }
 
     private fun showValue(p: Pid, v: Double?, extra: String? = null) {
         when (p.pid) {
@@ -621,12 +531,6 @@ class MainActivity : Activity() {
 
     // ================================================================ fault codes
 
-    /** Mode 01 PID 01 → (check-engine light on?, stored code count) */
-    private fun readMil(l: ObdLink): Pair<Boolean, Int>? {
-        val d = ObdParser.mode01Data(l.send("0101"), 0x01)?.takeIf { it.isNotEmpty() } ?: return null
-        return Pair(d[0] and 0x80 != 0, d[0] and 0x7F)
-    }
-
     private fun showMil(on: Boolean?, stored: Int, pending: Int) {
         val c = getColor(when (on) { true -> R.color.red; false -> R.color.green; null -> R.color.muted })
         milIconBg.background = round(Color.argb(46, Color.red(c), Color.green(c), Color.blue(c)), 100f)
@@ -636,37 +540,6 @@ class MainActivity : Activity() {
         milSub.text = when (on) {
             null -> "Connect and scan to check"
             else -> "$stored stored · $pending pending"
-        }
-    }
-
-    private fun readCodes() {
-        if (bridgeBlocks()) return
-        val l = link ?: return
-        btnScan.text = "Scanning…"
-        setEnabledLook(btnScan, false)
-        worker.execute {
-            try {
-                val mil = readMil(l)
-                val stored = ObdParser.parseDtcs(l.send("03", 6000), "43", l.isCan)
-                val pending = ObdParser.parseDtcs(l.send("07", 6000), "47", l.isCan)
-                val permanent = ObdParser.parseDtcs(l.send("0A", 6000), "4A", l.isCan)
-                Session.mil = Triple(mil?.first, stored.size, pending.size)
-                Session.codes = Pair(stored, pending)
-                Session.permanent = permanent
-                ui.post {
-                    showMil(mil?.first, stored.size, pending.size)
-                    showCodes(stored, pending, permanent)
-                }
-                Session.freeze = readFreezeFrame(l)
-                ui.post {
-                    btnScan.text = "Scan again"
-                    setEnabledLook(btnScan, true)
-                    renderFreeze()
-                }
-            } catch (e: IOException) {
-                onLinkLost(e)
-                ui.post { btnScan.text = "Scan for codes" }
-            }
         }
     }
 
@@ -765,79 +638,6 @@ class MainActivity : Activity() {
         codeList.addView(box)
     }
 
-    private fun confirmClear() {
-        AlertDialog.Builder(this)
-            .setTitle("Clear fault codes?")
-            .setMessage("This turns off the check-engine light and erases stored codes and freeze-frame data. " +
-                "It also resets emissions readiness monitors, so the car may fail an inspection until it " +
-                "has been driven for a while.\n\nDo this with the ignition ON and the engine OFF. " +
-                "If the fault is still there, the light will come back.")
-            .setPositiveButton("Clear codes") { _, _ -> clearCodes() }
-            .setNegativeButton("Cancel", null)
-            .show()
-    }
-
-    private fun clearCodes() {
-        if (bridgeBlocks()) return
-        val l = link ?: return
-        worker.execute {
-            try {
-                val r = l.send("04", 8000)
-                val ok = ObdParser.cleanLines(r).any { it.startsWith("44") }
-                val mil = readMil(l)
-                Session.mil = Triple(mil?.first, mil?.second ?: 0, 0)
-                if (ok) { Session.codes = Pair(emptyList(), emptyList()); Session.freeze = null }
-                ui.post {
-                    showMil(mil?.first, mil?.second ?: 0, 0)
-                    renderFreeze()
-                    if (ok) showCodesPlaceholder("Codes cleared", "The check-engine light has been reset.", ok = true)
-                    else showCodesPlaceholder("Car refused to clear",
-                        "Try with the ignition ON and the engine OFF.\nReply: ${r.trim()}")
-                }
-            } catch (e: IOException) { onLinkLost(e) }
-        }
-    }
-
-    // ================================================================ vehicle info
-
-    private fun readVehicleInfo() {
-        if (bridgeBlocks()) return
-        val l = link ?: return
-        worker.execute {
-            try {
-                readBasics(l)
-                ui.post { refreshVehicle() }
-            } catch (e: IOException) { onLinkLost(e) }
-        }
-    }
-
-    /** Safe, short requests: battery voltage, status PIDs and readiness monitors. Worker thread. */
-    private fun readBasics(l: ObdLink) {
-        battery = l.send("ATRV").trim().ifEmpty { "—" }
-        val info = mutableListOf<Pair<String, String>>()
-        for (ip in InfoPids.ALL) {
-            if (ip.pid !in supported) continue
-            val d = ObdParser.mode01Data(l.send("01%02X".format(ip.pid)), ip.pid, ip.bytes) ?: continue
-            info += ip.label to ip.decode(d)
-        }
-        Session.info = info
-        ObdParser.mode01Data(l.send("0101"), 0x01, 4)?.let { Session.readiness = Readiness.decode(it) }
-    }
-
-    /** Mode 02: the snapshot saved when a fault code was set. Worker thread. */
-    private fun readFreezeFrame(l: ObdLink): Pair<String?, List<Pair<String, String>>> {
-        val sup = ObdParser.supportedPids(l.send("020000"), 0x00, "42")
-        val dtc = ObdParser.freezeData(l.send("020200"), 0x02, 2)?.let { ObdParser.decodeDtc(it[0], it[1]) }
-        if (sup.isEmpty() && dtc == null) return null to emptyList()
-        val rows = mutableListOf<Pair<String, String>>()
-        for (p in Pids.LIVE) {
-            if (p.pid !in sup) continue
-            val d = ObdParser.freezeData(l.send("02%02X00".format(p.pid)), p.pid, p.bytes) ?: continue
-            rows += p.label to ("%.${p.decimals}f".format(p.decode(d)) + if (p.unit.isEmpty()) "" else " ${p.unit}")
-        }
-        return dtc to rows
-    }
-
     private fun renderFreeze() {
         freezeList.removeAllViews()
         val f = Session.freeze
@@ -852,48 +652,7 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun confirmEcuRead() {
-        if (bridgeBlocks()) return
-        AlertDialog.Builder(this)
-            .setTitle("Read VIN & computer IDs?")
-            .setMessage("These are long replies, and some cheap adapters (including clones like yours) " +
-                "reboot when they get them. If that happens the app reconnects by itself, and whatever " +
-                "was read before the drop is kept.")
-            .setPositiveButton("Read") { _, _ -> readEcuIds() }
-            .setNegativeButton("Cancel", null)
-            .show()
-    }
-
-    /** Mode 09: VIN, calibration IDs, ECU name. Each step saved as soon as it arrives. */
-    private fun readEcuIds() {
-        val l = link ?: return
-        btnEcu.text = "Reading…"
-        setEnabledLook(btnEcu, false)
-        worker.execute {
-            try {
-                val sup9 = ObdParser.supportedPids(l.send("0900"), 0x00, "49")
-                Session.log("Mode 09 supports: ${sup9.sorted().joinToString { "%02X".format(it) }}")
-                fun save(label: String, value: String) {
-                    Session.ecu = Session.ecu.filter { it.first != label } + (label to value)
-                    ui.post { refreshVehicle() }
-                }
-                if (sup9.isEmpty() || 0x02 in sup9) {
-                    val v = ObdParser.parseVin(l.send("0902", 8000))
-                    vin = v ?: "Not reported by this car"
-                    ui.post { refreshVehicle() }
-                }
-                if (0x04 in sup9) ObdParser.parseAscii(l.send("0904", 8000), 0x04, l.isCan)
-                    .takeIf { it.isNotEmpty() }?.let { save("Calibration ID", it.joinToString("\n")) }
-                if (0x0A in sup9) ObdParser.parseAscii(l.send("090A", 8000), 0x0A, l.isCan)
-                    .takeIf { it.isNotEmpty() }?.let { save("Computer name", it.joinToString("\n")) }
-                if (sup9.isEmpty() && Session.ecu.isEmpty()) save("Computer IDs", "Not reported by this car")
-                ui.post { btnEcu.text = "Read VIN & computer IDs"; setEnabledLook(btnEcu, state == State.CONNECTED) }
-            } catch (e: IOException) {
-                ui.post { btnEcu.text = "Read VIN & computer IDs" }
-                onLinkLost(e)
-            }
-        }
-    }
+    // ================================================================ vehicle
 
     private fun refreshVehicle() {
         vehicleRows.removeAllViews()
@@ -1008,13 +767,6 @@ class MainActivity : Activity() {
     }
 
     // ================================================================ Wi-Fi bridge
-
-    private fun toggleBridge() {
-        val b = Session.bridge
-        if (b?.isRunning == true) { b.stop(); return }
-        if (link == null) { toast("Connect to the adapter (or demo mode) first"); return }
-        Session.bridge = BridgeServer().also { it.start() }
-    }
 
     private fun renderBridge() {
         val b = Session.bridge
