@@ -73,4 +73,7 @@ interface ObdView {
 
     /** Recording started or stopped ([ObdController.isRecording], [ObdController.recordings]). */
     fun onRecordingChanged() {}
+
+    /** A check was saved, deleted or codes were cleared ([ObdController.checkHistory]). */
+    fun onHistoryChanged() {}
 }
