@@ -1,0 +1,513 @@
+package com.obdreader.app
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.graphics.Typeface
+import android.text.InputType
+import android.view.Gravity
+import android.view.View
+import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.TextView
+import com.obdreader.app.ObdController.State
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+// Connect adapter (setup) ------------------------------------------------------------------------
+
+class ConnectScreen(a: MainActivity) : Screen(a) {
+    override fun build(): View = with(ui) {
+        val connecting = a.ctl.state == State.CONNECTING
+        vbox(12) {
+            add(header("Connect your adapter", { a.back() }))
+            add(page {
+                // where the port is
+                add(vbox(4) {
+                    background = shape(color(R.color.hero_bg), 26f)
+                    setPadding(dp(18), dp(18), dp(18), dp(18))
+                    add(text("The plug socket (OBD port)", 14f, R.color.hero_text, Ui.Weight.MEDIUM))
+                    add(text("Under the dashboard, near the driver's knees. It has 16 pins and fits the adapter one way.", 13f, R.color.hero_muted, spacing = 1.4f))
+                })
+                add(listCard(listOf(
+                    step(1, "Turn the key to ON.", "No need to start the engine."),
+                    step(2, "Plug the adapter into the socket.", "A small light on it should come on."),
+                    step(3, "Connect it in your phone's Bluetooth settings.", "Look for a name like \"OBDII\". If it asks for a code, try 1234."),
+                )))
+
+                if (connecting) {
+                    add(notice("Connecting to the adapter… this can take up to 20 seconds.", R.color.blue_text, R.color.blue_bg, R.drawable.ic_bluetooth))
+                    return@page
+                }
+
+                add(text("Choose your adapter", 15f, weight = Ui.Weight.MEDIUM).apply { setPadding(dp(4), dp(6), 0, 0) })
+                if (!a.ctl.hasBluetoothPermissions(a)) {
+                    add(card {
+                        add(text("Let us find your adapter", 16f, weight = Ui.Weight.MEDIUM))
+                        add(note("Your phone will ask to allow \"Nearby devices\". We need this to talk to the adapter over Bluetooth."))
+                        add(button("Continue") { a.requestBluetoothPermission() })
+                    })
+                } else when (val paired = a.ctl.pairedAdapters(a)) {
+                    is ObdController.Paired.NoBluetooth -> add(notice("This phone has no Bluetooth. You can still try the demo car.", R.color.amber_text, R.color.amber_bg, R.drawable.ic_warning))
+                    is ObdController.Paired.BluetoothOff -> add(card {
+                        add(text("Bluetooth is off", 16f, weight = Ui.Weight.MEDIUM))
+                        add(note("Turn Bluetooth on so your phone can reach the adapter."))
+                        add(button("Open Bluetooth settings") { a.openBluetoothSettings() })
+                    })
+                    is ObdController.Paired.Devices -> {
+                        if (paired.list.isEmpty()) add(card {
+                            add(text("No adapter paired yet", 16f, weight = Ui.Weight.MEDIUM))
+                            add(note("Pair it in your phone's Bluetooth settings first, then come back. It's often called \"OBDII\" or \"OBD-II\"."))
+                            add(button("Open Bluetooth settings", Ui.Btn.QUIET) { a.openBluetoothSettings() })
+                        }) else {
+                            add(listCard(paired.list.map { dev ->
+                                val name = a.ctl.deviceName(dev)
+                                val likely = name.uppercase().let { "OBD" in it || "ELM" in it || "LINK" in it || "SCAN" in it }
+                                row(name, if (likely) "Looks like a car adapter" else "Probably not an adapter",
+                                    leading = iconTile(R.drawable.ic_bluetooth, if (likely) R.color.on_ink else R.color.text,
+                                        color(if (likely) R.color.ink else R.color.surface2))) { a.connectDevice(dev) }
+                            }))
+                            add(link("Can't see it? Open Bluetooth settings") { a.openBluetoothSettings() })
+                        }
+                    }
+                }
+                add(hbox {
+                    gravity = Gravity.CENTER
+                    add(text("No adapter? ", 14.5f, R.color.text_secondary))
+                    add(link("Use the demo car", R.color.text) { a.connectDemo() })
+                })
+                add(note("Works with most petrol cars from 2001 and diesel cars from 2004. Cars from the US: 1996 or newer.").apply { setPadding(dp(8), 0, dp(8), 0) })
+            })
+        }
+    }
+
+    private fun Ui.step(n: Int, title: String, sub: String): View = hbox(14, center = false) {
+        setPadding(0, dp(12), 0, dp(12))
+        add(text(n.toString(), 12.5f, R.color.on_ink, Ui.Weight.MEDIUM, center = true).apply { background = shape(color(R.color.ink), 13f) }, width = 26, height = 26)
+        add(vbox(2) {
+            add(text(title, 14.5f, weight = Ui.Weight.MEDIUM))
+            add(text(sub, 13.5f, R.color.muted, spacing = 1.35f))
+        }, weight = 1f)
+    }
+
+    override fun refreshesOn(e: Ev) = e == Ev.STATE
+}
+
+// Profile ----------------------------------------------------------------------------------------
+
+class ProfileScreen(a: MainActivity) : Screen(a) {
+    override val navTab = 3
+
+    override fun build(): View = with(ui) {
+        val state = a.ctl.state
+        page {
+            add(title("Profile", 32f).apply { setOnLongClickListener { a.openDevMenu(); true } })
+
+            add(FrameLayout(c).apply {
+                background = shape(color(R.color.hero_bg), 24f)
+                lift(8)
+                addView(CarView(c, top = false, tint = color(R.color.hero_text), wDp = 200, hDp = 85).apply { alpha = 0.55f },
+                    FrameLayout.LayoutParams(-2, -2, Gravity.END).apply { topMargin = dp(20); rightMargin = -dp(40) })
+                addView(vbox(4) {
+                    setPadding(dp(18), dp(18), dp(18), dp(18))
+                    add(text("Main car", 12f, R.color.hero_muted, Ui.Weight.MEDIUM).apply {
+                        background = shape(color(R.color.hero_soft), 999f); setPadding(dp(9), dp(4), dp(9), dp(4))
+                    }, width = -2)
+                    add(space(56))
+                    add(text(a.carName.ifEmpty { "Name your car" }, 20f, R.color.hero_text, Ui.Weight.MEDIUM))
+                    add(text(if (Session.vin != "—") "Chassis number …${Session.vin.takeLast(6)}" else "Tap to add make and model", 13f, R.color.hero_muted))
+                })
+                isClickable = true
+                contentDescription = "Your car. Tap to change its name."
+                setOnClickListener { editCarName() }
+            })
+
+            add(card(pad = 16) {
+                add(hbox(14) {
+                    add(iconTile(R.drawable.ic_bluetooth, R.color.text, color(R.color.surface2)))
+                    add(vbox(2) {
+                        add(text(if (Session.isDemo) "Demo car" else "Car adapter", 15f, weight = Ui.Weight.MEDIUM))
+                        val (label, fg, dotRes) = when (state) {
+                            State.CONNECTED -> Triple(Session.link?.elmVersion ?: "Connected", R.color.green_text, R.color.green)
+                            State.CONNECTING -> Triple("Connecting…", R.color.amber_text, R.color.amber)
+                            State.OFFLINE -> Triple("Not connected", R.color.muted, R.color.muted)
+                        }
+                        add(hbox(6) { add(dot(color(dotRes), 7)); add(text(label, 13f, fg, Ui.Weight.MEDIUM)) })
+                    }, weight = 1f)
+                    add(link(if (state == State.OFFLINE) "Connect" else "Disconnect", R.color.text) {
+                        if (state == State.OFFLINE) a.push(ConnectScreen(a)) else a.ctl.disconnect()
+                    })
+                })
+            })
+
+            add(listCard(listOf(
+                row("For mechanics and enthusiasts", leading = icon(R.drawable.ic_wrench, R.color.text, 20), titleWeight = Ui.Weight.REGULAR) { a.push(AdvancedScreen(a)) },
+                row("Appearance", trailing = a.themeLabel(), leading = icon(R.drawable.ic_sun, R.color.text, 20), titleWeight = Ui.Weight.REGULAR) { a.chooseTheme() },
+                row("Help and support", leading = icon(R.drawable.ic_question, R.color.text, 20), titleWeight = Ui.Weight.REGULAR) { showHelp() },
+                row("About", trailing = "Version " + versionName(), leading = icon(R.drawable.ic_info, R.color.text, 20), titleWeight = Ui.Weight.REGULAR, chevron = false) {},
+            )))
+        }
+    }
+
+    private fun versionName(): String = try {
+        a.packageManager.getPackageInfo(a.packageName, 0).versionName ?: "—"
+    } catch (e: Exception) { "—" }
+
+    private fun editCarName() {
+        val input = EditText(a).apply {
+            setText(a.carName); hint = "e.g. Toyota Corolla 2014"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS
+            setSingleLine()
+        }
+        android.app.AlertDialog.Builder(a)
+            .setTitle("Your car")
+            .setView(FrameLayout(a).apply { setPadding(ui.dp(20), ui.dp(8), ui.dp(20), 0); addView(input) })
+            .setPositiveButton("Save") { _, _ -> a.carName = input.text.toString(); a.rerender() }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun showHelp() = a.sheet { dismiss ->
+        vbox(12) {
+            add(title("Help", 22f))
+            add(body("Plug the adapter in, turn the key to ON, then tap Check my car on Home. If it won't connect, unplug the adapter for 10 seconds and try again.", R.color.text_secondary))
+            add(note("Possible causes in this app are never a confirmed diagnosis. Always ask a qualified mechanic before replacing parts."))
+            add(button("OK") { dismiss() })
+        }
+    }
+
+    override fun refreshesOn(e: Ev) = e in setOf(Ev.STATE, Ev.VEHICLE)
+}
+
+// For mechanics and enthusiasts ------------------------------------------------------------------
+
+class AdvancedScreen(a: MainActivity) : Screen(a) {
+    override fun build(): View = with(ui) {
+        val connected = a.ctl.state == State.CONNECTED
+        val l = Session.link
+        vbox(12) {
+            add(header("", { a.back() }))
+            add(page {
+                add(vbox(6) {
+                    add(title("For mechanics and enthusiasts", 28f))
+                    add(text("Extra detail from your car. You don't need any of this for everyday checks.", 14.5f, R.color.muted, spacing = 1.4f))
+                })
+                add(listCard(listOf(
+                    row("All warning codes", "Every code, including permanent ones, by computer") { a.push(CodesScreen(a)) },
+                    row("Self-test results", "Misfire counts and detailed part tests") { a.push(TestsScreen(a)) },
+                    row("Trip and recordings", "Fuel use, distance, and drive recordings") { a.push(TripScreen(a)) },
+                    row("Share with a laptop", "Use the adapter from PC software over Wi-Fi") { a.push(BridgeScreen(a)) },
+                    row("Live view", "Every reading your car reports, live") { a.push(LiveScreen(a)) },
+                    row("Adapter log", "Raw messages, for troubleshooting") { a.push(LogScreen(a)) },
+                )))
+
+                add(card(gap = 0) {
+                    add(label("About this car").apply { setPadding(0, 0, 0, dp(6)) })
+                    add(kv("Chassis number (VIN)", Session.vin))
+                    add(kv("Battery", Session.battery))
+                    Session.info.forEach { (k, v) -> add(kv(k, v)) }
+                    add(kv("Connection type", protocolName(l?.protocol ?: "")))
+                    add(kv("Adapter", l?.elmVersion ?: "—"))
+                    add(kv("Readings available", if (Session.supported.isEmpty()) "—" else "${Pids.LIVE.count { it.pid in Session.supported }}"))
+                    if (connected) add(link("Read again") { a.ctl.refreshVehicleInfo() })
+                })
+
+                add(card {
+                    add(label("Engine computer IDs"))
+                    if (Session.ecu.isEmpty()) add(note("Software version and computer name, if your car reports them."))
+                    else add(vbox { Session.ecu.forEach { (k, v) -> add(kv(k, v)) } })
+                    add(notice("Heads up: some cheap adapters restart while reading these. If yours disconnects, the app reconnects by itself.", R.color.amber_text, R.color.amber_bg))
+                    add(button(if (a.ecuReading) "Reading…" else "Read computer IDs and VIN", Ui.Btn.QUIET, height = 48) {
+                        if (connected && !a.ecuReading) a.ctl.readEcuIds() else if (!connected) a.toast("Connect your adapter first")
+                    })
+                })
+            })
+        }
+    }
+
+    override fun refreshesOn(e: Ev) = e in setOf(Ev.STATE, Ev.VEHICLE, Ev.ECU)
+
+    companion object {
+        fun protocolName(p: String) = when (p) {
+            "1" -> "SAE J1850 PWM"
+            "2" -> "SAE J1850 VPW"
+            "3" -> "ISO 9141-2"
+            "4" -> "ISO 14230-4 KWP (5-baud init)"
+            "5" -> "ISO 14230-4 KWP (fast init)"
+            "6" -> "CAN 11-bit · 500 kbaud"
+            "7" -> "CAN 29-bit · 500 kbaud"
+            "8" -> "CAN 11-bit · 250 kbaud"
+            "9" -> "CAN 29-bit · 250 kbaud"
+            else -> "—"
+        }
+    }
+}
+
+// Self-test results (Mode 06) --------------------------------------------------------------------
+
+class TestsScreen(a: MainActivity) : Screen(a) {
+    override fun build(): View = with(ui) {
+        val connected = a.ctl.state == State.CONNECTED
+        val tests = Session.tests
+        vbox(12) {
+            add(header("Self-test results", { a.back() }, if (connected) roundButton(R.drawable.ic_refresh, "Read again") {
+                if (!a.testsReading) a.ctl.readTests()
+            } else null))
+            add(page {
+                add(text("Detailed checks your car ran on itself, with the limits it allows. Only cars from about 2008 onward report these.", 14f, R.color.muted, spacing = 1.4f).apply { setPadding(dp(4), 0, dp(4), 0) })
+                when {
+                    a.testsReading -> add(notice("Reading self-test results…", R.color.blue_text, R.color.blue_bg, R.drawable.ic_refresh))
+                    tests == null -> add(button("Read self-test results", iconRes = R.drawable.ic_refresh) {
+                        if (connected) a.ctl.readTests() else a.push(ConnectScreen(a))
+                    })
+                    tests.isEmpty() -> add(notice("Your car didn't report any self-test results.", R.color.muted, R.color.surface2, R.drawable.ic_info))
+                    else -> {
+                        val misfires = tests.filter { it.monitor.startsWith("Misfire cylinder") }
+                            .groupBy { it.monitor }.map { (m, r) -> m to r.maxBy { it.value } }
+                        if (misfires.isNotEmpty()) add(misfireCard(misfires))
+                        val others = tests.filter { !it.monitor.startsWith("Misfire cylinder") }
+                        if (others.isNotEmpty()) add(listCard(others.map { t -> testRow(t) }))
+                    }
+                }
+            })
+        }
+    }
+
+    private fun Ui.misfireCard(cyl: List<Pair<String, TestResult>>): View = card(dark = true, gap = 14) {
+        val allOk = cyl.all { it.second.passed }
+        val limit = cyl.maxOf { it.second.max }.coerceAtLeast(1.0)
+        add(hbox {
+            add(text("Engine misfires per cylinder", 15f, R.color.hero_text, Ui.Weight.MEDIUM), weight = 1f)
+            add(text(if (allOk) "All within limits" else "Over the limit", 13f, if (allOk) R.color.hero_green else R.color.hero_red, Ui.Weight.MEDIUM))
+        })
+        add(hbox(12, center = false) {
+            gravity = Gravity.BOTTOM
+            minimumHeight = dp(132)
+            cyl.forEach { (m, r) ->
+                add(vbox(6) {
+                    gravity = Gravity.CENTER_HORIZONTAL or Gravity.BOTTOM
+                    add(text("%.0f".format(r.value), 13f, R.color.hero_text, Ui.Weight.MEDIUM, center = true))
+                    add(View(c).apply { background = shape(color(if (r.passed) R.color.hero_text else R.color.hero_red), 8f) },
+                        height = ((r.value / limit) * 100).toInt().coerceAtLeast(6))
+                    add(text("Cyl " + m.removePrefix("Misfire cylinder").trim(), 12f, R.color.hero_muted, center = true))
+                }, weight = 1f)
+            }
+        })
+        add(text("Limit ${"%.0f".format(limit)} per cylinder. A few misfires now and then are normal.", 12.5f, R.color.hero_muted, spacing = 1.4f))
+    }
+
+    private fun Ui.testRow(t: TestResult): View = vbox(8) {
+        setPadding(0, dp(12), 0, dp(12))
+        add(hbox(12) {
+            add(vbox(1) {
+                add(text(t.monitor, 14.5f, weight = Ui.Weight.MEDIUM))
+                add(text(t.test, 12.5f, R.color.muted, maxLines = 2))
+            }, weight = 1f)
+            add(chip(if (t.passed) "Passed" else "Failed", if (t.passed) R.color.green_text else R.color.red_text, if (t.passed) R.color.green_bg else R.color.red_bg))
+        })
+        add(RangeBar(c, t.value, t.min, t.max))
+        add(text("Result ${num(t.value)}${t.unit} · allowed ${num(t.min)}–${num(t.max)}${t.unit}", 12f, R.color.muted))
+        contentDescription = "${t.monitor}: ${num(t.value)}${t.unit}, allowed ${num(t.min)} to ${num(t.max)}, ${if (t.passed) "passed" else "failed"}"
+    }
+
+    private fun num(v: Double) = if (kotlin.math.abs(v) >= 100 || v == Math.floor(v)) "%.0f".format(v) else "%.2f".format(v)
+
+    override fun refreshesOn(e: Ev) = e in setOf(Ev.STATE, Ev.TESTS)
+}
+
+// Trip computer and recordings -------------------------------------------------------------------
+
+class TripScreen(a: MainActivity) : Screen(a) {
+    override fun build(): View = with(ui) {
+        val t = a.ctl.trip
+        val connected = a.ctl.state == State.CONNECTED
+        vbox(12) {
+            add(header("This trip", { a.back() }, pill("Reset") { a.ctl.resetTrip() }))
+            add(page {
+                add(card(dark = true, gap = 16) {
+                    add(hbox(center = false) {
+                        gravity = Gravity.BOTTOM
+                        add(vbox(2) {
+                            add(text("Distance", 13f, R.color.hero_muted))
+                            add(bigValue("%.1f".format(t.distanceKm), "km", 56f, R.color.hero_text, R.color.hero_muted))
+                        }, weight = 1f)
+                        add(vbox(2) {
+                            gravity = Gravity.END
+                            add(text("Time", 13f, R.color.hero_muted))
+                            add(text(duration(t.durationS), 22f, R.color.hero_text, Ui.Weight.MEDIUM))
+                        })
+                    })
+                    add(hbox(10) {
+                        add(heroStat("Fuel used", t.fuelUsedL?.let { "%.1f L".format(it) } ?: "Not available"), weight = 1f)
+                        add(heroStat("Average use", t.avgLPer100km?.let { "%.1f L/100 km".format(it) } ?: "Not available"), weight = 1f)
+                    })
+                    add(text(if (t.fuelSource != null) "Fuel figures are estimates from your car's sensors." else "Your car doesn't report what's needed to estimate fuel use.", 12f, R.color.hero_muted))
+                })
+                add(grid2(listOf(
+                    stat("Right now", t.instantLPer100km?.let { "%.1f".format(it) } ?: "—", if (t.instantLPer100km != null) "L/100 km" else ""),
+                    stat("Average speed", "%.0f".format(t.avgSpeedKmh), "km/h"),
+                    stat("Top speed", "%.0f".format(t.maxSpeedKmh), "km/h"),
+                    stat("Highest rpm", "%,d".format(t.maxRpm.toInt()), ""),
+                    stat("Moving", duration(t.movingS), ""),
+                    stat("Standing still", duration(t.idleS), ""),
+                )))
+
+                add(card {
+                    add(vbox(2) {
+                        add(text("Record a drive", 15f, weight = Ui.Weight.MEDIUM))
+                        add(note("Saves every reading once a second, as a spreadsheet file you can send to a mechanic."))
+                    })
+                    if (a.ctl.isRecording) add(hbox(12) {
+                        background = shape(color(R.color.red_bg), 16f)
+                        setPadding(dp(14), dp(10), dp(10), dp(10))
+                        add(dot(color(R.color.red), 10))
+                        add(text("Recording " + (a.ctl.currentRecording?.name ?: ""), 14.5f, R.color.red_text, Ui.Weight.MEDIUM, maxLines = 1), weight = 1f)
+                        add(link("Stop", R.color.red_text) { a.ctl.stopRecording() })
+                    }) else add(button("Start recording", iconRes = R.drawable.ic_record, height = 48) {
+                        if (connected) a.ctl.startRecording() else a.toast("Connect your adapter first")
+                    })
+                    a.ctl.recordings().take(5).forEach { f -> add(recordingRow(f)) }
+                })
+            })
+        }
+    }
+
+    private fun Ui.heroStat(label: String, value: String): View = vbox(2) {
+        background = shape(color(R.color.hero_soft), 16f)
+        setPadding(dp(14), dp(12), dp(14), dp(12))
+        add(text(label, 12.5f, R.color.hero_muted))
+        add(text(value, 18f, R.color.hero_text, Ui.Weight.MEDIUM, maxLines = 1))
+    }
+
+    private fun Ui.stat(label: String, value: String, unit: String): View = card(pad = 14, gap = 4) {
+        add(text(label, 12.5f, R.color.muted))
+        add(bigValue(value, unit, 20f))
+    }
+
+    private fun Ui.recordingRow(f: File): View = hbox(10) {
+        setPadding(0, dp(8), 0, dp(4))
+        add(vbox(1) {
+            add(text(SimpleDateFormat("d MMM, HH:mm", Locale.getDefault()).format(Date(f.lastModified())), 14.5f, weight = Ui.Weight.MEDIUM))
+            add(text("%.0f KB".format(f.length() / 1024.0), 12.5f, R.color.muted))
+        }, weight = 1f)
+        add(roundButton(R.drawable.ic_share, "Share recording") { a.shareIntent(a.ctl.shareIntent(f), "Share recording") })
+        add(roundButton(R.drawable.ic_trash, "Delete recording") {
+            a.sheet { dismiss ->
+                vbox(14) {
+                    add(title("Delete this recording?", 22f))
+                    add(body("It will be removed from your phone for good.", R.color.text_secondary))
+                    add(hbox(12) {
+                        add(button("Keep it", Ui.Btn.QUIET) { dismiss() }, weight = 1f)
+                        add(button("Delete", Ui.Btn.DANGER) { dismiss(); a.ctl.deleteRecording(f) }, weight = 1f)
+                    })
+                }
+            }
+        })
+    }
+
+    private fun duration(s: Double): String {
+        val m = (s / 60).toInt()
+        return if (m >= 60) "${m / 60} h ${m % 60} min" else "$m min"
+    }
+
+    override fun refreshesOn(e: Ev) = e in setOf(Ev.STATE, Ev.TRIP, Ev.RECORDING)
+}
+
+// Wi-Fi bridge -----------------------------------------------------------------------------------
+
+class BridgeScreen(a: MainActivity) : Screen(a) {
+    override fun build(): View = with(ui) {
+        val b = Session.bridge
+        val running = b?.isRunning == true
+        val connected = a.ctl.state == State.CONNECTED
+        val addrs = BridgeServer.localAddresses()
+        val port = BridgeServer.DEFAULT_PORT
+        vbox(12) {
+            add(header("Share with a laptop", { a.back() }))
+            add(page {
+                add(text("Lets diagnostic software on a laptop use your adapter through this phone, over Wi-Fi.", 14.5f, R.color.muted, spacing = 1.4f).apply { setPadding(dp(4), 0, dp(4), 0) })
+                if (running) {
+                    add(card(dark = true, gap = 14) {
+                        add(hbox(8) { add(dot(color(R.color.hero_green))); add(text("Sharing is on", 13f, R.color.hero_green, Ui.Weight.MEDIUM)) })
+                        if (addrs.isEmpty()) add(text("This phone isn't on a network. Join Wi-Fi, or turn on the phone's hotspot and connect the laptop to it.", 13.5f, R.color.hero_amber, spacing = 1.4f))
+                        addrs.forEach { (label, ip) ->
+                            add(vbox(4) {
+                                add(text("Type this into the laptop software · $label", 13f, R.color.hero_muted))
+                                add(text("$ip : $port", 24f, R.color.hero_text, Ui.Weight.MEDIUM).apply { setTextIsSelectable(true) })
+                            })
+                        }
+                        val client = b?.clientAddress
+                        add(hbox(12) {
+                            background = shape(color(R.color.hero_soft), 16f)
+                            setPadding(dp(14), dp(12), dp(14), dp(12))
+                            add(icon(R.drawable.ic_laptop, R.color.hero_text, 20))
+                            add(vbox(1) {
+                                add(text(if (client != null) "Laptop connected" else "Waiting for a laptop…", 14f, R.color.hero_text, Ui.Weight.MEDIUM))
+                                add(text(if (client != null) "$client · ${b?.commandCount ?: 0} messages so far" else "Nothing connected yet", 12.5f, R.color.hero_muted))
+                            }, weight = 1f)
+                        })
+                        b?.error?.let { add(text(it, 13f, R.color.hero_red)) }
+                    })
+                    add(notice("Live readings on this phone pause while the laptop is using the adapter.", R.color.blue_text, R.color.blue_bg, R.drawable.ic_info))
+                } else add(card(gap = 8) {
+                    add(hbox(10) { add(dot(color(R.color.muted), 10)); add(text("Sharing is off", 15f, weight = Ui.Weight.MEDIUM)) })
+                    b?.error?.let { add(text(it, 13f, R.color.red_text)) }
+                })
+                add(listCard(listOf(
+                    numbered(1, "Put the laptop on the same Wi-Fi as this phone (or on this phone's hotspot)."),
+                    numbered(2, "In the software, choose a Wi-Fi (TCP) adapter."),
+                    numbered(3, "Enter the address and port shown here (port $port)."),
+                )))
+                add(when {
+                    running -> button("Stop sharing", Ui.Btn.DANGER_TEXT) { a.ctl.toggleBridge() }
+                    connected -> button("Start sharing", iconRes = R.drawable.ic_laptop) { a.ctl.toggleBridge() }
+                    else -> button("Connect your adapter first", Ui.Btn.QUIET) { a.push(ConnectScreen(a)) }
+                })
+            })
+        }
+    }
+
+    private fun Ui.numbered(n: Int, s: String): View = hbox(14) {
+        setPadding(0, dp(12), 0, dp(12))
+        add(text(n.toString(), 12.5f, R.color.on_ink, Ui.Weight.MEDIUM, center = true).apply { background = shape(color(R.color.ink), 13f) }, width = 26, height = 26)
+        add(text(s, 14f, spacing = 1.35f), weight = 1f)
+    }
+
+    override fun refreshesOn(e: Ev) = e in setOf(Ev.STATE, Ev.BRIDGE)
+}
+
+// Adapter log ------------------------------------------------------------------------------------
+
+class LogScreen(a: MainActivity) : Screen(a) {
+    override fun build(): View = with(ui) {
+        val log = Session.logText()
+        vbox(12) {
+            add(header("Adapter log", { a.back() }))
+            add(page {
+                add(text("What the phone and adapter said to each other. If something isn't working, share this with support.", 14f, R.color.muted, spacing = 1.4f).apply { setPadding(dp(4), 0, dp(4), 0) })
+                add(vbox {
+                    background = shape(color(R.color.terminal_bg), 24f)
+                    setPadding(dp(16), dp(16), dp(16), dp(16))
+                    add(TextView(c).apply {
+                        text = log.ifEmpty { "Adapter messages will appear here once you connect." }
+                        typeface = Typeface.MONOSPACE
+                        textSize = 12.5f
+                        setTextColor(color(R.color.terminal_text))
+                        setLineSpacing(0f, 1.35f)
+                        setTextIsSelectable(true)
+                    })
+                })
+                add(hbox(12) {
+                    add(button("Copy", Ui.Btn.SECONDARY, R.drawable.ic_copy) {
+                        a.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("Adapter log", log))
+                        a.toast("Log copied")
+                    }, weight = 1f)
+                    add(button("Share", iconRes = R.drawable.ic_share) { a.share(log, "Share adapter log") }, weight = 1f)
+                })
+            })
+        }
+    }
+
+    override fun refreshesOn(e: Ev) = e == Ev.LOG
+}

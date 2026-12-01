@@ -1,25 +1,57 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Dark theme colours. Same names as values/colors.xml. -->
 <resources>
-    <color name="bg">#0B0F17</color>
-    <color name="surface">#151B27</color>
-    <color name="surface2">#1C2433</color>
-    <color name="stroke">#263042</color>
-    <color name="text">#F3F4F6</color>
-    <color name="muted">#8B95A7</color>
-    <color name="accent">#FF7A1A</color>
-    <color name="blue">#3B82F6</color>
-    <color name="green">#22C55E</color>
-    <color name="red">#EF4444</color>
-    <color name="amber">#F59E0B</color>
+    <color name="bg">#0B0D10</color>
+    <color name="surface">#16191E</color>
+    <color name="surface2">#1E2228</color>
+    <color name="stroke">#262B32</color>
+    <color name="text">#F2F4F7</color>
+    <color name="muted">#9AA2AD</color>
+    <color name="text_secondary">#C9CED6</color>
 
-    <color name="tabs_bg">#151B27</color>
-    <color name="tab_selected">#263042</color>
-    <color name="gauge_track">#232C3D</color>
-    <color name="gauge_red">#4A1F24</color>
-    <color name="gauge_tick">#3A465C</color>
-    <color name="btn_outline_stroke">#3A465C</color>
-    <color name="danger_bg">#1A1416</color>
-    <color name="danger_stroke">#7F2A2A</color>
-    <color name="terminal_bg">#05070B</color>
-    <color name="terminal_text">#86EFAC</color>
+    <color name="ink">#F2F4F7</color>
+    <color name="on_ink">#0B0D10</color>
+
+    <color name="green">#3CC57A</color>
+    <color name="amber">#F4B544</color>
+    <color name="red">#FF6B5E</color>
+    <color name="blue">#5B93EE</color>
+    <color name="green_text">#4FD88A</color>
+    <color name="amber_text">#F4B544</color>
+    <color name="red_text">#FF8A80</color>
+    <color name="blue_text">#8AB4FF</color>
+    <color name="green_bg">#12301F</color>
+    <color name="amber_bg">#3A2A0C</color>
+    <color name="red_bg">#3D1714</color>
+    <color name="blue_bg">#14243F</color>
+    <color name="danger">#E5483D</color>
+
+    <color name="hero_bg">#1B1F25</color>
+    <color name="hero_text">#F2F4F7</color>
+    <color name="hero_muted">#9AA2AD</color>
+    <color name="hero_soft">#252A31</color>
+    <color name="hero_green">#4FD88A</color>
+    <color name="hero_amber">#F4B544</color>
+    <color name="hero_red">#FF7A6E</color>
+    <color name="hero_track">#323741</color>
+
+    <color name="nav_bg">#1E2228</color>
+    <color name="nav_active_bg">#F2F4F7</color>
+    <color name="nav_active_text">#0B0D10</color>
+    <color name="nav_icon">#9AA2AD</color>
+
+    <color name="tick_off">#2A2F37</color>
+    <color name="blueprint_grid">#1F242B</color>
+    <color name="accent">#F2F4F7</color>
+
+    <color name="tabs_bg">#1E2228</color>
+    <color name="tab_selected">#2C3139</color>
+    <color name="gauge_track">#2A2F37</color>
+    <color name="gauge_red">#3D1714</color>
+    <color name="gauge_tick">#4A515C</color>
+    <color name="btn_outline_stroke">#3A404A</color>
+    <color name="danger_bg">#3D1714</color>
+    <color name="danger_stroke">#6B2A24</color>
+    <color name="terminal_bg">#0F1115</color>
+    <color name="terminal_text">#D7DCE3</color>
 </resources>

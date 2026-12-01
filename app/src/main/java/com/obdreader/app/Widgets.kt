@@ -1,0 +1,267 @@
+package com.obdreader.app
+
+import android.content.Context
+import android.content.res.ColorStateList
+import android.graphics.Canvas
+import android.graphics.ColorFilter
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.PixelFormat
+import android.graphics.RectF
+import android.graphics.drawable.Drawable
+import android.view.View
+import android.widget.FrameLayout
+import android.widget.ImageView
+import kotlin.math.cos
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sin
+
+/** 270° instrument dial for the dark Live card: ticks, red zone, value arc with a glowing tip. */
+class DialView(context: Context) : View(context) {
+    var maxValue = 8000f
+    var redFrom: Float? = null
+    var unit = ""
+    var maxLabel = "8k"
+    var value: Float? = null
+        set(v) { field = v; contentDescription = "${v?.let { format(it) } ?: "no reading"} $unit"; invalidate() }
+
+    private val d = resources.displayMetrics.density
+    private val sp = resources.displayMetrics.scaledDensity
+    private val text = context.getColor(R.color.hero_text)
+    private val muted = context.getColor(R.color.hero_muted)
+    private val red = context.getColor(R.color.hero_red)
+    private val track = context.getColor(R.color.hero_track)
+
+    private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val big = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = text; textAlign = Paint.Align.CENTER; textSize = 30 * sp
+        typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+        fontFeatureSettings = "tnum"; letterSpacing = -0.03f
+    }
+    private val small = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = muted; textAlign = Paint.Align.CENTER; textSize = 12 * sp }
+    private val oval = RectF()
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) =
+        setMeasuredDimension((152 * d).toInt(), (136 * d).toInt())
+
+    private fun format(v: Float) = if (maxValue >= 1000) "%,d".format(v.toInt()) else v.toInt().toString()
+
+    override fun onDraw(canvas: Canvas) {
+        val cx = width / 2f; val cy = 72 * d; val r = 60 * d
+        val start = 135f; val sweep = 270f
+        oval.set(cx - r, cy - r, cx + r, cy + r)
+
+        stroke.strokeWidth = 5 * d
+        stroke.color = track
+        canvas.drawArc(oval, start, sweep, false, stroke)
+        redFrom?.let { rf ->
+            stroke.color = (red and 0x00FFFFFF) or 0x73000000
+            canvas.drawArc(oval, start + sweep * rf / maxValue, sweep * (1 - rf / maxValue), false, stroke)
+        }
+        // ticks: 41 positions, a long one every 5th
+        for (i in 0..40) {
+            val deg = Math.toRadians((start + sweep * i / 40).toDouble())
+            val major = i % 5 == 0
+            val inRed = redFrom?.let { i >= kotlin.math.ceil(it / maxValue * 40) } ?: false
+            val inner = (if (major) 42 else 47) * d
+            val outer = 51 * d
+            stroke.strokeWidth = (if (major) 1.8f else 1.2f) * d
+            stroke.color = when {
+                inRed -> red
+                major -> (text and 0x00FFFFFF) or 0xB3000000.toInt()
+                else -> (text and 0x00FFFFFF) or 0x47000000
+            }
+            canvas.drawLine(cx + inner * cos(deg).toFloat(), cy + inner * sin(deg).toFloat(),
+                cx + outer * cos(deg).toFloat(), cy + outer * sin(deg).toFloat(), stroke)
+        }
+        val v = value
+        if (v != null) {
+            val f = (v / maxValue).coerceIn(0f, 1f)
+            stroke.strokeWidth = 5 * d
+            stroke.color = text
+            if (f > 0.002f) canvas.drawArc(oval, start, sweep * f, false, stroke)
+            val tip = Math.toRadians((start + sweep * f).toDouble())
+            val tx = cx + r * cos(tip).toFloat(); val ty = cy + r * sin(tip).toFloat()
+            fill.color = (text and 0x00FFFFFF) or 0x2E000000
+            canvas.drawCircle(tx, ty, 9 * d, fill)
+            fill.color = text
+            canvas.drawCircle(tx, ty, 4.5f * d, fill)
+        }
+        canvas.drawText(v?.let { format(it) } ?: "—", cx, cy + 6 * d, big)
+        canvas.drawText(unit, cx, cy + 24 * d, small)
+        val a0 = Math.toRadians(start.toDouble()); val a1 = Math.toRadians((start + sweep).toDouble())
+        canvas.drawText("0", cx + r * cos(a0).toFloat(), 132 * d, small)
+        canvas.drawText(maxLabel, cx + r * cos(a1).toFloat(), 132 * d, small)
+    }
+}
+
+/** A row of rounded segments, filled up to [fraction] (the "tick gauge" on cards). */
+class TickBar(context: Context, private val count: Int = 16, heightDp: Int = 16) : View(context) {
+    private val d = resources.displayMetrics.density
+    private val h = (heightDp * d).toInt()
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val off = context.getColor(R.color.tick_off)
+    private val rect = RectF()
+    var fraction = 0f; private set
+    var onColor = context.getColor(R.color.green); private set
+    /** Optional band (start/end fraction) drawn taller, e.g. the healthy voltage range. */
+    var band: ClosedFloatingPointRange<Float>? = null
+    var bandOffColor = off
+
+    init { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }
+
+    fun set(fraction: Float, color: Int) { this.fraction = fraction.coerceIn(0f, 1f); onColor = color; invalidate() }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) =
+        setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), h)
+
+    override fun onDraw(canvas: Canvas) {
+        val gap = 3 * d
+        val w = (width - gap * (count - 1)) / count
+        val filled = (fraction * count).let { if (fraction > 0f && it < 1f) 1 else it.toInt() }
+        for (i in 0 until count) {
+            val mid = (i + 0.5f) / count
+            val inBand = band?.contains(mid) == true
+            val top = if (band == null || inBand) 0f else height * 0.28f
+            paint.color = if (i < filled) onColor else if (inBand) bandOffColor else off
+            val x = i * (w + gap)
+            rect.set(x, top, x + w, height.toFloat())
+            canvas.drawRoundRect(rect, 2 * d, 2 * d, paint)
+        }
+    }
+}
+
+/** Line graph of recent values, with a soft fill underneath. */
+class SparkView(context: Context) : View(context) {
+    private val d = resources.displayMetrics.density
+    private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE; strokeWidth = 2 * d; strokeJoin = Paint.Join.ROUND; strokeCap = Paint.Cap.ROUND
+    }
+    private val area = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val bandPaint = Paint()
+    private val empty = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = context.getColor(R.color.muted); textAlign = Paint.Align.CENTER; textSize = 13 * resources.displayMetrics.scaledDensity
+    }
+    private var values: List<Double> = emptyList()
+    private var lo = 0.0; private var hi = 1.0
+    private var band: ClosedFloatingPointRange<Double>? = null
+
+    fun set(values: List<Double>, lo: Double, hi: Double, color: Int, band: ClosedFloatingPointRange<Double>? = null, bandColor: Int = 0) {
+        this.values = values; this.lo = lo; this.hi = max(hi, lo + 0.001); this.band = band
+        line.color = color
+        area.color = (color and 0x00FFFFFF) or 0x1A000000
+        bandPaint.color = bandColor
+        invalidate()
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) =
+        setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), (96 * d).toInt())
+
+    private fun y(v: Double) = (height - 4 * d - ((v - lo) / (hi - lo)).coerceIn(0.0, 1.0) * (height - 8 * d)).toFloat()
+
+    override fun onDraw(canvas: Canvas) {
+        band?.let { canvas.drawRect(0f, y(it.endInclusive), width.toFloat(), y(it.start), bandPaint) }
+        if (values.size < 2) {
+            canvas.drawText("Collecting readings…", width / 2f, height / 2f, empty)
+            return
+        }
+        val p = Path()
+        values.forEachIndexed { i, v ->
+            val x = width * i / (values.size - 1f)
+            if (i == 0) p.moveTo(x, y(v)) else p.lineTo(x, y(v))
+        }
+        val fillPath = Path(p).apply { lineTo(width.toFloat(), height.toFloat()); lineTo(0f, height.toFloat()); close() }
+        canvas.drawPath(fillPath, area)
+        canvas.drawPath(p, line)
+    }
+}
+
+/** Range bar for a test result: track, allowed zone, and a dot for the measured value. */
+class RangeBar(context: Context, private val value: Double, private val min: Double, private val max: Double) : View(context) {
+    private val d = resources.displayMetrics.density
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val lo = min(value, min) - (max - min) * 0.3
+    private val hi = max(value, max) + (max - min) * 0.3
+    private val rect = RectF()
+
+    init { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) =
+        setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), (16 * d).toInt())
+
+    private fun x(v: Double) = (((v - lo) / (hi - lo)).coerceIn(0.0, 1.0) * (width - 14 * d) + 7 * d).toFloat()
+
+    override fun onDraw(canvas: Canvas) {
+        val cy = height / 2f
+        paint.color = context.getColor(R.color.tick_off)
+        rect.set(0f, cy - 4 * d, width.toFloat(), cy + 4 * d); canvas.drawRoundRect(rect, 4 * d, 4 * d, paint)
+        paint.color = context.getColor(R.color.green_bg)
+        rect.set(x(min), cy - 4 * d, x(max), cy + 4 * d); canvas.drawRoundRect(rect, 4 * d, 4 * d, paint)
+        val ok = value in min..max
+        paint.color = context.getColor(R.color.surface)
+        canvas.drawCircle(x(value), cy, 7 * d, paint)
+        paint.color = context.getColor(if (ok) R.color.green else R.color.red)
+        canvas.drawCircle(x(value), cy, 5 * d, paint)
+    }
+}
+
+/** Faint square grid, the "blueprint" backdrop behind the car drawings. */
+class GridDrawable(private val color: Int, private val step: Float, private val radius: Float, private val fill: Int) : Drawable() {
+    private val p = Paint().apply { this.color = this@GridDrawable.color; strokeWidth = 1f }
+    private val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = fill }
+    private val clip = Path()
+
+    override fun draw(canvas: Canvas) {
+        val b = bounds
+        clip.reset(); clip.addRoundRect(RectF(b), radius, radius, Path.Direction.CW)
+        canvas.save(); canvas.clipPath(clip)
+        canvas.drawRect(b, bg)
+        var x = b.exactCenterX() % step
+        while (x < b.right) { canvas.drawLine(x, b.top.toFloat(), x, b.bottom.toFloat(), p); x += step }
+        var y = b.exactCenterY() % step
+        while (y < b.bottom) { canvas.drawLine(b.left.toFloat(), y, b.right.toFloat(), y, p); y += step }
+        canvas.restore()
+    }
+
+    override fun setAlpha(alpha: Int) {}
+    override fun setColorFilter(colorFilter: ColorFilter?) {}
+    @Deprecated("Deprecated in Java") override fun getOpacity() = PixelFormat.TRANSLUCENT
+}
+
+/** Car drawing (tinted vector) with status dots placed at fractions of its size. */
+class CarView(context: Context, top: Boolean, tint: Int, private val wDp: Int, private val hDp: Int) : FrameLayout(context) {
+    private val d = resources.displayMetrics.density
+
+    init {
+        addView(ImageView(context).apply {
+            setImageResource(if (top) R.drawable.car_top else R.drawable.car_side)
+            imageTintList = ColorStateList.valueOf(tint)
+            scaleType = ImageView.ScaleType.FIT_XY
+        }, LayoutParams((wDp * d).toInt(), (hDp * d).toInt()))
+    }
+
+    /** Adds a dot with a soft halo centred at ([fx], [fy]) of the drawing. */
+    fun addDot(fx: Float, fy: Float, color: Int, sizeDp: Int = 20) {
+        val s = (sizeDp * d).toInt()
+        val halo = View(context).apply {
+            background = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.OVAL
+                setColor((color and 0x00FFFFFF) or 0x3A000000)
+            }
+        }
+        addView(halo, LayoutParams(s, s).apply {
+            leftMargin = (fx * wDp * d - s / 2).toInt(); topMargin = (fy * hDp * d - s / 2).toInt()
+        })
+        val core = View(context).apply {
+            background = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(color)
+            }
+        }
+        val cs = (s * 0.42f).toInt()
+        addView(core, LayoutParams(cs, cs).apply {
+            leftMargin = (fx * wDp * d - cs / 2).toInt(); topMargin = (fy * hDp * d - cs / 2).toInt()
+        })
+    }
+}
