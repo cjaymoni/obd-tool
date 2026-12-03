@@ -83,7 +83,7 @@ object ObdController {
     /** Values the alert rules watch: the scheduler reads them at least every few seconds. */
     private val ALERT_PIDS = setOf(AlertMonitor.PID_COOLANT, AlertMonitor.PID_OIL, AlertMonitor.PID_MODULE_VOLTAGE)
     /** The driving-alert code check: three requests on separate ticks so live values keep flowing. */
-    private val codeCheck = CodeCheck()
+    private val codeCheck = CodeCheck(onStale = { Session.log("Code check started over: too long between its requests") })
     /** A value the car never answers is hidden after this many misses in a row over at least this long. */
     private const val MAX_MISSES = 3
     private const val MISS_HIDE_MS = 20_000L
@@ -340,6 +340,7 @@ object ObdController {
 
     /** Called from the worker thread when the adapter link breaks. */
     private fun onLinkLost(e: Exception) {
+        lostLink = Session.link // worker thread: polling skips this link instead of reporting it again
         Session.log("Link lost: ${e.message}")
         Recorder.event("link lost", e.message ?: "")
         main.post {
@@ -387,7 +388,7 @@ object ObdController {
      * due; at most every other tick, a step of the alert checks instead. Worker thread.
      */
     private fun pollOnce() {
-        if (Session.bridgeBusy) return // the laptop has the adapter
+        if (Session.bridgeBusy) { codeCheck.cancel(); return } // the laptop has the adapter (and may clear codes)
         val l = Session.link ?: return
         if (l === lostLink) return // already reported; the reconnect or disconnect replaces it
         val alertTurn = lastTickWasValue
@@ -432,8 +433,8 @@ object ObdController {
     /** Report a broken link once, however many ticks run before the disconnect lands. Worker thread. */
     private fun linkLost(l: ObdLink, e: IOException) {
         if (l === lostLink) return
-        lostLink = l
         onLinkLost(e)
+        lostLink = l
     }
 
     /** Ask for one live value and pass the reading on. Worker thread. */

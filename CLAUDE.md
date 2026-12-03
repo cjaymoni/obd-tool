@@ -179,7 +179,9 @@ Session.kt            state that survives Activity recreation
 DtcDescriptions.kt    fault-code descriptions
 AndroidManifest.xml   permissions (UI may only touch label/icon/theme attributes)
 PollScheduler.kt      which live value to ask for next (RPM ~every 200 ms, speed 400 ms, throttle/load
-                      700 ms, others 1.5–3.5 s) + LiveTiming (the "Live timing:" log line every 10 s)
+                      700 ms, others 1.5–3.5 s), MissTracker (hiding values that never answer) and
+                      LiveTiming (the "Live timing:" log line every 10 s)
+CodeCheck.kt          the driving-alert code check, one request per polling tick
 tools/                laptop-side scripts; tools/alerts_check/run.sh, tools/history_check/run.sh and
                       tools/live_check/run.sh check the alert rules, the history format and the live
                       polling order on the computer

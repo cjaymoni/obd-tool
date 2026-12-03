@@ -141,7 +141,8 @@ fun main() {
         val replies = mapOf("0101" to "41 01 81 07 65 00", "03" to "43 03 00 00 00 00 00\r43 FF FF 00 00 00 00", "07" to "47 03 02 00 00 00 00")
         val sent = mutableListOf<String>()
         val send = { cmd: String, _: Long -> sent += cmd; replies.getValue(cmd) }
-        val c = CodeCheck(periodMs = 20_000, maxAgeMs = 8_000)
+        var staleCount = 0
+        val c = CodeCheck(periodMs = 20_000, maxAgeMs = 15_000, onStale = { staleCount++ })
         check("code check: due on a new connection", c.isDue(1_000))
         val r1 = c.step(send, false, 1_000); val r2 = c.step(send, false, 1_100); val r = c.step(send, false, 1_200)
         check("code check: three requests, one per step", sent == listOf("0101", "03", "07") && r1 == null && r2 == null)
@@ -156,15 +157,21 @@ fun main() {
         lightOn = false; c.cancel()   // the user cleared the codes
         check("code check: cancelled means not running", !c.isRunning)
         check("code check: after a cancel the next one waits for its period", !c.isDue(21_500))
-        val restarted = generateSequence { c.step(send2, false, 41_000) }.take(1).toList() + listOf(c.step(send2, false, 41_100), c.step(send2, false, 41_200))
+        val restarted = listOf(c.step(send2, false, 41_000), c.step(send2, false, 41_100), c.step(send2, false, 41_200))
         check("code check: a fresh check after a cancel reads the light again", restarted.last()?.milOn == false)
 
         // a check left half-done for too long (live data paused) starts over
         c.reset()
         lightOn = true; c.step(send2, false, 100_000)
         lightOn = false
-        val stale = listOf(c.step(send2, false, 110_000), c.step(send2, false, 110_100), c.step(send2, false, 110_200))
-        check("code check: a stale check starts over", stale.last()?.milOn == false && stale.last()?.startedMs == 110_000L)
+        val stale = listOf(c.step(send2, false, 116_000), c.step(send2, false, 116_100), c.step(send2, false, 116_200))
+        check("code check: a stale check starts over", stale.last()?.milOn == false && stale.last()?.startedMs == 116_000L)
+        check("code check: starting over is reported", staleCount == 1)
+
+        // a slow car: each step 8 s after the last (6 s reply + a 2 s live value), 16 s in all: still finishes
+        c.reset()
+        val slowCar = listOf(c.step(send2, false, 300_000), c.step(send2, false, 308_000), c.step(send2, false, 316_000))
+        check("code check: slow but steady steps still finish", slowCar.last()?.startedMs == 300_000L && staleCount == 1)
 
         // a failing request cancels the check
         c.reset()

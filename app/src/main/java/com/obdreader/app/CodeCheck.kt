@@ -6,18 +6,26 @@ package com.obdreader.app
  *
  * The three readings only mean something together: anything that changes the codes in between (a
  * clear, a full scan) or a long gap (live data paused, a laptop using the adapter) makes the first
- * ones stale. Call [cancel] then; a check older than [maxAgeMs] starts over by itself. Mixing a
+ * ones stale. Call [cancel] then; a check whose steps are more than [maxAgeMs] apart starts over by
+ * itself (and calls [onStale]). Mixing a
  * "light on" from before a clear with codes from after it would raise a false alert.
  *
  * Pure (no Android) and not thread-safe: the controller uses it from the adapter thread only.
  */
-class CodeCheck(private val periodMs: Long = PERIOD_MS, private val maxAgeMs: Long = MAX_AGE_MS) {
+class CodeCheck(
+    private val periodMs: Long = PERIOD_MS,
+    private val maxAgeMs: Long = MAX_AGE_MS,
+    private val onStale: () -> Unit = {},
+) {
 
     companion object {
         /** How often to look for new fault codes while driving. */
         const val PERIOD_MS = 20_000L
-        /** Three requests normally take well under a second; older than this, the readings are stale. */
-        const val MAX_AGE_MS = 8_000L
+        /**
+         * Longest gap between two steps before the readings count as stale (live data paused, a laptop
+         * on the bridge). A slow car can take 6 s for a step plus 2 s for the live value in between.
+         */
+        const val MAX_AGE_MS = 15_000L
         /** What two FF filler bytes decode to: never a real code. */
         const val FILLER_CODE = "U3FFF"
         private const val CODES_TIMEOUT_MS = 6_000L
@@ -35,6 +43,7 @@ class CodeCheck(private val periodMs: Long = PERIOD_MS, private val maxAgeMs: Lo
 
     private var step = 0
     private var startedMs = 0L
+    private var lastStepMs = 0L
     private var milOn: Boolean? = null
     private var stored: List<String> = emptyList()
     /** When the last check started; null = never, so one is due now. */
@@ -58,8 +67,9 @@ class CodeCheck(private val periodMs: Long = PERIOD_MS, private val maxAgeMs: Lo
      * @throws Exception whatever [send] or parsing throws; the check is cancelled first.
      */
     fun step(send: (String, Long) -> String, isCan: Boolean, nowMs: Long): Result? {
-        if (isRunning && nowMs - startedMs > maxAgeMs) cancel()
+        if (isRunning && nowMs - lastStepMs > maxAgeMs) { cancel(); onStale() }
         if (!isRunning) { startedMs = nowMs; lastStartMs = nowMs; milOn = null; stored = emptyList() }
+        lastStepMs = nowMs
         try {
             // a module answering with FF filler would otherwise show up as a "new" code
             when (step) {

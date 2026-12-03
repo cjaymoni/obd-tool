@@ -7,7 +7,7 @@ package com.obdreader.app
  * decides how fresh each value is. Instead of fixed rounds, every value has a target interval:
  *  - "Strict" values (RPM, speed, and the ones driving alerts rely on) are asked for as soon as
  *    they're due, before anything else; among those, the one furthest past its due time first (so
- *    a 3.5 s alert value isn't always beaten by RPM, which is due every 250 ms).
+ *    a 3.5 s alert value isn't always beaten by RPM, which is due every 200 ms).
  *  - Every other value shares the remaining requests in proportion to how often it should update,
  *    so throttle and load refresh faster than temperatures.
  *  - At most [MAX_STRICT_IN_A_ROW] strict requests in a row: on a slow adapter RPM and speed alone
