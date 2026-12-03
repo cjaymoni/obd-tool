@@ -40,6 +40,15 @@ object ObdController {
     /** Application context (for the background service and recordings), taken from the first attached screen. */
     @Volatile private var appContext: Context? = null
     private var lastTripEmit = 0L
+    /** True once the launch auto-connect has been considered (once per app process). Main thread only. */
+    private var launchChecked = false
+    /**
+     * Bumped by every connect, disconnect and shutdown (on the main thread). A connect attempt that
+     * is no longer the current one gives up instead of overwriting what the user did since.
+     */
+    @Volatile private var connectGen = 0
+    /** Cancels the connect in progress (closes its socket so a blocking connect fails at once). */
+    @Volatile private var cancelPending: (() -> Unit)? = null
     @Volatile private var pollTask: ScheduledFuture<*>? = null
     private val misses = mutableMapOf<Int, Int>()
     private var rr = 0
@@ -54,12 +63,19 @@ object ObdController {
     fun attach(v: ObdView) {
         view = v
         if (v is Context) appContext = v.applicationContext
+        // only on the first screen of this process: a theme change or rebuilt screen must not reconnect
+        val ctx = appContext
+        if (!launchChecked && ctx != null) {
+            launchChecked = true
+            connectLastAdapter(ctx)
+        }
     }
 
     fun detach(v: ObdView) { if (view === v) view = null }
 
     /** Call when the app is really closing (not on a theme change): stops everything. */
     fun shutdown() {
+        cancelConnect()
         stopPolling()
         Recorder.stop()
         appContext?.let { ObdService.stop(it) }
@@ -120,21 +136,84 @@ object ObdController {
         runConnect { DemoLink { Session.log(it) } }
     }
 
-    fun connectBluetooth(device: BluetoothDevice) {
+    fun connectBluetooth(device: BluetoothDevice) = connectBluetooth(device, quiet = false)
+
+    /**
+     * [quiet] = an automatic attempt: on failure just go offline, without the "Couldn't connect" callback.
+     * [keepIds] = reconnecting to the same car after a dropout.
+     */
+    private fun connectBluetooth(device: BluetoothDevice, quiet: Boolean, keepIds: Boolean = false) {
         Session.isDemo = false
         Session.lastDevice = device
-        runConnect { Elm327Connection { Session.log(it) }.also { c -> c.connect(device) } }
+        val conn = Elm327Connection { Session.log(it) }
+        runConnect(keepIds = keepIds, quiet = quiet, cancel = { conn.abort() }) { conn.also { it.connect(device) } }
+    }
+
+    /** Make any connect in progress give up; its socket is closed off the main thread. */
+    private fun cancelConnect() {
+        connectGen++
+        val cancel = cancelPending ?: return
+        cancelPending = null
+        Thread(cancel, "obd-connect-cancel").start()
+    }
+
+    // ================================================================ auto-connect on launch
+
+    /** Connect to the last adapter by itself when the app opens. On by default; persisted. */
+    var autoConnect: Boolean
+        get() = AutoConnect.isEnabled(requireContext("autoConnect"))
+        set(on) = AutoConnect.setEnabled(requireContext("autoConnect"), on)
+
+    /** Name of the adapter auto-connect would use, or null if none has connected yet. */
+    fun lastAdapterName(): String? = AutoConnect.saved(requireContext("lastAdapterName"))?.name
+
+    /** Forget the remembered adapter (auto-connect then waits for the next successful connection). */
+    fun forgetAdapter() = AutoConnect.forget(requireContext("forgetAdapter"))
+
+    private fun requireContext(op: String): Context =
+        checkNotNull(appContext) { "ObdController.$op called before attach()" }
+
+    @SuppressLint("MissingPermission") // bondedDevices is only read when hasBluetoothPermissions() is true
+    private fun connectLastAdapter(ctx: Context) {
+        val saved = AutoConnect.saved(ctx)
+        val hasPermission = hasBluetoothPermissions(ctx)
+        val adapter = ctx.getSystemService(BluetoothManager::class.java)?.adapter
+        val bluetoothOn = adapter?.isEnabled == true
+        val paired = if (hasPermission && bluetoothOn) adapter?.bondedDevices.orEmpty() else emptySet()
+        val decision = AutoConnect.decide(AutoConnect.isEnabled(ctx), saved, hasPermission, bluetoothOn,
+            paired.map { it.address }.toSet(), offline = state == State.OFFLINE)
+        when (decision) {
+            is AutoConnect.Decision.Wait -> Session.log("Auto-connect skipped: ${decision.skip.reason}")
+            is AutoConnect.Decision.Connect -> {
+                val device = paired.first { it.address.equals(decision.address, ignoreCase = true) }
+                Session.log("Auto-connecting to ${saved?.name ?: decision.address}…")
+                connectBluetooth(device, quiet = true)
+            }
+        }
+    }
+
+    /** After a successful real connection: this is the adapter to auto-connect to next time. */
+    private fun rememberAdapter() {
+        val ctx = appContext ?: return
+        val device = Session.lastDevice ?: return
+        AutoConnect.remember(ctx, AutoConnect.Adapter(device.address, deviceName(device)))
     }
 
     fun disconnect(message: String = "Disconnected") = disconnect(message, keepIds = false)
 
     /** Opens a link on the worker thread, discovers supported PIDs, reads basics, starts live data. */
-    private fun runConnect(keepIds: Boolean = false, open: () -> ObdLink) {
+    private fun runConnect(keepIds: Boolean = false, quiet: Boolean = false, cancel: (() -> Unit)? = null, open: () -> ObdLink) {
+        cancelConnect()
+        val gen = connectGen
+        cancelPending = cancel
         Session.resetVehicle(keepIds)
         setState(State.CONNECTING)
         worker.execute {
+            var opened: ObdLink? = null
             try {
                 val l = open()
+                opened = l
+                if (gen != connectGen) { l.close(); return@execute } // disconnected or replaced meanwhile
                 Session.link = l
                 // Ask which PIDs exist: 0100, then 0120, 0140 … while the car says the next block exists
                 val sup = mutableSetOf<Int>()
@@ -156,25 +235,46 @@ object ObdController {
                 readBasics(l)
                 Recorder.event("connected", "${l.elmVersion}, protocol ${l.protocol}, ${Session.modules.size} module(s)")
                 main.post {
+                    if (gen != connectGen) {
+                        // the user disconnected (or connected elsewhere) while we were reading the car
+                        if (Session.link === l) Session.link = null
+                        worker.execute { l.close() }
+                        return@post
+                    }
+                    cancelPending = null
                     setState(State.CONNECTED)
                     val pids = Session.activePids
                     emit { it.onLivePidsChanged(pids); it.onMilChanged(); it.onCodesChanged(); it.onVehicleChanged()
                         it.onFreezeChanged(); it.onModulesChanged(); it.onTripChanged() }
                     // keep running with the screen off (real adapter only; the demo doesn't need it)
-                    if (!Session.isDemo) appContext?.let { ObdService.start(it) }
+                    if (!Session.isDemo) {
+                        appContext?.let { ObdService.start(it) }
+                        rememberAdapter()
+                    }
                     if (pollTask == null) startLive() // live data straight away
                 }
             } catch (e: Exception) {
-                Session.link?.close(); Session.link = null
+                opened?.close()
+                if (opened != null && Session.link === opened) Session.link = null
+                val reason = e.message ?: e.toString()
                 main.post {
-                    setState(State.OFFLINE)
-                    emit { it.onConnectFailed(e.message ?: e.toString()) }
+                    if (gen != connectGen) return@post // superseded: whoever cancelled it has set the state
+                    cancelPending = null
+                    if (quiet) {
+                        // e.g. the app was opened away from the car: no error sheet, just stay offline
+                        Session.log("Auto-connect failed: $reason")
+                        setState(State.OFFLINE, "Couldn't connect automatically: $reason")
+                    } else {
+                        setState(State.OFFLINE)
+                        emit { it.onConnectFailed(reason) }
+                    }
                 }
             }
         }
     }
 
     private fun disconnect(message: String, keepIds: Boolean) {
+        cancelConnect()
         stopPolling()
         Recorder.event("disconnected", message)
         if (!keepIds) {
@@ -204,11 +304,10 @@ object ObdController {
             Session.lastAutoReconnect = System.currentTimeMillis()
             disconnect("Adapter dropped out. Reconnecting…", keepIds = true)
             Session.log("Reconnecting automatically…")
+            // a user Disconnect, another connect or closing the app in the meantime bumps the generation
+            val genAtDrop = connectGen
             main.postDelayed({
-                if (state == State.OFFLINE) {
-                    Session.isDemo = false
-                    runConnect(keepIds = true) { Elm327Connection { Session.log(it) }.also { c -> c.connect(device) } }
-                }
+                if (connectGen == genAtDrop) connectBluetooth(device, quiet = false, keepIds = true)
             }, 2500)
         }
     }

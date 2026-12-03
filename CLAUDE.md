@@ -41,6 +41,8 @@ under "Data the UI can display" below.
   (needs a notification-permission prompt on Android 13+).
 
 **New data the UI doesn't use yet: UI to-do**
+- **Auto-connect on launch:** `ObdController.autoConnect`, `lastAdapterName()`, `forgetAdapter()`.
+  Works already (on by default); the UI still needs an on/off setting and a way to forget the adapter.
 - **Misfire verdict:** `Session.misfire`. The self-test screen should show this instead of
   "all within limits": cars often report a misfire limit of 65535, so the raw `passed` flag
   is meaningless for misfires.
@@ -124,11 +126,12 @@ MainActivity (UI)  ──calls──▶  ObdController (functionality)  ──fi
   `clearCodes()`, `refreshVehicleInfo()`, `readEcuIds()`, `toggleBridge()`, `readTests()`,
   `resetTrip()`, `startRecording()`, `stopRecording()`, `recordings()`, `shareIntent(file)`,
   `deleteRecording(file)`, `checkHistory()`, `checkDiff(record)`, `comebacks()`,
-  `deleteCheck(id)`, `clearHistory()`,
+  `deleteCheck(id)`, `clearHistory()`, `lastAdapterName()`, `forgetAdapter()`,
   plus helpers for the device picker: `bluetoothPermissions()`, `hasBluetoothPermissions(ctx)`,
   `pairedAdapters(ctx)` (→ `Paired.NoBluetooth` / `BluetoothOff` / `Devices(list)`),
   `deviceName(device)`, and `notificationPermissions()` (see Background below).
-  Read `ObdController.state`, `isLive`, `isRecording`, `currentRecording`, `trip`.
+  Read `ObdController.state`, `isLive`, `isRecording`, `currentRecording`, `trip`; read and set
+  `ObdController.autoConnect`.
 - The screen implements **`ObdView`** and calls `ObdController.attach(this)` in `onCreate`
   (the controller takes its application context from the attached Activity),
   `detach(this)` in `onDestroy`, and `shutdown()` in `onDestroy` **only when `isFinishing`**
@@ -142,6 +145,7 @@ MainActivity (UI)  ──calls──▶  ObdController (functionality)  ──fi
 
 ### Functionality-owned (do not edit)
 ```
+AutoConnect.kt        remembered adapter + auto-connect-on-launch setting and rules
 ObdController.kt      connect/disconnect, auto-reconnect, live polling, codes, freeze frame,
                       vehicle info, VIN/IDs, Mode 06 tests, trip, recording, bridge;
                       calls ObdView callbacks
@@ -279,6 +283,19 @@ Recording stops when the user disconnects. Files are CSV (1 row per second) plus
 notification (screen off / other app in front). On Android 13+ the notification is only visible
 if the user grants `ObdController.notificationPermissions()`; ask for it once, for example after
 the first successful connection. The connection works either way.
+
+**Auto-connect:** the last adapter that connected successfully is remembered on the phone. When
+the app opens (first screen of the process only, not on a theme change), the controller connects
+to it by itself if `ObdController.autoConnect` is on (default), Bluetooth is on and permitted, and
+the adapter is still paired. You'll see the usual CONNECTING → CONNECTED callbacks. If that
+attempt fails (for example, the phone is away from the car), there is **no** `onConnectFailed`:
+the state goes back to OFFLINE with a `detail` starting "Couldn't connect automatically:" plus
+the reason. The UI should show that detail, since nothing else tells the user. Away from the car,
+the attempt can take 20–40 s; `disconnect()` cancels it straight away (so does picking another
+adapter or the demo), so offer a Cancel while CONNECTING. `lastAdapterName()` (null = none yet)
+and `forgetAdapter()` are for a settings row; these and `autoConnect` throw if used before
+`attach()`. The detail text after the colon is technical (Android's own message), not user copy.
+The demo car is never remembered.
 
 **Progress and messages:** `onScanRunning`, `onEcuReadRunning`, `onCodesCleared(ok, reply)`,
 `onMessage(text)` (short notices such as "a laptop is using the adapter").

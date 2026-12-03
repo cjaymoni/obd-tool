@@ -14,7 +14,10 @@ import java.util.UUID
  */
 class Elm327Connection(private val log: (String) -> Unit) : ObdLink {
 
-    private var socket: BluetoothSocket? = null
+    @Volatile private var socket: BluetoothSocket? = null
+    /** The socket a blocking connect() is waiting on, so [abort] can close it from another thread. */
+    @Volatile private var pending: BluetoothSocket? = null
+    @Volatile private var aborted = false
     private var input: InputStream? = null
     private var output: OutputStream? = null
 
@@ -34,17 +37,58 @@ class Elm327Connection(private val log: (String) -> Unit) : ObdLink {
     fun connect(device: BluetoothDevice) {
         close()
         val s = try {
-            device.createRfcommSocketToServiceRecord(SPP_UUID).also { it.connect() }
+            openSocket { device.createRfcommSocketToServiceRecord(SPP_UUID) }
         } catch (e: IOException) {
+            if (aborted) throw e
             // Many cheap clones only answer on RFCOMM channel 1 via this hidden API.
             log("Standard connect failed (${e.message}), trying fallback channel 1…")
             val m = device.javaClass.getMethod("createRfcommSocket", Int::class.javaPrimitiveType)
-            (m.invoke(device, 1) as BluetoothSocket).also { it.connect() }
+            openSocket { m.invoke(device, 1) as BluetoothSocket }
         }
         socket = s
+        // an abort() between openSocket() returning and the line above found nothing to close
+        if (aborted) { close(); throw IOException("Connection cancelled") }
         input = s.inputStream
         output = s.outputStream
-        initialise()
+        try {
+            initialise()
+        } catch (e: Exception) {
+            // e.g. the car didn't answer: release the adapter, or the next attempt finds it busy
+            close()
+            throw e
+        }
+    }
+
+    /** Connects a new socket; closes it if the connect fails or [abort] was called meanwhile. */
+    @SuppressLint("MissingPermission")
+    private fun openSocket(create: () -> BluetoothSocket): BluetoothSocket {
+        val s = create()
+        pending = s
+        try {
+            if (aborted) throw IOException("Connection cancelled")
+            s.connect()
+            if (aborted) throw IOException("Connection cancelled")
+            return s
+        } catch (e: IOException) {
+            closeQuietly(s)
+            throw e
+        } finally {
+            pending = null
+        }
+    }
+
+    /**
+     * Cancel from another thread: a connect() in progress fails at once with an IOException,
+     * and a connection that is already open is closed. An aborted instance can't be reused.
+     */
+    fun abort() {
+        aborted = true
+        pending?.let { closeQuietly(it) }
+        socket?.let { closeQuietly(it) }
+    }
+
+    private fun closeQuietly(s: BluetoothSocket) {
+        try { s.close() } catch (e: IOException) { log("Closing socket failed: ${e.message}") }
     }
 
     private fun initialise() {
