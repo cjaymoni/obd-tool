@@ -8,6 +8,7 @@ import android.view.Gravity
 import android.view.View
 import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import com.obdreader.app.ObdController.State
 import java.io.File
@@ -263,10 +264,9 @@ class TestsScreen(a: MainActivity) : Screen(a) {
                     })
                     tests.isEmpty() -> add(notice("Your car didn't report any self-test results.", R.color.muted, R.color.surface2, R.drawable.ic_info))
                     else -> {
-                        val misfires = tests.filter { it.monitor.startsWith("Misfire cylinder") }
-                            .groupBy { it.monitor }.map { (m, r) -> m to r.maxBy { it.value } }
-                        if (misfires.isNotEmpty()) add(misfireCard(misfires))
-                        val others = tests.filter { !it.monitor.startsWith("Misfire cylinder") }
+                        // misfires: the app's own verdict, not TestResult.passed (cars often report limit 65535)
+                        Session.misfire?.let { add(misfireCard(it)) }
+                        val others = tests.filter { !it.monitor.startsWith("Misfire") }
                         if (others.isNotEmpty()) add(listCard(others.map { t -> testRow(t) }))
                     }
                 }
@@ -274,27 +274,39 @@ class TestsScreen(a: MainActivity) : Screen(a) {
         }
     }
 
-    private fun Ui.misfireCard(cyl: List<Pair<String, TestResult>>): View = card(dark = true, gap = 14) {
-        val allOk = cyl.all { it.second.passed }
-        val limit = cyl.maxOf { it.second.max }.coerceAtLeast(1.0)
+    /** Misfire card from [MisfireSummary]: OK green, WATCH amber, PROBLEM red (see CLAUDE.md). */
+    private fun Ui.misfireCard(m: MisfireSummary): View = card(dark = true, gap = 14) {
+        val (label, tone) = when (m.verdict) {
+            MisfireSummary.Verdict.OK -> "Looks normal" to R.color.hero_green
+            MisfireSummary.Verdict.WATCH -> "Worth watching" to R.color.hero_amber
+            MisfireSummary.Verdict.PROBLEM -> "Problem" to R.color.hero_red
+        }
+        // bars scale to the highest count, not the car's "limit" (often 65535)
+        val top = (m.cylinders.maxOfOrNull { it.second } ?: 0).coerceAtLeast(1)
         add(hbox {
-            add(text("Engine misfires per cylinder", 15f, R.color.hero_text, Ui.Weight.MEDIUM), weight = 1f)
-            add(text(if (allOk) "All within limits" else "Over the limit", 13f, if (allOk) R.color.hero_green else R.color.hero_red, Ui.Weight.MEDIUM))
+            add(vbox(2) {
+                add(text("Engine misfires per cylinder", 15f, R.color.hero_text, Ui.Weight.MEDIUM))
+                add(text("Counted ${m.source}", 12.5f, R.color.hero_muted))
+            }, weight = 1f)
+            add(heroChip(label, color(tone)))
         })
         add(hbox(12, center = false) {
             gravity = Gravity.BOTTOM
             minimumHeight = dp(132)
-            cyl.forEach { (m, r) ->
+            m.cylinders.forEach { (cyl, count) ->
+                val stands = m.verdict != MisfireSummary.Verdict.OK && (m.worstCylinder == cyl || m.worstCylinder == null)
                 add(vbox(6) {
                     gravity = Gravity.CENTER_HORIZONTAL or Gravity.BOTTOM
-                    add(text("%.0f".format(r.value), 13f, R.color.hero_text, Ui.Weight.MEDIUM, center = true))
-                    add(View(c).apply { background = shape(color(if (r.passed) R.color.hero_text else R.color.hero_red), 8f) },
-                        height = ((r.value / limit) * 100).toInt().coerceAtLeast(6))
-                    add(text("Cyl " + m.removePrefix("Misfire cylinder").trim(), 12f, R.color.hero_muted, center = true))
+                    add(text(count.toString(), 13f, if (stands) tone else R.color.hero_text, Ui.Weight.MEDIUM, center = true))
+                    add(View(c).apply { background = shape(color(if (stands) tone else R.color.hero_text), 8f) },
+                        height = (count * 100 / top).coerceAtLeast(6))
+                    add(text("Cyl $cyl", 12f, R.color.hero_muted, center = true))
+                    contentDescription = "Cylinder $cyl: $count misfires"
                 }, weight = 1f)
             }
         })
-        add(text("Limit ${"%.0f".format(limit)} per cylinder. A few misfires now and then are normal.", 12.5f, R.color.hero_muted, spacing = 1.4f))
+        add(text(m.reason, 13.5f, R.color.hero_text, spacing = 1.4f))
+        add(text("A rough guide, not a diagnosis. A few misfires now and then are normal, especially on a cold engine.", 12.5f, R.color.hero_muted, spacing = 1.4f))
     }
 
     private fun Ui.testRow(t: TestResult): View = vbox(8) {
@@ -479,35 +491,116 @@ class BridgeScreen(a: MainActivity) : Screen(a) {
 
 // Adapter log ------------------------------------------------------------------------------------
 
+/**
+ * The adapter log. Built once; new lines only replace the text (at most twice a second), and only
+ * while the reader is at the bottom. Scrolling up, selecting text or tapping Pause freezes the view,
+ * so the text no longer slides under the finger (Session keeps just the last 200 lines, so a full
+ * redraw shifted the content on every new line). Copy and Share sit above the log.
+ */
 class LogScreen(a: MainActivity) : Screen(a) {
+    override val scrolls = false
+    override fun refreshesOn(e: Ev) = false
+
+    private lateinit var logText: TextView
+    private lateinit var logScroll: ScrollView
+    private lateinit var newLines: View
+    private lateinit var pauseLabel: TextView
+    private var paused = false
+    /** True while the reader is at the newest line (the view then follows new lines). */
+    private var following = true
+    private var updatePending = false
+    private var lastUpdate = 0L
+
     override fun build(): View = with(ui) {
-        val log = Session.logText()
         vbox(12) {
             add(header("Adapter log", { a.back() }))
-            add(page {
+            add(vbox(12) {
+                setPadding(dp(16), 0, dp(16), 0)
                 add(text("What the phone and adapter said to each other. If something isn't working, share this with support.", 14f, R.color.muted, spacing = 1.4f).apply { setPadding(dp(4), 0, dp(4), 0) })
-                add(vbox {
-                    background = shape(color(R.color.terminal_bg), 24f)
-                    setPadding(dp(16), dp(16), dp(16), dp(16))
-                    add(TextView(c).apply {
-                        text = log.ifEmpty { "Adapter messages will appear here once you connect." }
+                add(hbox(10) {
+                    add(button("Pause", Ui.Btn.SECONDARY, height = 48) { setPaused(!paused) }
+                        .also { pauseLabel = findLabel(it) }, weight = 1f)
+                    add(button("Copy", Ui.Btn.SECONDARY, R.drawable.ic_copy, height = 48) {
+                        a.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("Adapter log", Session.logText()))
+                        a.toast("Log copied")
+                    }, weight = 1f)
+                    add(button("Share", iconRes = R.drawable.ic_share, height = 48) { a.share(Session.logText(), "Share adapter log") }, weight = 1f)
+                })
+                add(FrameLayout(c).apply {
+                    logText = TextView(c).apply {
+                        text = Session.logText().ifEmpty { "Adapter messages will appear here once you connect." }
                         typeface = Typeface.MONOSPACE
                         textSize = 12.5f
                         setTextColor(color(R.color.terminal_text))
                         setLineSpacing(0f, 1.35f)
                         setTextIsSelectable(true)
-                    })
-                })
-                add(hbox(12) {
-                    add(button("Copy", Ui.Btn.SECONDARY, R.drawable.ic_copy) {
-                        a.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("Adapter log", log))
-                        a.toast("Log copied")
-                    }, weight = 1f)
-                    add(button("Share", iconRes = R.drawable.ic_share) { a.share(log, "Share adapter log") }, weight = 1f)
-                })
-            })
+                        setPadding(dp(16), dp(16), dp(16), dp(16))
+                    }
+                    logScroll = ScrollView(c).apply {
+                        background = shape(color(R.color.terminal_bg), 24f)
+                        clipToOutline = true
+                        addView(logText)
+                        // scrolling up stops following; coming back to the bottom catches up and follows again
+                        setOnScrollChangeListener { _, _, _, _, _ ->
+                            following = atBottom()
+                            if (following && !paused && newLines.visibility == View.VISIBLE) refreshLog(force = true)
+                        }
+                    }
+                    addView(logScroll, FrameLayout.LayoutParams(-1, -1))
+                    // light chip on the dark log so it stands out in both themes
+                    newLines = text("New lines ↓", 13.5f, R.color.hero_bg, Ui.Weight.MEDIUM).apply {
+                        background = pressable(shape(color(R.color.hero_text), 18f))
+                        setPadding(dp(14), dp(9), dp(14), dp(9))
+                        lift(6)
+                        visibility = View.GONE
+                        isClickable = true
+                        contentDescription = "Show new lines"
+                        setOnClickListener { logText.clearFocus(); following = true; setPaused(false) }
+                    }
+                    addView(newLines, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = dp(14) })
+                }, weight = 1f)
+            }, weight = 1f)
+        }.also {
+            // whenever the text (or the box) gets its new size, stick to the newest line while following
+            val stick = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> if (following) scrollToEnd() }
+            logText.addOnLayoutChangeListener(stick)
+            logScroll.addOnLayoutChangeListener(stick)
         }
     }
 
-    override fun refreshesOn(e: Ev) = e == Ev.LOG
+    /** The label inside a toolkit button (the TextView child of its row). */
+    private fun findLabel(button: View): TextView =
+        (0 until (button as android.view.ViewGroup).childCount).map { button.getChildAt(it) }.filterIsInstance<TextView>().first()
+
+    private fun setPaused(p: Boolean) {
+        paused = p
+        pauseLabel.text = if (p) "Resume" else "Pause"
+        if (!p) { following = true; refreshLog(force = true) }
+    }
+
+    private fun atBottom(): Boolean {
+        val child = logScroll.getChildAt(0) ?: return true
+        return logScroll.scrollY + logScroll.height >= child.height - ui.dp(24)
+    }
+
+    private fun scrollToEnd() = logScroll.post {
+        logScroll.scrollTo(0, (logText.height - logScroll.height).coerceAtLeast(0))
+    }
+
+    override fun onLogChanged() = refreshLog(force = false)
+
+    private fun refreshLog(force: Boolean) {
+        if (!::logText.isInitialized) return
+        val frozen = paused || logText.hasSelection() || !following
+        if (frozen) { newLines.visibility = View.VISIBLE; return }
+        val wait = 500 - (System.currentTimeMillis() - lastUpdate)
+        if (!force && wait > 0) {
+            if (!updatePending) { updatePending = true; logText.postDelayed({ updatePending = false; refreshLog(force = true) }, wait) }
+            return
+        }
+        lastUpdate = System.currentTimeMillis()
+        newLines.visibility = View.GONE
+        logText.text = Session.logText().ifEmpty { "Adapter messages will appear here once you connect." }
+        scrollToEnd()
+    }
 }

@@ -33,6 +33,10 @@ abstract class Screen(protected val a: MainActivity) {
     abstract fun build(): View
     open fun refreshesOn(e: Ev): Boolean = e != Ev.LOG && e != Ev.TRIP
     open fun onLiveValue(pid: Pid, value: Double?, extra: String?) {}
+    /** New adapter log lines (arrives several times a second while live data runs). */
+    open fun onLogChanged() {}
+    /** False = the screen fills the window and handles its own scrolling (e.g. the log). */
+    open val scrolls: Boolean = true
 }
 
 /**
@@ -52,6 +56,7 @@ class MainActivity : Activity(), ObdView {
     private lateinit var host: FrameLayout
     private lateinit var navHost: FrameLayout
     private var scroll: ScrollView? = null
+    private var contentHost: ViewGroup? = null
     private var insetTop = 0
     private var insetBottom = 0
 
@@ -163,18 +168,26 @@ class MainActivity : Activity(), ObdView {
         val s = stack.lastOrNull() ?: return
         val y = if (keepScroll) scroll?.scrollY ?: 0 else 0
         val content = s.build()
-        val sv = ScrollView(this).apply {
+        val container: ViewGroup = if (s.scrolls) ScrollView(this).apply {
             isFillViewport = true
             clipToPadding = false
-            val bottom = if (s.navTab >= 0) ui.dp(112) else ui.dp(28)
-            setPadding(0, insetTop, 0, bottom + insetBottom)
             addView(content, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        } else FrameLayout(this).apply {
+            addView(content, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         }
         host.removeAllViews()
-        host.addView(sv)
-        scroll = sv
-        if (y > 0) sv.post { sv.scrollTo(0, y) }
+        host.addView(container)
+        contentHost = container
+        applyContentPadding()
+        scroll = container as? ScrollView
+        if (y > 0) scroll?.let { sv -> sv.post { sv.scrollTo(0, y) } }
         buildNav(s.navTab)
+    }
+
+    /** Keeps content clear of the system bars and the floating nav bar. */
+    private fun applyContentPadding() {
+        val bottom = if ((stack.lastOrNull()?.navTab ?: -1) >= 0) ui.dp(112) else ui.dp(28)
+        contentHost?.setPadding(0, insetTop, 0, bottom + insetBottom)
     }
 
     private fun refresh(e: Ev) {
@@ -343,7 +356,7 @@ class MainActivity : Activity(), ObdView {
     override fun onVehicleChanged() = refresh(Ev.VEHICLE)
     override fun onEcuReadRunning(running: Boolean) { ecuReading = running; refresh(Ev.ECU) }
     override fun onBridgeChanged() = refresh(Ev.BRIDGE)
-    override fun onLogChanged() = refresh(Ev.LOG)
+    override fun onLogChanged() { stack.lastOrNull()?.onLogChanged(); refresh(Ev.LOG) }
     override fun onMessage(text: String) = toast(text)
     override fun onModulesChanged() = refresh(Ev.MODULES)
     override fun onTestsRunning(running: Boolean) { testsReading = running; refresh(Ev.TESTS) }
@@ -368,10 +381,7 @@ class MainActivity : Activity(), ObdView {
             insetBottom = bars.bottom
             (navHost.layoutParams as FrameLayout.LayoutParams).bottomMargin = ui.dp(4) + bars.bottom
             navHost.requestLayout()
-            scroll?.let { sv ->
-                val bottom = if ((stack.lastOrNull()?.navTab ?: -1) >= 0) ui.dp(112) else ui.dp(28)
-                sv.setPadding(0, insetTop, 0, bottom + insetBottom)
-            }
+            applyContentPadding()
             insets
         }
     }
