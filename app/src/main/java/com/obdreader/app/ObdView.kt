@@ -76,4 +76,7 @@ interface ObdView {
 
     /** A check was saved, deleted or codes were cleared ([ObdController.checkHistory]). */
     fun onHistoryChanged() {}
+
+    /** An alert started, changed or ended ([Session.alerts], newest first). */
+    fun onAlertsChanged() {}
 }
