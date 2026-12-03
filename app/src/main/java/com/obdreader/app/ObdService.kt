@@ -27,6 +27,13 @@ class ObdService : Service() {
     companion object {
         private const val CHANNEL = "obd_connection"
         private const val NOTIF_ID = 1
+        // Two channels, because a channel's importance can't be changed once it exists on a phone:
+        // urgent ones (overheating, check-engine light, stored code) pop up with sound; warnings
+        // (pending code, battery) only sound and sit in the shade.
+        private const val ALERT_CHANNEL_URGENT = "driving_alerts"
+        private const val ALERT_CHANNEL_WARNING = "driving_warnings"
+        /** One notification per alert kind, so a repeat replaces the old one instead of stacking. */
+        private const val ALERT_ID_BASE = 100
 
         fun start(ctx: Context) {
             try {
@@ -40,6 +47,46 @@ class ObdService : Service() {
         fun stop(ctx: Context) {
             ctx.stopService(Intent(ctx, ObdService::class.java))
         }
+
+        /**
+         * Heads-up notification for a driving alert (works with the screen off, and in the demo).
+         * Needs the notification permission on Android 13+; without it the alert is only in the app.
+         */
+        fun showAlert(ctx: Context, alert: Alert) {
+            val nm = ctx.getSystemService(NotificationManager::class.java) ?: return
+            val channel = if (alert.critical) {
+                NotificationChannel(ALERT_CHANNEL_URGENT, "Urgent driving alerts", NotificationManager.IMPORTANCE_HIGH)
+                    .apply { description = "Overheating, check-engine light, new stored fault codes" }
+            } else {
+                NotificationChannel(ALERT_CHANNEL_WARNING, "Driving warnings", NotificationManager.IMPORTANCE_DEFAULT)
+                    .apply { description = "Battery charging problems, new pending fault codes" }
+            }
+            nm.createNotificationChannel(channel)
+            if (!nm.areNotificationsEnabled()) {
+                Session.log("Alert not shown as a notification: notifications are off for this app")
+                return
+            }
+            val n = Notification.Builder(ctx, channel.id)
+                .setSmallIcon(R.drawable.ic_warning)
+                .setColor(ctx.getColor(if (alert.critical) R.color.red else R.color.amber))
+                .setContentTitle(alert.title)
+                .setContentText(alert.message.lineSequence().first())
+                .setStyle(Notification.BigTextStyle().bigText(alert.message))
+                .setWhen(alert.raisedAtMs).setShowWhen(true)
+                .setContentIntent(openApp(ctx))
+                .setAutoCancel(true)
+                .build()
+            nm.notify(ALERT_ID_BASE + alert.kind.ordinal, n)
+        }
+
+        fun cancelAlert(ctx: Context, kind: AlertKind) {
+            ctx.getSystemService(NotificationManager::class.java)?.cancel(ALERT_ID_BASE + kind.ordinal)
+        }
+
+        private fun openApp(ctx: Context): PendingIntent = PendingIntent.getActivity(ctx, 0,
+            ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)?.apply {
+                flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_NEW_TASK
+            } ?: Intent(), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     }
 
     private val main = Handler(Looper.getMainLooper())
@@ -99,18 +146,13 @@ class ObdService : Service() {
         if (Session.bridgeBusy) parts += "laptop connected"
         val text = parts.joinToString("  ·  ").ifEmpty { "Connected" }
 
-        val open = PendingIntent.getActivity(this, 0,
-            packageManager.getLaunchIntentForPackage(packageName)?.apply {
-                flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_NEW_TASK
-            } ?: Intent(), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-
         return Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_engine)
             .setContentTitle("OBD Reader · ${Session.link?.elmVersion ?: "connected"}")
             .setContentText(text)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
-            .setContentIntent(open)
+            .setContentIntent(openApp(this))
             .build()
     }
 }

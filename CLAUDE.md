@@ -48,6 +48,9 @@ under "Data the UI can display" below.
   is meaningless for misfires.
 - **Check history:** `ObdController.checkHistory()`, `checkDiff()`, `comebacks()` for the History
   tab (every scan is saved; clears are remembered).
+- **Driving alerts:** `Session.alerts` + `onAlertsChanged()`, `ObdController.dismissAlert(kind)`.
+  Overheating, battery not charging / overcharging, check-engine light on, new fault code. They
+  already show as phone notifications; the app screens don't show them yet (a banner on Home/Live).
 
 ---
 
@@ -82,6 +85,10 @@ Use **Connect adapter → Demo mode (simulated car)**. `DemoLink` simulates a ca
 drive loop, including 3 fault codes (2 stored, 1 pending), a freeze frame, readiness monitors
 with one incomplete, VIN, calibration ID and computer name, and a second module that answers
 some requests with `FF` filler like the owner's real car. Every screen can be exercised this way.
+To try driving alerts it also follows a script: a new pending code (P0302) appears 90 s after
+connecting (and again about 20 s after clearing codes), the engine overheats around 2½–3½ minutes
+in, and the battery stops charging from 6 to 9 minutes in (the alert shows at about 8 minutes).
+This repeats every 15 minutes.
 
 Check every UI change in:
 - **Light and dark** (header theme button → Light / Dark / System default). Switching themes
@@ -126,7 +133,7 @@ MainActivity (UI)  ──calls──▶  ObdController (functionality)  ──fi
   `clearCodes()`, `refreshVehicleInfo()`, `readEcuIds()`, `toggleBridge()`, `readTests()`,
   `resetTrip()`, `startRecording()`, `stopRecording()`, `recordings()`, `shareIntent(file)`,
   `deleteRecording(file)`, `checkHistory()`, `checkDiff(record)`, `comebacks()`,
-  `deleteCheck(id)`, `clearHistory()`, `lastAdapterName()`, `forgetAdapter()`,
+  `deleteCheck(id)`, `clearHistory()`, `lastAdapterName()`, `forgetAdapter()`, `dismissAlert(kind)`,
   plus helpers for the device picker: `bluetoothPermissions()`, `hasBluetoothPermissions(ctx)`,
   `pairedAdapters(ctx)` (→ `Paired.NoBluetooth` / `BluetoothOff` / `Devices(list)`),
   `deviceName(device)`, and `notificationPermissions()` (see Background below).
@@ -145,6 +152,7 @@ MainActivity (UI)  ──calls──▶  ObdController (functionality)  ──fi
 
 ### Functionality-owned (do not edit)
 ```
+Alerts.kt             driving alert rules (thresholds, debounce, new-code detection): Alert, AlertKind
 AutoConnect.kt        remembered adapter + auto-connect-on-launch setting and rules
 ObdController.kt      connect/disconnect, auto-reconnect, live polling, codes, freeze frame,
                       vehicle info, VIN/IDs, Mode 06 tests, trip, recording, bridge;
@@ -165,7 +173,7 @@ BridgeServer.kt       Wi-Fi bridge (TCP 35000)
 Session.kt            state that survives Activity recreation
 DtcDescriptions.kt    fault-code descriptions
 AndroidManifest.xml   permissions (UI may only touch label/icon/theme attributes)
-tools/                laptop-side scripts
+tools/                laptop-side scripts; tools/alerts_check/run.sh checks the alert rules
 ```
 
 ---
@@ -296,6 +304,20 @@ adapter or the demo), so offer a Cancel while CONNECTING. `lastAdapterName()` (n
 and `forgetAdapter()` are for a settings row; these and `autoConnect` throw if used before
 `attach()`. The detail text after the colon is technical (Android's own message), not user copy.
 The demo car is never remembered.
+
+**Driving alerts:** `Session.alerts: List<Alert>`, active right now, newest first (empty = none;
+cleared on disconnect) → `onAlertsChanged()` whenever one starts, changes or ends. `Alert` has
+`kind` (`AlertKind`: COOLANT_HOT, OIL_HOT, BATTERY_NOT_CHARGING, BATTERY_OVERCHARGING,
+CHECK_ENGINE, NEW_CODE), `critical` (true = red, stop soon; false = amber), `title` and `message`
+(plain sentences you can show as they are; a code alert's message lists one "P0302: description"
+per line) and `raisedAtMs`. Each one is also posted as a phone notification (works with the screen
+off; needs the Android 13+ notification permission). `dismissAlert(kind)` removes it and its
+notification; it comes back only if the problem stops and starts again. A code alert also starts
+a full code scan by itself, so `onScanRunning`, `onCodesChanged` and `onHistoryChanged` follow.
+Value alerts end by themselves once the reading is back to normal (battery ones only while the
+engine runs); code alerts end when codes are cleared. Alerts survive an automatic reconnect and
+are cleared on disconnect. They are checked only while live data is on (they need the readings).
+The scan a code alert starts pauses live values for a few seconds (longer on pre-2008 cars).
 
 **Progress and messages:** `onScanRunning`, `onEcuReadRunning`, `onCodesCleared(ok, reply)`,
 `onMessage(text)` (short notices such as "a laptop is using the adapter").
