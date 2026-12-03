@@ -48,6 +48,9 @@ under "Data the UI can display" below.
   is meaningless for misfires.
 - **Check history:** `ObdController.checkHistory()`, `checkDiff()`, `comebacks()` for the History
   tab (every scan is saved; clears are remembered).
+- **History backup:** `ObdController.exportHistoryIntent()`, `importHistoryIntent()`,
+  `importHistory(uri)`. Export/import buttons for the History tab (export already works from the
+  developer menu).
 - **Driving alerts:** `Session.alerts` + `onAlertsChanged()`, `ObdController.dismissAlert(kind)`.
   Overheating, battery not charging / overcharging, check-engine light on, new fault code. They
   already show as phone notifications; the app screens don't show them yet (a banner on Home/Live).
@@ -133,7 +136,8 @@ MainActivity (UI)  ──calls──▶  ObdController (functionality)  ──fi
   `clearCodes()`, `refreshVehicleInfo()`, `readEcuIds()`, `toggleBridge()`, `readTests()`,
   `resetTrip()`, `startRecording()`, `stopRecording()`, `recordings()`, `shareIntent(file)`,
   `deleteRecording(file)`, `checkHistory()`, `checkDiff(record)`, `comebacks()`,
-  `deleteCheck(id)`, `clearHistory()`, `lastAdapterName()`, `forgetAdapter()`, `dismissAlert(kind)`,
+  `deleteCheck(id)`, `clearHistory()`, `exportHistoryIntent()`, `importHistoryIntent()`, `importHistory(uri)`,
+  `lastAdapterName()`, `forgetAdapter()`, `dismissAlert(kind)`,
   plus helpers for the device picker: `bluetoothPermissions()`, `hasBluetoothPermissions(ctx)`,
   `pairedAdapters(ctx)` (→ `Paired.NoBluetooth` / `BluetoothOff` / `Devices(list)`),
   `deviceName(device)`, and `notificationPermissions()` (see Background below).
@@ -152,6 +156,7 @@ MainActivity (UI)  ──calls──▶  ObdController (functionality)  ──fi
 
 ### Functionality-owned (do not edit)
 ```
+HistoryBackup.kt      check-history file format: backup/storage JSON, import checks, merge, CSV
 Alerts.kt             driving alert rules (thresholds, debounce, new-code detection): Alert, AlertKind
 AutoConnect.kt        remembered adapter + auto-connect-on-launch setting and rules
 ObdController.kt      connect/disconnect, auto-reconnect, live polling, codes, freeze frame,
@@ -173,7 +178,8 @@ BridgeServer.kt       Wi-Fi bridge (TCP 35000)
 Session.kt            state that survives Activity recreation
 DtcDescriptions.kt    fault-code descriptions
 AndroidManifest.xml   permissions (UI may only touch label/icon/theme attributes)
-tools/                laptop-side scripts; tools/alerts_check/run.sh checks the alert rules
+tools/                laptop-side scripts; tools/alerts_check/run.sh and tools/history_check/run.sh
+                      check the alert rules and the history format on the computer
 ```
 
 ---
@@ -271,6 +277,21 @@ the previous check of the same car (`null` for the first). `comebacks(): List<Co
 "switched off but never fixed", which is the History headline when present.
 `deleteCheck(id)`, `clearHistory()`. Changes arrive via `onHistoryChanged()`.
 These calls read a small file; calling them on the main thread is fine.
+
+**History backup** (to move the history to a new phone): `exportHistoryIntent(): Intent?` writes
+the whole history as a backup (`.json`) plus a spreadsheet copy (`.csv`) and returns a share
+intent; show it with `startActivity(Intent.createChooser(intent, "Share check history"))`. Null
+means the files couldn't be written (an `onMessage` says why). To import, start
+`importHistoryIntent()` (a file picker) for a result and pass the returned `Uri` to
+`importHistory(uri)`. That runs in the background and merges: checks already on the phone are
+kept, but the history holds at most 500, so importing a large backup can remove the phone's own
+oldest checks (the result message says how many). Then it calls `onHistoryChanged()` if any check
+or code clear was added and always `onMessage(text)` with a one-line result ("Imported 12 checks
+(3 already on this phone).") or the reason it failed ("This file isn't an OBD Reader history
+backup."). Show that text as is. Only the `.json` file can be imported; the `.csv` is for reading.
+Both files contain the car's VIN and the time of every check (demo checks included): say so where
+the user exports, since they may send the file to someone. The developer menu has Export and
+"Re-import last export" for testing.
 
 **Trip computer:** `ObdController.trip: TripStats` (`durationS`, `movingS`, `idleS`,
 `distanceKm`, `avgSpeedKmh`, `maxSpeedKmh`, `maxRpm`, `fuelUsedL?`, `avgLPer100km?`,

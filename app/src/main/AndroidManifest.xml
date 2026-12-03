@@ -39,7 +39,7 @@
             android:exported="false"
             android:foregroundServiceType="connectedDevice" />
 
-        <!-- Lets other apps read shared recordings (see Recorder.kt) -->
+        <!-- Lets other apps read shared recordings and history exports (see Recorder.kt) -->
         <provider
             android:name=".RecordingsProvider"
             android:authorities="${applicationId}.recordings"
