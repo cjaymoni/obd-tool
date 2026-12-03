@@ -73,11 +73,12 @@ fun main() {
     check("fallback is marked unknown", !d.info("P0399").known)
     check("unknown chassis code", d.describe("C0123") == "Chassis fault (this code isn't in the app's list)")
     check("P2A01 is an O2 sensor code, not hybrid", d.describe("P2A01") == "Fuel and air system fault (this code isn't in the app's list)")
-    check("P0A80 range is hybrid", d.describe("P0B00").startsWith("Hybrid system"))
+    check("P0Bxx is hybrid", d.describe("P0B00").startsWith("Hybrid system"))
+    check("P28xx is transmission", d.describe("P2800") == "Transmission fault (this code isn't in the app's list)")
     check("P25xx is auxiliary inputs", d.describe("P2500") == "Auxiliary inputs fault (this code isn't in the app's list)")
     check("P34xx is cylinder deactivation", d.describe("P3400") == "Cylinder deactivation fault (this code isn't in the app's list)")
     check("P3399 is the maker's, P3400 is not", d.info("P3399").manufacturerSpecific && !d.info("P3400").manufacturerSpecific)
-    for (r in listOf("P3500", "P3999", "B3000", "C3FFF", "U3000")) {
+    for (r in listOf("P3500", "P3999", "P3A00", "P3FFF", "B3000", "C3FFF", "U3000")) {
         check("$r is reserved", d.describe(r) == "Reserved code (not defined by the standard)" && !d.info(r).manufacturerSpecific)
     }
 
@@ -106,6 +107,7 @@ fun main() {
     check("Mexican Honda (3CZ) is Honda, not Chrysler", DtcDescriptions.Make.fromVin("3CZRU6H50GM700001") == DtcDescriptions.Make.HONDA)
     check("Chrysler's P1281 isn't shown on a Mexican Honda", d.describe("P1281", "3CZRU6H50GM700001") != "Engine is cold too long")
     check("Hino truck (JHF) isn't taken for a Honda", DtcDescriptions.Make.fromVin("JHFAF04H808000001") == null)
+    check("Chevrolet Tahoe (1GN) is GM", DtcDescriptions.Make.fromVin("1GNSKBKC5FR000001") == DtcDescriptions.Make.GM)
     check("older Chrysler (1B3) is detected", DtcDescriptions.Make.fromVin("1B3ES56C35D000001") == DtcDescriptions.Make.CHRYSLER)
     check("make from VIN", DtcDescriptions.Make.fromVin(HONDA_VIN) == DtcDescriptions.Make.HONDA &&
         DtcDescriptions.Make.fromVin(TOYOTA_VIN) == DtcDescriptions.Make.TOYOTA && DtcDescriptions.Make.fromVin(null) == null)

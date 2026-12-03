@@ -62,8 +62,8 @@ object DtcDescriptions {
         else -> c[1] == '1' || c[1] == '2'
     }
 
-    /** Ranges the standard keeps for later: P35xx–P39xx and B/C/U 3xxx (U3FFF is what FF filler decodes to). */
-    private fun isReserved(c: String): Boolean = c[1] == '3' && (c[0] != 'P' || c[2] in '5'..'9')
+    /** Ranges the standard keeps for later: P35xx–P3Fxx and B/C/U 3xxx (U3FFF is what FF filler decodes to). */
+    private fun isReserved(c: String): Boolean = c[1] == '3' && (c[0] != 'P' || c[2] !in '0'..'4')
 
     /** For a maker's code only the letter is standard: its other digits mean what the maker chose. */
     private fun makerArea(c: String): String = when (c[0]) {
@@ -91,7 +91,7 @@ object DtcDescriptions {
                 '4' -> "Emission controls"
                 '5' -> "Auxiliary inputs"
                 '6' -> "Control module"
-                '7' -> "Transmission"
+                '7', '8' -> "Transmission"
                 else -> "Engine"
             }
             else -> "Cylinder deactivation" // P34xx (the rest of P3 is the maker's or reserved)
@@ -335,15 +335,16 @@ object DtcDescriptions {
         // Full three-character codes only: two-character prefixes like "2C" or "JH" also match other
         // makers' plants (a Canadian Chevrolet, a Mexican Honda, Hino trucks).
         TOYOTA("Toyota/Lexus", "JTD", "JTE", "JTH", "JTJ", "JTK", "JTL", "JTM", "JTN", "JT2", "JT3", "JT4", "JT6", "JT8",
-            "4T1", "4T3", "4T4", "5TD", "5TF", "5TB", "5TE", "2T1", "2T2", "2T3", "SB1", "VNK", "NMT", "MR0", "MHF", "AHT"),
-        HONDA("Honda/Acura", "JHM", "JHL", "JH4", "1HG", "2HG", "2HK", "2HN", "3HG", "3CZ", "5FN", "5J6", "5J8", "19X", "19U",
+            "4T1", "4T3", "5TD", "5TF", "5TB", "5TE", "5YF", "3TM", "58A", "2T1", "2T2", "2T3", "SB1", "VNK", "NMT", "MR0", "MHF", "AHT"),
+        HONDA("Honda/Acura", "JHM", "JHL", "JH4", "1HG", "2HG", "2HK", "2HN", "3HG", "3CZ", "5FN", "5J6", "5J8", "7FA", "19X", "19U",
             "SHH", "SHS"),
-        FORD("Ford/Lincoln", "1FA", "1FB", "1FC", "1FD", "1FM", "1FT", "1LN", "2FA", "2FM", "2FT", "3FA", "3FT", "5LM", "WF0"),
-        GM("GM (Chevrolet, GMC, Buick, Cadillac)", "1G1", "1G4", "1G6", "1GC", "1GK", "1GT", "1GY", "2G1", "2G4", "2GT",
-            "2CN", "3G1", "3GC", "3GN", "3GT", "KL1", "KL4", "KL7", "KL8"),
-        CHRYSLER("Chrysler/Dodge/Jeep/Ram", "1C3", "1C4", "1C6", "2C3", "2C4", "3C4", "3C6", "3C7",
+        FORD("Ford/Lincoln", "1FA", "1FB", "1FC", "1FD", "1FM", "1FT", "1LN", "1ZV", "2FA", "2FM", "2FT", "3FA", "3FM", "3FT", "3LN", "5LM", "NM0",
+            "WF0"),
+        GM("GM (Chevrolet, GMC, Buick, Cadillac)", "1G1", "1G4", "1G6", "1GB", "1GC", "1GD", "1GK", "1GN", "1GT", "1GY",
+            "2G1", "2G4", "2GK", "2GT", "2CN", "3G1", "3GC", "3GK", "3GN", "3GT", "KL1", "KL4", "KL7", "KL8"),
+        CHRYSLER("Chrysler/Dodge/Jeep/Ram", "1C3", "1C4", "1C6", "1C8", "2A4", "2A8", "2C3", "2C4", "3C4", "3C6", "3C7",
             "1B3", "1B4", "1B7", "1D4", "1D7", "1J4", "1J8", "2B3", "2D4", "3D7"),
-        HYUNDAI_KIA("Hyundai/Kia", "KMH", "KM8", "5NP", "5NM", "KNA", "KND", "5XY", "U5Y", "TMA", "MAL");
+        HYUNDAI_KIA("Hyundai/Kia", "KMH", "KM8", "5NP", "5NM", "KNA", "KND", "5XY", "3KP", "U5Y", "TMA", "MAL");
 
         companion object {
             /** The make from the VIN's first characters (its world manufacturer code), or null. */
