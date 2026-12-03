@@ -293,7 +293,8 @@ the state goes back to OFFLINE with a `detail` starting "Couldn't connect automa
 the reason. The UI should show that detail, since nothing else tells the user. Away from the car,
 the attempt can take 20–40 s; `disconnect()` cancels it straight away (so does picking another
 adapter or the demo), so offer a Cancel while CONNECTING. `lastAdapterName()` (null = none yet)
-and `forgetAdapter()` are for a settings row; these and `autoConnect` need `attach()` first.
+and `forgetAdapter()` are for a settings row; these and `autoConnect` throw if used before
+`attach()`. The detail text after the colon is technical (Android's own message), not user copy.
 The demo car is never remembered.
 
 **Progress and messages:** `onScanRunning`, `onEcuReadRunning`, `onCodesCleared(ok, reply)`,

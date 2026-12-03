@@ -138,12 +138,15 @@ object ObdController {
 
     fun connectBluetooth(device: BluetoothDevice) = connectBluetooth(device, quiet = false)
 
-    /** [quiet] = an automatic attempt: on failure just go offline, without the "Couldn't connect" callback. */
-    private fun connectBluetooth(device: BluetoothDevice, quiet: Boolean) {
+    /**
+     * [quiet] = an automatic attempt: on failure just go offline, without the "Couldn't connect" callback.
+     * [keepIds] = reconnecting to the same car after a dropout.
+     */
+    private fun connectBluetooth(device: BluetoothDevice, quiet: Boolean, keepIds: Boolean = false) {
         Session.isDemo = false
         Session.lastDevice = device
         val conn = Elm327Connection { Session.log(it) }
-        runConnect(quiet = quiet, cancel = { conn.abort() }) { conn.also { it.connect(device) } }
+        runConnect(keepIds = keepIds, quiet = quiet, cancel = { conn.abort() }) { conn.also { it.connect(device) } }
     }
 
     /** Make any connect in progress give up; its socket is closed off the main thread. */
@@ -301,11 +304,10 @@ object ObdController {
             Session.lastAutoReconnect = System.currentTimeMillis()
             disconnect("Adapter dropped out. Reconnecting…", keepIds = true)
             Session.log("Reconnecting automatically…")
+            // a user Disconnect, another connect or closing the app in the meantime bumps the generation
+            val genAtDrop = connectGen
             main.postDelayed({
-                if (state == State.OFFLINE) {
-                    Session.isDemo = false
-                    runConnect(keepIds = true) { Elm327Connection { Session.log(it) }.also { c -> c.connect(device) } }
-                }
+                if (connectGen == genAtDrop) connectBluetooth(device, quiet = false, keepIds = true)
             }, 2500)
         }
     }

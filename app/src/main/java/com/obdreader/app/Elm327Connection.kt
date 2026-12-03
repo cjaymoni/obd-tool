@@ -46,6 +46,8 @@ class Elm327Connection(private val log: (String) -> Unit) : ObdLink {
             openSocket { m.invoke(device, 1) as BluetoothSocket }
         }
         socket = s
+        // an abort() between openSocket() returning and the line above found nothing to close
+        if (aborted) { close(); throw IOException("Connection cancelled") }
         input = s.inputStream
         output = s.outputStream
         try {
@@ -77,7 +79,7 @@ class Elm327Connection(private val log: (String) -> Unit) : ObdLink {
 
     /**
      * Cancel from another thread: a connect() in progress fails at once with an IOException,
-     * and a connection that is already open is closed.
+     * and a connection that is already open is closed. An aborted instance can't be reused.
      */
     fun abort() {
         aborted = true
