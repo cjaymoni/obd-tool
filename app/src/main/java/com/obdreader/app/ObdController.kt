@@ -55,31 +55,41 @@ object ObdController {
     /** Cancels the connect in progress (closes its socket so a blocking connect fails at once). */
     @Volatile private var cancelPending: (() -> Unit)? = null
     @Volatile private var pollTask: ScheduledFuture<*>? = null
-    private val misses = mutableMapOf<Int, Int>()
-    private var rr = 0
+    /** Unanswered live values, to hide the ones the car listed but never answers (worker thread only). */
+    private val misses = MissTracker(MAX_MISSES, MISS_HIDE_MS)
+    private val alertPidMisses = MissTracker(ALERT_PID_MAX_MISSES, ALERT_PID_MISS_HIDE_MS)
+    /** Which live value to ask for next (worker thread only; replaced on each connect). */
+    private var scheduler = PollScheduler.forLiveData(emptySet())
+    /** The PID list the scheduler was last given (identity check: the list is replaced when it changes). */
+    private var scheduledPids: List<Pid>? = null
+    /** True when the last tick sent a live-value request, so an alert check may take the next one. */
+    private var lastTickWasValue = false
+    /** The link a request last failed on; polling skips it until the reconnect replaces it (worker thread). */
+    private var lostLink: ObdLink? = null
+    /** Pause between polling ticks. Each tick sends one request; the adapter's reply time is the real pace. */
+    private const val TICK_MS = 10L
+    private val timing = LiveTiming { Session.log(it); Recorder.event("live timing", it) }
 
     /** Driving alert rules for this connection. Worker thread only (replaced on each connect). */
     private var alertMonitor = newAlertMonitor()
     /** When the alert checks last ran (worker thread only); 0 = due now. */
-    private var lastCodeCheck = 0L
     private var lastVoltageCheck = 0L
-    /** How often to look for new fault codes while driving (3 short requests each time). */
-    private const val CODE_CHECK_MS = 20_000L
     /** How often to read the adapter's own voltage when the car doesn't report one (PID 42). */
     private const val VOLTAGE_CHECK_MS = 5_000L
     /** RPM older than this doesn't count when judging whether the engine is running. */
     private const val RPM_MAX_AGE_MS = 5_000L
     /** Plausible battery readings; anything outside is a garbled reply. */
     private val VOLTS_RANGE = 5.0..20.0
-    /** Values the alert rules watch. They are read at least this often, however many values the car has. */
+    /** Values the alert rules watch: the scheduler reads them at least every few seconds. */
     private val ALERT_PIDS = setOf(AlertMonitor.PID_COOLANT, AlertMonitor.PID_OIL, AlertMonitor.PID_MODULE_VOLTAGE)
-    private const val ALERT_PID_PERIOD_MS = 4_000L
-    /** When each alert-watched value was last requested (worker thread only). */
-    private val alertPidPolled = mutableMapOf<Int, Long>()
-    /** Misses in a row before an alert-watched value is hidden (vs 3 for others): about 30 s on slow cars. */
+    /** The driving-alert code check: three requests on separate ticks so live values keep flowing. */
+    private val codeCheck = CodeCheck()
+    /** A value the car never answers is hidden after this many misses in a row over at least this long. */
+    private const val MAX_MISSES = 3
+    private const val MISS_HIDE_MS = 20_000L
+    /** Alert-watched values get longer: hiding one switches its warning off for the drive. */
     private const val ALERT_PID_MAX_MISSES = 8
-    /** What two FF filler bytes decode to: never a real code. */
-    private const val FILLER_CODE = "U3FFF"
+    private const val ALERT_PID_MISS_HIDE_MS = 40_000L
 
     init {
         Session.onLog = { emit { it.onLogChanged() } }
@@ -254,7 +264,12 @@ object ObdController {
                     base += 0x20
                 }
                 Session.supported = sup
-                misses.clear()
+                misses.clear(); alertPidMisses.clear()
+                scheduler = PollScheduler.forLiveData(ALERT_PIDS)
+                scheduledPids = null
+                codeCheck.reset()
+                lostLink = null
+                timing.reset()
                 Session.activePids = Pids.LIVE.filter { it.pid in sup }.ifEmpty { Pids.LIVE.take(8) }
                 Session.log("Car supports ${sup.size} mode-01 PIDs; ${Session.activePids.size} live values to show")
                 Session.modules = discoverModules(l)
@@ -354,82 +369,114 @@ object ObdController {
     fun startLive() {
         if (pollTask != null || Session.link == null) return
         Session.liveOn = true
-        pollTask = worker.scheduleWithFixedDelay({ pollOnce() }, 0, 120, TimeUnit.MILLISECONDS)
+        worker.execute { timing.reset() } // a pause would skew the first timing line
+        pollTask = worker.scheduleWithFixedDelay({ pollOnce() }, 0, TICK_MS, TimeUnit.MILLISECONDS)
         emit { it.onLiveRunningChanged(true) }
     }
 
     private fun stopPolling() {
         pollTask?.cancel(false)
         pollTask = null
+        worker.execute { codeCheck.cancel() } // its first readings will be stale by the time live data is back
         Session.liveOn = false
         emit { it.onLiveRunningChanged(false) }
     }
 
+    /**
+     * One polling tick: one request to the adapter. Usually the live value the scheduler says is most
+     * due; at most every other tick, a step of the alert checks instead. Worker thread.
+     */
     private fun pollOnce() {
         if (Session.bridgeBusy) return // the laptop has the adapter
         val l = Session.link ?: return
+        if (l === lostLink) return // already reported; the reconnect or disconnect replaces it
+        val alertTurn = lastTickWasValue
+        lastTickWasValue = false
+        if (alertTurn && alertCheckStep(l)) return
+        val p = nextLiveValue()
+        if (p == null) {
+            // nothing to poll (every value hidden): the alert checks still get their turn
+            if (!alertTurn) alertCheckStep(l)
+            return
+        }
+        lastTickWasValue = true
         try {
-            runAlertChecks(l)
+            pollValue(l, p)
         } catch (e: IOException) {
-            onLinkLost(e); return
+            linkLost(l, e)
         } catch (e: Exception) {
-            Session.log("Alert check failed: ${e.message}")
+            Session.log("Bad reply for PID ${"%02X".format(p.pid)}: ${e.message}")
         }
+    }
+
+    /** The live value to ask for now, marked as asked; null if there's none. Worker thread. */
+    private fun nextLiveValue(): Pid? {
         val pids = Session.activePids
-        // RPM and speed every cycle; the other values take turns, 4 per cycle
-        val fast = pids.filter { it.pid == Pids.RPM || it.pid == Pids.SPEED }
-        val slow = pids - fast.toSet()
-        val turn = if (slow.isEmpty()) emptyList() else List(minOf(4, slow.size)) { slow[(rr + it) % slow.size] }
-        rr = if (slow.isEmpty()) 0 else (rr + 4) % slow.size
-        val batch = (fast + turn + alertPidsDue(slow)).distinct()
-        for (p in batch) {
-            if (pollTask == null) return
-            try {
-                val data = ObdParser.mode01Data(l.send("01%02X".format(p.pid), 2000), p.pid, p.bytes)
-                val v = data?.let { p.decode(it) }
-                val extra = data?.let { d -> p.extra?.invoke(d) }
-                if (data == null) {
-                    val n = (misses[p.pid] ?: 0) + 1
-                    misses[p.pid] = n
-                    val limit = if (p.pid in ALERT_PIDS) ALERT_PID_MAX_MISSES else 3
-                    if (n >= limit && p.pid != Pids.RPM && p.pid != Pids.SPEED) {
-                        // the car listed it but never answers: hide it
-                        Session.activePids = Session.activePids.filter { it.pid != p.pid }
-                        Session.log("PID ${"%02X".format(p.pid)} never answers; hiding it")
-                        val now = Session.activePids
-                        emit { it.onLivePidsChanged(now) }
-                        applyAlerts(alertMonitor.readingLost(p.pid))
-                        if (p.pid == AlertMonitor.PID_COOLANT || p.pid == AlertMonitor.PID_OIL) {
-                            emit { it.onMessage("${p.label} stopped answering, so it can't warn about overheating on this drive") }
-                        }
-                        continue
-                    }
-                } else misses[p.pid] = 0
-                if (v != null) {
-                    History.add(p.pid, v)
-                    applyAlerts(alertMonitor.reading(p.pid, v, History.latest(Pids.RPM, RPM_MAX_AGE_MS), System.currentTimeMillis()))
+        if (pids !== scheduledPids) { scheduler.setPids(pids.map { it.pid }); scheduledPids = pids }
+        val now = System.currentTimeMillis()
+        val pid = scheduler.next(now) ?: return null
+        scheduler.asked(pid, now)
+        return pids.firstOrNull { it.pid == pid }
+    }
+
+    /** One step of the alert checks, if one is due. @return true if it sent a request. Worker thread. */
+    private fun alertCheckStep(l: ObdLink): Boolean = try {
+        runAlertCheckStep(l)
+    } catch (e: IOException) {
+        linkLost(l, e); true
+    } catch (e: Exception) {
+        Session.log("Alert check failed: ${e.message}") // CodeCheck cancelled itself
+        true
+    }
+
+    /** Report a broken link once, however many ticks run before the disconnect lands. Worker thread. */
+    private fun linkLost(l: ObdLink, e: IOException) {
+        if (l === lostLink) return
+        lostLink = l
+        onLinkLost(e)
+    }
+
+    /** Ask for one live value and pass the reading on. Worker thread. */
+    private fun pollValue(l: ObdLink, p: Pid) {
+        val started = System.currentTimeMillis()
+        val raw = l.send("01%02X".format(p.pid), 2000)
+        timing.request(p.pid, started, System.currentTimeMillis())
+        timing.logIfDue()
+        val data = ObdParser.mode01Data(raw, p.pid, p.bytes)
+        val v = data?.let { p.decode(it) }
+        val extra = data?.let { d -> p.extra?.invoke(d) }
+        val tracker = if (p.pid in ALERT_PIDS) alertPidMisses else misses
+        if (data == null) {
+            val hide = tracker.missed(p.pid, System.currentTimeMillis())
+            if (hide && p.pid != Pids.RPM && p.pid != Pids.SPEED) {
+                // the car listed it but never answers: hide it
+                Session.activePids = Session.activePids.filter { it.pid != p.pid }
+                Session.log("PID ${"%02X".format(p.pid)} never answers; hiding it")
+                val now = Session.activePids
+                emit { it.onLivePidsChanged(now) }
+                applyAlerts(alertMonitor.readingLost(p.pid))
+                if (p.pid == AlertMonitor.PID_COOLANT || p.pid == AlertMonitor.PID_OIL) {
+                    emit { it.onMessage("${p.label} stopped answering, so it can't warn about overheating on this drive") }
                 }
-                if (p.pid == Pids.RPM || p.pid == Pids.SPEED) {
-                    Trip.tick()
-                    val now = System.currentTimeMillis()
-                    if (now - lastTripEmit >= 1000) { lastTripEmit = now; emit { it.onTripChanged() } }
-                }
-                emit { it.onLiveValue(p, v, extra) }
-            } catch (e: IOException) {
-                onLinkLost(e); return
-            } catch (e: Exception) {
-                Session.log("Bad reply for PID ${"%02X".format(p.pid)}: ${e.message}")
+                return
             }
+        } else tracker.answered(p.pid)
+        if (v != null) {
+            History.add(p.pid, v)
+            applyAlerts(alertMonitor.reading(p.pid, v, History.latest(Pids.RPM, RPM_MAX_AGE_MS), System.currentTimeMillis()))
         }
+        if (p.pid == Pids.RPM || p.pid == Pids.SPEED) {
+            Trip.tick()
+            val now = System.currentTimeMillis()
+            if (now - lastTripEmit >= 1000) { lastTripEmit = now; emit { it.onTripChanged() } }
+        }
+        emit { it.onLiveValue(p, v, extra) }
     }
 
     // ================================================================ fault codes
 
     /** Mode 01 PID 01 → (check-engine light on?, stored code count). Worker thread. */
-    private fun readMil(l: ObdLink): Pair<Boolean, Int>? {
-        val d = ObdParser.mode01Data(l.send("0101"), 0x01)?.takeIf { it.isNotEmpty() } ?: return null
-        return Pair(d[0] and 0x80 != 0, d[0] and 0x7F)
-    }
+    private fun readMil(l: ObdLink): Pair<Boolean, Int>? = CodeCheck.milFrom(l.send("0101"))
 
     /** Stored, pending and permanent codes, then the freeze frame. */
     fun scanCodes() {
@@ -451,6 +498,7 @@ object ObdController {
      * @throws IOException when the link breaks; the caller reports it (once).
      */
     private fun runScan(l: ObdLink) {
+        codeCheck.cancel() // this reads the codes afresh; a half-done check would be out of date
         emit { it.onScanRunning(true) }
         try {
             val mil = readMil(l)
@@ -480,6 +528,7 @@ object ObdController {
         val l = Session.link ?: return
         val codesBefore = (Session.codes?.let { it.first + it.second } ?: emptyList()).distinct()
         worker.execute {
+            codeCheck.cancel() // readings from before the clear must not be compared with after it
             try {
                 val r = l.send("04", 8000)
                 val ok = ObdParser.cleanLines(r).any { it.startsWith("44") }
@@ -703,9 +752,8 @@ object ObdController {
     /** A new connection starts with no alerts and no known codes. Worker thread. */
     private fun resetAlerts() {
         alertMonitor = newAlertMonitor()
-        lastCodeCheck = 0L
         lastVoltageCheck = 0L
-        alertPidPolled.clear()
+        codeCheck.reset()
         Session.alerts = emptyList()
     }
 
@@ -719,43 +767,34 @@ object ObdController {
     }
 
     /**
-     * Alert-watched values not read in the last [ALERT_PID_PERIOD_MS]. With many values the
-     * round-robin can take 20 s or more per value on slow cars, too long for the alert hold times.
-     * Worker thread.
+     * At most one request for the checks live polling doesn't cover: a step of the code check (every
+     * [CodeCheck.PERIOD_MS]) and the adapter's voltage when the car reports none.
+     * @return true if it sent a request. Worker thread.
      */
-    private fun alertPidsDue(slow: List<Pid>): List<Pid> {
+    private fun runAlertCheckStep(l: ObdLink): Boolean {
         val now = System.currentTimeMillis()
-        return slow.filter { it.pid in ALERT_PIDS && now - (alertPidPolled[it.pid] ?: 0L) >= ALERT_PID_PERIOD_MS }
-            .onEach { alertPidPolled[it.pid] = now }
-    }
-
-    /** The periodic checks that live polling doesn't cover, each when it's due. Worker thread. */
-    private fun runAlertChecks(l: ObdLink) {
-        val now = System.currentTimeMillis()
-        if (now - lastCodeCheck >= CODE_CHECK_MS) {
-            lastCodeCheck = now
-            checkCodesForAlerts(l, now)
+        if (codeCheck.isDue(now)) {
+            codeCheck.step({ cmd, timeout -> l.send(cmd, timeout) }, l.isCan, now)?.let { finishCodeCheck(l, it) }
+            return true
         }
         val carReportsVoltage = Session.activePids.any { it.pid == AlertMonitor.PID_MODULE_VOLTAGE }
         if (!carReportsVoltage && now - lastVoltageCheck >= VOLTAGE_CHECK_MS) {
             lastVoltageCheck = now
             val volts = l.send("ATRV").filter { it.isDigit() || it == '.' }.toDoubleOrNull()?.takeIf { it in VOLTS_RANGE }
             if (volts != null) applyAlerts(alertMonitor.voltage(volts, History.latest(Pids.RPM, RPM_MAX_AGE_MS), now))
+            return true
         }
+        return false
     }
 
     /**
-     * Check-engine light plus stored and pending codes (plain, quick reads). When something new shows
-     * up, run a full scan so the codes screen, freeze frame and history match the alert. Worker thread.
+     * Compare a finished code check with what's known; when something new shows up, run a full scan
+     * so the codes screen, freeze frame and history match the alert. Worker thread.
      */
-    private fun checkCodesForAlerts(l: ObdLink, now: Long) {
-        val milOn = readMil(l)?.first
-        // a module answering with FF filler would otherwise show up as a "new" code
-        val stored = ObdParser.parseDtcs(l.send("03", 6000), "43", l.isCan) - FILLER_CODE
-        val pending = ObdParser.parseDtcs(l.send("07", 6000), "47", l.isCan) - FILLER_CODE
-        val changes = alertMonitor.codes(milOn, stored, pending, now)
-        if (milOn != null && milOn != Session.mil.first) {
-            Session.mil = Session.mil.copy(first = milOn)
+    private fun finishCodeCheck(l: ObdLink, r: CodeCheck.Result) {
+        val changes = alertMonitor.codes(r.milOn, r.stored, r.pending, r.startedMs)
+        if (r.milOn != null && r.milOn != Session.mil.first) {
+            Session.mil = Session.mil.copy(first = r.milOn)
             emit { it.onMilChanged() }
         }
         applyAlerts(changes)
