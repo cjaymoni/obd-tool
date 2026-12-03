@@ -1,7 +1,12 @@
 package com.obdreader.app
 
 import android.content.Context
+import android.util.AtomicFile
 import java.io.File
+import java.io.IOException
+
+/** The history couldn't be written to the phone's storage (e.g. it's full). */
+class HistorySaveException(message: String) : Exception(message)
 
 /** One saved scan ("check") of the car. */
 data class CheckRecord(
@@ -47,24 +52,27 @@ object CheckHistory {
     /** All checks, newest first. */
     fun all(ctx: Context): List<CheckRecord> = synchronized(this) { load(ctx); checks.reversed() }
 
-    fun add(ctx: Context, r: CheckRecord) = synchronized(this) {
+    // add / addClear / delete / clearAll return false when the change couldn't be written to storage
+    // (it stays in memory and is written with the next successful save).
+
+    fun add(ctx: Context, r: CheckRecord): Boolean = synchronized(this) {
         load(ctx); checks += r
         while (checks.size > MAX) checks.removeAt(0)
         save(ctx)
     }
 
     /** Remember that codes were cleared (with the codes that were showing). */
-    fun addClear(ctx: Context, codesBefore: List<String>, demo: Boolean) = synchronized(this) {
+    fun addClear(ctx: Context, codesBefore: List<String>, demo: Boolean): Boolean = synchronized(this) {
         load(ctx); clears += CodeClear(System.currentTimeMillis(), codesBefore, demo)
         while (clears.size > MAX) clears.removeAt(0)
         save(ctx)
     }
 
-    fun delete(ctx: Context, id: Long) = synchronized(this) {
+    fun delete(ctx: Context, id: Long): Boolean = synchronized(this) {
         load(ctx); checks.removeAll { it.id == id }; save(ctx)
     }
 
-    fun clearAll(ctx: Context) = synchronized(this) {
+    fun clearAll(ctx: Context): Boolean = synchronized(this) {
         load(ctx); checks.clear(); clears.clear(); save(ctx)
     }
 
@@ -76,17 +84,25 @@ object CheckHistory {
 
     /**
      * Add the checks and clears in a backup file to this phone's history. Checks already here stay
-     * as they are. Saved before returning.
+     * as they are (only the oldest go if the total passes [HistoryBackup.MAX_CHECKS]). Saved
+     * before returning; if saving fails, the history is left exactly as it was.
      * @throws BackupFormatException if [text] isn't a history backup this version can read.
+     * @throws HistorySaveException if the merged history couldn't be written.
      */
-    fun import(ctx: Context, text: String): ImportResult = synchronized(this) {
-        load(ctx)
+    fun import(ctx: Context, text: String): ImportResult {
+        // parse outside the lock: a big file mustn't hold up the screen or a scan saving its check
         val decoded = HistoryBackup.decode(text, System.currentTimeMillis())
-        val merged = HistoryBackup.merge(HistoryData(checks.toList(), clears.toList()), decoded.history)
-        checks.clear(); checks += merged.history.checks
-        clears.clear(); clears += merged.history.clears
-        save(ctx)
-        ImportResult(merged.added, merged.alreadyThere, decoded.skipped, merged.droppedOldest)
+        return synchronized(this) {
+            load(ctx)
+            val before = HistoryData(checks.toList(), clears.toList())
+            val merged = HistoryBackup.merge(before, decoded.history)
+            replace(merged.history)
+            if (!save(ctx)) {
+                replace(before)
+                throw HistorySaveException("Couldn't save the imported checks. The phone's storage may be full.")
+            }
+            ImportResult(merged.added, merged.alreadyThere, decoded.skipped, merged.droppedOldest, merged.clearsAdded)
+        }
     }
 
     /** Changes between a check and the one before it (same car / demo-ness), or null if it's the first. */
@@ -119,31 +135,66 @@ object CheckHistory {
 
     private fun sameCar(a: CheckRecord, b: CheckRecord) = a.vin == null || b.vin == null || a.vin == b.vin
 
-    private fun file(ctx: Context) = File(ctx.filesDir, FILE)
+    private fun file(ctx: Context) = AtomicFile(File(ctx.filesDir, FILE))
+
+    private fun replace(h: HistoryData) {
+        checks.clear(); checks += h.checks
+        clears.clear(); clears += h.clears
+    }
 
     private fun load(ctx: Context) {
         if (loaded) return
         loaded = true
         val f = file(ctx)
-        if (!f.exists()) return
+        if (!f.baseFile.exists()) return
         try {
-            val decoded = HistoryBackup.decode(f.readText(), System.currentTimeMillis())
+            // the app's own file: trusted mode, so a wrong clock or an unusual VIN never drops a check
+            val decoded = HistoryBackup.decode(String(f.readFully(), Charsets.UTF_8), System.currentTimeMillis(),
+                HistoryBackup.Source.STORAGE)
             // sorts oldest first and drops duplicate ids
-            val h = HistoryBackup.merge(HistoryData(emptyList(), emptyList()), decoded.history).history
-            checks += h.checks; clears += h.clears
-            if (decoded.skipped > 0) Session.log("Check history: ${decoded.skipped} damaged entries left out")
+            replace(HistoryBackup.merge(HistoryData(emptyList(), emptyList()), decoded.history).history)
+            if (decoded.skipped > 0) {
+                // the next save would lose those entries for good: keep the file as it was
+                val copy = keepCopy(ctx, f.baseFile)
+                Session.log("Check history: ${decoded.skipped} damaged entries left out (original kept as ${copy.name})")
+            }
         } catch (e: Exception) {
             // unreadable file: keep a copy for inspection and start fresh
-            Session.log("Check history unreadable (${e.message}); starting a new one")
-            f.renameTo(File(ctx.filesDir, "$FILE.bad"))
+            val copy = keepCopy(ctx, f.baseFile)
+            Session.log("Check history unreadable (${e.message}); kept as ${copy.name}, starting a new one")
             checks.clear(); clears.clear()
         }
     }
 
-    private fun save(ctx: Context) {
-        val tmp = File(ctx.filesDir, "$FILE.tmp")
-        tmp.writeText(HistoryBackup.encode(HistoryData(checks, clears)))
-        // atomic replace. Not an IOException: callers on the adapter thread treat those as a lost link.
-        if (!tmp.renameTo(file(ctx))) Session.log("Couldn't save check history ($FILE)")
+    /** Copy [f] next to it with a timestamp, so earlier copies aren't overwritten. */
+    private fun keepCopy(ctx: Context, f: File): File {
+        val copy = File(ctx.filesDir, "$FILE.bad-${System.currentTimeMillis()}")
+        try {
+            f.copyTo(copy, overwrite = true)
+        } catch (e: IOException) {
+            Session.log("Couldn't keep a copy of $FILE: ${e.message}")
+        }
+        return copy
+    }
+
+    /**
+     * Write the history (synced, and recoverable if the phone loses power mid-write).
+     * @return false if it couldn't be written; never throws, because callers on the adapter thread
+     * treat an IOException as a lost link.
+     */
+    private fun save(ctx: Context): Boolean {
+        val f = file(ctx)
+        val out = try { f.startWrite() } catch (e: IOException) {
+            Session.log("Couldn't save check history: ${e.message}"); return false
+        }
+        return try {
+            out.write(HistoryBackup.encode(HistoryData(checks, clears)).toByteArray(Charsets.UTF_8))
+            f.finishWrite(out)
+            true
+        } catch (e: IOException) {
+            f.failWrite(out)
+            Session.log("Couldn't save check history: ${e.message}")
+            false
+        }
     }
 }

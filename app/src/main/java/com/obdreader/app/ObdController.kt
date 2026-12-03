@@ -862,8 +862,7 @@ object ObdController {
             testsFailed = tests?.count { !it.passed },
         )
         try {
-            CheckHistory.add(ctx, record)
-            Session.log("Check saved (${record.codes.size} code(s))")
+            if (CheckHistory.add(ctx, record)) Session.log("Check saved (${record.codes.size} code(s))")
         } catch (e: Exception) {
             Session.log("Couldn't save check: ${e.message}")
         }
@@ -906,7 +905,7 @@ object ObdController {
             val json = File(dir, "$base.json").apply { writeText(CheckHistory.exportJson(ctx)) }
             val csv = File(dir, "$base.csv").apply { writeText(CheckHistory.exportCsv(ctx)) }
             Intent(Intent.ACTION_SEND_MULTIPLE).apply {
-                type = "*/*"
+                type = "*/*" // one .json and one .csv: no narrower type covers both
                 putParcelableArrayListExtra(Intent.EXTRA_STREAM,
                     arrayListOf(RecordingsProvider.exportUriFor(ctx, json), RecordingsProvider.exportUriFor(ctx, csv)))
                 putExtra(Intent.EXTRA_SUBJECT, "OBD Reader check history")
@@ -922,14 +921,15 @@ object ObdController {
     /** Intent to pick a backup file. Start it for a result and pass the returned Uri to [importHistory]. */
     fun importHistoryIntent(): Intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
         addCategory(Intent.CATEGORY_OPENABLE)
-        type = "*/*" // share targets and file managers label .json inconsistently
-        putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/json", "text/plain", "application/octet-stream"))
+        // any file: providers label .json inconsistently (text/json, application/x-json, octet-stream…),
+        // and importHistory refuses anything that isn't a backup anyway
+        type = "*/*"
     }
 
     /**
      * Add the checks in a backup file (from [exportHistoryIntent], on this or another phone) to the
-     * history. Runs in the background; afterwards [ObdView.onHistoryChanged] (if anything was added)
-     * and [ObdView.onMessage] with a one-line result or the reason it failed.
+     * history. Runs in the background; afterwards [ObdView.onHistoryChanged] (if any check or code
+     * clear was added) and [ObdView.onMessage] with a one-line result or the reason it failed.
      */
     fun importHistory(uri: Uri) {
         val ctx = requireContext("importHistory")
@@ -939,10 +939,12 @@ object ObdController {
                     ?: throw BackupFormatException("That file is too big to be a history backup.")
                 val result = CheckHistory.import(ctx, text)
                 Session.log("History import: $result")
-                if (result.added > 0) emit { it.onHistoryChanged() }
+                if (result.added > 0 || result.clearsAdded > 0) emit { it.onHistoryChanged() }
                 result.summary()
             } catch (e: BackupFormatException) {
                 e.message ?: "That file isn't a history backup."
+            } catch (e: HistorySaveException) {
+                e.message ?: "Couldn't save the imported checks."
             } catch (e: IOException) {
                 Session.log("History import couldn't read $uri: ${e.message}")
                 "Couldn't read that file."

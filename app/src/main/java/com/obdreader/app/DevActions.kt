@@ -32,6 +32,13 @@ object DevActions {
             "Export check history" to {
                 ctl.exportHistoryIntent()?.let { a.startActivity(Intent.createChooser(it, "Share check history")) }
             },
+            // runs the real import (read, merge, save, message) without a file picker; importing the
+            // phone's own export should add nothing
+            "Re-import last export" to {
+                val json = RecordingsProvider.exportsDir(a).listFiles { f -> f.name.endsWith(".json") }?.maxByOrNull { it.lastModified() }
+                if (json == null) info(a, "Import", "Export the check history first.")
+                else ctl.importHistory(RecordingsProvider.exportUriFor(a, json))
+            },
             "Trip computer" to { info(a, "Trip", trip()) },
             "Reset trip" to { ctl.resetTrip(); info(a, "Trip", "Trip reset.") },
             (if (ctl.isRecording) "Stop recording" else "Start recording") to {

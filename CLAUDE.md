@@ -283,11 +283,15 @@ the whole history as a backup (`.json`) plus a spreadsheet copy (`.csv`) and ret
 intent; show it with `startActivity(Intent.createChooser(intent, "Share check history"))`. Null
 means the files couldn't be written (an `onMessage` says why). To import, start
 `importHistoryIntent()` (a file picker) for a result and pass the returned `Uri` to
-`importHistory(uri)`. That runs in the background, merges (checks already on the phone are kept,
-nothing is deleted), then calls `onHistoryChanged()` if anything was added and always
-`onMessage(text)` with a one-line result ("Imported 12 checks (3 already on this phone).") or the
-reason it failed ("This file isn't an OBD Reader history backup."). Show that text as is.
-Only the `.json` file can be imported; the `.csv` is for reading.
+`importHistory(uri)`. That runs in the background and merges: checks already on the phone are
+kept, but the history holds at most 500, so importing a large backup can remove the phone's own
+oldest checks (the result message says how many). Then it calls `onHistoryChanged()` if any check
+or code clear was added and always `onMessage(text)` with a one-line result ("Imported 12 checks
+(3 already on this phone).") or the reason it failed ("This file isn't an OBD Reader history
+backup."). Show that text as is. Only the `.json` file can be imported; the `.csv` is for reading.
+Both files contain the car's VIN and the time of every check (demo checks included): say so where
+the user exports, since they may send the file to someone. The developer menu has Export and
+"Re-import last export" for testing.
 
 **Trip computer:** `ObdController.trip: TripStats` (`durationS`, `movingS`, `idleS`,
 `distanceKm`, `avgSpeedKmh`, `maxSpeedKmh`, `maxRpm`, `fuelUsedL?`, `avgLPer100km?`,
