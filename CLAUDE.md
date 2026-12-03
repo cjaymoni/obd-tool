@@ -289,8 +289,11 @@ the app opens (first screen of the process only, not on a theme change), the con
 to it by itself if `ObdController.autoConnect` is on (default), Bluetooth is on and permitted, and
 the adapter is still paired. You'll see the usual CONNECTING → CONNECTED callbacks. If that
 attempt fails (for example, the phone is away from the car), there is **no** `onConnectFailed`:
-the state goes back to OFFLINE with the detail "Couldn't reach your adapter. Tap Connect to try
-again." `lastAdapterName()` (null = none yet) and `forgetAdapter()` are for a settings row.
+the state goes back to OFFLINE with a `detail` starting "Couldn't connect automatically:" plus
+the reason. The UI should show that detail, since nothing else tells the user. Away from the car,
+the attempt can take 20–40 s; `disconnect()` cancels it straight away (so does picking another
+adapter or the demo), so offer a Cancel while CONNECTING. `lastAdapterName()` (null = none yet)
+and `forgetAdapter()` are for a settings row; these and `autoConnect` need `attach()` first.
 The demo car is never remembered.
 
 **Progress and messages:** `onScanRunning`, `onEcuReadRunning`, `onCodesCleared(ok, reply)`,
