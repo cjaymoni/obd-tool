@@ -32,6 +32,8 @@ fun checkHeadline(r: CheckRecord): String {
         r.codes.isNotEmpty() -> plural(r.codes.size, "warning")
         permanent.isNotEmpty() -> plural(permanent.size, "permanent code")
         r.milOn == true -> "Warning light on"
+        r.misfire == MisfireSummary.Verdict.PROBLEM -> "Misfire problem"
+        r.misfire == MisfireSummary.Verdict.WATCH -> "Misfires worth watching"
         else -> "No warnings"
     }
 }
@@ -86,7 +88,8 @@ class HistoryScreen(a: MainActivity) : Screen(a) {
     private var shown = PAGE
 
     override fun build(): View = with(ui) {
-        val demo = Session.isDemo
+        // Session.isDemo stays set after a demo disconnect, so only count it while connected
+        val demo = Session.isDemo && a.ctl.state != ObdController.State.OFFLINE
         val all = a.ctl.checkHistory()
         // demo checks only while demo mode is on, so the simulated car never mixes with the real one
         val checks = all.filter { it.demo == demo }
@@ -222,9 +225,12 @@ class CheckDetailScreen(a: MainActivity, private val r: CheckRecord) : Screen(a)
             r.batteryV?.let { add(kv("Battery", "%.1f V".format(it))) }
             r.coolantC?.let { c -> add(kv("Engine temperature", "%.0f °C".format(c), levelText(CarStatus.coolantLevel(c)))) }
             if (r.readinessComplete != null && r.readinessTotal != null) {
-                val done = r.readinessComplete >= r.readinessTotal
-                add(kv("Emissions self-checks", "${r.readinessComplete} of ${r.readinessTotal} done",
-                    if (done) R.color.green_text else R.color.amber_text))
+                if (r.readinessTotal == 0) add(kv("Emissions self-checks", "Not reported"))
+                else {
+                    val done = r.readinessComplete >= r.readinessTotal
+                    add(kv("Emissions self-checks", "${r.readinessComplete} of ${r.readinessTotal} done",
+                        if (done) R.color.green_text else R.color.amber_text))
+                }
             }
             r.misfire?.let { add(kv("Misfires", misfireText(it), misfireColor(it))) }
             r.testsFailed?.let { n -> add(kv("Self-tests outside limits", if (n == 0) "None" else n.toString(),
