@@ -1,8 +1,6 @@
 package com.obdreader.app
 
 import android.content.Context
-import org.json.JSONArray
-import org.json.JSONObject
 import java.io.File
 
 /** One saved scan ("check") of the car. */
@@ -32,19 +30,17 @@ data class Comeback(val code: String, val clearedAtMs: Long, val backAtMs: Long,
 data class CheckDiff(val newCodes: List<String>, val goneCodes: List<String>, val stillThere: List<String>)
 
 /**
- * Saved checks and code clears, stored as JSON in the app's private files (checks.json).
- * Thread-safe. Kept to the most recent [MAX] entries.
+ * Saved checks and code clears, stored as JSON in the app's private files (checks.json, in the
+ * [HistoryBackup] format, which is also the backup format). Thread-safe. Kept to the most recent
+ * [HistoryBackup.MAX_CHECKS] entries.
  */
 object CheckHistory {
-    private const val MAX = 500
+    private const val MAX = HistoryBackup.MAX_CHECKS
     private const val FILE = "checks.json"
-
-    /** A clear: time + the codes that were showing just before it. */
-    private data class ClearEvent(val timeMs: Long, val codes: List<String>, val demo: Boolean)
 
     private var loaded = false
     private val checks = mutableListOf<CheckRecord>()  // oldest first
-    private val clears = mutableListOf<ClearEvent>()
+    private val clears = mutableListOf<CodeClear>()
 
     // ------------------------------------------------------------------ public API
 
@@ -59,7 +55,7 @@ object CheckHistory {
 
     /** Remember that codes were cleared (with the codes that were showing). */
     fun addClear(ctx: Context, codesBefore: List<String>, demo: Boolean) = synchronized(this) {
-        load(ctx); clears += ClearEvent(System.currentTimeMillis(), codesBefore, demo)
+        load(ctx); clears += CodeClear(System.currentTimeMillis(), codesBefore, demo)
         while (clears.size > MAX) clears.removeAt(0)
         save(ctx)
     }
@@ -70,6 +66,27 @@ object CheckHistory {
 
     fun clearAll(ctx: Context) = synchronized(this) {
         load(ctx); checks.clear(); clears.clear(); save(ctx)
+    }
+
+    /** The whole history as a backup file (JSON), for another phone. */
+    fun exportJson(ctx: Context): String = synchronized(this) { load(ctx); HistoryBackup.encode(HistoryData(checks.toList(), clears.toList())) }
+
+    /** The checks as a spreadsheet (CSV), for reading only. */
+    fun exportCsv(ctx: Context): String = synchronized(this) { load(ctx); HistoryBackup.csv(checks.toList()) }
+
+    /**
+     * Add the checks and clears in a backup file to this phone's history. Checks already here stay
+     * as they are. Saved before returning.
+     * @throws BackupFormatException if [text] isn't a history backup this version can read.
+     */
+    fun import(ctx: Context, text: String): ImportResult = synchronized(this) {
+        load(ctx)
+        val decoded = HistoryBackup.decode(text, System.currentTimeMillis())
+        val merged = HistoryBackup.merge(HistoryData(checks.toList(), clears.toList()), decoded.history)
+        checks.clear(); checks += merged.history.checks
+        clears.clear(); clears += merged.history.clears
+        save(ctx)
+        ImportResult(merged.added, merged.alreadyThere, decoded.skipped, merged.droppedOldest)
     }
 
     /** Changes between a check and the one before it (same car / demo-ness), or null if it's the first. */
@@ -110,62 +127,23 @@ object CheckHistory {
         val f = file(ctx)
         if (!f.exists()) return
         try {
-            val root = JSONObject(f.readText())
-            root.optJSONArray("checks")?.let { a -> for (i in 0 until a.length()) checks += fromJson(a.getJSONObject(i)) }
-            root.optJSONArray("clears")?.let { a ->
-                for (i in 0 until a.length()) {
-                    val o = a.getJSONObject(i)
-                    val codes = o.getJSONArray("codes").let { c -> List(c.length()) { c.getString(it) } }
-                    clears += ClearEvent(o.getLong("time"), codes, o.optBoolean("demo"))
-                }
-            }
+            val decoded = HistoryBackup.decode(f.readText(), System.currentTimeMillis())
+            // sorts oldest first and drops duplicate ids
+            val h = HistoryBackup.merge(HistoryData(emptyList(), emptyList()), decoded.history).history
+            checks += h.checks; clears += h.clears
+            if (decoded.skipped > 0) Session.log("Check history: ${decoded.skipped} damaged entries left out")
         } catch (e: Exception) {
-            // corrupt file: keep a copy for inspection and start fresh
+            // unreadable file: keep a copy for inspection and start fresh
+            Session.log("Check history unreadable (${e.message}); starting a new one")
             f.renameTo(File(ctx.filesDir, "$FILE.bad"))
             checks.clear(); clears.clear()
         }
     }
 
     private fun save(ctx: Context) {
-        val root = JSONObject()
-        root.put("version", 1)
-        root.put("checks", JSONArray().apply { checks.forEach { put(toJson(it)) } })
-        root.put("clears", JSONArray().apply {
-            clears.forEach { c -> put(JSONObject().put("time", c.timeMs).put("demo", c.demo).put("codes", JSONArray(c.codes))) }
-        })
         val tmp = File(ctx.filesDir, "$FILE.tmp")
-        tmp.writeText(root.toString())
-        tmp.renameTo(file(ctx)) // atomic replace
-    }
-
-    private fun toJson(r: CheckRecord) = JSONObject().apply {
-        put("id", r.id); put("time", r.timeMs); put("demo", r.demo)
-        r.vin?.let { put("vin", it) }; r.adapter?.let { put("adapter", it) }
-        r.milOn?.let { put("mil", it) }
-        put("dtcs", JSONArray().apply { r.dtcs.forEach { d -> put(JSONObject().put("code", d.code).put("kind", d.kind.name).put("module", d.module)) } })
-        r.readinessComplete?.let { put("ready", it) }; r.readinessTotal?.let { put("readyOf", it) }
-        r.batteryV?.let { put("battery", it) }; r.coolantC?.let { put("coolant", it) }
-        r.misfire?.let { put("misfire", it.name) }; r.misfireCylinder?.let { put("misfireCyl", it) }
-        r.testsFailed?.let { put("testsFailed", it) }
-    }
-
-    private fun fromJson(o: JSONObject): CheckRecord {
-        fun optInt(k: String) = if (o.has(k)) o.getInt(k) else null
-        fun optDouble(k: String) = if (o.has(k)) o.getDouble(k) else null
-        val dtcs = o.optJSONArray("dtcs")?.let { a ->
-            List(a.length()) { i ->
-                val d = a.getJSONObject(i)
-                Dtc(d.getString("code"), Dtc.Kind.valueOf(d.getString("kind")), d.optString("module"))
-            }
-        } ?: emptyList()
-        return CheckRecord(
-            id = o.getLong("id"), timeMs = o.getLong("time"), demo = o.optBoolean("demo"),
-            vin = o.optString("vin").ifEmpty { null }, adapter = o.optString("adapter").ifEmpty { null },
-            milOn = if (o.has("mil")) o.getBoolean("mil") else null, dtcs = dtcs,
-            readinessComplete = optInt("ready"), readinessTotal = optInt("readyOf"),
-            batteryV = optDouble("battery"), coolantC = optDouble("coolant"),
-            misfire = o.optString("misfire").ifEmpty { null }?.let { MisfireSummary.Verdict.valueOf(it) },
-            misfireCylinder = optInt("misfireCyl"), testsFailed = optInt("testsFailed"),
-        )
+        tmp.writeText(HistoryBackup.encode(HistoryData(checks, clears)))
+        // atomic replace. Not an IOException: callers on the adapter thread treat those as a lost link.
+        if (!tmp.renameTo(file(ctx))) Session.log("Couldn't save check history ($FILE)")
     }
 }

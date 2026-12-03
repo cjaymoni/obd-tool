@@ -29,6 +29,9 @@ object DevActions {
             "Show test results" to { info(a, "Test results", tests()) },
             "Misfire verdict" to { info(a, "Misfire", misfire()) },
             "Check history" to { info(a, "Check history", history()) },
+            "Export check history" to {
+                ctl.exportHistoryIntent()?.let { a.startActivity(Intent.createChooser(it, "Share check history")) }
+            },
             "Trip computer" to { info(a, "Trip", trip()) },
             "Reset trip" to { ctl.resetTrip(); info(a, "Trip", "Trip reset.") },
             (if (ctl.isRecording) "Stop recording" else "Start recording") to {

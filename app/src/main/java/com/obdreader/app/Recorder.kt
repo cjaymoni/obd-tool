@@ -130,27 +130,38 @@ object Recorder {
 }
 
 /**
- * Read-only access to recordings for other apps (share sheet), without AndroidX FileProvider.
- * content://<package>.recordings/<file name>
+ * Read-only access to shared files for other apps (share sheet), without AndroidX FileProvider.
+ * content://<package>.recordings/<file name>          a recording
+ * content://<package>.recordings/exports/<file name> a check-history export
  */
 class RecordingsProvider : ContentProvider() {
 
     companion object {
+        private const val EXPORTS = "exports"
         fun authority(ctx: Context) = ctx.packageName + ".recordings"
         fun uriFor(ctx: Context, file: File): Uri = Uri.parse("content://${authority(ctx)}/${Uri.encode(file.name)}")
+        fun exportUriFor(ctx: Context, file: File): Uri =
+            Uri.parse("content://${authority(ctx)}/$EXPORTS/${Uri.encode(file.name)}")
+        /** Where history exports are written before sharing (cache: the system may clear it, which is fine). */
+        fun exportsDir(ctx: Context): File = File(ctx.cacheDir, EXPORTS).apply { mkdirs() }
     }
 
     private fun fileFor(uri: Uri): File? {
         val ctx = context ?: return null
-        val name = uri.lastPathSegment ?: return null
+        val segments = uri.pathSegments
+        val (dir, name) = when {
+            segments.size == 1 -> Recorder.dir(ctx) to segments[0]
+            segments.size == 2 && segments[0] == EXPORTS -> exportsDir(ctx) to segments[1]
+            else -> return null
+        }
         if (name.contains('/') || name.contains("..")) return null
-        val f = File(Recorder.dir(ctx), name)
+        val f = File(dir, name)
         return f.takeIf { it.isFile }
     }
 
     override fun onCreate() = true
 
-    override fun getType(uri: Uri) = "text/csv"
+    override fun getType(uri: Uri) = if (uri.lastPathSegment?.endsWith(".json") == true) "application/json" else "text/csv"
 
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor? {
         val f = fileFor(uri) ?: throw java.io.FileNotFoundException(uri.toString())

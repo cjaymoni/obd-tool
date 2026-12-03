@@ -10,6 +10,11 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.content.Intent
+import android.net.Uri
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.concurrent.Executors
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.ScheduledFuture
@@ -882,6 +887,96 @@ object ObdController {
     fun clearHistory() {
         appContext?.let { CheckHistory.clearAll(it) }
         emit { it.onHistoryChanged() }
+    }
+
+    /** File reads for imports: off the main thread, and off the adapter thread so polling isn't held up. */
+    private val io = Executors.newSingleThreadExecutor()
+
+    /**
+     * Share-sheet intent with the whole history: a backup (.json, which [importHistory] reads on
+     * another phone) and a spreadsheet copy (.csv). Show it with Intent.createChooser. Null when the
+     * files couldn't be written (an [ObdView.onMessage] says why). Main thread; the files are small.
+     */
+    fun exportHistoryIntent(): Intent? {
+        val ctx = requireContext("exportHistoryIntent")
+        return try {
+            val dir = RecordingsProvider.exportsDir(ctx)
+            dir.listFiles()?.forEach { it.delete() } // only the latest export is kept
+            val base = "obd-history-" + SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(Date())
+            val json = File(dir, "$base.json").apply { writeText(CheckHistory.exportJson(ctx)) }
+            val csv = File(dir, "$base.csv").apply { writeText(CheckHistory.exportCsv(ctx)) }
+            Intent(Intent.ACTION_SEND_MULTIPLE).apply {
+                type = "*/*"
+                putParcelableArrayListExtra(Intent.EXTRA_STREAM,
+                    arrayListOf(RecordingsProvider.exportUriFor(ctx, json), RecordingsProvider.exportUriFor(ctx, csv)))
+                putExtra(Intent.EXTRA_SUBJECT, "OBD Reader check history")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+        } catch (e: IOException) {
+            Session.log("History export failed: ${e.message}")
+            emit { it.onMessage("Couldn't prepare the history file: ${e.message}") }
+            null
+        }
+    }
+
+    /** Intent to pick a backup file. Start it for a result and pass the returned Uri to [importHistory]. */
+    fun importHistoryIntent(): Intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+        addCategory(Intent.CATEGORY_OPENABLE)
+        type = "*/*" // share targets and file managers label .json inconsistently
+        putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/json", "text/plain", "application/octet-stream"))
+    }
+
+    /**
+     * Add the checks in a backup file (from [exportHistoryIntent], on this or another phone) to the
+     * history. Runs in the background; afterwards [ObdView.onHistoryChanged] (if anything was added)
+     * and [ObdView.onMessage] with a one-line result or the reason it failed.
+     */
+    fun importHistory(uri: Uri) {
+        val ctx = requireContext("importHistory")
+        io.execute {
+            val message = try {
+                val text = readLimited(ctx, uri, HistoryBackup.MAX_FILE_BYTES)
+                    ?: throw BackupFormatException("That file is too big to be a history backup.")
+                val result = CheckHistory.import(ctx, text)
+                Session.log("History import: $result")
+                if (result.added > 0) emit { it.onHistoryChanged() }
+                result.summary()
+            } catch (e: BackupFormatException) {
+                e.message ?: "That file isn't a history backup."
+            } catch (e: IOException) {
+                Session.log("History import couldn't read $uri: ${e.message}")
+                "Couldn't read that file."
+            } catch (e: SecurityException) {
+                Session.log("History import not allowed to read $uri: ${e.message}")
+                "Couldn't read that file."
+            } catch (e: Exception) {
+                // anything else must not kill the import thread (an uncaught exception ends the app)
+                Session.log("History import failed for $uri: $e")
+                "Couldn't import that file."
+            }
+            emit { it.onMessage(message) }
+        }
+    }
+
+    /** The file's text, or null if it's longer than [maxBytes] (read no further than that). */
+    private fun readLimited(ctx: Context, uri: Uri, maxBytes: Long): String? {
+        val input = ctx.contentResolver.openInputStream(uri) ?: throw IOException("No data")
+        input.use { s ->
+            val bytes = s.readNBytesCompat(maxBytes + 1)
+            return if (bytes.size > maxBytes) null else String(bytes, Charsets.UTF_8)
+        }
+    }
+
+    /** InputStream.readNBytes is API 33+; minSdk is 26. */
+    private fun java.io.InputStream.readNBytesCompat(limit: Long): ByteArray {
+        val out = java.io.ByteArrayOutputStream()
+        val buf = ByteArray(8192)
+        while (out.size() < limit) {
+            val n = read(buf, 0, minOf(buf.size.toLong(), limit - out.size()).toInt())
+            if (n < 0) break
+            out.write(buf, 0, n)
+        }
+        return out.toByteArray()
     }
 
     // ================================================================ Wi-Fi bridge
