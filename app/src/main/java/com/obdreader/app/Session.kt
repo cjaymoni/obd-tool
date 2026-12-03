@@ -76,10 +76,10 @@ object Session {
 
     /** keepIds = keep VIN / computer IDs (used when reconnecting to the same car) */
     fun resetVehicle(keepIds: Boolean = false) {
-        if (!keepIds) { vin = "—"; ecu = emptyList() }
+        // a same-car reconnect keeps alerts: a fault that made the adapter drop out must still show
+        if (!keepIds) { vin = "—"; ecu = emptyList(); alerts = emptyList() }
         battery = "—"; mil = Triple(null, 0, 0); codes = null; permanent = emptyList()
         dtcList = emptyList(); modules = emptyList(); tests = null; misfire = null; fuelType = null
-        alerts = emptyList()
         info = emptyList(); readiness = null; freeze = null
         supported = emptySet(); activePids = emptyList(); liveOn = false
     }

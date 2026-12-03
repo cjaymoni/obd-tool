@@ -24,7 +24,7 @@ data class Alert(
     val raisedAtMs: Long,
 )
 
-/** What a reading did to the alerts: a new (or updated) alert, or one that ended. */
+/** What a reading did to the alerts: a new alert (replacing any earlier one of its kind), or one that ended. */
 sealed class AlertChange {
     data class Raised(val alert: Alert) : AlertChange()
     data class Cleared(val kind: AlertKind) : AlertChange()
@@ -69,24 +69,26 @@ class Debounce(private val holdMs: Long, private val staleMs: Long = DEFAULT_STA
 class AlertMonitor(private val describe: (String) -> String = { "" }) {
 
     companion object {
-        // Coolant: most engines run 85–105 °C; 110+ for several seconds means overheating.
-        const val COOLANT_RAISE_C = 110.0
-        const val COOLANT_CLEAR_C = 105.0
+        // Coolant: most engines run 85–105 °C, but map-thermostat engines (BMW, VW/Audi, Mercedes)
+        // run up to about 112 °C at light load by design. 115+ for several seconds is overheating.
+        const val COOLANT_RAISE_C = 115.0
+        const val COOLANT_CLEAR_C = 110.0
         const val COOLANT_HOLD_MS = 5_000L
         // Engine oil normally runs below about 120 °C; 130+ is too hot.
         const val OIL_RAISE_C = 130.0
         const val OIL_CLEAR_C = 125.0
         const val OIL_HOLD_MS = 5_000L
-        // A running engine should hold the battery at about 13.5–14.7 V. Below 12.8 V for half a
-        // minute means it's running on the battery alone (the alternator isn't charging). The hold is
-        // long because heavy loads at idle can dip the voltage briefly.
-        const val LOW_V_RAISE = 12.8
-        const val LOW_V_CLEAR = 13.2
-        const val LOW_V_HOLD_MS = 30_000L
-        // Above about 15 V the regulator has failed and is overcharging.
-        const val HIGH_V_RAISE = 15.2
-        const val HIGH_V_CLEAR = 14.8
-        const val HIGH_V_HOLD_MS = 10_000L
+        // A running engine normally holds 13.5–14.7 V, but smart-charging alternators (most 2012+
+        // cars with stop-start) deliberately sit at 12.4–12.8 V when the battery is full. Below
+        // 12.3 V for two minutes while running means the battery is draining: not charging.
+        const val LOW_V_RAISE = 12.3
+        const val LOW_V_CLEAR = 12.8
+        const val LOW_V_HOLD_MS = 120_000L
+        // Regenerative charging on overrun briefly reaches 15–15.5 V. Above 15.5 V for half a minute
+        // means the regulator has failed and is overcharging.
+        const val HIGH_V_RAISE = 15.5
+        const val HIGH_V_CLEAR = 15.0
+        const val HIGH_V_HOLD_MS = 30_000L
         /** RPM above which the engine counts as running (cranking and stalls are below it). */
         const val RUNNING_RPM = 400.0
 
@@ -127,8 +129,9 @@ class AlertMonitor(private val describe: (String) -> String = { "" }) {
     fun voltage(volts: Double, rpm: Double?, nowMs: Long): List<AlertChange> {
         val running = rpm != null && rpm > RUNNING_RPM
         val out = mutableListOf<AlertChange?>()
-        // engine off (or unknown): the battery isn't meant to be charging, so "not charging" ends
-        if (lowVoltage.update(raise = running && volts < LOW_V_RAISE, clear = !running || volts >= LOW_V_CLEAR, nowMs)) {
+        // Only judged while running. Engine off (a stop-start stop, or parked) neither raises nor
+        // ends it, so a stop-start car doesn't re-alert at every traffic light.
+        if (lowVoltage.update(raise = running && volts < LOW_V_RAISE, clear = running && volts >= LOW_V_CLEAR, nowMs)) {
             out += if (lowVoltage.isActive) raise(Alert(AlertKind.BATTERY_NOT_CHARGING, critical = false,
                 "Battery isn't charging",
                 "${tenths(volts)} V with the engine running. The alternator may not be charging; " +
@@ -188,6 +191,16 @@ class AlertMonitor(private val describe: (String) -> String = { "" }) {
         knownCodes = emptySet()
         milWasOn = milOn ?: false
         return listOfNotNull(clear(AlertKind.CHECK_ENGINE), clear(AlertKind.NEW_CODE))
+    }
+
+    /**
+     * The car stopped answering for [pid] (the app hides it). An alert that depends on it can't end
+     * by itself any more, so end it now rather than leave it showing for the rest of the drive.
+     */
+    fun readingLost(pid: Int): List<AlertChange> = when (pid) {
+        PID_COOLANT -> { coolant.reset(); listOfNotNull(clear(AlertKind.COOLANT_HOT)) }
+        PID_OIL -> { oil.reset(); listOfNotNull(clear(AlertKind.OIL_HOT)) }
+        else -> emptyList() // voltage falls back to the adapter's own reading
     }
 
     /** The user dismissed an alert. It comes back only if its condition ends and starts again. */

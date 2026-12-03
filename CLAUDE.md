@@ -87,7 +87,8 @@ with one incomplete, VIN, calibration ID and computer name, and a second module 
 some requests with `FF` filler like the owner's real car. Every screen can be exercised this way.
 To try driving alerts it also follows a script: a new pending code (P0302) appears 90 s after
 connecting (and again about 20 s after clearing codes), the engine overheats around 2½–3½ minutes
-in, and the battery stops charging around 6–7½ minutes in. This repeats every 15 minutes.
+in, and the battery stops charging from 6 to 9 minutes in (the alert shows at about 8 minutes).
+This repeats every 15 minutes.
 
 Check every UI change in:
 - **Light and dark** (header theme button → Light / Dark / System default). Switching themes
@@ -172,7 +173,7 @@ BridgeServer.kt       Wi-Fi bridge (TCP 35000)
 Session.kt            state that survives Activity recreation
 DtcDescriptions.kt    fault-code descriptions
 AndroidManifest.xml   permissions (UI may only touch label/icon/theme attributes)
-tools/                laptop-side scripts
+tools/                laptop-side scripts; tools/alerts_check/run.sh checks the alert rules
 ```
 
 ---
@@ -313,8 +314,10 @@ per line) and `raisedAtMs`. Each one is also posted as a phone notification (wor
 off; needs the Android 13+ notification permission). `dismissAlert(kind)` removes it and its
 notification; it comes back only if the problem stops and starts again. A code alert also starts
 a full code scan by itself, so `onScanRunning`, `onCodesChanged` and `onHistoryChanged` follow.
-Value alerts end by themselves once the reading is back to normal; code alerts end when codes are
-cleared. Alerts are checked only while live data is on (they need the readings).
+Value alerts end by themselves once the reading is back to normal (battery ones only while the
+engine runs); code alerts end when codes are cleared. Alerts survive an automatic reconnect and
+are cleared on disconnect. They are checked only while live data is on (they need the readings).
+The scan a code alert starts pauses live values for a few seconds (longer on pre-2008 cars).
 
 **Progress and messages:** `onScanRunning`, `onEcuReadRunning`, `onCodesCleared(ok, reply)`,
 `onMessage(text)` (short notices such as "a laptop is using the adapter").

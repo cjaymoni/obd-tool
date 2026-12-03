@@ -27,7 +27,11 @@ class ObdService : Service() {
     companion object {
         private const val CHANNEL = "obd_connection"
         private const val NOTIF_ID = 1
-        private const val ALERT_CHANNEL = "driving_alerts"
+        // Two channels, because a channel's importance can't be changed once it exists on a phone:
+        // urgent ones (overheating, check-engine light, stored code) pop up with sound; warnings
+        // (pending code, battery) only sound and sit in the shade.
+        private const val ALERT_CHANNEL_URGENT = "driving_alerts"
+        private const val ALERT_CHANNEL_WARNING = "driving_warnings"
         /** One notification per alert kind, so a repeat replaces the old one instead of stacking. */
         private const val ALERT_ID_BASE = 100
 
@@ -50,13 +54,19 @@ class ObdService : Service() {
          */
         fun showAlert(ctx: Context, alert: Alert) {
             val nm = ctx.getSystemService(NotificationManager::class.java) ?: return
-            nm.createNotificationChannel(NotificationChannel(ALERT_CHANNEL, "Driving alerts",
-                NotificationManager.IMPORTANCE_HIGH).apply { description = "Overheating, battery charging and new fault codes" })
+            val channel = if (alert.critical) {
+                NotificationChannel(ALERT_CHANNEL_URGENT, "Urgent driving alerts", NotificationManager.IMPORTANCE_HIGH)
+                    .apply { description = "Overheating, check-engine light, new stored fault codes" }
+            } else {
+                NotificationChannel(ALERT_CHANNEL_WARNING, "Driving warnings", NotificationManager.IMPORTANCE_DEFAULT)
+                    .apply { description = "Battery charging problems, new pending fault codes" }
+            }
+            nm.createNotificationChannel(channel)
             if (!nm.areNotificationsEnabled()) {
                 Session.log("Alert not shown as a notification: notifications are off for this app")
                 return
             }
-            val n = Notification.Builder(ctx, ALERT_CHANNEL)
+            val n = Notification.Builder(ctx, channel.id)
                 .setSmallIcon(R.drawable.ic_warning)
                 .setColor(ctx.getColor(if (alert.critical) R.color.red else R.color.amber))
                 .setContentTitle(alert.title)

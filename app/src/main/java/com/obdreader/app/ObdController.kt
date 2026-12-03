@@ -66,6 +66,13 @@ object ObdController {
     private const val RPM_MAX_AGE_MS = 5_000L
     /** Plausible battery readings; anything outside is a garbled reply. */
     private val VOLTS_RANGE = 5.0..20.0
+    /** Values the alert rules watch. They are read at least this often, however many values the car has. */
+    private val ALERT_PIDS = setOf(AlertMonitor.PID_COOLANT, AlertMonitor.PID_OIL, AlertMonitor.PID_MODULE_VOLTAGE)
+    private const val ALERT_PID_PERIOD_MS = 4_000L
+    /** When each alert-watched value was last requested (worker thread only). */
+    private val alertPidPolled = mutableMapOf<Int, Long>()
+    /** What two FF filler bytes decode to: never a real code. */
+    private const val FILLER_CODE = "U3FFF"
 
     init {
         Session.onLog = { emit { it.onLogChanged() } }
@@ -91,6 +98,7 @@ object ObdController {
     fun shutdown() {
         cancelConnect()
         stopPolling()
+        clearAlerts()
         Recorder.stop()
         appContext?.let { ObdService.stop(it) }
         Session.stopBridge()
@@ -229,7 +237,7 @@ object ObdController {
                 opened = l
                 if (gen != connectGen) { l.close(); return@execute } // disconnected or replaced meanwhile
                 Session.link = l
-                resetAlerts()
+                if (!keepIds) resetAlerts() // a same-car reconnect keeps the alerts and the known codes
                 // Ask which PIDs exist: 0100, then 0120, 0140 … while the car says the next block exists
                 val sup = mutableSetOf<Int>()
                 var base = 0x00
@@ -275,6 +283,7 @@ object ObdController {
                 main.post {
                     if (gen != connectGen) return@post // superseded: whoever cancelled it has set the state
                     cancelPending = null
+                    if (keepIds) clearAlerts() // the reconnect failed: the drive is over
                     if (quiet) {
                         // e.g. the app was opened away from the car: no error sheet, just stay offline
                         Session.log("Auto-connect failed: $reason")
@@ -294,6 +303,7 @@ object ObdController {
         Recorder.event("disconnected", message)
         if (!keepIds) {
             // a real disconnect (not an automatic reconnect): stop recording and the background service
+            clearAlerts()
             if (Recorder.isRecording) { Recorder.stop(); emit { it.onRecordingChanged() } }
             appContext?.let { ObdService.stop(it) }
         }
@@ -362,8 +372,9 @@ object ObdController {
         // RPM and speed every cycle; the other values take turns, 4 per cycle
         val fast = pids.filter { it.pid == Pids.RPM || it.pid == Pids.SPEED }
         val slow = pids - fast.toSet()
-        val batch = fast + if (slow.isEmpty()) emptyList() else List(minOf(4, slow.size)) { slow[(rr + it) % slow.size] }
+        val turn = if (slow.isEmpty()) emptyList() else List(minOf(4, slow.size)) { slow[(rr + it) % slow.size] }
         rr = if (slow.isEmpty()) 0 else (rr + 4) % slow.size
+        val batch = (fast + turn + alertPidsDue(slow)).distinct()
         for (p in batch) {
             if (pollTask == null) return
             try {
@@ -379,6 +390,7 @@ object ObdController {
                         Session.log("PID ${"%02X".format(p.pid)} never answers; hiding it")
                         val now = Session.activePids
                         emit { it.onLivePidsChanged(now) }
+                        applyAlerts(alertMonitor.readingLost(p.pid))
                         continue
                     }
                 } else misses[p.pid] = 0
@@ -412,29 +424,32 @@ object ObdController {
     fun scanCodes() {
         if (bridgeBlocks()) return
         val l = Session.link ?: return
+        worker.execute { runScan(l) }
+    }
+
+    /** The scan itself. Worker thread (also used directly by the driving-alert code check). */
+    private fun runScan(l: ObdLink) {
         emit { it.onScanRunning(true) }
-        worker.execute {
-            try {
-                val mil = readMil(l)
-                val list = readDtcsByModule(l)
-                fun of(k: Dtc.Kind) = list.filter { it.kind == k }.map { it.code }.distinct()
-                val stored = of(Dtc.Kind.STORED)
-                val pending = of(Dtc.Kind.PENDING)
-                val permanent = of(Dtc.Kind.PERMANENT)
-                Session.dtcList = list
-                Session.mil = Triple(mil?.first, stored.size, pending.size)
-                Session.codes = Pair(stored, pending)
-                Session.permanent = permanent
-                alertMonitor.codesRead(mil?.first, stored + pending) // seen now: no "new code" alert for these later
-                Recorder.event("codes scanned", if (list.isEmpty()) "none" else list.joinToString("; ") { "${it.code} ${it.kind.name.lowercase()} (${it.module})" })
-                emit { it.onMilChanged(); it.onCodesChanged() }
-                Session.freeze = readFreezeFrame(l)
-                saveCheck(l)
-                emit { it.onFreezeChanged(); it.onScanRunning(false); it.onHistoryChanged() }
-            } catch (e: IOException) {
-                emit { it.onScanRunning(false) }
-                onLinkLost(e)
-            }
+        try {
+            val mil = readMil(l)
+            val list = readDtcsByModule(l)
+            fun of(k: Dtc.Kind) = list.filter { it.kind == k }.map { it.code }.distinct()
+            val stored = of(Dtc.Kind.STORED)
+            val pending = of(Dtc.Kind.PENDING)
+            val permanent = of(Dtc.Kind.PERMANENT)
+            Session.dtcList = list
+            Session.mil = Triple(mil?.first, stored.size, pending.size)
+            Session.codes = Pair(stored, pending)
+            Session.permanent = permanent
+            alertMonitor.codesRead(mil?.first, stored + pending) // seen now: no "new code" alert for these later
+            Recorder.event("codes scanned", if (list.isEmpty()) "none" else list.joinToString("; ") { "${it.code} ${it.kind.name.lowercase()} (${it.module})" })
+            emit { it.onMilChanged(); it.onCodesChanged() }
+            Session.freeze = readFreezeFrame(l)
+            saveCheck(l)
+            emit { it.onFreezeChanged(); it.onScanRunning(false); it.onHistoryChanged() }
+        } catch (e: IOException) {
+            emit { it.onScanRunning(false) }
+            onLinkLost(e)
         }
     }
 
@@ -669,7 +684,28 @@ object ObdController {
         alertMonitor = newAlertMonitor()
         lastCodeCheck = 0L
         lastVoltageCheck = 0L
+        alertPidPolled.clear()
         Session.alerts = emptyList()
+    }
+
+    /**
+     * End of a drive (main thread). Clears now for the screen, and again on the worker: that runs
+     * after any poll still in progress, which could otherwise write the old alerts back.
+     */
+    private fun clearAlerts() {
+        Session.alerts = emptyList()
+        worker.execute { Session.alerts = emptyList(); emit { it.onAlertsChanged() } }
+    }
+
+    /**
+     * Alert-watched values not read in the last [ALERT_PID_PERIOD_MS]. With many values the
+     * round-robin can take 20 s or more per value on slow cars, too long for the alert hold times.
+     * Worker thread.
+     */
+    private fun alertPidsDue(slow: List<Pid>): List<Pid> {
+        val now = System.currentTimeMillis()
+        return slow.filter { it.pid in ALERT_PIDS && now - (alertPidPolled[it.pid] ?: 0L) >= ALERT_PID_PERIOD_MS }
+            .onEach { alertPidPolled[it.pid] = now }
     }
 
     /** The periodic checks that live polling doesn't cover, each when it's due. Worker thread. */
@@ -693,8 +729,9 @@ object ObdController {
      */
     private fun checkCodesForAlerts(l: ObdLink, now: Long) {
         val milOn = readMil(l)?.first
-        val stored = ObdParser.parseDtcs(l.send("03", 6000), "43", l.isCan)
-        val pending = ObdParser.parseDtcs(l.send("07", 6000), "47", l.isCan)
+        // a module answering with FF filler would otherwise show up as a "new" code
+        val stored = ObdParser.parseDtcs(l.send("03", 6000), "43", l.isCan) - FILLER_CODE
+        val pending = ObdParser.parseDtcs(l.send("07", 6000), "47", l.isCan) - FILLER_CODE
         val changes = alertMonitor.codes(milOn, stored, pending, now)
         if (milOn != null && milOn != Session.mil.first) {
             Session.mil = Session.mil.copy(first = milOn)
@@ -703,7 +740,7 @@ object ObdController {
         applyAlerts(changes)
         if (changes.any { it is AlertChange.Raised }) {
             Session.log("New fault found while driving; reading the codes")
-            scanCodes()
+            runScan(l)
         }
     }
 

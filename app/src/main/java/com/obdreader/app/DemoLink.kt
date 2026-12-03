@@ -256,13 +256,13 @@ class DemoLink(private val log: (String) -> Unit) : ObdLink {
         val warm = min(92.0, 38 + t * 1.5)
         val c = cycleS(t)
         if (c !in OVERHEAT_S) return warm
-        // a 60 s spike peaking at 114 °C: over the 110 °C alert limit for about 23 s
+        // a 60 s spike peaking at 120 °C: over the 115 °C alert limit for about 23 s
         val length = OVERHEAT_S.endInclusive - OVERHEAT_S.start
-        return warm + 22 * sin(PI * (c - OVERHEAT_S.start) / length)
+        return warm + 28 * sin(PI * (c - OVERHEAT_S.start) / length)
     }
 
     private fun batteryAt(t: Double): Double =
-        (if (cycleS(t) in NOT_CHARGING_S) 12.4 else 14.1) + 0.1 * sin(t)
+        (if (cycleS(t) in NOT_CHARGING_S) 11.9 else 14.1) + 0.1 * sin(t)
 
     /** P0171 until cleared; P0302 shows up 90 s in (again straight after a clear, like a fault that's back). */
     private fun pendingCodes(t: Double): String {
@@ -289,7 +289,7 @@ class DemoLink(private val log: (String) -> Unit) : ObdLink {
     private companion object {
         const val ALERT_CYCLE_S = 900.0
         val OVERHEAT_S = 150.0..210.0
-        val NOT_CHARGING_S = 360.0..450.0
+        val NOT_CHARGING_S = 360.0..540.0 // 3 min: the alert needs 2 min below 12.3 V
         const val NEW_CODE_AFTER_S = 90.0
     }
 }
