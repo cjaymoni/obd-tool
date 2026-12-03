@@ -40,6 +40,8 @@ object ObdController {
     /** Application context (for the background service and recordings), taken from the first attached screen. */
     @Volatile private var appContext: Context? = null
     private var lastTripEmit = 0L
+    /** True once the launch auto-connect has been considered (once per app process). */
+    private var launchChecked = false
     @Volatile private var pollTask: ScheduledFuture<*>? = null
     private val misses = mutableMapOf<Int, Int>()
     private var rr = 0
@@ -54,6 +56,11 @@ object ObdController {
     fun attach(v: ObdView) {
         view = v
         if (v is Context) appContext = v.applicationContext
+        // only on the first screen of this process: a theme change or rebuilt screen must not reconnect
+        if (!launchChecked) {
+            launchChecked = true
+            appContext?.let { connectLastAdapter(it) }
+        }
     }
 
     fun detach(v: ObdView) { if (view === v) view = null }
@@ -120,16 +127,61 @@ object ObdController {
         runConnect { DemoLink { Session.log(it) } }
     }
 
-    fun connectBluetooth(device: BluetoothDevice) {
+    fun connectBluetooth(device: BluetoothDevice) = connectBluetooth(device, quiet = false)
+
+    /** [quiet] = an automatic attempt: on failure just go offline, without the "Couldn't connect" callback. */
+    private fun connectBluetooth(device: BluetoothDevice, quiet: Boolean) {
         Session.isDemo = false
         Session.lastDevice = device
-        runConnect { Elm327Connection { Session.log(it) }.also { c -> c.connect(device) } }
+        runConnect(quiet = quiet) { Elm327Connection { Session.log(it) }.also { c -> c.connect(device) } }
+    }
+
+    // ================================================================ auto-connect on launch
+
+    /** Connect to the last adapter by itself when the app opens. On by default; persisted. */
+    var autoConnect: Boolean
+        get() = appContext?.let { AutoConnect.isEnabled(it) } ?: true
+        set(on) = AutoConnect.setEnabled(requireContext("autoConnect"), on)
+
+    /** Name of the adapter auto-connect would use, or null if none has connected yet. */
+    fun lastAdapterName(): String? = appContext?.let { AutoConnect.saved(it)?.name }
+
+    /** Forget the remembered adapter (auto-connect then waits for the next successful connection). */
+    fun forgetAdapter() = AutoConnect.forget(requireContext("forgetAdapter"))
+
+    private fun requireContext(op: String): Context =
+        checkNotNull(appContext) { "ObdController.$op called before attach()" }
+
+    @SuppressLint("MissingPermission") // bondedDevices is only read when hasBluetoothPermissions() is true
+    private fun connectLastAdapter(ctx: Context) {
+        val saved = AutoConnect.saved(ctx)
+        val hasPermission = hasBluetoothPermissions(ctx)
+        val adapter = ctx.getSystemService(BluetoothManager::class.java)?.adapter
+        val bluetoothOn = adapter?.isEnabled == true
+        val paired = if (hasPermission && bluetoothOn) adapter?.bondedDevices.orEmpty() else emptySet()
+        val decision = AutoConnect.decide(AutoConnect.isEnabled(ctx), saved, hasPermission, bluetoothOn,
+            paired.map { it.address }.toSet(), offline = state == State.OFFLINE)
+        when (decision) {
+            is AutoConnect.Decision.Wait -> Session.log("Auto-connect skipped: ${decision.skip.reason}")
+            is AutoConnect.Decision.Connect -> {
+                val device = paired.first { it.address.equals(decision.address, ignoreCase = true) }
+                Session.log("Auto-connecting to ${saved?.name ?: decision.address}…")
+                connectBluetooth(device, quiet = true)
+            }
+        }
+    }
+
+    /** After a successful real connection: this is the adapter to auto-connect to next time. */
+    private fun rememberAdapter() {
+        val ctx = appContext ?: return
+        val device = Session.lastDevice ?: return
+        AutoConnect.remember(ctx, AutoConnect.Adapter(device.address, deviceName(device)))
     }
 
     fun disconnect(message: String = "Disconnected") = disconnect(message, keepIds = false)
 
     /** Opens a link on the worker thread, discovers supported PIDs, reads basics, starts live data. */
-    private fun runConnect(keepIds: Boolean = false, open: () -> ObdLink) {
+    private fun runConnect(keepIds: Boolean = false, quiet: Boolean = false, open: () -> ObdLink) {
         Session.resetVehicle(keepIds)
         setState(State.CONNECTING)
         worker.execute {
@@ -161,14 +213,24 @@ object ObdController {
                     emit { it.onLivePidsChanged(pids); it.onMilChanged(); it.onCodesChanged(); it.onVehicleChanged()
                         it.onFreezeChanged(); it.onModulesChanged(); it.onTripChanged() }
                     // keep running with the screen off (real adapter only; the demo doesn't need it)
-                    if (!Session.isDemo) appContext?.let { ObdService.start(it) }
+                    if (!Session.isDemo) {
+                        appContext?.let { ObdService.start(it) }
+                        rememberAdapter()
+                    }
                     if (pollTask == null) startLive() // live data straight away
                 }
             } catch (e: Exception) {
                 Session.link?.close(); Session.link = null
+                val reason = e.message ?: e.toString()
                 main.post {
-                    setState(State.OFFLINE)
-                    emit { it.onConnectFailed(e.message ?: e.toString()) }
+                    if (quiet) {
+                        // e.g. the app was opened away from the car: no error sheet, just stay offline
+                        Session.log("Auto-connect failed: $reason")
+                        setState(State.OFFLINE, "Couldn't reach your adapter. Tap Connect to try again.")
+                    } else {
+                        setState(State.OFFLINE)
+                        emit { it.onConnectFailed(reason) }
+                    }
                 }
             }
         }
