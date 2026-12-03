@@ -71,7 +71,7 @@ object ObdController {
     private const val ALERT_PID_PERIOD_MS = 4_000L
     /** When each alert-watched value was last requested (worker thread only). */
     private val alertPidPolled = mutableMapOf<Int, Long>()
-    /** Misses in a row before an alert-watched value is hidden (~30 s at its 4 s period, vs 3 for others). */
+    /** Misses in a row before an alert-watched value is hidden (vs 3 for others): about 30 s on slow cars. */
     private const val ALERT_PID_MAX_MISSES = 8
     /** What two FF filler bytes decode to: never a real code. */
     private const val FILLER_CODE = "U3FFF"
@@ -431,7 +431,13 @@ object ObdController {
         if (bridgeBlocks()) return
         val l = Session.link ?: return
         worker.execute {
-            try { runScan(l) } catch (e: IOException) { onLinkLost(e) }
+            try {
+                runScan(l)
+            } catch (e: IOException) {
+                onLinkLost(e)
+            } catch (e: Exception) {
+                Session.log("Code scan failed: ${e.message}") // the executor would drop it unseen
+            }
         }
     }
 

@@ -94,10 +94,17 @@ fun main() {
     }
     run {
         val m = AlertMonitor()
-        feed(m, 12.0, 800.0, 0, 70_000)          // 80 s running, not charging
+        feed(m, 12.0, 800.0, 0, 70_000)          // 70 s running, not charging
         feed(m, 12.0, 0.0, 80_000, 120_000)      // 40 s stop-start stop
-        val up = feed(m, 12.0, 800.0, 130_000, 170_000)
-        check("battery: a stop-start stop pauses the timer instead of resetting it", up.raised() == listOf(AlertKind.BATTERY_NOT_CHARGING))
+        check("battery: a stop doesn't count towards the 2 min", feed(m, 12.0, 800.0, 130_000, 170_000).isEmpty())
+        val up = feed(m, 12.0, 800.0, 180_000, 200_000)
+        check("battery: running time before and after a stop adds up to the 2 min", up.raised() == listOf(AlertKind.BATTERY_NOT_CHARGING))
+    }
+    run {
+        val m = AlertMonitor()
+        feed(m, 12.2, 800.0, 0, 0)                // one dip while coasting to a stop
+        feed(m, 12.0, 0.0, 10_000, 110_000)       // long stop at a light
+        check("battery: a long stop plus one dip after restarting doesn't fake 2 min", feed(m, 12.2, 800.0, 120_000, 120_000).isEmpty() && m.alerts.isEmpty())
     }
     run {
         val m = AlertMonitor()
