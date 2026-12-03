@@ -11,7 +11,8 @@ V=2.0.21
 jar() { ls $C/$1 2>/dev/null | grep -vE -- '-(sources|javadoc)\.jar$' | sort | tail -1; }
 STD=$(jar "org.jetbrains.kotlin/kotlin-stdlib/$V/*/kotlin-stdlib-$V.jar")
 [ -n "$STD" ] || { echo "Kotlin $V not in the Gradle cache: build the app once first" >&2; exit 2; }
-JSON=$(jar "org.json/json/*/*/json-*.jar")
+# the OLDEST org.json in the cache: like Android's, the old versions have no nesting-depth limit
+JSON=$(ls $C/org.json/json/*/*/json-*.jar 2>/dev/null | grep -vE -- '-(sources|javadoc)\.jar$' | sort | head -1)
 ANDROID_JAR=$(ls "${ANDROID_HOME:-$HOME/Library/Android/sdk}"/platforms/android-35/android.jar 2>/dev/null || true)
 CP="$(jar "org.jetbrains.kotlin/kotlin-compiler-embeddable/$V/*/*.jar"):$STD"
 CP="$CP:$(jar "org.jetbrains.kotlin/kotlin-script-runtime/$V/*/*.jar"):$(jar "org.jetbrains.kotlin/kotlin-reflect/$V/*/kotlin-reflect-$V.jar")"

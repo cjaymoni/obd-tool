@@ -3,6 +3,7 @@ package com.obdreader.app
 import android.content.Context
 import android.util.AtomicFile
 import java.io.File
+import java.io.FileNotFoundException
 import java.io.IOException
 
 /** The history couldn't be written to the phone's storage (e.g. it's full). */
@@ -44,6 +45,8 @@ object CheckHistory {
     private const val FILE = "checks.json"
 
     private var loaded = false
+    /** False when the file on the phone couldn't be read or moved aside: saving would destroy it. */
+    private var writable = true
     private val checks = mutableListOf<CheckRecord>()  // oldest first
     private val clears = mutableListOf<CodeClear>()
 
@@ -145,50 +148,77 @@ object CheckHistory {
     private fun load(ctx: Context) {
         if (loaded) return
         loaded = true
+        File(ctx.filesDir, "$FILE.tmp").delete() // left by the version before AtomicFile
         val f = file(ctx)
-        if (!f.baseFile.exists()) return
+        val bytes = try {
+            // readFully also restores checks.json.bak if a write was interrupted (Android 10 and older):
+            // checking baseFile.exists() first would skip that and lose the history
+            f.readFully()
+        } catch (e: FileNotFoundException) {
+            return // no history yet
+        } catch (e: IOException) {
+            setAside(ctx, f.baseFile, "unreadable (${e.message})")
+            return
+        }
         try {
             // the app's own file: trusted mode, so a wrong clock or an unusual VIN never drops a check
-            val decoded = HistoryBackup.decode(String(f.readFully(), Charsets.UTF_8), System.currentTimeMillis(),
+            val decoded = HistoryBackup.decode(String(bytes, Charsets.UTF_8), System.currentTimeMillis(),
                 HistoryBackup.Source.STORAGE)
             // sorts oldest first and drops duplicate ids
             replace(HistoryBackup.merge(HistoryData(emptyList(), emptyList()), decoded.history).history)
             if (decoded.skipped > 0) {
                 // the next save would lose those entries for good: keep the file as it was
-                val copy = keepCopy(ctx, f.baseFile)
-                Session.log("Check history: ${decoded.skipped} damaged entries left out (original kept as ${copy.name})")
+                val copy = File(ctx.filesDir, "$FILE.bad-${System.currentTimeMillis()}")
+                try {
+                    copy.writeBytes(bytes)
+                    Session.log("Check history: ${decoded.skipped} damaged entries left out (original kept as ${copy.name})")
+                } catch (e: IOException) {
+                    writable = false
+                    Session.log("Check history: ${decoded.skipped} damaged entries, and no copy could be kept: not saving over it")
+                }
             }
         } catch (e: Exception) {
-            // unreadable file: keep a copy for inspection and start fresh
-            val copy = keepCopy(ctx, f.baseFile)
-            Session.log("Check history unreadable (${e.message}); kept as ${copy.name}, starting a new one")
-            checks.clear(); clears.clear()
+            setAside(ctx, f.baseFile, "not readable as history (${e.message})")
         }
     }
 
-    /** Copy [f] next to it with a timestamp, so earlier copies aren't overwritten. */
-    private fun keepCopy(ctx: Context, f: File): File {
-        val copy = File(ctx.filesDir, "$FILE.bad-${System.currentTimeMillis()}")
-        try {
-            f.copyTo(copy, overwrite = true)
-        } catch (e: IOException) {
-            Session.log("Couldn't keep a copy of $FILE: ${e.message}")
+    /**
+     * The file can't be used: rename it out of the way (no read needed) and start a new history.
+     * If even that fails, never save over it.
+     */
+    private fun setAside(ctx: Context, f: File, why: String) {
+        checks.clear(); clears.clear()
+        val bad = File(ctx.filesDir, "$FILE.bad-${System.currentTimeMillis()}")
+        if (f.renameTo(bad)) {
+            Session.log("Check history $why; kept as ${bad.name}, starting a new one")
+        } else {
+            writable = false
+            Session.log("Check history $why and couldn't be moved aside: not saving, so it isn't overwritten")
         }
-        return copy
     }
 
     /**
      * Write the history (synced, and recoverable if the phone loses power mid-write).
      * @return false if it couldn't be written; never throws, because callers on the adapter thread
-     * treat an IOException as a lost link.
+     * treat an IOException as a lost link. AtomicFile logs (but doesn't report) a failed final
+     * rename on Android 11+, so true means "written as far as we can tell".
      */
     private fun save(ctx: Context): Boolean {
+        if (!writable) {
+            Session.log("Check history not saved: the file on the phone couldn't be read or moved aside")
+            return false
+        }
+        val bytes = try {
+            HistoryBackup.encode(HistoryData(checks, clears)).toByteArray(Charsets.UTF_8) // before touching the file
+        } catch (e: Exception) {
+            Session.log("Couldn't save check history: ${e.message}"); return false
+        }
         val f = file(ctx)
         val out = try { f.startWrite() } catch (e: IOException) {
             Session.log("Couldn't save check history: ${e.message}"); return false
         }
         return try {
-            out.write(HistoryBackup.encode(HistoryData(checks, clears)).toByteArray(Charsets.UTF_8))
+            out.write(bytes)
             f.finishWrite(out)
             true
         } catch (e: IOException) {

@@ -35,7 +35,8 @@ data class ImportResult(
         val parts = mutableListOf(
             when (added) { 0 -> "No new checks to import"; 1 -> "Imported 1 check"; else -> "Imported $added checks" } +
                 if (alreadyThere > 0) " ($alreadyThere already on this phone)." else ".")
-        if (skipped > 0) parts += if (skipped == 1) "1 damaged entry was left out." else "$skipped damaged entries were left out."
+        if (skipped > 0) parts += if (skipped == 1) "1 entry was left out (damaged, or dated in the future)."
+            else "$skipped entries were left out (damaged, or dated in the future)."
         if (clearsAdded > 0) parts += if (clearsAdded == 1) "Added 1 code clear." else "Added $clearsAdded code clears."
         if (droppedOldest > 0) parts += "The oldest $droppedOldest were removed to stay within ${HistoryBackup.MAX_CHECKS}."
         return parts.joinToString(" ")
@@ -137,7 +138,12 @@ object HistoryBackup {
             JSONObject(text)
         } catch (e: JSONException) {
             throw BackupFormatException(notBackup)
+        } catch (e: StackOverflowError) {
+            // the real guard against deep nesting: the lenient parsers accept tricks (comments,
+            // unquoted words) that the cheap scan above can't follow, and Android's has no depth limit
+            throw BackupFormatException(notBackup)
         }
+        if (root.has("format") && root.opt("format") !is String) throw BackupFormatException(notBackup)
         val format = optText(root, "format").orEmpty()
         // the app's own checks.json from before backups existed has no "format"; accept it by its shape
         if (format.isNotEmpty() && format != FORMAT || format.isEmpty() && !root.has("checks")) {
@@ -267,22 +273,26 @@ object HistoryBackup {
     }
 
     // Explicit null handling: desktop and Android org.json disagree on optString for JSON null.
-    private fun optText(o: JSONObject, k: String): String? = if (!o.has(k) || o.isNull(k)) null else o.getString(k)
+    // A non-text value counts as missing; Android's getString would turn a number into text, desktop's throws.
+    private fun optText(o: JSONObject, k: String): String? = o.opt(k) as? String
 
     private fun optInt(o: JSONObject, k: String): Int? = if (!o.has(k) || o.isNull(k)) null else o.getInt(k)
 
     private fun optFinite(o: JSONObject, k: String): Double? =
         if (!o.has(k) || o.isNull(k)) null else o.getDouble(k).takeIf { it.isFinite() }
 
-    /** Deepest nesting of { and [ outside strings. Cheap, and doesn't depend on the JSON library. */
+    /**
+     * Deepest nesting of { and [ outside "…" and '…' strings (org.json accepts both). A cheap first
+     * refusal, not the only guard: see the StackOverflowError catch in [decode].
+     */
     internal fun nestingDepth(text: String): Int {
-        var depth = 0; var max = 0; var inString = false; var escaped = false
+        var depth = 0; var max = 0; var quote: Char? = null; var escaped = false
         for (c in text) {
             when {
                 escaped -> escaped = false
-                inString && c == '\\' -> escaped = true
-                c == '"' -> inString = !inString
-                inString -> {}
+                quote != null && c == '\\' -> escaped = true
+                quote != null -> if (c == quote) quote = null
+                c == '"' || c == '\'' -> quote = c
                 c == '{' || c == '[' -> { depth++; if (depth > max) max = depth }
                 c == '}' || c == ']' -> depth--
             }

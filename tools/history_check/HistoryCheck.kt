@@ -62,6 +62,14 @@ fun main() {
     check("depth: 17 levels refused, 16 accepted as far as depth goes",
         refuses("{\"checks\":" + "[".repeat(16) + "]".repeat(16) + "}") &&
             HistoryBackup.nestingDepth("{\"checks\":" + "[".repeat(15) + "]".repeat(15) + "}") == 16)
+    check("refuses: deep nesting hidden from the scan by single quotes, without crashing",
+        refuses("{'x':'\"','checks':" + "[".repeat(100_000) + "]".repeat(100_000) + ",'y':'\"'}"))
+    // org.json accepts unquoted words, and an apostrophe inside one fools the cheap scan into
+    // "inside a string"; only the parser-overflow guard stops this one (Android also allows comments)
+    check("refuses: deep nesting hidden from the scan, without crashing",
+        refuses("{x'y:1,\"checks\":" + "[".repeat(100_000) + "]".repeat(100_000) + ",z'w:2}"))
+    check("depth: single-quoted text is text too", HistoryBackup.nestingDepth("{'a':'[[[\"[['}") == 1)
+    check("refuses: a non-text format", refuses("""{"format":123,"checks":[]}"""))
     check("refuses: more entries than a history can hold", refuses(checksJson(*Array(1_001) { "{}" }), expect = "more entries"))
     check("accepts: the app's own checks.json from before backups (no format field)",
         HistoryBackup.decode("""{"version":1,"checks":[${entry()}],"clears":[]}""", NOW).history.checks.size == 1)
@@ -153,7 +161,7 @@ fun main() {
     check("summary: nothing new", ImportResult(0, 5, 0, 0).summary() == "No new checks to import (5 already on this phone).")
     check("summary: clears only", ImportResult(0, 0, 0, 0, clearsAdded = 2).summary() == "No new checks to import. Added 2 code clears.")
     check("summary: damaged and trimmed", ImportResult(4, 0, 1, 2).summary() ==
-        "Imported 4 checks. 1 damaged entry was left out. The oldest 2 were removed to stay within 500.")
+        "Imported 4 checks. 1 entry was left out (damaged, or dated in the future). The oldest 2 were removed to stay within 500.")
 
     // ---- spreadsheet copy
     run {
