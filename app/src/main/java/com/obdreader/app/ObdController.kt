@@ -71,6 +71,8 @@ object ObdController {
     private const val ALERT_PID_PERIOD_MS = 4_000L
     /** When each alert-watched value was last requested (worker thread only). */
     private val alertPidPolled = mutableMapOf<Int, Long>()
+    /** Misses in a row before an alert-watched value is hidden (~30 s at its 4 s period, vs 3 for others). */
+    private const val ALERT_PID_MAX_MISSES = 8
     /** What two FF filler bytes decode to: never a real code. */
     private const val FILLER_CODE = "U3FFF"
 
@@ -384,13 +386,17 @@ object ObdController {
                 if (data == null) {
                     val n = (misses[p.pid] ?: 0) + 1
                     misses[p.pid] = n
-                    if (n >= 3 && p.pid != Pids.RPM && p.pid != Pids.SPEED) {
+                    val limit = if (p.pid in ALERT_PIDS) ALERT_PID_MAX_MISSES else 3
+                    if (n >= limit && p.pid != Pids.RPM && p.pid != Pids.SPEED) {
                         // the car listed it but never answers: hide it
                         Session.activePids = Session.activePids.filter { it.pid != p.pid }
                         Session.log("PID ${"%02X".format(p.pid)} never answers; hiding it")
                         val now = Session.activePids
                         emit { it.onLivePidsChanged(now) }
                         applyAlerts(alertMonitor.readingLost(p.pid))
+                        if (p.pid == AlertMonitor.PID_COOLANT || p.pid == AlertMonitor.PID_OIL) {
+                            emit { it.onMessage("${p.label} stopped answering, so it can't warn about overheating on this drive") }
+                        }
                         continue
                     }
                 } else misses[p.pid] = 0
@@ -424,10 +430,15 @@ object ObdController {
     fun scanCodes() {
         if (bridgeBlocks()) return
         val l = Session.link ?: return
-        worker.execute { runScan(l) }
+        worker.execute {
+            try { runScan(l) } catch (e: IOException) { onLinkLost(e) }
+        }
     }
 
-    /** The scan itself. Worker thread (also used directly by the driving-alert code check). */
+    /**
+     * The scan itself. Worker thread (also used directly by the driving-alert code check).
+     * @throws IOException when the link breaks; the caller reports it (once).
+     */
     private fun runScan(l: ObdLink) {
         emit { it.onScanRunning(true) }
         try {
@@ -446,10 +457,9 @@ object ObdController {
             emit { it.onMilChanged(); it.onCodesChanged() }
             Session.freeze = readFreezeFrame(l)
             saveCheck(l)
-            emit { it.onFreezeChanged(); it.onScanRunning(false); it.onHistoryChanged() }
-        } catch (e: IOException) {
-            emit { it.onScanRunning(false) }
-            onLinkLost(e)
+            emit { it.onFreezeChanged(); it.onHistoryChanged() }
+        } finally {
+            emit { it.onScanRunning(false) } // also on a bad reply, so the spinner never sticks
         }
     }
 

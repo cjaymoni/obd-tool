@@ -99,7 +99,8 @@ class AlertMonitor(private val describe: (String) -> String = { "" }) {
 
     private val coolant = Debounce(COOLANT_HOLD_MS)
     private val oil = Debounce(OIL_HOLD_MS)
-    private val lowVoltage = Debounce(LOW_V_HOLD_MS)
+    // a stop-start stop (up to a couple of minutes) mustn't count as a gap in the readings
+    private val lowVoltage = Debounce(LOW_V_HOLD_MS, staleMs = LOW_V_HOLD_MS)
     private val highVoltage = Debounce(HIGH_V_HOLD_MS)
     private val active = LinkedHashMap<AlertKind, Alert>()
 
@@ -129,9 +130,10 @@ class AlertMonitor(private val describe: (String) -> String = { "" }) {
     fun voltage(volts: Double, rpm: Double?, nowMs: Long): List<AlertChange> {
         val running = rpm != null && rpm > RUNNING_RPM
         val out = mutableListOf<AlertChange?>()
-        // Only judged while running. Engine off (a stop-start stop, or parked) neither raises nor
-        // ends it, so a stop-start car doesn't re-alert at every traffic light.
-        if (lowVoltage.update(raise = running && volts < LOW_V_RAISE, clear = running && volts >= LOW_V_CLEAR, nowMs)) {
+        // Only judged while running. Engine off (a stop-start stop, or parked) pauses it: it neither
+        // raises, ends, nor loses the time already counted, so stop-start traffic can't hide a dead
+        // alternator and doesn't re-alert at every traffic light.
+        if (running && lowVoltage.update(raise = volts < LOW_V_RAISE, clear = volts >= LOW_V_CLEAR, nowMs)) {
             out += if (lowVoltage.isActive) raise(Alert(AlertKind.BATTERY_NOT_CHARGING, critical = false,
                 "Battery isn't charging",
                 "${tenths(volts)} V with the engine running. The alternator may not be charging; " +

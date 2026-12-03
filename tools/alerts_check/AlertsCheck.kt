@@ -94,6 +94,13 @@ fun main() {
     }
     run {
         val m = AlertMonitor()
+        feed(m, 12.0, 800.0, 0, 70_000)          // 80 s running, not charging
+        feed(m, 12.0, 0.0, 80_000, 120_000)      // 40 s stop-start stop
+        val up = feed(m, 12.0, 800.0, 130_000, 170_000)
+        check("battery: a stop-start stop pauses the timer instead of resetting it", up.raised() == listOf(AlertKind.BATTERY_NOT_CHARGING))
+    }
+    run {
+        val m = AlertMonitor()
         check("battery: regen 15.3 V never raises", feed(m, 15.3, 2000.0, 0, 300_000).isEmpty())
         check("battery: overcharging only after 30 s above 15.5", feed(m, 15.8, 2000.0, 310_000, 330_000).isEmpty() &&
             feed(m, 15.8, 2000.0, 340_000, 340_000).raised() == listOf(AlertKind.BATTERY_OVERCHARGING))
