@@ -178,8 +178,13 @@ BridgeServer.kt       Wi-Fi bridge (TCP 35000)
 Session.kt            state that survives Activity recreation
 DtcDescriptions.kt    fault-code descriptions
 AndroidManifest.xml   permissions (UI may only touch label/icon/theme attributes)
-tools/                laptop-side scripts; tools/alerts_check/run.sh and tools/history_check/run.sh
-                      check the alert rules and the history format on the computer
+PollScheduler.kt      which live value to ask for next (RPM ~every 200 ms, speed 400 ms, throttle/load
+                      700 ms, others 1.5–3.5 s), MissTracker (hiding values that never answer) and
+                      LiveTiming (the "Live timing:" log line every 10 s)
+CodeCheck.kt          the driving-alert code check, one request per polling tick
+tools/                laptop-side scripts; tools/alerts_check/run.sh, tools/history_check/run.sh and
+                      tools/live_check/run.sh check the alert rules, the history format and the live
+                      polling order on the computer
 ```
 
 ---
@@ -222,6 +227,10 @@ Everything below is filled by the functionality side. Treat it as read-only.
 `null` means no reading, so show "—".
 `Pids.RPM` and `Pids.SPEED` go to the two gauges; everything else is a tile. A car can expose
 anywhere from about 5 to 60+ values, so layouts must handle both.
+Values don't all update at the same rate: the adapter answers one request at a time, so RPM comes
+several times a second, throttle and load about every ¾ s, temperatures every few seconds. With
+replies around 100 ms, RPM arrives every 250–350 ms: a dial animation longer than that makes the
+needle trail the engine.
 
 **Connection:** `ObdController.state` (OFFLINE / CONNECTING / CONNECTED; changes arrive via
 `onStateChanged(state, detail)`, and connection errors via `onConnectFailed(reason)`),
