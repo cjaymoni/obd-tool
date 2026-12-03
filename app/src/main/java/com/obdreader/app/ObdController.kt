@@ -53,6 +53,20 @@ object ObdController {
     private val misses = mutableMapOf<Int, Int>()
     private var rr = 0
 
+    /** Driving alert rules for this connection. Worker thread only (replaced on each connect). */
+    private var alertMonitor = newAlertMonitor()
+    /** When the alert checks last ran (worker thread only); 0 = due now. */
+    private var lastCodeCheck = 0L
+    private var lastVoltageCheck = 0L
+    /** How often to look for new fault codes while driving (3 short requests each time). */
+    private const val CODE_CHECK_MS = 20_000L
+    /** How often to read the adapter's own voltage when the car doesn't report one (PID 42). */
+    private const val VOLTAGE_CHECK_MS = 5_000L
+    /** RPM older than this doesn't count when judging whether the engine is running. */
+    private const val RPM_MAX_AGE_MS = 5_000L
+    /** Plausible battery readings; anything outside is a garbled reply. */
+    private val VOLTS_RANGE = 5.0..20.0
+
     init {
         Session.onLog = { emit { it.onLogChanged() } }
         Session.onBridge = { emit { it.onBridgeChanged(); it.onLiveRunningChanged(pollTask != null) } }
@@ -215,6 +229,7 @@ object ObdController {
                 opened = l
                 if (gen != connectGen) { l.close(); return@execute } // disconnected or replaced meanwhile
                 Session.link = l
+                resetAlerts()
                 // Ask which PIDs exist: 0100, then 0120, 0140 … while the car says the next block exists
                 val sup = mutableSetOf<Int>()
                 var base = 0x00
@@ -245,7 +260,7 @@ object ObdController {
                     setState(State.CONNECTED)
                     val pids = Session.activePids
                     emit { it.onLivePidsChanged(pids); it.onMilChanged(); it.onCodesChanged(); it.onVehicleChanged()
-                        it.onFreezeChanged(); it.onModulesChanged(); it.onTripChanged() }
+                        it.onFreezeChanged(); it.onModulesChanged(); it.onTripChanged(); it.onAlertsChanged() }
                     // keep running with the screen off (real adapter only; the demo doesn't need it)
                     if (!Session.isDemo) {
                         appContext?.let { ObdService.start(it) }
@@ -287,7 +302,8 @@ object ObdController {
         Session.resetVehicle(keepIds)
         worker.execute { l?.close() }
         setState(State.OFFLINE, message)
-        emit { it.onMilChanged(); it.onCodesChanged(); it.onFreezeChanged(); it.onVehicleChanged(); it.onModulesChanged() }
+        emit { it.onMilChanged(); it.onCodesChanged(); it.onFreezeChanged(); it.onVehicleChanged(); it.onModulesChanged()
+            it.onAlertsChanged() }
     }
 
     /** Called from the worker thread when the adapter link breaks. */
@@ -335,6 +351,13 @@ object ObdController {
     private fun pollOnce() {
         if (Session.bridgeBusy) return // the laptop has the adapter
         val l = Session.link ?: return
+        try {
+            runAlertChecks(l)
+        } catch (e: IOException) {
+            onLinkLost(e); return
+        } catch (e: Exception) {
+            Session.log("Alert check failed: ${e.message}")
+        }
         val pids = Session.activePids
         // RPM and speed every cycle; the other values take turns, 4 per cycle
         val fast = pids.filter { it.pid == Pids.RPM || it.pid == Pids.SPEED }
@@ -359,7 +382,10 @@ object ObdController {
                         continue
                     }
                 } else misses[p.pid] = 0
-                if (v != null) History.add(p.pid, v)
+                if (v != null) {
+                    History.add(p.pid, v)
+                    applyAlerts(alertMonitor.reading(p.pid, v, History.latest(Pids.RPM, RPM_MAX_AGE_MS), System.currentTimeMillis()))
+                }
                 if (p.pid == Pids.RPM || p.pid == Pids.SPEED) {
                     Trip.tick()
                     val now = System.currentTimeMillis()
@@ -399,6 +425,7 @@ object ObdController {
                 Session.mil = Triple(mil?.first, stored.size, pending.size)
                 Session.codes = Pair(stored, pending)
                 Session.permanent = permanent
+                alertMonitor.codesRead(mil?.first, stored + pending) // seen now: no "new code" alert for these later
                 Recorder.event("codes scanned", if (list.isEmpty()) "none" else list.joinToString("; ") { "${it.code} ${it.kind.name.lowercase()} (${it.module})" })
                 emit { it.onMilChanged(); it.onCodesChanged() }
                 Session.freeze = readFreezeFrame(l)
@@ -426,6 +453,7 @@ object ObdController {
                 if (ok) {
                     Session.codes = Pair(emptyList(), emptyList()); Session.freeze = null
                     Session.dtcList = Session.dtcList.filter { it.kind == Dtc.Kind.PERMANENT }
+                    applyAlerts(alertMonitor.codesCleared(mil?.first), byUser = true)
                 }
                 Recorder.event("codes cleared", if (ok) "ok" else "refused: ${r.trim()}")
                 if (ok) appContext?.let {
@@ -625,6 +653,85 @@ object ObdController {
                 onLinkLost(e)
             }
         }
+    }
+
+    // ================================================================ driving alerts
+
+    /** Active alerts are in [Session.alerts]. Dismissing one hides it (and its notification) until it happens again. */
+    fun dismissAlert(kind: AlertKind) {
+        worker.execute { applyAlerts(listOfNotNull(alertMonitor.dismiss(kind)), byUser = true) }
+    }
+
+    private fun newAlertMonitor() = AlertMonitor { DtcDescriptions.describe(it) }
+
+    /** A new connection starts with no alerts and no known codes. Worker thread. */
+    private fun resetAlerts() {
+        alertMonitor = newAlertMonitor()
+        lastCodeCheck = 0L
+        lastVoltageCheck = 0L
+        Session.alerts = emptyList()
+    }
+
+    /** The periodic checks that live polling doesn't cover, each when it's due. Worker thread. */
+    private fun runAlertChecks(l: ObdLink) {
+        val now = System.currentTimeMillis()
+        if (now - lastCodeCheck >= CODE_CHECK_MS) {
+            lastCodeCheck = now
+            checkCodesForAlerts(l, now)
+        }
+        val carReportsVoltage = Session.activePids.any { it.pid == AlertMonitor.PID_MODULE_VOLTAGE }
+        if (!carReportsVoltage && now - lastVoltageCheck >= VOLTAGE_CHECK_MS) {
+            lastVoltageCheck = now
+            val volts = l.send("ATRV").filter { it.isDigit() || it == '.' }.toDoubleOrNull()?.takeIf { it in VOLTS_RANGE }
+            if (volts != null) applyAlerts(alertMonitor.voltage(volts, History.latest(Pids.RPM, RPM_MAX_AGE_MS), now))
+        }
+    }
+
+    /**
+     * Check-engine light plus stored and pending codes (plain, quick reads). When something new shows
+     * up, run a full scan so the codes screen, freeze frame and history match the alert. Worker thread.
+     */
+    private fun checkCodesForAlerts(l: ObdLink, now: Long) {
+        val milOn = readMil(l)?.first
+        val stored = ObdParser.parseDtcs(l.send("03", 6000), "43", l.isCan)
+        val pending = ObdParser.parseDtcs(l.send("07", 6000), "47", l.isCan)
+        val changes = alertMonitor.codes(milOn, stored, pending, now)
+        if (milOn != null && milOn != Session.mil.first) {
+            Session.mil = Session.mil.copy(first = milOn)
+            emit { it.onMilChanged() }
+        }
+        applyAlerts(changes)
+        if (changes.any { it is AlertChange.Raised }) {
+            Session.log("New fault found while driving; reading the codes")
+            scanCodes()
+        }
+    }
+
+    /**
+     * Publish alert changes: Session, log, recording, notification, screen. [byUser] = the user
+     * cleared or dismissed it, so its notification goes too. An alert that ends by itself keeps its
+     * notification: a driver who missed "overheating" should still find it afterwards. Worker thread.
+     */
+    private fun applyAlerts(changes: List<AlertChange>, byUser: Boolean = false) {
+        if (changes.isEmpty()) return
+        // a poll still finishing after Disconnect must not bring back alerts the disconnect cleared
+        if (Session.link == null) return
+        Session.alerts = alertMonitor.alerts
+        val ctx = appContext
+        for (c in changes) when (c) {
+            is AlertChange.Raised -> {
+                val a = c.alert
+                Session.log("Alert: ${a.title}")
+                Recorder.event("alert", "${a.title}: ${a.message.replace('\n', ' ')}")
+                ctx?.let { ObdService.showAlert(it, a) }
+            }
+            is AlertChange.Cleared -> {
+                Session.log("Alert ended: ${c.kind.name.lowercase()}")
+                Recorder.event("alert ended", c.kind.name.lowercase())
+                if (byUser) ctx?.let { ObdService.cancelAlert(it, c.kind) }
+            }
+        }
+        emit { it.onAlertsChanged() }
     }
 
     // ================================================================ trip computer

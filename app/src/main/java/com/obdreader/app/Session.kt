@@ -51,6 +51,8 @@ object Session {
     var tests: List<TestResult>? = null
     /** The app's own misfire judgement from [tests] (null = not read / car doesn't report misfires) */
     var misfire: MisfireSummary? = null
+    /** Driving alerts in force right now, newest first (see [AlertMonitor]); empty when none. */
+    @Volatile var alerts: List<Alert> = emptyList()
     /** Fuel type code from PID 51 (1 = petrol, 4 = diesel …), null if the car doesn't say */
     @Volatile var fuelType: Int? = null
     /** When we last reconnected automatically (to avoid reconnect loops) */
@@ -77,6 +79,7 @@ object Session {
         if (!keepIds) { vin = "—"; ecu = emptyList() }
         battery = "—"; mil = Triple(null, 0, 0); codes = null; permanent = emptyList()
         dtcList = emptyList(); modules = emptyList(); tests = null; misfire = null; fuelType = null
+        alerts = emptyList()
         info = emptyList(); readiness = null; freeze = null
         supported = emptySet(); activePids = emptyList(); liveOn = false
     }

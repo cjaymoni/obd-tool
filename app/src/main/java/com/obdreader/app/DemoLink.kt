@@ -1,5 +1,7 @@
 package com.obdreader.app
 
+import java.util.Locale
+import kotlin.math.PI
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -85,7 +87,7 @@ class DemoLink(private val log: (String) -> Unit) : ObdLink {
             c == "ATD" -> { spaces = true; headers = false; "OK" }
             c == "ATI" -> "ELM327 v1.5"
             c == "AT@1" -> "OBDII to RS232 Interpreter"
-            c == "ATRV" -> "%.1fV".format(14.1 + 0.1 * sin(t))
+            c == "ATRV" -> "%.1fV".format(Locale.US, batteryAt(t))
             c == "ATDP" -> "AUTO, ISO 15765-4 (CAN 11/500)"
             c == "ATDPN" -> "A6"
             c.startsWith("ATE") -> { echo = c.endsWith("1"); "OK" }
@@ -160,7 +162,7 @@ class DemoLink(private val log: (String) -> Unit) : ObdLink {
         val rpm = 780 + 3600 * drive + 120 * sin(t * 1.7)
         val speed = max(0.0, 110 * drive - 8)
         val throttle = 12 + 60 * max(0.0, sin(t / 4.0 + 0.6))
-        val coolant = min(92.0, 38 + t * 1.5)
+        val coolant = coolantAt(t)
 
         return when (cmd) {
             "0100" -> "4100" + mask(0x00)
@@ -181,7 +183,7 @@ class DemoLink(private val log: (String) -> Unit) : ObdLink {
             "0131" -> "413104D8"
             "0133" -> "413364"
             "013C" -> "413C" + hex2(((min(450.0, 120 + t * 8) + 40) * 10).roundToInt())
-            "0142" -> "4142" + hex2(14100 + (100 * sin(t)).roundToInt())
+            "0142" -> "4142" + hex2((batteryAt(t) * 1000).roundToInt())
             "014E" -> "414E" + hex2(1830)
             "01A6" -> "41A6" + "%08X".format(1_234_567)
             "010C" -> "410C" + hex2((rpm * 4).roundToInt())
@@ -200,7 +202,7 @@ class DemoLink(private val log: (String) -> Unit) : ObdLink {
             "015C" -> "415C" + hex1((min(98.0, 35 + t * 1.2) + 40).roundToInt())
             "011F" -> "411F" + hex2((600 + t).roundToInt())
             "03" -> if (cleared) "4300" else "430203010420"
-            "07" -> if (cleared) "4700" else "47010171"
+            "07" -> pendingCodes(t)
             "0A" -> "4A00"
             "04" -> { cleared = true; "44" }
             "0900" -> "4900" + mask(0x00, mode9Supported)
@@ -244,6 +246,30 @@ class DemoLink(private val log: (String) -> Unit) : ObdLink {
         return lines.joinToString("\r")
     }
 
+    // ------------------------------------------------------------------ alert script
+    // So driving alerts can be tried without a car, every 15 minutes the demo car overheats briefly
+    // and then runs for a while without charging; a new pending code appears after 90 seconds.
+
+    private fun cycleS(t: Double) = t % ALERT_CYCLE_S
+
+    private fun coolantAt(t: Double): Double {
+        val warm = min(92.0, 38 + t * 1.5)
+        val c = cycleS(t)
+        if (c !in OVERHEAT_S) return warm
+        // a 60 s spike peaking at 114 °C: over the 110 °C alert limit for about 23 s
+        val length = OVERHEAT_S.endInclusive - OVERHEAT_S.start
+        return warm + 22 * sin(PI * (c - OVERHEAT_S.start) / length)
+    }
+
+    private fun batteryAt(t: Double): Double =
+        (if (cycleS(t) in NOT_CHARGING_S) 12.4 else 14.1) + 0.1 * sin(t)
+
+    /** P0171 until cleared; P0302 shows up 90 s in (again straight after a clear, like a fault that's back). */
+    private fun pendingCodes(t: Double): String {
+        val codes = listOfNotNull("0171".takeIf { !cleared }, "0302".takeIf { t >= NEW_CODE_AFTER_S })
+        return "47" + "%02X".format(codes.size) + codes.joinToString("")
+    }
+
     private fun ascii(text: String) = text.map { "%02X".format(it.code) }.joinToString("")
 
     private fun mask(base: Int, set: Set<Int> = supported): String {
@@ -259,4 +285,11 @@ class DemoLink(private val log: (String) -> Unit) : ObdLink {
     private fun hex2(v: Int) = "%04X".format(v.coerceIn(0, 65535))
 
     override fun close() { open = false }
+
+    private companion object {
+        const val ALERT_CYCLE_S = 900.0
+        val OVERHEAT_S = 150.0..210.0
+        val NOT_CHARGING_S = 360.0..450.0
+        const val NEW_CODE_AFTER_S = 90.0
+    }
 }
