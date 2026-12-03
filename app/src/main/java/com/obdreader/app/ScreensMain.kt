@@ -721,26 +721,3 @@ class FaultScreen(a: MainActivity, private val code: String, private val kind: D
 
     override fun refreshesOn(e: Ev) = e in setOf(Ev.FREEZE, Ev.STATE)
 }
-
-// History ----------------------------------------------------------------------------------------
-
-class HistoryScreen(a: MainActivity) : Screen(a) {
-    override val navTab = 2
-
-    override fun build(): View = with(ui) {
-        page {
-            add(title("History", 32f))
-            add(vbox(12) {
-                gravity = Gravity.CENTER_HORIZONTAL
-                background = shape(color(R.color.surface), 24f); lift()
-                setPadding(dp(24), dp(32), dp(24), dp(32))
-                add(iconTile(R.drawable.ic_clock, R.color.text, color(R.color.surface2), 64, 28, 32f), width = 64, height = 64)
-                add(text("Your checks will show up here", 18f, weight = Ui.Weight.MEDIUM, center = true))
-                add(note("Soon you'll be able to look back at every check, see what changed, and spot warnings that were switched off but never fixed.").apply { gravity = Gravity.CENTER })
-            })
-            if (CarStatus.scanned) add(button("Share today's report", Ui.Btn.SECONDARY, R.drawable.ic_share) { a.share(reportText(a), "Share report") })
-        }
-    }
-
-    override fun refreshesOn(e: Ev) = e in setOf(Ev.CODES, Ev.STATE)
-}
