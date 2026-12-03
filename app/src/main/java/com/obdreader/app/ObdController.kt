@@ -748,7 +748,7 @@ object ObdController {
         worker.execute { applyAlerts(listOfNotNull(alertMonitor.dismiss(kind)), byUser = true) }
     }
 
-    private fun newAlertMonitor() = AlertMonitor { DtcDescriptions.describe(it) }
+    private fun newAlertMonitor() = AlertMonitor { DtcDescriptions.describe(it, Session.vin) }
 
     /** A new connection starts with no alerts and no known codes. Worker thread. */
     private fun resetAlerts() {

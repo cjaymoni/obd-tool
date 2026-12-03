@@ -64,7 +64,7 @@ object DevActions {
         if (Session.codes == null) return "Scan for codes first (Codes tab)."
         if (Session.dtcList.isEmpty()) return "No codes in any module."
         return Session.dtcList.groupBy { it.module }.entries.joinToString("\n\n") { (module, list) ->
-            module + "\n" + list.joinToString("\n") { "   ${it.code} · ${it.kind.name.lowercase()} · ${DtcDescriptions.describe(it.code)}" }
+            module + "\n" + list.joinToString("\n") { "   ${it.code} · ${it.kind.name.lowercase()} · ${DtcDescriptions.describe(it.code, Session.vin)}" }
         }
     }
 

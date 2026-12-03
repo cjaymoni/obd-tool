@@ -176,15 +176,15 @@ PidTable.kt           Pids (all live values + formulas), InfoPids, Readiness dec
 DemoLink.kt           ObdLink interface + simulated car
 BridgeServer.kt       Wi-Fi bridge (TCP 35000)
 Session.kt            state that survives Activity recreation
-DtcDescriptions.kt    fault-code descriptions
+DtcDescriptions.kt    fault-code descriptions (generic codes, a few per make from the VIN, fallbacks)
 AndroidManifest.xml   permissions (UI may only touch label/icon/theme attributes)
 PollScheduler.kt      which live value to ask for next (RPM ~every 200 ms, speed 400 ms, throttle/load
                       700 ms, others 1.5–3.5 s), MissTracker (hiding values that never answer) and
                       LiveTiming (the "Live timing:" log line every 10 s)
 CodeCheck.kt          the driving-alert code check, one request per polling tick
-tools/                laptop-side scripts; tools/alerts_check/run.sh, tools/history_check/run.sh and
-                      tools/live_check/run.sh check the alert rules, the history format and the live
-                      polling order on the computer
+tools/                laptop-side scripts; tools/alerts_check, history_check, live_check and dtc_check
+                      (each run.sh) check the alert rules, the history format, the live polling order
+                      and the fault-code descriptions on the computer
 ```
 
 ---
@@ -240,7 +240,13 @@ needle trail the engine.
 
 **Codes tab:** `Session.mil: Triple<Boolean?, Int, Int>` (check-engine light on? / stored count /
 pending count; `null` = unknown), `Session.codes: Pair<stored, pending>?` (`null` = not
-scanned yet), `Session.permanent: List<String>`, `DtcDescriptions.describe(code)`.
+scanned yet), `Session.permanent: List<String>`, `DtcDescriptions.describe(code, vin)`.
+Pass the VIN of the car the code came from: `Session.vin` for the current car, `CheckRecord.vin`
+for a saved check (never the current car's VIN for an old check, which may be another car). With no
+VIN, codes set by the car maker (P1xxx, B/C/U 1xxx…) only say that their meaning depends on the make.
+`DtcDescriptions.info(code, vin)` also tells you whether the code was `known` (false = a fallback
+such as "Fuel and air system fault (this code isn't in the app's list)", which could be styled
+quieter or offer a web search) and whether it's `manufacturerSpecific`, with the `make` it applies to.
 `Session.freeze: Pair<String?, List<Pair<label, value>>>?`: the code that triggered it plus
 label/value rows; `null` = not read yet; empty = car has none.
 
