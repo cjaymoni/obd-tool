@@ -25,7 +25,7 @@ object Session {
 
     fun stopBridge() { bridge?.stop() }
 
-    var vin = "—"
+    @Volatile var vin = "—"
     var battery = "—"
     var tab = 0
     /** Check-engine light: (on?, stored count, pending count); on = null when unknown */

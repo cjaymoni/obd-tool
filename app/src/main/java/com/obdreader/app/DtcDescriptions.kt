@@ -40,6 +40,7 @@ object DtcDescriptions {
     fun info(code: String, vin: String? = null): Info {
         val c = code.filterNot { it.isWhitespace() }.uppercase()
         if (!CODE.matches(c)) return Info(c, "Not a valid fault code", known = false, manufacturerSpecific = false, make = null)
+        if (isReserved(c)) return Info(c, "Reserved code (not defined by the standard)", known = false, manufacturerSpecific = false, make = null)
         if (!isManufacturerSpecific(c)) {
             GENERIC[c]?.let { return Info(c, it, known = true, manufacturerSpecific = false, make = null) }
             return Info(c, "${area(c)} fault (this code isn't in the app's list)", known = false, manufacturerSpecific = false, make = null)
@@ -61,6 +62,9 @@ object DtcDescriptions {
         else -> c[1] == '1' || c[1] == '2'
     }
 
+    /** Ranges the standard keeps for later: P35xx–P39xx and B/C/U 3xxx (U3FFF is what FF filler decodes to). */
+    private fun isReserved(c: String): Boolean = c[1] == '3' && (c[0] != 'P' || c[2] in '5'..'9')
+
     /** For a maker's code only the letter is standard: its other digits mean what the maker chose. */
     private fun makerArea(c: String): String = when (c[0]) {
         'B' -> "body"; 'C' -> "chassis"; 'U' -> "network"; else -> "engine or transmission"
@@ -71,15 +75,26 @@ object DtcDescriptions {
         'B' -> "Body"
         'C' -> "Chassis"
         'U' -> "Network"
-        else -> when (c[2]) {
-            '0', '1', '2' -> "Fuel and air system"
-            '3' -> if (c[1] == '3') "Engine" else "Ignition or misfire"
-            '4' -> "Emission controls"
-            '5' -> "Speed and idle control"
-            '6' -> "Engine computer"
-            '7', '8', '9' -> "Transmission"
-            'A', 'B', 'C' -> "Hybrid system"
-            else -> "Engine"
+        else -> when (c[1]) {
+            '0' -> when (c[2]) {
+                '0', '1', '2' -> "Fuel and air system"
+                '3' -> "Ignition or misfire"
+                '4' -> "Emission controls"
+                '5' -> "Speed and idle control"
+                '6' -> "Control module"
+                '7', '8', '9' -> "Transmission"
+                else -> "Hybrid system" // P0A–P0F
+            }
+            '2' -> when (c[2]) {
+                '0', '1', '2', '9', 'A' -> "Fuel and air system" // P2A: O2 sensors
+                '3' -> "Ignition"
+                '4' -> "Emission controls"
+                '5' -> "Auxiliary inputs"
+                '6' -> "Control module"
+                '7' -> "Transmission"
+                else -> "Engine"
+            }
+            else -> "Cylinder deactivation" // P34xx (the rest of P3 is the maker's or reserved)
         }
     }
 
@@ -88,8 +103,11 @@ object DtcDescriptions {
     /** Every generic code the app describes. Built once; listed entries win over generated ones. */
     internal val GENERIC: Map<String, String> by lazy { generated() + LISTED.toMap() }
 
-    /** A P0 code from its number, read as decimal like the codes themselves (310 → P0310). */
-    private fun p(n: Int) = "P%04d".format(n)
+    /**
+     * A P0 code from its number, read as decimal like the codes themselves (310 → P0310). Not
+     * String.format: that uses the phone's digits, which aren't 0–9 in Persian or Arabic.
+     */
+    private fun p(n: Int) = "P" + n.toString().padStart(4, '0')
     private val CYLINDERS = 1..12
 
     /** "Circuit / range / low / high / intermittent", the usual five codes for one sensor. */
@@ -237,13 +255,13 @@ object DtcDescriptions {
         "P0534" to "A/C refrigerant charge loss",
         "P0571" to "Brake switch A circuit",
         "P0600" to "Serial communication link malfunction",
-        "P0601" to "Engine computer memory checksum error",
-        "P0602" to "Engine computer programming error",
-        "P0603" to "Engine computer keep-alive memory error",
-        "P0604" to "Engine computer RAM error",
-        "P0605" to "Engine computer ROM error",
-        "P0606" to "Engine computer processor fault",
-        "P0607" to "Engine computer performance",
+        "P0601" to "Control module memory checksum error",
+        "P0602" to "Control module programming error",
+        "P0603" to "Control module keep-alive memory error",
+        "P0604" to "Control module RAM error",
+        "P0605" to "Control module ROM error",
+        "P0606" to "Control module processor fault",
+        "P0607" to "Control module performance",
         "P0620" to "Generator (alternator) control circuit",
         "P0627" to "Fuel pump A control circuit open",
         "P0641" to "Sensor reference voltage A circuit open",
@@ -314,18 +332,24 @@ object DtcDescriptions {
 
     /** Car makes the app can tell from a VIN, for manufacturer-specific codes. */
     enum class Make(val label: String, vararg val wmi: String) {
-        TOYOTA("Toyota/Lexus", "JT", "4T", "5T", "2T", "SB1", "VNK", "MR0", "AHT"),
-        HONDA("Honda/Acura", "JH", "1HG", "2HG", "5FN", "5J6", "19X", "19U", "SHH", "SHS"),
-        FORD("Ford/Lincoln", "1FA", "1FB", "1FC", "1FD", "1FM", "1FT", "1LN", "2FM", "3FA", "WF0"),
-        GM("GM (Chevrolet, GMC, Buick, Cadillac)", "1G", "2G", "3G", "KL"),
-        CHRYSLER("Chrysler/Dodge/Jeep/Ram", "1C", "2C", "3C"),
-        HYUNDAI_KIA("Hyundai/Kia", "KMH", "5NP", "KNA", "KND", "5XY");
+        // Full three-character codes only: two-character prefixes like "2C" or "JH" also match other
+        // makers' plants (a Canadian Chevrolet, a Mexican Honda, Hino trucks).
+        TOYOTA("Toyota/Lexus", "JTD", "JTE", "JTH", "JTJ", "JTK", "JTL", "JTM", "JTN", "JT2", "JT3", "JT4", "JT6", "JT8",
+            "4T1", "4T3", "4T4", "5TD", "5TF", "5TB", "5TE", "2T1", "2T2", "2T3", "SB1", "VNK", "NMT", "MR0", "MHF", "AHT"),
+        HONDA("Honda/Acura", "JHM", "JHL", "JH4", "1HG", "2HG", "2HK", "2HN", "3HG", "3CZ", "5FN", "5J6", "5J8", "19X", "19U",
+            "SHH", "SHS"),
+        FORD("Ford/Lincoln", "1FA", "1FB", "1FC", "1FD", "1FM", "1FT", "1LN", "2FA", "2FM", "2FT", "3FA", "3FT", "5LM", "WF0"),
+        GM("GM (Chevrolet, GMC, Buick, Cadillac)", "1G1", "1G4", "1G6", "1GC", "1GK", "1GT", "1GY", "2G1", "2G4", "2GT",
+            "2CN", "3G1", "3GC", "3GN", "3GT", "KL1", "KL4", "KL7", "KL8"),
+        CHRYSLER("Chrysler/Dodge/Jeep/Ram", "1C3", "1C4", "1C6", "2C3", "2C4", "3C4", "3C6", "3C7",
+            "1B3", "1B4", "1B7", "1D4", "1D7", "1J4", "1J8", "2B3", "2D4", "3D7"),
+        HYUNDAI_KIA("Hyundai/Kia", "KMH", "KM8", "5NP", "5NM", "KNA", "KND", "5XY", "U5Y", "TMA", "MAL");
 
         companion object {
             /** The make from the VIN's first characters (its world manufacturer code), or null. */
             fun fromVin(vin: String?): Make? {
                 val v = vin?.trim()?.uppercase()?.takeIf { it.length == 17 } ?: return null
-                return entries.firstOrNull { make -> make.wmi.any { v.startsWith(it) } }
+                return entries.firstOrNull { make -> v.take(3) in make.wmi }
             }
         }
     }
@@ -348,8 +372,12 @@ object DtcDescriptions {
         ),
         Make.FORD to mapOf(
             "P1000" to "OBD self-tests not finished yet (normal after clearing codes or a battery disconnect)",
-            "P1131" to "Upstream O2 sensor not switching, fuel adapted to its limit (bank 1)",
-            "P1151" to "Upstream O2 sensor not switching, fuel adapted to its limit (bank 2)",
+            "P1130" to "Upstream O2 sensor not switching, fuel adapted to its limit (bank 1)",
+            "P1131" to "Upstream O2 sensor not switching, reads lean (bank 1)",
+            "P1132" to "Upstream O2 sensor not switching, reads rich (bank 1)",
+            "P1150" to "Upstream O2 sensor not switching, fuel adapted to its limit (bank 2)",
+            "P1151" to "Upstream O2 sensor not switching, reads lean (bank 2)",
+            "P1152" to "Upstream O2 sensor not switching, reads rich (bank 2)",
             "P1450" to "Unable to bleed up fuel tank vacuum",
         ),
         Make.GM to mapOf(
@@ -364,6 +392,9 @@ object DtcDescriptions {
             "P1326" to "Knock sensor detection system: possible engine bearing wear",
         ),
     )
+
+    /** Listed codes that replace a generated family entry, for the checks (a typo would show up here). */
+    internal fun overriddenFamilyCodes(): Set<String> = generated().keys.intersect(LISTED.map { it.first }.toSet())
 
     /** Manufacturer tables, for the checks. */
     internal val manufacturerTables get() = MANUFACTURER

@@ -3,6 +3,8 @@
 // Once JUnit is approved this moves to app/src/test.
 
 import com.obdreader.app.DtcDescriptions
+import com.obdreader.app.ObdParser
+import java.util.Locale
 
 private var failures = 0
 private fun check(name: String, ok: Boolean) {
@@ -14,7 +16,15 @@ private const val HONDA_VIN = "1HGCM82633A004352"
 private const val UNKNOWN_MAKE_VIN = "WVWZZZ1JZXW000001"
 
 fun main() {
+    // Before anything touches the table: a phone set to Persian prints ۰–۹ for %d
+    Locale.setDefault(Locale.forLanguageTag("fa"))
     val d = DtcDescriptions
+    check("Persian phone: generated codes still found", d.describe("P0310") == "Cylinder 10 misfire detected")
+    check("Persian phone: every key is plain ASCII", d.GENERIC.keys.all { k -> k.all { it.code < 128 } })
+    check("Persian phone: adapter bytes decode to an ASCII code", ObdParser.decodeDtc(0x03, 0x01) == "P0301")
+    Locale.setDefault(Locale.forLanguageTag("ar-EG"))
+    check("Arabic phone: adapter bytes decode to an ASCII code", ObdParser.decodeDtc(0x43, 0x00) == "C0300")
+    Locale.setDefault(Locale.US)
     val valid = Regex("P[0-3][0-9A-F]{3}|[BCU][0-3][0-9A-F]{3}")
 
     // generated families read as decimal, like the codes themselves
@@ -36,6 +46,8 @@ fun main() {
 
     // the table itself
     check("table is much bigger than before (was 79)", d.GENERIC.size >= 300)
+    check("listed codes replace generated ones only where meant to (P0339, P0524, P0534)",
+        DtcDescriptions.overriddenFamilyCodes() == setOf("P0339", "P0524", "P0534"))
     check("every generic key is a valid generic code", d.GENERIC.keys.all { valid.matches(it) && !d.info(it).manufacturerSpecific })
     check("no empty descriptions", d.GENERIC.values.all { it.isNotBlank() } && d.manufacturerTables.values.all { t -> t.values.all { it.isNotBlank() } })
     check("every manufacturer key is a manufacturer-specific code",
@@ -49,7 +61,7 @@ fun main() {
     check("too short", d.describe("P042") == "Not a valid fault code")
     check("bad letter", d.describe("X0420") == "Not a valid fault code")
     check("bad second digit", d.describe("P4420") == "Not a valid fault code")
-    check("filler code U3FFF is not described as a real fault", !d.info("U3FFF").known)
+    check("filler code U3FFF is not described as a real fault", d.describe("U3FFF") == "Reserved code (not defined by the standard)")
     check("unicode digits are refused", d.describe("P０420") == "Not a valid fault code")
 
     // fallbacks: say the system, and that the code isn't in the list
@@ -59,6 +71,15 @@ fun main() {
     check("unknown network code", d.describe("U0199") == "Network fault (this code isn't in the app's list)")
     check("unknown body code", d.describe("B0001") == "Body fault (this code isn't in the app's list)")
     check("fallback is marked unknown", !d.info("P0399").known)
+    check("unknown chassis code", d.describe("C0123") == "Chassis fault (this code isn't in the app's list)")
+    check("P2A01 is an O2 sensor code, not hybrid", d.describe("P2A01") == "Fuel and air system fault (this code isn't in the app's list)")
+    check("P0A80 range is hybrid", d.describe("P0B00").startsWith("Hybrid system"))
+    check("P25xx is auxiliary inputs", d.describe("P2500") == "Auxiliary inputs fault (this code isn't in the app's list)")
+    check("P34xx is cylinder deactivation", d.describe("P3400") == "Cylinder deactivation fault (this code isn't in the app's list)")
+    check("P3399 is the maker's, P3400 is not", d.info("P3399").manufacturerSpecific && !d.info("P3400").manufacturerSpecific)
+    for (r in listOf("P3500", "P3999", "B3000", "C3FFF", "U3000")) {
+        check("$r is reserved", d.describe(r) == "Reserved code (not defined by the standard)" && !d.info(r).manufacturerSpecific)
+    }
 
     // manufacturer-specific codes
     check("P1xxx without a VIN: depends on the make",
@@ -75,6 +96,17 @@ fun main() {
     check("a maker's body code says body", d.describe("B1000") == "Code set by the car maker for the body; its meaning depends on the make")
     check("U1xxx and B2xxx are the maker's", d.info("U1000").manufacturerSpecific && d.info("B2000").manufacturerSpecific)
     check("a generic code is described the same with any VIN", d.describe("P0420", HONDA_VIN) == d.describe("P0420"))
+    check("Ford P1131 says lean", d.describe("P1131", "1FAFP34P63W123456") == "Upstream O2 sensor not switching, reads lean (bank 1)")
+    run {
+        val all = DtcDescriptions.Make.entries.flatMap { m -> m.wmi.map { it to m } }
+        check("every VIN prefix is 3 characters", all.all { it.first.length == 3 })
+        check("no VIN prefix belongs to two makes", all.map { it.first }.toSet().size == all.size)
+    }
+    check("Canadian Chevrolet (2CN) is GM, not Chrysler", DtcDescriptions.Make.fromVin("2CNDL73F956000001") == DtcDescriptions.Make.GM)
+    check("Mexican Honda (3CZ) is Honda, not Chrysler", DtcDescriptions.Make.fromVin("3CZRU6H50GM700001") == DtcDescriptions.Make.HONDA)
+    check("Chrysler's P1281 isn't shown on a Mexican Honda", d.describe("P1281", "3CZRU6H50GM700001") != "Engine is cold too long")
+    check("Hino truck (JHF) isn't taken for a Honda", DtcDescriptions.Make.fromVin("JHFAF04H808000001") == null)
+    check("older Chrysler (1B3) is detected", DtcDescriptions.Make.fromVin("1B3ES56C35D000001") == DtcDescriptions.Make.CHRYSLER)
     check("make from VIN", DtcDescriptions.Make.fromVin(HONDA_VIN) == DtcDescriptions.Make.HONDA &&
         DtcDescriptions.Make.fromVin(TOYOTA_VIN) == DtcDescriptions.Make.TOYOTA && DtcDescriptions.Make.fromVin(null) == null)
 

@@ -147,7 +147,8 @@ object ObdParser {
             0 -> 'P'; 1 -> 'C'; 2 -> 'B'; else -> 'U'
         }
         val d1 = (b0 shr 4) and 0x03
-        return "%c%d%X%02X".format(letter, d1, b0 and 0x0F, b1)
+        // Locale.ROOT: %d would print Persian or Arabic digits on phones set to those languages
+        return String.format(java.util.Locale.ROOT, "%c%d%X%02X", letter, d1, b0 and 0x0F, b1)
     }
 
     /**
