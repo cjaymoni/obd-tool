@@ -57,6 +57,28 @@ class MainActivity : Activity(), ObdView {
     private lateinit var navHost: FrameLayout
     private var scroll: ScrollView? = null
     private var contentHost: ViewGroup? = null
+    /** Solid band behind the status bar, so scrolled content never draws over the clock (edge-to-edge). */
+    private lateinit var statusScrim: View
+    /** Soft fade above the floating nav: content slides under it, which also shows there's more below. */
+    private lateinit var navFade: View
+
+    private fun addScrims() {
+        val root = findViewById<FrameLayout>(R.id.root)
+        val bg = ui.color(R.color.bg)
+        navFade = View(this).apply {
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(ui.alpha(bg, 0f), ui.alpha(bg, 0.85f), bg))
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        statusScrim = View(this).apply {
+            setBackgroundColor(bg)
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        // order: screens, fade, status band, nav bar on top
+        root.addView(navFade, 1, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(112), Gravity.BOTTOM))
+        root.addView(statusScrim, 2, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, Gravity.TOP))
+    }
     private var insetTop = 0
     private var insetBottom = 0
 
@@ -114,6 +136,7 @@ class MainActivity : Activity(), ObdView {
         navHost.clipChildren = false; navHost.clipToPadding = false
         findViewById<ViewGroup>(R.id.root).clipChildren = false
         navHost.setPadding(ui.dp(16), ui.dp(16), ui.dp(16), ui.dp(16))
+        addScrims()
         handleEdgeToEdge()
         ctl.attach(this)
         // a screen rebuilt mid-session receives no replay of earlier callbacks: draw from current state
@@ -186,8 +209,13 @@ class MainActivity : Activity(), ObdView {
 
     /** Keeps content clear of the system bars and the floating nav bar. */
     private fun applyContentPadding() {
-        val bottom = if ((stack.lastOrNull()?.navTab ?: -1) >= 0) ui.dp(112) else ui.dp(28)
+        val hasNav = (stack.lastOrNull()?.navTab ?: -1) >= 0
+        val bottom = if (hasNav) ui.dp(112) else ui.dp(28)
         contentHost?.setPadding(0, insetTop, 0, bottom + insetBottom)
+        statusScrim.layoutParams = statusScrim.layoutParams.apply { height = insetTop }
+        statusScrim.visibility = if (insetTop > 0) View.VISIBLE else View.GONE
+        navFade.layoutParams = navFade.layoutParams.apply { height = ui.dp(112) + insetBottom }
+        navFade.visibility = if (hasNav) View.VISIBLE else View.GONE
     }
 
     private fun refresh(e: Ev) {

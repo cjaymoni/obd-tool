@@ -27,12 +27,19 @@ fun Ui.blueprint(car: CarView, heightDp: Int, dark: Boolean): FrameLayout = Fram
     layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(heightDp))
 }
 
+/** The current car's VIN, or null when it hasn't been read (so maker-specific codes get no wrong make). */
+fun currentVin(): String? = Session.vin.takeIf { it != Session.VIN_UNKNOWN && it != Session.VIN_NOT_REPORTED }
+
+/** A code's description for the current car (Codes, Warning detail, report). Saved checks pass their own VIN. */
+fun describeCode(code: String, vin: String? = currentVin()): String =
+    DtcDescriptions.describe(code, vin).replaceFirstChar { it.uppercase() }
+
 /** Plain-text report for WhatsApp / any app (the PDF version needs the owner's side). */
 fun reportText(a: MainActivity): String {
     val df = SimpleDateFormat("d MMM yyyy, HH:mm", Locale.getDefault())
     val stored = CarStatus.stored; val pending = CarStatus.pending
     val lines = mutableListOf("Car health report", a.carName.ifEmpty { "My car" }, df.format(Date()))
-    if (Session.vin != "—") lines += "Chassis number (VIN): ${Session.vin}"
+    currentVin()?.let { lines += "Chassis number (VIN): $it" }
     lines += ""
     lines += when (CarStatus.overall()) {
         Level.GOOD -> "Status: no issues found"
@@ -42,9 +49,9 @@ fun reportText(a: MainActivity): String {
     }
     if (stored.isNotEmpty() || pending.isNotEmpty()) {
         lines += ""; lines += "What we found:"
-        stored.forEach { lines += "• $it (confirmed): ${DtcDescriptions.describe(it)}" }
-        pending.forEach { lines += "• $it (seen once): ${DtcDescriptions.describe(it)}" }
-        Session.permanent.forEach { lines += "• $it (permanent): ${DtcDescriptions.describe(it)}" }
+        stored.forEach { lines += "• $it (confirmed): ${describeCode(it)}" }
+        pending.forEach { lines += "• $it (seen once): ${describeCode(it)}" }
+        Session.permanent.forEach { lines += "• $it (permanent): ${describeCode(it)}" }
     }
     lines += ""; lines += "Readings at the time:"
     CarStatus.batteryVolts()?.let { lines += "• Battery: %.1f V".format(it) }
@@ -608,7 +615,7 @@ class CodesScreen(a: MainActivity) : Screen(a) {
                             add(text(t, 14f, fg, Ui.Weight.MEDIUM))
                             add(note(n))
                             codes.forEach { d ->
-                                add(row(DtcDescriptions.describe(d.code), d.module.ifEmpty { null },
+                                add(row(describeCode(d.code), d.module.ifEmpty { null },
                                     leading = text(d.code, 12.5f, fg, Ui.Weight.MEDIUM).apply {
                                         background = shape(color(bg), 8f); setPadding(dp(8), dp(4), dp(8), dp(4)); letterSpacing = 0.03f
                                     }) { a.push(FaultScreen(a, d.code, d.kind)) })
@@ -629,7 +636,8 @@ class CodesScreen(a: MainActivity) : Screen(a) {
         }
     }
 
-    override fun refreshesOn(e: Ev) = e in setOf(Ev.STATE, Ev.CODES, Ev.SCAN, Ev.CLEARED, Ev.MODULES)
+    // VEHICLE: the VIN arrives a moment after connecting, and gives maker-specific codes their meaning
+    override fun refreshesOn(e: Ev) = e in setOf(Ev.STATE, Ev.CODES, Ev.SCAN, Ev.CLEARED, Ev.MODULES, Ev.VEHICLE)
 }
 
 fun kindColors(k: Dtc.Kind) = when (k) {
@@ -663,7 +671,10 @@ class FaultScreen(a: MainActivity, private val code: String, private val kind: D
                         })
                     })
                     add(vbox(8) {
-                        add(text(DtcDescriptions.describe(code).replaceFirstChar { it.uppercase() }, 26f, R.color.hero_text, Ui.Weight.MEDIUM, spacing = 1.15f))
+                        // a fallback ("… this code isn't in the app's list") is long and less certain: show it smaller
+                        val info = DtcDescriptions.info(code, currentVin())
+                        add(text(info.description.replaceFirstChar { it.uppercase() }, if (info.known) 26f else 20f,
+                            if (info.known) R.color.hero_text else R.color.hero_muted, Ui.Weight.MEDIUM, spacing = 1.15f))
                         add(text(when (kind) { Dtc.Kind.STORED -> "Confirmed by your car"; Dtc.Kind.PENDING -> "Seen once, not confirmed yet"; else -> "Stays until your car confirms the fix" } +
                             " · show the code to your mechanic", 13f, R.color.hero_muted))
                     })
@@ -685,7 +696,7 @@ class FaultScreen(a: MainActivity, private val code: String, private val kind: D
 
                 add(card {
                     add(label("What it means"))
-                    add(body("Your car's computer reported: ${DtcDescriptions.describe(code)}."))
+                    add(body("Your car's computer reported: ${DtcDescriptions.describe(code, currentVin())}."))
                     add(note("A mechanic will recognise this code. Share the report so they see exactly what your car reported."))
                 })
 
@@ -719,5 +730,5 @@ class FaultScreen(a: MainActivity, private val code: String, private val kind: D
         }
     }
 
-    override fun refreshesOn(e: Ev) = e in setOf(Ev.FREEZE, Ev.STATE)
+    override fun refreshesOn(e: Ev) = e in setOf(Ev.FREEZE, Ev.STATE, Ev.VEHICLE)
 }

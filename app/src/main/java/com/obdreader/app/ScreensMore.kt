@@ -379,7 +379,11 @@ class TripScreen(a: MainActivity) : Screen(a) {
                     }) else add(button("Start recording", iconRes = R.drawable.ic_record, height = 48) {
                         if (connected) a.ctl.startRecording() else a.toast("Connect your adapter first")
                     })
-                    a.ctl.recordings().take(5).forEach { f -> add(recordingRow(f)) }
+                    // newest few here; the rest are one tap away, so none get stuck on the phone
+                    val files = a.ctl.recordings()
+                    files.take(TRIP_RECORDINGS).forEach { f -> add(recordingRow(a, f)) }
+                    if (files.size > TRIP_RECORDINGS) add(row("See all recordings (${files.size})",
+                        leading = icon(R.drawable.ic_doc, R.color.muted, 18), titleWeight = Ui.Weight.REGULAR) { a.push(RecordingsScreen(a)) })
                 })
             })
         }
@@ -397,33 +401,73 @@ class TripScreen(a: MainActivity) : Screen(a) {
         add(bigValue(value, unit, 20f))
     }
 
-    private fun Ui.recordingRow(f: File): View = hbox(10) {
-        setPadding(0, dp(8), 0, dp(4))
-        add(vbox(1) {
-            add(text(SimpleDateFormat("d MMM, HH:mm", Locale.getDefault()).format(Date(f.lastModified())), 14.5f, weight = Ui.Weight.MEDIUM))
-            add(text("%.0f KB".format(f.length() / 1024.0), 12.5f, R.color.muted))
-        }, weight = 1f)
-        add(roundButton(R.drawable.ic_share, "Share recording") { a.shareIntent(a.ctl.shareIntent(f), "Share recording") })
-        add(roundButton(R.drawable.ic_trash, "Delete recording") {
-            a.sheet { dismiss ->
-                vbox(14) {
-                    add(title("Delete this recording?", 22f))
-                    add(body("It will be removed from your phone for good.", R.color.text_secondary))
-                    add(hbox(12) {
-                        add(button("Keep it", Ui.Btn.QUIET) { dismiss() }, weight = 1f)
-                        add(button("Delete", Ui.Btn.DANGER) { dismiss(); a.ctl.deleteRecording(f) }, weight = 1f)
-                    })
-                }
-            }
-        })
-    }
-
     private fun duration(s: Double): String {
         val m = (s / 60).toInt()
         return if (m >= 60) "${m / 60} h ${m % 60} min" else "$m min"
     }
 
     override fun refreshesOn(e: Ev) = e in setOf(Ev.STATE, Ev.TRIP, Ev.RECORDING)
+
+    private companion object { const val TRIP_RECORDINGS = 3 }
+}
+
+// Recordings (all of them) -----------------------------------------------------------------------
+
+/** One saved drive: date, size, Share, Delete (with a confirmation). Used on Trip and Recordings. */
+fun Ui.recordingRow(a: MainActivity, f: File): View = hbox(10) {
+    setPadding(0, dp(8), 0, dp(4))
+    add(vbox(1) {
+        add(text(SimpleDateFormat("d MMM yyyy, HH:mm", Locale.getDefault()).format(Date(f.lastModified())), 14.5f, weight = Ui.Weight.MEDIUM))
+        add(text(fileSize(f.length()), 12.5f, R.color.muted))
+    }, weight = 1f)
+    add(roundButton(R.drawable.ic_share, "Share recording") { a.shareIntent(a.ctl.shareIntent(f), "Share recording") })
+    add(roundButton(R.drawable.ic_trash, "Delete recording") {
+        a.sheet { dismiss ->
+            vbox(14) {
+                add(title("Delete this recording?", 22f))
+                add(body("It will be removed from your phone for good.", R.color.text_secondary))
+                add(hbox(12) {
+                    add(button("Keep it", Ui.Btn.QUIET) { dismiss() }, weight = 1f)
+                    add(button("Delete", Ui.Btn.DANGER) { dismiss(); a.ctl.deleteRecording(f) }, weight = 1f)
+                })
+            }
+        }
+    })
+}
+
+private fun fileSize(bytes: Long): String =
+    if (bytes >= 1024 * 1024) "%.1f MB".format(bytes / (1024.0 * 1024)) else "%.0f KB".format(bytes / 1024.0)
+
+class RecordingsScreen(a: MainActivity) : Screen(a) {
+    override fun build(): View = with(ui) {
+        val files = a.ctl.recordings()
+        vbox(12) {
+            add(header("Recordings", { a.back() }))
+            add(page {
+                if (files.isEmpty()) {
+                    add(notice("No recordings on this phone.", R.color.muted, R.color.surface2, R.drawable.ic_info))
+                    return@page
+                }
+                add(text("${CarStatus.plural(files.size, "recording")} · ${fileSize(files.sumOf { it.length() })} on this phone",
+                    14f, R.color.muted).apply { setPadding(dp(4), 0, dp(4), 0) })
+                add(card(gap = 0) { files.forEachIndexed { i, f -> if (i > 0) add(divider(R.color.bg)); add(recordingRow(a, f)) } })
+                add(button("Delete all recordings", Ui.Btn.DANGER_TEXT, R.drawable.ic_trash) { confirmDeleteAll(files) })
+            })
+        }
+    }
+
+    private fun confirmDeleteAll(files: List<File>) = a.sheet { dismiss ->
+        vbox(14) {
+            add(title("Delete all ${files.size} recordings?", 22f))
+            add(body("They'll be removed from your phone for good. Share any you want to keep first.", R.color.text_secondary))
+            add(hbox(12) {
+                add(button("Keep them", Ui.Btn.QUIET) { dismiss() }, weight = 1f)
+                add(button("Delete all", Ui.Btn.DANGER) { dismiss(); files.forEach { a.ctl.deleteRecording(it) } }, weight = 1f)
+            })
+        }
+    }
+
+    override fun refreshesOn(e: Ev) = e in setOf(Ev.RECORDING, Ev.STATE)
 }
 
 // Wi-Fi bridge -----------------------------------------------------------------------------------
