@@ -353,7 +353,8 @@ setting. The developer menu has a Units item until there's a settings row.
 **Recording:** `ObdController.isRecording`, `currentRecording`, `recordings(): List<File>`
 (newest first), `shareIntent(file)`: show it with
 `startActivity(Intent.createChooser(intent, "Share recording"))` → `onRecordingChanged()`.
-Recording stops when the user disconnects. Files are CSV (1 row per second) plus `_events.csv`.
+Recording stops when the user disconnects, when an automatic reconnect fails, or when another adapter
+or the demo is connected, so `onRecordingChanged()` can arrive with no user action. Files are CSV (1 row per second) plus `_events.csv`.
 
 **Background:** while a real adapter is connected, `ObdService` keeps the app running with a
 notification (screen off / other app in front). On Android 13+ the notification is only visible
@@ -364,8 +365,9 @@ the first successful connection. The connection works either way.
 the app opens (first screen of the process only, not on a theme change), the controller connects
 to it by itself if `ObdController.autoConnect` is on (default) and, for a Bluetooth adapter,
 Bluetooth is on and permitted and the adapter is still paired, or for a Wi-Fi adapter, the phone is
-on a Wi-Fi without internet whose addresses include the adapter's, like an adapter's own (so not
-on home Wi-Fi, and not on the emulator, whose Wi-Fi has internet). You'll see the usual CONNECTING → CONNECTED callbacks. If that
+on a Wi-Fi without internet whose addresses include the adapter's, like an adapter's own (so
+normally not on home Wi-Fi, and not on the emulator, whose Wi-Fi has internet; a home router on
+192.168.0.x can still get one quiet attempt in the seconds before Android has checked its internet). You'll see the usual CONNECTING → CONNECTED callbacks. If that
 attempt fails (for example, the phone is away from the car), there is **no** `onConnectFailed`:
 the state goes back to OFFLINE with a `detail` starting "Couldn't connect automatically:" plus
 the reason. The UI should show that detail, since nothing else tells the user. Away from the car,
@@ -387,7 +389,7 @@ phone is on the adapter's Wi-Fi), automatic reconnect, auto-connect on launch, a
 for it. The developer menu has "Connect to a Wi-Fi adapter…" until the picker offers it.
 
 **Driving alerts:** `Session.alerts: List<Alert>`, active right now, newest first (empty = none;
-cleared on disconnect) → `onAlertsChanged()` whenever one starts, changes or ends. `Alert` has
+cleared when the drive ends) → `onAlertsChanged()` whenever one starts, changes or ends. `Alert` has
 `kind` (`AlertKind`: COOLANT_HOT, OIL_HOT, BATTERY_NOT_CHARGING, BATTERY_OVERCHARGING,
 CHECK_ENGINE, NEW_CODE), `critical` (true = red, stop soon; false = amber), `title` and `message`
 (plain sentences you can show as they are; a code alert's message lists one "P0302: description"
@@ -397,7 +399,7 @@ notification; it comes back only if the problem stops and starts again. A code a
 a full code scan by itself, so `onScanRunning`, `onCodesChanged` and `onHistoryChanged` follow.
 Value alerts end by themselves once the reading is back to normal (battery ones only while the
 engine runs); code alerts end when codes are cleared. Alerts survive an automatic reconnect and
-are cleared on disconnect. They are checked only while live data is on (they need the readings).
+are cleared on disconnect, when that reconnect fails, and when another adapter is connected. They are checked only while live data is on (they need the readings).
 The scan a code alert starts pauses live values for a few seconds (longer on pre-2008 cars).
 
 **Progress and messages:** `onScanRunning`, `onEcuReadRunning`, `onCodesCleared(ok, reply)`,

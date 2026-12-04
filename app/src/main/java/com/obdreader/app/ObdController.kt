@@ -141,9 +141,7 @@ object ObdController {
     fun shutdown() {
         cancelConnect()
         stopPolling()
-        clearAlerts()
-        Recorder.stop()
-        appContext?.let { ObdService.stop(it) }
+        endDrive()
         Session.stopBridge()
         val l = Session.link; Session.link = null
         Session.resetVehicle()
@@ -336,7 +334,10 @@ object ObdController {
             // or its socket stays open and a Bluetooth adapter is found busy next time
             Session.link != null -> disconnect("Switching adapter")
             // e.g. the demo picked while "Reconnecting…": the old car's recording and service must stop too
-            !keepIds -> endDrive()
+            !keepIds -> {
+                if (Recorder.isRecording) Recorder.event("drive ended", "another adapter was picked")
+                endDrive()
+            }
         }
         cancelConnect()
         val gen = connectGen
@@ -402,7 +403,10 @@ object ObdController {
                 main.post {
                     if (gen != connectGen) return@post // superseded: whoever cancelled it has set the state
                     cancelPending = null
-                    if (keepIds) endDrive() // the reconnect failed: the drive is over
+                    if (keepIds) {
+                        Recorder.event("reconnect failed", reason) // the shared recording says why it ended
+                        endDrive() // the reconnect failed: the drive is over
+                    }
                     if (quiet) {
                         // e.g. the app was opened away from the car: no error sheet, just stay offline
                         Session.log("Auto-connect failed: $reason")

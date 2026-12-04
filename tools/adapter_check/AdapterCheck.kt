@@ -85,8 +85,6 @@ private fun wifiChecks() {
     check("a damaged key isn't one", WifiAddress.fromKey("wifi://nonsense:port") == null)
 }
 
-private fun noSubnetFirst() = Candidate("no-internet-elsewhere", true, false, false, listOf("172.16.5.9" to 24))
-
 private fun networkChecks() {
     val adapter = WifiAddress.DEFAULT
     fun net(name: String, wifi: Boolean = true, vpn: Boolean = false, internet: Boolean = false, vararg subnets: Pair<String, Int>) =
@@ -100,7 +98,8 @@ private fun networkChecks() {
         WifiNetworks.pick(listOf(vpnOverWifi, mobile), adapter) == null)
     val noSubnet = net("other-no-internet")
     val adapterNetChecked = net("adapter-net", internet = true, subnets = arrayOf("192.168.0.2" to 24))
-    check("the subnet beats having no internet", WifiNetworks.pick(listOf(noSubnetFirst(), adapterNetChecked), adapter) == "adapter-net")
+    val elsewhere = net("no-internet-elsewhere", subnets = arrayOf("172.16.5.9" to 24))
+    check("the subnet beats having no internet", WifiNetworks.pick(listOf(elsewhere, adapterNetChecked), adapter) == "adapter-net")
     check("then a Wi-Fi without internet", WifiNetworks.pick(listOf(home, noSubnet), adapter) == "other-no-internet")
     check("then any Wi-Fi", WifiNetworks.pick(listOf(mobile, home), adapter) == "home")
     check("no Wi-Fi: none", WifiNetworks.pick(listOf(mobile), adapter) == null && WifiNetworks.pick(emptyList<Candidate<String>>(), adapter) == null)
