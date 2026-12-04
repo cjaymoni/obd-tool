@@ -41,7 +41,9 @@ fun main() {
     // fuel
     check("10 L in litres", Units.volume(10.0, metric).text == "10.00 L")
     check("10 L is 2.64 US gal", Units.volume(10.0, us).text == "2.64 gal")
-    check("10 L is 2.20 UK gal", Units.volume(10.0, uk).text == "2.20 gal")
+    check("UK buys fuel in litres", Units.volume(10.0, uk).text == "10.00 L" && Units.fuelRate(1.0, uk).unit == "L/h")
+    check("10 L is 2.20 UK gal", Units.volume(10.0, metric.copy(volume = Units.Volume.UK_GALLONS)).text == "2.20 gal")
+    check("volume doesn't change economy", Units.economy(8.0, uk.copy(volume = Units.Volume.US_GALLONS)).text == "35.3 mpg")
     check("fuel rate per hour", Units.fuelRate(3.785411784, us).text == "1.00 gal/h")
     check("8 L/100 km", Units.economy(8.0, metric).text == "8.0 L/100 km")
     check("8 L/100 km is 29.4 mpg (US)", Units.economy(8.0, us).text == "29.4 mpg")
@@ -64,14 +66,31 @@ fun main() {
     check("manifold pressure gets a decimal in psi", Units.live(map, 101.0, us).text == "14.6 psi")
     check("rail pressure in the thousands of psi has none", Units.live(rail, 100000.0, us).text == "14504 psi")
     check("RPM is the same everywhere", Units.live(rpm, 2500.0, us).text == Units.live(rpm, 2500.0, metric).text)
-    check("EVAP stays in Pa", Units.liveUnit(evap, us) == "Pa")
+    check("EVAP stays in Pa in metric", Units.liveUnit(evap, metric) == "Pa")
+    check("EVAP in inches of water with psi", Units.live(evap, 249.08891, us).text == "1.00 inH2O")
+    val torque = Pids.LIVE.first { it.pid == 0x63 }
+    check("torque in lb-ft with psi", Units.live(torque, 100.0, us).text == "74 lb-ft")
+    check("torque in Nm in metric", Units.live(torque, 100.0, metric).text == "100 Nm")
+    val bar = metric.copy(pressure = Units.Pressure.BAR)
+    check("manifold pressure in bar", Units.live(map, 101.0, bar).text == "1.01 bar")
+    val railRel = Pids.LIVE.first { it.pid == 0x22 }
+    check("pressure decimals follow the value's own", Units.live(railRel, 300.0, us).text == "43.51 psi")
     check("live unit", Units.liveUnit(speed, us) == "mph" && Units.liveUnit(speed, metric) == "km/h")
     check("speed dial range in mph", Units.liveRange(speed, us).endInclusive in 149.0..149.2)
     check("coolant range in °F", Units.liveRange(coolant, us).start == -40.0)
     check("metric changes nothing", Pids.LIVE.all { p -> Units.liveUnit(p, metric) == p.unit && Units.liveRange(p, metric) == p.min..p.max })
     check("every live unit converts to something", Pids.LIVE.all { Units.liveUnit(it, us).isNotEmpty() || it.unit.isEmpty() })
 
+    // self-test results (Mode 06) and other values given with a metric unit
+    check("test temperature in °F", Units.of(85.0, "°C", 1, us).text == "185.0 °F")
+    check("test speed in mph", Units.of(100.0, "km/h", 2, us).text == "62.14 mph")
+    check("test pressure in psi", Units.of(100.0, "kPa", 2, us).text == "14.504 psi")
+    check("test fuel volume", Units.of(3.785411784, "L", 3, us).text == "1.000 gal")
+    check("units the app doesn't convert stay", Units.of(12.5, "g/s", 2, us).text == "12.50 g/s" && Units.of(3.0, "", 0, us).text == "3")
+    check("no test value", Units.of(null, "°C", 1, us).text == "—")
+
     // formatting edges
+    check("not a number shows a dash", Units.temperature(Double.NaN, us).text == "—" && Units.speed(Double.POSITIVE_INFINITY, us).number == "—")
     check("no minus zero", Units.temperature(-0.2, metric).text == "0 °C")
     check("rounding", Units.distance(0.05, metric, 1).text == "0.1 km")
     check("big numbers", Units.live(Pids.LIVE.first { it.pid == 0xA6 }, 123456.0, us).text == "76712 mi")
@@ -81,7 +100,9 @@ fun main() {
     check("mixed settings aren't a preset", Preset.of(us.copy(temperature = Units.Temperature.CELSIUS)) == null)
     check("stored and read back", Units.decode(Units.encode(uk)) == uk)
     check("nothing stored: metric", Units.decode(null) == metric)
-    check("damaged text: metric", Units.decode("CELSIUS,MILES") == metric && Units.decode("A,B,C,D") == metric)
+    check("damaged text: metric", Units.decode("CELSIUS,MILES") == metric && Units.decode("A,B,C,D,E") == metric)
+    check("mixed settings stored and read back", Units.decode(Units.encode(uk.copy(volume = Units.Volume.UK_GALLONS))) == uk.copy(volume = Units.Volume.UK_GALLONS))
+    check("an empty field: metric", Units.decode("CELSIUS,MILES,PSI,MPG_UK,") == metric)
     check("default is metric", Units.current == metric)
 
     println(if (failures == 0) "ALL PASSED" else "$failures FAILED")

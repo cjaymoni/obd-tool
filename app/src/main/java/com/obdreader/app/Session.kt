@@ -40,8 +40,14 @@ object Session {
     var info: List<Pair<String, String>> = emptyList()
     /** Readiness monitors (diesel?, monitors), null until read */
     var readiness: Pair<Boolean, List<Readiness.Monitor>>? = null
-    /** Freeze frame: (code that caused it, (label, value) rows), null until read */
-    var freeze: Pair<String?, List<Pair<String, String>>>? = null
+    /** Freeze frame as read: the code that caused it and metric numbers; null until read. */
+    @Volatile var freezeFrame: FreezeFrame? = null
+    /**
+     * Freeze frame for display: (code that caused it, (label, value) rows), null until read. The values
+     * are formatted in the chosen [Units] each time this is read, so they follow a change of units.
+     */
+    val freeze: Pair<String?, List<Pair<String, String>>>?
+        get() = freezeFrame?.let { f -> f.code to f.values.map { (p, v) -> p.label to Units.live(p, v).text } }
     /** Mode 09 results: (label, value) */
     var ecu: List<Pair<String, String>> = emptyList()
     /** Permanent codes (mode 0A) from the last scan */
@@ -83,7 +89,10 @@ object Session {
         if (!keepIds) { vin = VIN_UNKNOWN; ecu = emptyList(); alerts = emptyList() }
         battery = "—"; mil = Triple(null, 0, 0); codes = null; permanent = emptyList()
         dtcList = emptyList(); modules = emptyList(); tests = null; misfire = null; fuelType = null
-        info = emptyList(); readiness = null; freeze = null
+        info = emptyList(); readiness = null; freezeFrame = null
         supported = emptySet(); activePids = emptyList(); liveOn = false
     }
 }
+
+/** A freeze frame: the [code] that triggered it (null if the car didn't say) and each value, metric. */
+data class FreezeFrame(val code: String?, val values: List<Pair<Pid, Double>>)

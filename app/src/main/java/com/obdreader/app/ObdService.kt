@@ -34,6 +34,8 @@ class ObdService : Service() {
         private const val ALERT_CHANNEL_WARNING = "driving_warnings"
         /** One notification per alert kind, so a repeat replaces the old one instead of stacking. */
         private const val ALERT_ID_BASE = 100
+        /** Below this the trip distance is left out of the notification (it reads "0.0"). */
+        private const val MIN_DISTANCE_KM = 0.1
 
         fun start(ctx: Context) {
             try {
@@ -139,9 +141,9 @@ class ObdService : Service() {
         val speed = History.latest(Pids.SPEED)
         val trip = Trip.snapshot()
         val parts = mutableListOf<String>()
-        if (rpm != null) parts += "%.0f rpm".format(rpm)
-        if (speed != null) parts += "%.0f km/h".format(speed)
-        if (trip.distanceKm >= 0.1) parts += "%.1f km".format(trip.distanceKm)
+        if (rpm != null) parts += Units.of(rpm, "rpm", 0).text
+        if (speed != null) parts += Units.speed(speed).text
+        if (trip.distanceKm >= MIN_DISTANCE_KM) parts += Units.distance(trip.distanceKm).text
         if (Recorder.isRecording) parts += "● recording"
         if (Session.bridgeBusy) parts += "laptop connected"
         val text = parts.joinToString("  ·  ").ifEmpty { "Connected" }
