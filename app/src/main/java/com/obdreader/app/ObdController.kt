@@ -1080,7 +1080,8 @@ object ObdController {
                 val started = Date()
                 // a disconnect, or a connection to anything else, replaces Session.link: stop at the next request.
                 // The probe turns headers on and off itself, so a failure putting them back can't lose its results.
-                val result = MakerProbe.run(l, ::probeProgress, stop = { Session.link !== l })
+                val result = MakerProbe.run(l, { Session.log("Probe: $it") }, stop = { Session.link !== l },
+                    screen = { line -> emit { it.onMessage(line) } })
                 // read before any reset, which may clear the car's details
                 val intro = listOf(
                     "OBD Reader extra-data probe, " + SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(started),
@@ -1091,7 +1092,8 @@ object ObdController {
                 // before the files: whatever happens writing them, the adapter mustn't stay on one computer
                 if (reset) resetAfterProbe(l)
                 if (writeProbe(ctx, started, result, intro)) {
-                    emit { it.onMessage("Probe done: ${result.found.size} values answered. Share the report from the developer menu." +
+                    val early = result.samplingEnded?.let { " Sampling ended early (${result.samples.size} rounds): $it" }.orEmpty()
+                    emit { it.onMessage("Probe done: ${result.found.size} values answered.$early Share the report from the developer menu." +
                         if (reset) " The adapter didn't go back to normal, so the app resets the connection." else "") }
                 }
             } catch (e: MakerProbe.Stopped) {
@@ -1117,12 +1119,6 @@ object ObdController {
     private fun resetAfterProbe(l: ObdLink) {
         Session.log("The adapter didn't confirm it's back to all computers after the probe: reconnecting to reset it")
         linkLost(l, IOException("Reconnecting to reset the adapter after the probe"))
-    }
-
-    /** Probe stages go to the log; the start of sampling also to the screen, since the user acts then. */
-    private fun probeProgress(line: String) {
-        Session.log("Probe: $line")
-        if (line.startsWith("Sampling")) emit { it.onMessage(line) }
     }
 
     /** Saves the report and samples, then keeps only the last [PROBES_KEPT] runs; false if they couldn't be saved. Worker thread. */
