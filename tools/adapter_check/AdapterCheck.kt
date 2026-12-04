@@ -211,6 +211,7 @@ fun main() {
     networkChecks()
     autoConnectChecks()
     connectionChecks()
+    bleChecks(::check)
     println(if (failures == 0) "ALL PASSED" else "$failures FAILED")
     if (failures > 0) kotlin.system.exitProcess(1)
 }

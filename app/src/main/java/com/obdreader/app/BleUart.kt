@@ -1,0 +1,162 @@
+package com.obdreader.app
+
+import java.io.IOException
+import java.io.InputStream
+
+/**
+ * The serial line a Bluetooth LE ELM327 adapter offers: there's no standard, so each family uses its
+ * own GATT service with one characteristic to write commands to and one that notifies replies.
+ *
+ * Pure (no Android), so the rules can be checked on a computer; [BleElm327Connection] uses them.
+ */
+object BleUart {
+
+    /** One GATT characteristic as the adapter describes it. UUIDs in any case, short or full form. */
+    data class Characteristic(
+        val uuid: String,
+        val canNotify: Boolean,
+        val canIndicate: Boolean,
+        val canWrite: Boolean,
+        val canWriteNoResponse: Boolean,
+    )
+
+    data class Service(val uuid: String, val characteristics: List<Characteristic>)
+
+    /** Where to send commands and where replies come from, in full lowercase UUIDs. */
+    data class Line(
+        val service: String,
+        val notify: String,
+        val write: String,
+        /** Write without waiting for the adapter to confirm each packet (faster), if it allows that. */
+        val writeNoResponse: Boolean,
+        /** The reply characteristic indicates rather than notifies. */
+        val indicate: Boolean,
+    )
+
+    /** A known adapter family: its service, and its reply and command characteristics. */
+    private data class Known(val service: String, val notify: String, val write: String)
+
+    /** Known families first, so an adapter that also has other services picks the right one. */
+    private val KNOWN = listOf(
+        // most cheap BLE adapters (Vgate iCar Pro BLE, Veepeak BLE, many "OBDII" clones)
+        Known(full("fff0"), full("fff1"), full("fff2")),
+        // HM-10 style modules: one characteristic both ways
+        Known(full("ffe0"), full("ffe1"), full("ffe1")),
+        // Vgate vLinker BLE: one characteristic both ways
+        Known("e7810a71-73ae-499d-8c15-faa9aef0c3f2", "bef8d6c9-9c21-4c9e-b632-bd58c1009f9f", "bef8d6c9-9c21-4c9e-b632-bd58c1009f9f"),
+        // Nordic UART Service
+        Known("6e400001-b5a3-f393-e0a9-e50e24dcca9e", "6e400003-b5a3-f393-e0a9-e50e24dcca9e", "6e400002-b5a3-f393-e0a9-e50e24dcca9e"),
+    )
+
+    /** Standard services no adapter uses for its serial line (generic access/attribute, device info, battery). */
+    private val STANDARD = setOf("1800", "1801", "180a", "180f").map(::full).toSet()
+
+    /**
+     * The serial line among [services], or null if there's none (not an ELM327 adapter). A known
+     * family wins; otherwise the first other service with a characteristic that notifies (or
+     * indicates) and one that can be written (the same one is fine).
+     */
+    fun pick(services: List<Service>): Line? {
+        val byUuid = services.associateBy { full(it.uuid) }
+        for (k in KNOWN) {
+            val s = byUuid[k.service] ?: continue
+            val notify = s.characteristics.firstOrNull { full(it.uuid) == k.notify && (it.canNotify || it.canIndicate) } ?: continue
+            val write = s.characteristics.firstOrNull { full(it.uuid) == k.write && (it.canWrite || it.canWriteNoResponse) } ?: continue
+            return line(k.service, notify, write)
+        }
+        for (s in services) {
+            if (full(s.uuid) in STANDARD) continue
+            val notify = s.characteristics.firstOrNull { it.canNotify || it.canIndicate } ?: continue
+            // prefer a separate write characteristic: on two-characteristic adapters the notify one is read-only
+            val write = s.characteristics.firstOrNull { it !== notify && (it.canWrite || it.canWriteNoResponse) }
+                ?: notify.takeIf { it.canWrite || it.canWriteNoResponse } ?: continue
+            return line(full(s.uuid), notify, write)
+        }
+        return null
+    }
+
+    private fun line(service: String, notify: Characteristic, write: Characteristic) = Line(
+        service = service,
+        notify = full(notify.uuid),
+        write = full(write.uuid),
+        writeNoResponse = write.canWriteNoResponse,
+        indicate = !notify.canNotify && notify.canIndicate,
+    )
+
+    /** A UUID in full lowercase form; a 16-bit one ("FFF0") gets the Bluetooth base UUID. */
+    fun full(uuid: String): String {
+        val u = uuid.trim().lowercase()
+        return if (u.length == SHORT_UUID_LENGTH) "0000$u-0000-1000-8000-00805f9b34fb" else u
+    }
+
+    /**
+     * [bytes] split into packets of at most [maxLength] bytes: what fits in one BLE write. Commands
+     * are a few bytes, but a laptop on the bridge can send longer lines.
+     */
+    fun packets(bytes: ByteArray, maxLength: Int): List<ByteArray> {
+        require(maxLength > 0) { "maxLength must be positive, was $maxLength" }
+        return (bytes.indices step maxLength).map { bytes.copyOfRange(it, minOf(it + maxLength, bytes.size)) }
+    }
+
+    /** Bytes in one write: the ATT MTU less its 3-byte header. The default MTU is 23, so 20. */
+    fun payloadFor(mtu: Int): Int = (mtu - ATT_HEADER).coerceAtLeast(DEFAULT_MTU - ATT_HEADER)
+
+    /** How a BLE adapter is stored (remembered adapter, VIN strikes): "ble://AA:BB:CC:DD:EE:FF". */
+    fun keyFor(address: String): String = KEY_PREFIX + address.uppercase()
+
+    /** The Bluetooth address in a stored [key], or null if it isn't a valid BLE key. */
+    fun addressFromKey(key: String?): String? =
+        key?.takeIf { it.startsWith(KEY_PREFIX) }?.removePrefix(KEY_PREFIX)?.uppercase()?.takeIf { MAC.matches(it) }
+
+    /** Adapter names worth listing first ("OBDII", "IOS-Vlink", "Veepeak"…); others may still be adapters. */
+    fun looksLikeObd(name: String?): Boolean {
+        val n = name.orEmpty().uppercase()
+        return OBD_NAMES.any { it in n }
+    }
+
+    private const val KEY_PREFIX = "ble://"
+    private val MAC = Regex("[0-9A-F]{2}(:[0-9A-F]{2}){5}")
+    private val OBD_NAMES = listOf("OBD", "ELM", "VLINK", "V-LINK", "VEEPEAK", "VGATE", "ICAR", "KONNWEI", "CARISTA")
+    private const val SHORT_UUID_LENGTH = 4
+    private const val ATT_HEADER = 3
+    const val DEFAULT_MTU = 23
+}
+
+/**
+ * An [InputStream] fed from another thread (BLE notifications arrive on a binder thread), read the
+ * way [Elm327Link] reads a socket: [available], then [read]. After [close] (the adapter went away),
+ * what's left can still be read; then [available] throws, like a closed socket, so the
+ * connection is reported lost instead of every request timing out.
+ */
+class ByteQueueInputStream : InputStream() {
+    private val lock = Object()
+    private val queue = ArrayDeque<Byte>()
+    private var closed = false
+
+    /** Add bytes that arrived. Ignored after [close]. */
+    fun offer(bytes: ByteArray) = synchronized(lock) {
+        if (closed) return
+        for (b in bytes) queue.addLast(b)
+        lock.notifyAll()
+    }
+
+    override fun available(): Int = synchronized(lock) {
+        if (queue.isEmpty() && closed) throw IOException("Connection closed")
+        queue.size
+    }
+
+    /** The next byte, waiting for one if needed; -1 once closed and empty. */
+    override fun read(): Int = synchronized(lock) {
+        while (queue.isEmpty() && !closed) lock.wait()
+        if (queue.isEmpty()) -1 else queue.removeFirst().toInt() and BYTE_MASK
+    }
+
+    override fun close() = synchronized(lock) {
+        closed = true
+        lock.notifyAll()
+    }
+
+    private companion object {
+        const val BYTE_MASK = 0xFF
+    }
+}

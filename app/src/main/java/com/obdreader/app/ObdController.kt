@@ -10,6 +10,9 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.content.Intent
+import android.bluetooth.le.ScanCallback
+import android.bluetooth.le.ScanResult
+import android.bluetooth.le.ScanSettings
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
@@ -71,6 +74,8 @@ object ObdController {
     private var lostLink: ObdLink? = null
     /** Pause between polling ticks. Each tick sends one request; the adapter's reply time is the real pace. */
     private const val TICK_MS = 10L
+    /** How long a Bluetooth LE scan runs: adapters advertise several times a second. */
+    private const val BLE_SCAN_MS = 10_000L
     private val timing = LiveTiming { Session.log(it); Recorder.event("live timing", it) }
 
     /** Driving alert rules for this connection. Worker thread only (replaced on each connect). */
@@ -141,6 +146,8 @@ object ObdController {
     fun shutdown() {
         cancelConnect()
         stopPolling()
+        stopBleScan()
+        Recorder.event("drive ended", "app closed")
         endDrive()
         Session.stopBridge()
         val l = Session.link; Session.link = null
@@ -183,10 +190,99 @@ object ObdController {
     fun pairedAdapters(ctx: Context): Paired {
         val adapter = ctx.getSystemService(BluetoothManager::class.java)?.adapter ?: return Paired.NoBluetooth
         if (!adapter.isEnabled) return Paired.BluetoothOff
-        return Paired.Devices(adapter.bondedDevices.sortedByDescending { d ->
-            val n = (d.name ?: "").uppercase()
-            n.contains("OBD") || n.contains("ELM") || n.contains("VLINK") || n.contains("V-LINK")
-        })
+        return Paired.Devices(adapter.bondedDevices.sortedByDescending { d -> BleUart.looksLikeObd(d.name) })
+    }
+
+    // ================================================================ Bluetooth LE adapters
+
+    /**
+     * Runtime permissions needed to scan for Bluetooth LE adapters (they aren't paired, so they have to
+     * be found). Android 12+: nearby devices; older: location, and location must be switched on.
+     */
+    fun bleScanPermissions(): Array<String> =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
+            arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
+        else arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
+
+    fun hasBleScanPermissions(ctx: Context) =
+        bleScanPermissions().all { ctx.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
+
+    /** A Bluetooth LE device seen while scanning. [likelyAdapter] = its name looks like an OBD adapter. */
+    class BleFound(val device: BluetoothDevice, val name: String, val rssi: Int, val likelyAdapter: Boolean)
+
+    /** Why a scan couldn't start. */
+    enum class BleScanProblem { NO_BLUETOOTH, BLUETOOTH_OFF, NO_PERMISSION }
+
+    private var bleScan: ScanCallback? = null
+    private var bleScanStop: Runnable? = null
+
+    /**
+     * Look for Bluetooth LE devices for [BLE_SCAN_MS] (10 s). [onFound] gets the whole list each time
+     * it changes, likely adapters first, then the strongest signal; [onDone] when the scan ends (time
+     * up, [stopBleScan], or a failure, which is logged). Main thread. Starting a new scan stops the old.
+     * @return null if it started, or why not.
+     */
+    @SuppressLint("MissingPermission") // checked just below
+    fun startBleScan(onFound: (List<BleFound>) -> Unit, onDone: () -> Unit): BleScanProblem? {
+        val ctx = requireContext("startBleScan")
+        val adapter = ctx.getSystemService(BluetoothManager::class.java)?.adapter ?: return BleScanProblem.NO_BLUETOOTH
+        if (!hasBleScanPermissions(ctx)) return BleScanProblem.NO_PERMISSION
+        if (!adapter.isEnabled) return BleScanProblem.BLUETOOTH_OFF
+        val scanner = adapter.bluetoothLeScanner ?: return BleScanProblem.BLUETOOTH_OFF
+        stopBleScan()
+        val found = LinkedHashMap<String, BleFound>()
+        fun finish() {
+            if (bleScan == null) return
+            stopBleScan()
+            onDone()
+        }
+        val cb = object : ScanCallback() {
+            override fun onScanResult(callbackType: Int, result: ScanResult) {
+                val d = result.device
+                val name = d.name ?: result.scanRecord?.deviceName ?: return // nameless beacons aren't adapters
+                found[d.address] = BleFound(d, name, result.rssi, BleUart.looksLikeObd(name))
+                val list = found.values.sortedWith(compareByDescending<BleFound> { it.likelyAdapter }.thenByDescending { it.rssi })
+                main.post { if (bleScan === this) onFound(list) }
+            }
+
+            override fun onScanFailed(errorCode: Int) {
+                Session.log("Bluetooth LE scan failed (error $errorCode)")
+                main.post { if (bleScan === this) finish() }
+            }
+        }
+        bleScan = cb
+        val settings = ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build()
+        scanner.startScan(null, settings, cb)
+        val stop = Runnable { finish() }
+        bleScanStop = stop
+        main.postDelayed(stop, BLE_SCAN_MS)
+        return null
+    }
+
+    /** Stop a scan started with [startBleScan] (nothing happens if none is running). */
+    @SuppressLint("MissingPermission") // a scan only runs if the permission was there
+    fun stopBleScan() {
+        val cb = bleScan ?: return
+        bleScan = null
+        bleScanStop?.let { main.removeCallbacks(it) }
+        bleScanStop = null
+        val scanner = appContext?.getSystemService(BluetoothManager::class.java)?.adapter?.bluetoothLeScanner
+        try {
+            scanner?.stopScan(cb)
+        } catch (e: IllegalStateException) {
+            Session.log("Stopping the Bluetooth LE scan: ${e.message}") // Bluetooth was turned off meanwhile
+        }
+    }
+
+    /** Connect to a Bluetooth LE adapter found by [startBleScan]. Needs [bluetoothPermissions]. */
+    fun connectBle(device: BluetoothDevice) = connectBle(device, quiet = false)
+
+    private fun connectBle(device: BluetoothDevice, quiet: Boolean, keepIds: Boolean = false) {
+        val ctx = requireContext("connectBle")
+        Session.isDemo = false
+        Session.lastAdapter = AdapterTarget.Ble(device)
+        val conn = BleElm327Connection(ctx) { Session.log(it) }
+        runConnect(keepIds = keepIds, quiet = quiet, cancel = { conn.abort() }) { conn.also { it.connect(device) } }
     }
 
     @SuppressLint("MissingPermission")
@@ -230,6 +326,7 @@ object ObdController {
     /** Reconnect to [target] (after a dropout, or on launch). */
     private fun connectTo(target: AdapterTarget, quiet: Boolean, keepIds: Boolean) = when (target) {
         is AdapterTarget.Bluetooth -> connectBluetooth(target.device, quiet, keepIds)
+        is AdapterTarget.Ble -> connectBle(target.device, quiet, keepIds)
         is AdapterTarget.Wifi -> connectWifi(target.address, quiet, keepIds)
     }
 
@@ -306,9 +403,11 @@ object ObdController {
             is AutoConnect.Decision.Connect -> {
                 Session.log("Auto-connecting to ${saved?.name ?: decision.address}…")
                 val wifi = decision.wifi
+                val ble = decision.ble
                 val device = paired.firstOrNull { it.address.equals(decision.address, ignoreCase = true) }
                 when {
                     wifi != null -> connectWifi(wifi, quiet = true)
+                    ble != null && adapter != null -> connectBle(adapter.getRemoteDevice(ble), quiet = true)
                     device != null -> connectBluetooth(device, quiet = true)
                     else -> Session.log("Auto-connect skipped: ${decision.address} isn't paired") // decide() checked; can't happen
                 }
@@ -329,13 +428,15 @@ object ObdController {
     private fun runConnect(keepIds: Boolean = false, quiet: Boolean = false, cancel: (() -> Unit)? = null, open: () -> ObdLink) {
         // a reconnect after a dropout (keepIds) always starts with the link already gone: it keeps the drive
         check(!keepIds || Session.link == null) { "a same-car reconnect must not replace an open link" }
+        stopBleScan() // a scan slows a connection down
+
         when {
             // another adapter is open (e.g. connecting from the developer menu): let go of it first,
             // or its socket stays open and a Bluetooth adapter is found busy next time
             Session.link != null -> disconnect("Switching adapter")
             // e.g. the demo picked while "Reconnecting…": the old car's recording and service must stop too
             !keepIds -> {
-                if (Recorder.isRecording) Recorder.event("drive ended", "another adapter was picked")
+                Recorder.event("drive ended", "a new connection was started")
                 endDrive()
             }
         }

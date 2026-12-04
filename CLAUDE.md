@@ -41,6 +41,8 @@ under "Data the UI can display" below.
   (needs a notification-permission prompt on Android 13+).
 - **Wi-Fi adapters:** ELM327 adapters that make their own Wi-Fi network (usually 192.168.0.10,
   port 35000). The device picker needs a "Wi-Fi adapter" choice; see "Wi-Fi adapters" below.
+- **Bluetooth LE adapters:** found by scanning (they aren't paired). The device picker needs a
+  scan list; see "Bluetooth LE adapters" below.
 
 **New data the UI doesn't use yet: UI to-do**
 - **Auto-connect on launch:** `ObdController.autoConnect`, `lastAdapterName()`, `forgetAdapter()`.
@@ -134,7 +136,8 @@ MainActivity (UI)  ──calls──▶  ObdController (functionality)  ──fi
 - **`MainActivity` is entirely UI.** It has no adapter, parsing or polling code. Restructure
   it however you like: fragments, custom views, a new layout system.
 - User actions call **`ObdController`** methods:
-  `connectDemo()`, `connectBluetooth(device)`, `connectWifi(address)`, `disconnect()`, `toggleLive()`, `scanCodes()`,
+  `connectDemo()`, `connectBluetooth(device)`, `connectWifi(address)`, `startBleScan(onFound, onDone)`,
+  `stopBleScan()`, `connectBle(device)`, `disconnect()`, `toggleLive()`, `scanCodes()`,
   `clearCodes()`, `refreshVehicleInfo()`, `readEcuIds()`, `toggleBridge()`, `readTests()`,
   `resetTrip()`, `startRecording()`, `stopRecording()`, `recordings()`, `shareIntent(file)`,
   `deleteRecording(file)`, `checkHistory()`, `checkDiff(record)`, `comebacks()`,
@@ -178,6 +181,9 @@ DevActions.kt         developer menu (long-press header): plain dialogs for the 
 Elm327Link.kt         the ELM327 conversation over any connection: init, command/reply I/O, engine-only
 Elm327Connection.kt   Bluetooth Classic socket (uses Elm327Link)
 WifiElm327Connection.kt  Wi-Fi (TCP) socket (uses Elm327Link)
+BleElm327Connection.kt   Bluetooth LE (GATT) connection (uses Elm327Link)
+BleUart.kt            picking a BLE adapter's serial service, packets, BLE keys, adapter-name rule,
+                      ByteQueueInputStream (replies arriving as notifications)
 WifiAdapter.kt        WifiAddress: a Wi-Fi adapter's host and port, parsing what the user typed
 ObdParser.kt          reply cleaning, data extraction (FF-filler handling), DTC/VIN/ASCII parsing
 PidTable.kt           Pids (all live values + formulas), InfoPids, Readiness decoding
@@ -193,7 +199,7 @@ CodeCheck.kt          the driving-alert code check, one request per polling tick
 tools/                laptop-side scripts; tools/alerts_check, history_check, live_check, dtc_check,
                       vin_check, units_check and adapter_check (each run.sh) check the alert rules, the
                       history format, the live polling order, the fault-code descriptions, the VIN read,
-                      the units and Wi-Fi addresses, auto-connect and the ELM327 connection on the computer
+                      the units and Wi-Fi addresses, Bluetooth LE, auto-connect and the ELM327 connection on the computer
 ```
 
 ---
@@ -353,8 +359,9 @@ setting. The developer menu has a Units item until there's a settings row.
 **Recording:** `ObdController.isRecording`, `currentRecording`, `recordings(): List<File>`
 (newest first), `shareIntent(file)`: show it with
 `startActivity(Intent.createChooser(intent, "Share recording"))` → `onRecordingChanged()`.
-Recording stops when the user disconnects, when an automatic reconnect fails, or when another adapter
-or the demo is connected, so `onRecordingChanged()` can arrive with no user action. Files are CSV (1 row per second) plus `_events.csv`.
+Recording stops when the user disconnects, when an automatic reconnect fails, when a new connection
+is started (another adapter, the same one, or the demo) and when the app is closed, so
+`onRecordingChanged()` can arrive with no user action. Files are CSV (1 row per second) plus `_events.csv`.
 
 **Background:** while a real adapter is connected, `ObdService` keeps the app running with a
 notification (screen off / other app in front). On Android 13+ the notification is only visible
@@ -367,7 +374,7 @@ to it by itself if `ObdController.autoConnect` is on (default) and, for a Blueto
 Bluetooth is on and permitted and the adapter is still paired, or for a Wi-Fi adapter, the phone is
 on a Wi-Fi without internet whose addresses include the adapter's, like an adapter's own (so
 normally not on home Wi-Fi, and not on the emulator, whose Wi-Fi has internet; a home router on
-192.168.0.x can still get one quiet attempt in the seconds before Android has checked its internet). You'll see the usual CONNECTING → CONNECTED callbacks. If that
+the adapter's subnet, e.g. 192.168.0.x, can still get one quiet attempt in the seconds before Android has checked its internet). You'll see the usual CONNECTING → CONNECTED callbacks. If that
 attempt fails (for example, the phone is away from the car), there is **no** `onConnectFailed`:
 the state goes back to OFFLINE with a `detail` starting "Couldn't connect automatically:" plus
 the reason. The UI should show that detail, since nothing else tells the user. Away from the car,
@@ -388,6 +395,19 @@ phone is on the adapter's Wi-Fi), automatic reconnect, auto-connect on launch, a
 `lastAdapterName()` reads "Wi-Fi adapter 192.168.0.10:35000". No Bluetooth permission is needed
 for it. The developer menu has "Connect to a Wi-Fi adapter…" until the picker offers it.
 
+**Bluetooth LE adapters:** they aren't paired, so the picker scans for them. Ask for
+`ObdController.bleScanPermissions()` first (`hasBleScanPermissions(ctx)`): nearby devices on
+Android 12+, location on older phones, which also need location switched on. Then
+`startBleScan(onFound = { list -> … }, onDone = { … })` returns null if it started, or a
+`BleScanProblem` (NO_BLUETOOTH, BLUETOOTH_OFF, NO_PERMISSION). `onFound` gets the whole list each
+time it changes (`BleFound`: `device`, `name`, `rssi`, `likelyAdapter` = the name looks like an OBD
+adapter; those come first, then the strongest signal), `onDone` when the 10 s scan ends. Both arrive
+on the main thread. Call `stopBleScan()` when the list closes; connecting stops it too. Then
+`connectBle(device)`: the usual CONNECTING → CONNECTED, `onConnectFailed(reason)` (e.g. "This
+Bluetooth LE device isn't an OBD adapter"), reconnect after a dropout and auto-connect on launch.
+`lastAdapterName()` reads e.g. "IOS-Vlink (Bluetooth LE)". The developer menu has "Scan for
+Bluetooth LE adapters…" until the picker offers it.
+
 **Driving alerts:** `Session.alerts: List<Alert>`, active right now, newest first (empty = none;
 cleared when the drive ends) → `onAlertsChanged()` whenever one starts, changes or ends. `Alert` has
 `kind` (`AlertKind`: COOLANT_HOT, OIL_HOT, BATTERY_NOT_CHARGING, BATTERY_OVERCHARGING,
@@ -399,7 +419,7 @@ notification; it comes back only if the problem stops and starts again. A code a
 a full code scan by itself, so `onScanRunning`, `onCodesChanged` and `onHistoryChanged` follow.
 Value alerts end by themselves once the reading is back to normal (battery ones only while the
 engine runs); code alerts end when codes are cleared. Alerts survive an automatic reconnect and
-are cleared on disconnect, when that reconnect fails, and when another adapter is connected. They are checked only while live data is on (they need the readings).
+are cleared on disconnect, when that reconnect fails, and when a new connection is started. They are checked only while live data is on (they need the readings).
 The scan a code alert starts pauses live values for a few seconds (longer on pre-2008 cars).
 
 **Progress and messages:** `onScanRunning`, `onEcuReadRunning`, `onCodesCleared(ok, reply)`,
