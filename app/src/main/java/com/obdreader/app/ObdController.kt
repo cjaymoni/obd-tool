@@ -222,7 +222,7 @@ object ObdController {
     fun connectWifi(address: WifiAddress) = connectWifi(address, quiet = false)
 
     private fun connectWifi(address: WifiAddress, quiet: Boolean, keepIds: Boolean = false) {
-        val factory = wifiSocketFactory(requireContext("connectWifi"))
+        val factory = wifiSocketFactory(requireContext("connectWifi"), address)
         Session.isDemo = false
         Session.lastAdapter = AdapterTarget.Wifi(address)
         val conn = WifiElm327Connection({ Session.log(it) }, factory)
@@ -236,19 +236,37 @@ object ObdController {
     }
 
     /**
-     * Sockets on the Wi-Fi network. An adapter's Wi-Fi has no internet, so Android keeps mobile data
-     * as the default network and a plain socket would go there and never reach the adapter.
-     * With no Wi-Fi network (or on an emulator) the default is used, and the connect error says why.
+     * Sockets on the adapter's Wi-Fi network ([WifiNetworks.pick]). An adapter's Wi-Fi has no
+     * internet, so Android keeps mobile data as the default network and a plain socket would go
+     * there and never reach the adapter. With no Wi-Fi network the default is used (and logged).
      */
-    private fun wifiSocketFactory(ctx: Context): SocketFactory {
-        val network = wifiNetwork(ctx) ?: return SocketFactory.getDefault()
+    private fun wifiSocketFactory(ctx: Context, address: WifiAddress): SocketFactory {
+        val network = WifiNetworks.pick(networkCandidates(ctx), address)
+        if (network == null) {
+            Session.log("No Wi-Fi network found: trying $address on the default network")
+            return SocketFactory.getDefault()
+        }
         return network.socketFactory
     }
 
-    private fun wifiNetwork(ctx: Context): android.net.Network? {
-        val cm = ctx.getSystemService(ConnectivityManager::class.java) ?: return null
+    /** What Android says about each network the phone is on, for [WifiNetworks]. */
+    private fun networkCandidates(ctx: Context): List<WifiNetworks.Candidate<android.net.Network>> {
+        val cm = ctx.getSystemService(ConnectivityManager::class.java) ?: return emptyList()
         @Suppress("DEPRECATION") // allNetworks: the replacement needs a callback, and this is a one-off look
-        return cm.allNetworks.firstOrNull { cm.getNetworkCapabilities(it)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true }
+        return cm.allNetworks.mapNotNull { n ->
+            val caps = cm.getNetworkCapabilities(n) ?: return@mapNotNull null
+            val subnets = cm.getLinkProperties(n)?.linkAddresses.orEmpty()
+                .filter { it.address is java.net.Inet4Address }
+                .mapNotNull { la -> la.address.hostAddress?.let { it to la.prefixLength } }
+            WifiNetworks.Candidate(
+                network = n,
+                isWifi = caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI),
+                isVpn = caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN) ||
+                    !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN),
+                hasInternet = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED),
+                subnets = subnets,
+            )
+        }
     }
 
     /** Make any connect in progress give up; its socket is closed off the main thread. */
@@ -283,14 +301,19 @@ object ObdController {
         val bluetoothOn = adapter?.isEnabled == true
         val paired = if (hasPermission && bluetoothOn) adapter?.bondedDevices.orEmpty() else emptySet()
         val decision = AutoConnect.decide(AutoConnect.isEnabled(ctx), saved, hasPermission, bluetoothOn,
-            paired.map { it.address }.toSet(), offline = state == State.OFFLINE, wifiConnected = wifiNetwork(ctx) != null)
+            paired.map { it.address }.toSet(), offline = state == State.OFFLINE,
+            wifiConnected = WifiNetworks.onAdapterLikeWifi(networkCandidates(ctx)))
         when (decision) {
             is AutoConnect.Decision.Wait -> Session.log("Auto-connect skipped: ${decision.skip.reason}")
             is AutoConnect.Decision.Connect -> {
                 Session.log("Auto-connecting to ${saved?.name ?: decision.address}…")
-                val wifi = WifiAddress.fromKey(decision.address)
-                if (wifi != null) connectWifi(wifi, quiet = true)
-                else connectBluetooth(paired.first { it.address.equals(decision.address, ignoreCase = true) }, quiet = true)
+                val wifi = decision.wifi
+                val device = paired.firstOrNull { it.address.equals(decision.address, ignoreCase = true) }
+                when {
+                    wifi != null -> connectWifi(wifi, quiet = true)
+                    device != null -> connectBluetooth(device, quiet = true)
+                    else -> Session.log("Auto-connect skipped: ${decision.address} isn't paired") // decide() checked; can't happen
+                }
             }
         }
     }
@@ -299,17 +322,16 @@ object ObdController {
     private fun rememberAdapter() {
         val ctx = appContext ?: return
         val target = Session.lastAdapter ?: return
-        val name = when (target) {
-            is AdapterTarget.Bluetooth -> deviceName(target.device)
-            is AdapterTarget.Wifi -> "Wi-Fi adapter ${target.address}"
-        }
-        AutoConnect.remember(ctx, AutoConnect.Adapter(target.key, name))
+        AutoConnect.remember(ctx, AutoConnect.Adapter(target.key, target.displayName))
     }
 
     fun disconnect(message: String = "Disconnected") = disconnect(message, keepIds = false)
 
     /** Opens a link on the worker thread, discovers supported PIDs, reads basics, starts live data. */
     private fun runConnect(keepIds: Boolean = false, quiet: Boolean = false, cancel: (() -> Unit)? = null, open: () -> ObdLink) {
+        // connecting while another adapter is open (e.g. from the developer menu): let go of it first,
+        // or its socket stays open and a Bluetooth adapter is found busy next time
+        if (Session.link != null) disconnect("Switching adapter")
         cancelConnect()
         val gen = connectGen
         cancelPending = cancel

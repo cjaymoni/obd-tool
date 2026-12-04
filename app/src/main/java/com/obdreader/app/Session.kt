@@ -99,14 +99,24 @@ data class FreezeFrame(val code: String?, val values: List<Pair<Pid, Double>>)
 
 /** A real adapter the app connects to: how to reach it again, and its [key] for what's remembered about it. */
 sealed class AdapterTarget {
-    /** The Bluetooth address, or the Wi-Fi adapter's [WifiAddress.key]. */
+    /**
+     * The Bluetooth address, or the Wi-Fi adapter's [WifiAddress.key]. Almost every Wi-Fi adapter is
+     * at 192.168.0.10:35000, so they share a key: an automatic-VIN-read skip earned by one applies to
+     * the next (until [ObdController.forgetAdapter]). Telling them apart needs the Wi-Fi's name, which
+     * needs the location permission.
+     */
     abstract val key: String
+    /** What to call it in the app, e.g. "OBDII" or "Wi-Fi adapter 192.168.0.10:35000". */
+    abstract val displayName: String
 
     class Bluetooth(val device: android.bluetooth.BluetoothDevice) : AdapterTarget() {
         override val key: String get() = device.address
+        @get:android.annotation.SuppressLint("MissingPermission") // only made after the permission check
+        override val displayName: String get() = device.name ?: "Unknown"
     }
 
     class Wifi(val address: WifiAddress) : AdapterTarget() {
         override val key: String get() = address.key
+        override val displayName: String get() = "Wi-Fi adapter $address"
     }
 }

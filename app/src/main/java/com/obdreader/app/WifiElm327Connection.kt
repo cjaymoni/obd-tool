@@ -25,19 +25,26 @@ class WifiElm327Connection(
     @Throws(IOException::class)
     fun connect(address: WifiAddress) {
         close()
-        val s = socketFactory.createSocket()
-        socket = s // before connecting, so abort() can close it while connect() waits
-        try {
-            if (aborted) throw IOException("Connection cancelled")
+        val streams = try {
+            // a factory bound to a network fails here if that Wi-Fi went away meanwhile
+            val s = socketFactory.createSocket()
+            socket = s // before connecting, so abort() can close it while connect() waits
+            if (aborted) throw IOException(CANCELLED)
             s.tcpNoDelay = true // one short command at a time: don't hold it back to fill a packet
             s.connect(InetSocketAddress(address.host, address.port), CONNECT_TIMEOUT_MS)
-            if (aborted) throw IOException("Connection cancelled")
+            if (aborted) throw IOException(CANCELLED)
+            s.getInputStream() to s.getOutputStream()
         } catch (e: IOException) {
             close()
-            throw if (aborted) IOException("Connection cancelled") else
+            throw if (aborted) IOException(CANCELLED) else
                 IOException("Couldn't reach the Wi-Fi adapter at $address. Is the phone on the adapter's Wi-Fi? (${e.message})", e)
         }
-        start(s.getInputStream(), s.getOutputStream())
+        try {
+            start(streams.first, streams.second)
+        } catch (e: IOException) {
+            // start() has closed it; a cancel during set-up shows as a closed socket, so say what it was
+            throw if (aborted) IOException(CANCELLED) else e
+        }
     }
 
     /**
@@ -56,6 +63,7 @@ class WifiElm327Connection(
     }
 
     private companion object {
+        const val CANCELLED = "Connection cancelled"
         /** An adapter on the same Wi-Fi answers in well under a second; this is for a slow phone. */
         const val CONNECT_TIMEOUT_MS = 5_000
     }

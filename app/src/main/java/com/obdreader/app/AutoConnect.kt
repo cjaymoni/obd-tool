@@ -39,19 +39,23 @@ object AutoConnect {
         BLUETOOTH_OFF("Bluetooth is off"),
         NOT_PAIRED("the last adapter is no longer paired"),
         BUSY("already connected or connecting"),
-        NO_WIFI("the phone isn't on Wi-Fi"),
+        NO_WIFI("the phone isn't on an adapter's Wi-Fi (one without internet)"),
     }
 
     sealed class Decision {
-        data class Connect(val address: String) : Decision()
+        data class Connect(val address: String) : Decision() {
+            /** The Wi-Fi adapter to connect to, or null for a Bluetooth one. */
+            val wifi: WifiAddress? get() = WifiAddress.fromKey(address)
+        }
         data class Wait(val skip: Skip) : Decision()
     }
 
     /**
      * Whether to connect on launch. Pure, so the rules are easy to check:
      * only when it's on, an adapter is remembered and nothing else is connecting; then for Bluetooth,
-     * when Bluetooth is usable and the adapter is still paired, and for Wi-Fi, when the phone is on
-     * Wi-Fi (which network can't be told: a wrong one just fails quietly).
+     * when Bluetooth is usable and the adapter is still paired, and for Wi-Fi, when the phone is on a
+     * Wi-Fi without internet like an adapter's ([WifiNetworks.onAdapterLikeWifi]), so it isn't tried
+     * on home Wi-Fi every time the app opens.
      */
     fun decide(
         enabled: Boolean,
