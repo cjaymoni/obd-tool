@@ -45,7 +45,11 @@ object Diagnostics {
     // ------------------------------------------------------------------ messages per module
 
     /** One reassembled reply from one module. */
-    data class Message(val header: String, val data: IntArray)
+    /**
+     * One module's reply. [complete] = false: a multi-frame reply that arrived cut short or with a frame
+     * missing; [data] then holds what came, in order, and shouldn't be read by byte position.
+     */
+    data class Message(val header: String, val data: IntArray, val complete: Boolean = true)
 
     /**
      * Parse a reply captured with headers ON (ATH1) into whole messages per module.
@@ -67,7 +71,11 @@ object Diagnostics {
         }
         val hLen = if (is29bit) 8 else 3
         // in-progress multi-frame messages per header
-        val pending = mutableMapOf<String, Pair<Int, MutableList<Int>>>()
+        class Pending(val length: Int, val bytes: MutableList<Int>) {
+            var next = 1 // sequence number of the next consecutive frame (1..F, then 0)
+            var gap = false
+        }
+        val pending = mutableMapOf<String, Pending>()
         for (l in lines) {
             if (l.length <= hLen + 2) continue
             val header = l.substring(0, hLen)
@@ -81,20 +89,22 @@ object Diagnostics {
                 0x1 -> { // first frame
                     if (b.size < 2) continue
                     val len = ((b[0] and 0x0F) shl 8) or b[1]
-                    pending[header] = len to b.drop(2).toMutableList()
+                    pending[header] = Pending(len, b.drop(2).toMutableList())
                 }
                 0x2 -> { // consecutive frame
                     val p = pending[header] ?: continue
-                    p.second += b.drop(1)
-                    if (p.second.size >= p.first) {
-                        out += Message(header, p.second.take(p.first).toIntArray())
+                    if ((b[0] and 0x0F) != p.next) p.gap = true // a frame went missing: later bytes are shifted
+                    p.next = (p.next + 1) % SEQUENCE_WRAP
+                    p.bytes += b.drop(1)
+                    if (p.bytes.size >= p.length) {
+                        out += Message(header, p.bytes.take(p.length).toIntArray(), complete = !p.gap)
                         pending.remove(header)
                     }
                 }
             }
         }
         // incomplete multi-frame: keep what arrived
-        pending.forEach { (h, p) -> out += Message(h, p.second.toIntArray()) }
+        pending.forEach { (h, p) -> out += Message(h, p.bytes.toIntArray(), complete = false) }
         return out
     }
 
@@ -259,6 +269,9 @@ object Diagnostics {
         0xB0 to Triple(0.003052, "%", 0.0), 0xFC to Triple(0.01, "kPa", 0.0), 0xFD to Triple(0.001, "kPa", 0.0),
         0xFE to Triple(0.25, "Pa", 0.0),
     )
+
+    /** ISO-TP consecutive frames count 1..F, then 0 again. */
+    private const val SEQUENCE_WRAP = 16
 }
 
 /**
