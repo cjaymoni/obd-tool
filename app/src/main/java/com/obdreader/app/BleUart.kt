@@ -27,8 +27,10 @@ object BleUart {
         val service: String,
         val notify: String,
         val write: String,
-        /** Write without waiting for the adapter to confirm each packet (faster), if it allows that. */
+        /** The command characteristic takes writes without a confirmation (faster for one-packet commands). */
         val writeNoResponse: Boolean,
+        /** It takes confirmed writes, used when a command needs several packets (a cheap adapter's buffer is small). */
+        val writeWithResponse: Boolean,
         /** The reply characteristic indicates rather than notifies. */
         val indicate: Boolean,
     )
@@ -80,6 +82,7 @@ object BleUart {
         notify = full(notify.uuid),
         write = full(write.uuid),
         writeNoResponse = write.canWriteNoResponse,
+        writeWithResponse = write.canWrite,
         indicate = !notify.canNotify && notify.canIndicate,
     )
 
@@ -108,12 +111,43 @@ object BleUart {
     fun addressFromKey(key: String?): String? =
         key?.takeIf { it.startsWith(KEY_PREFIX) }?.removePrefix(KEY_PREFIX)?.uppercase()?.takeIf { MAC.matches(it) }
 
+    /** What a BLE adapter is called in the app: "IOS-Vlink (Bluetooth LE)". */
+    fun displayName(name: String?): String = "${name?.takeIf { it.isNotBlank() } ?: "Adapter"}$BLE_SUFFIX"
+
+    /** The plain name in a [displayName], e.g. a remembered one, or null if there's none. */
+    fun nameFromDisplay(display: String?): String? =
+        display?.removeSuffix(BLE_SUFFIX)?.takeIf { it.isNotBlank() && it != display }
+
+    private const val BLE_SUFFIX = " (Bluetooth LE)"
+
     /** Adapter names worth listing first ("OBDII", "IOS-Vlink", "Veepeak"…); others may still be adapters. */
     fun looksLikeObd(name: String?): Boolean {
         val n = name.orEmpty().uppercase()
         return OBD_NAMES.any { it in n }
     }
 
+    /**
+     * Whether another scan may start now, given when the recent ones started. Android allows 5 starts
+     * in 30 s and silently returns nothing for more, so the app refuses instead of showing an empty list.
+     */
+    fun scanAllowed(recentStartsMs: List<Long>, nowMs: Long): Boolean =
+        recentStartsMs.count { nowMs - it in 0 until SCAN_WINDOW_MS } < SCANS_PER_WINDOW
+
+    /** A plain sentence for a GATT status from a failed connection (the number goes to the log). */
+    fun connectProblem(status: Int): String = when (status) {
+        STATUS_TIMEOUT, STATUS_GATT_ERROR, STATUS_FAILED_TO_ESTABLISH ->
+            "Couldn't reach the Bluetooth LE adapter. Is it plugged in, with the ignition on, and not connected to another phone?"
+        STATUS_REMOTE_ENDED -> "The Bluetooth LE adapter ended the connection. Unplug it for a few seconds and try again."
+        else -> "The Bluetooth LE connection failed (status $status). Try again, or turn Bluetooth off and on."
+    }
+
+    /** Android's catch-all GATT error: often gone on a second try. */
+    const val STATUS_GATT_ERROR = 133
+    private const val STATUS_TIMEOUT = 8
+    private const val STATUS_REMOTE_ENDED = 19
+    private const val STATUS_FAILED_TO_ESTABLISH = 62
+    const val SCAN_WINDOW_MS = 30_000L
+    private const val SCANS_PER_WINDOW = 5
     private const val KEY_PREFIX = "ble://"
     private val MAC = Regex("[0-9A-F]{2}(:[0-9A-F]{2}){5}")
     private val OBD_NAMES = listOf("OBD", "ELM", "VLINK", "V-LINK", "VEEPEAK", "VGATE", "ICAR", "KONNWEI", "CARISTA")
@@ -158,5 +192,80 @@ class ByteQueueInputStream : InputStream() {
 
     private companion object {
         const val BYTE_MASK = 0xFF
+    }
+}
+
+/**
+ * The one-at-a-time GATT operations of a BLE connection, without Android, so the waiting rules can be
+ * checked on a computer. The connection thread [run]s a step: it starts the operation and waits; the
+ * GATT callback (on another thread) [finish]es it. A callback only finishes the step it belongs to
+ * (same [Op], same characteristic or descriptor), so a late or unasked one (Android 14 changes the
+ * MTU by itself) can't end another step early. [failAll] (disconnect, close) wakes any step.
+ */
+class GattSteps {
+    enum class Op { CONNECT, MTU, DISCOVER, DESCRIPTOR, WRITE }
+
+    /** No answer in time: GATT may still be busy with it, so the connection can't go on. */
+    class Timeout(what: String) : IOException("Bluetooth LE: no answer to $what")
+
+    /** The operation ended badly; [status] is the GATT status, if there was one. */
+    class Failed(what: String, val status: Int?, detail: String) :
+        IOException("Bluetooth LE: $what failed${if (detail.isEmpty()) "" else " ($detail)"}")
+
+    private class Pending(val op: Op, val key: String?) {
+        val done = java.util.concurrent.CountDownLatch(1)
+        @Volatile var ok = false
+        @Volatile var status: Int? = null
+        @Volatile var detail = ""
+    }
+
+    @Volatile private var pending: Pending? = null
+    @Volatile var aborted = false
+        private set
+
+    /**
+     * Start [op] with [begin] (false = Android refused to start it) and wait up to [timeoutMs] for its
+     * callback. [key] = the characteristic or descriptor it's for, if any.
+     * @throws IOException "Connection cancelled" after [abort], [Timeout], or [Failed].
+     */
+    fun run(op: Op, what: String, timeoutMs: Long, key: String? = null, begin: () -> Boolean) {
+        val p = Pending(op, key)
+        pending = p
+        try {
+            checkNotAborted() // after setting pending: an abort() from now on wakes this step
+            if (!begin()) throw Failed(what, null, "couldn't start")
+            if (!p.done.await(timeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS)) throw Timeout(what)
+            checkNotAborted()
+            if (!p.ok) throw Failed(what, p.status, p.detail)
+        } finally {
+            if (pending === p) pending = null
+        }
+    }
+
+    /** The callback for [op] (on [key], if given) arrived. Ignored if that isn't the step being waited for. */
+    fun finish(op: Op, ok: Boolean, status: Int? = null, key: String? = null, detail: String = "") {
+        val p = pending ?: return
+        if (p.op != op || (p.key != null && key != null && !p.key.equals(key, ignoreCase = true))) return
+        p.ok = ok; p.status = status; p.detail = detail
+        p.done.countDown()
+    }
+
+    /** Disconnected or closed: whatever step is waiting fails with [status]. */
+    fun failAll(status: Int?, detail: String) {
+        val p = pending ?: return
+        p.ok = false; p.status = status; p.detail = detail
+        p.done.countDown()
+    }
+
+    /** Cancel: the waiting step and every later one end with "Connection cancelled". */
+    fun abort() {
+        aborted = true
+        failAll(null, "cancelled")
+    }
+
+    private fun checkNotAborted() { if (aborted) throw IOException(CANCELLED) }
+
+    companion object {
+        const val CANCELLED = "Connection cancelled"
     }
 }

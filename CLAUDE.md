@@ -137,7 +137,7 @@ MainActivity (UI)  ──calls──▶  ObdController (functionality)  ──fi
   it however you like: fragments, custom views, a new layout system.
 - User actions call **`ObdController`** methods:
   `connectDemo()`, `connectBluetooth(device)`, `connectWifi(address)`, `startBleScan(onFound, onDone)`,
-  `stopBleScan()`, `connectBle(device)`, `disconnect()`, `toggleLive()`, `scanCodes()`,
+  `stopBleScan()`, `connectBle(device, name)`, `disconnect()`, `toggleLive()`, `scanCodes()`,
   `clearCodes()`, `refreshVehicleInfo()`, `readEcuIds()`, `toggleBridge()`, `readTests()`,
   `resetTrip()`, `startRecording()`, `stopRecording()`, `recordings()`, `shareIntent(file)`,
   `deleteRecording(file)`, `checkHistory()`, `checkDiff(record)`, `comebacks()`,
@@ -182,8 +182,9 @@ Elm327Link.kt         the ELM327 conversation over any connection: init, command
 Elm327Connection.kt   Bluetooth Classic socket (uses Elm327Link)
 WifiElm327Connection.kt  Wi-Fi (TCP) socket (uses Elm327Link)
 BleElm327Connection.kt   Bluetooth LE (GATT) connection (uses Elm327Link)
-BleUart.kt            picking a BLE adapter's serial service, packets, BLE keys, adapter-name rule,
-                      ByteQueueInputStream (replies arriving as notifications)
+BleUart.kt            picking a BLE adapter's serial service, packets, BLE keys and names, scan limit,
+                      connect-error text, ByteQueueInputStream (replies arriving as notifications),
+                      GattSteps (one GATT operation at a time, each finished only by its own callback)
 WifiAdapter.kt        WifiAddress: a Wi-Fi adapter's host and port, parsing what the user typed
 ObdParser.kt          reply cleaning, data extraction (FF-filler handling), DTC/VIN/ASCII parsing
 PidTable.kt           Pids (all live values + formulas), InfoPids, Readiness decoding
@@ -399,12 +400,15 @@ for it. The developer menu has "Connect to a Wi-Fi adapter…" until the picker 
 `ObdController.bleScanPermissions()` first (`hasBleScanPermissions(ctx)`): nearby devices on
 Android 12+, location on older phones, which also need location switched on. Then
 `startBleScan(onFound = { list -> … }, onDone = { … })` returns null if it started, or a
-`BleScanProblem` (NO_BLUETOOTH, BLUETOOTH_OFF, NO_PERMISSION). `onFound` gets the whole list each
+`BleScanProblem`: NO_BLUETOOTH, BLUETOOTH_OFF, NO_PERMISSION, LOCATION_OFF (Android 11 and older
+find nothing with location off) or TOO_SOON (Android allows 5 scans in 30 s and silently finds
+nothing for more, so say "wait a moment"). `onFound` gets the whole list each
 time it changes (`BleFound`: `device`, `name`, `rssi`, `likelyAdapter` = the name looks like an OBD
 adapter; those come first, then the strongest signal), `onDone` when the 10 s scan ends. Both arrive
 on the main thread. Call `stopBleScan()` when the list closes; connecting stops it too. Then
-`connectBle(device)`: the usual CONNECTING → CONNECTED, `onConnectFailed(reason)` (e.g. "This
-Bluetooth LE device isn't an OBD adapter"), reconnect after a dropout and auto-connect on launch.
+`connectBle(found.device, found.name)` (the name is what it's remembered under): the usual CONNECTING → CONNECTED, `onConnectFailed(reason)` (plain sentences, e.g.
+"This Bluetooth LE device isn't an OBD adapter" or "Couldn't reach the Bluetooth LE adapter. Is it
+plugged in…"), reconnect after a dropout and auto-connect on launch.
 `lastAdapterName()` reads e.g. "IOS-Vlink (Bluetooth LE)". The developer menu has "Scan for
 Bluetooth LE adapters…" until the picker offers it.
 

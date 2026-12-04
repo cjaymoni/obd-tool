@@ -10,6 +10,8 @@ import com.obdreader.app.BleUart.Characteristic
 import com.obdreader.app.BleUart.Service
 import com.obdreader.app.ByteQueueInputStream
 import com.obdreader.app.Elm327Link
+import com.obdreader.app.GattSteps
+import com.obdreader.app.GattSteps.Op
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.OutputStream
@@ -25,7 +27,7 @@ fun bleChecks(check: (String, Boolean) -> Unit) {
     val fff0 = Service("FFF0", listOf(ch("FFF1", notify = true), ch("FFF2", write = true, noResponse = true)))
     val line = BleUart.pick(listOf(GENERIC, fff0))
     check("BLE: the usual FFF0 adapter", line?.service == BleUart.full("fff0") && line.notify == BleUart.full("fff1") &&
-        line.write == BleUart.full("fff2") && line.writeNoResponse && !line.indicate)
+        line.write == BleUart.full("fff2") && line.writeNoResponse && line.writeWithResponse && !line.indicate)
     val hm10 = Service("ffe0", listOf(ch("ffe1", notify = true, write = true)))
     check("BLE: one characteristic both ways", BleUart.pick(listOf(hm10))?.let { it.notify == it.write && !it.writeNoResponse } == true)
     val vlinker = Service("E7810A71-73AE-499D-8C15-FAA9AEF0C3F2", listOf(ch("BEF8D6C9-9C21-4C9E-B632-BD58C1009F9F", notify = true, write = true)))
@@ -67,6 +69,18 @@ fun bleChecks(check: (String, Boolean) -> Unit) {
         decide(btOn = false) == Decision.Wait(Skip.BLUETOOTH_OFF) && decide(permission = false) == Decision.Wait(Skip.NO_PERMISSION))
     check("BLE adapter knows its kind", ble.ble == "AA:BB:CC:DD:EE:FF" && ble.wifi == null)
 
+    // names, scan limit, status text
+    check("BLE: names", BleUart.displayName("IOS-Vlink") == "IOS-Vlink (Bluetooth LE)" && BleUart.displayName(null) == "Adapter (Bluetooth LE)" &&
+        BleUart.displayName(" ") == "Adapter (Bluetooth LE)")
+    check("BLE: remembered name back", BleUart.nameFromDisplay("IOS-Vlink (Bluetooth LE)") == "IOS-Vlink" &&
+        BleUart.nameFromDisplay("OBDII") == null && BleUart.nameFromDisplay(null) == null)
+    val now = 100_000L
+    check("BLE: 5 scans in 30 s, then wait", BleUart.scanAllowed(List(4) { now - it * 1000L }, now) &&
+        !BleUart.scanAllowed(List(5) { now - it * 1000L }, now) && BleUart.scanAllowed(List(5) { now - 31_000L - it }, now))
+    check("BLE: status 133 in plain words", BleUart.connectProblem(133).startsWith("Couldn't reach the Bluetooth LE adapter") &&
+        "133" !in BleUart.connectProblem(133) && BleUart.connectProblem(999).contains("999"))
+
+    gattStepChecks(check)
     queueChecks(check)
     conversationChecks(check)
 }
@@ -127,4 +141,72 @@ private fun conversationChecks(check: (String, Boolean) -> Unit) {
     link.input.close()
     check("BLE conversation: the adapter going away is an error, not a timeout",
         try { link.send("010C", 2000); false } catch (e: IOException) { true })
+}
+
+/** Run [op] on a thread; returns a function giving its error message (null = OK) once it's done. */
+private fun startStep(steps: GattSteps, op: Op, key: String? = null, timeoutMs: Long = 2000, begin: () -> Boolean = { true }): () -> String? {
+    var error: String? = "still running"
+    val t = thread { error = try { steps.run(op, op.name.lowercase(), timeoutMs, key, begin); null } catch (e: IOException) { e.message } }
+    return { t.join(5000); error }
+}
+
+private fun gattStepChecks(check: (String, Boolean) -> Unit) {
+    var steps = GattSteps()
+    var result = startStep(steps, Op.DISCOVER)
+    Thread.sleep(50)
+    steps.finish(Op.MTU, ok = true) // late or unasked MTU change: not this step's
+    Thread.sleep(50)
+    steps.finish(Op.DISCOVER, ok = true)
+    check("GATT: another operation's callback doesn't end a step", result() == null)
+
+    steps = GattSteps()
+    result = startStep(steps, Op.WRITE, key = "FFF2", timeoutMs = 300)
+    Thread.sleep(50)
+    steps.finish(Op.WRITE, ok = true, key = "fff9") // a write on another characteristic
+    check("GATT: a callback for another characteristic doesn't either", result()?.contains("no answer") == true)
+
+    steps = GattSteps()
+    result = startStep(steps, Op.WRITE, key = "fff2")
+    Thread.sleep(50)
+    steps.finish(Op.WRITE, ok = true, key = "FFF2")
+    check("GATT: the right callback ends it (case doesn't matter)", result() == null)
+
+    steps = GattSteps()
+    result = startStep(steps, Op.DESCRIPTOR)
+    Thread.sleep(50)
+    steps.finish(Op.DESCRIPTOR, ok = false, status = 5, detail = "status 5")
+    check("GATT: a failed operation says so", result()?.contains("failed (status 5)") == true)
+
+    steps = GattSteps()
+    result = startStep(steps, Op.CONNECT)
+    Thread.sleep(50)
+    steps.failAll(133, "disconnected, status 133")
+    val failure = try { GattSteps().also { it.failAll(1, "") }; null } catch (e: Exception) { e }
+    check("GATT: a disconnect wakes the waiting step", result()?.contains("133") == true && failure == null)
+
+    steps = GattSteps()
+    val started = System.currentTimeMillis()
+    result = startStep(steps, Op.CONNECT, timeoutMs = 10_000)
+    Thread.sleep(50)
+    steps.abort()
+    check("GATT: cancel during a step, at once", result() == GattSteps.CANCELLED && System.currentTimeMillis() - started < 2000)
+
+    steps = GattSteps()
+    steps.abort()
+    var begun = false
+    result = startStep(steps, Op.MTU) { begun = true; true }
+    check("GATT: after a cancel nothing more starts", result() == GattSteps.CANCELLED && !begun)
+
+    steps = GattSteps()
+    result = startStep(steps, Op.MTU, timeoutMs = 200)
+    check("GATT: no answer is a timeout", result() == "Bluetooth LE: no answer to mtu")
+
+    steps = GattSteps()
+    result = startStep(steps, Op.WRITE) { false }
+    check("GATT: Android refusing to start it", result()?.contains("couldn't start") == true)
+
+    steps = GattSteps()
+    steps.finish(Op.MTU, ok = true) // nothing waiting: ignored, and the next step isn't pre-finished
+    result = startStep(steps, Op.MTU, timeoutMs = 200)
+    check("GATT: a callback with nothing waiting is dropped", result()?.contains("no answer") == true)
 }

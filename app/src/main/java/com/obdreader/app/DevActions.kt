@@ -127,7 +127,7 @@ object DevActions {
         val rows = ArrayAdapter<String>(a, android.R.layout.simple_list_item_1)
         val dialog = AlertDialog.Builder(a)
             .setTitle("Scanning…")
-            .setAdapter(rows) { _, i -> found.getOrNull(i)?.let { ctl.connectBle(it.device) } }
+            .setAdapter(rows) { _, i -> found.getOrNull(i)?.let { ctl.connectBle(it.device, it.name) } }
             .setNegativeButton("Close", null)
             .setOnDismissListener { ctl.stopBleScan() }
             .create()

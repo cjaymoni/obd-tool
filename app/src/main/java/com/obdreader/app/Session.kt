@@ -115,10 +115,14 @@ sealed class AdapterTarget {
         override val displayName: String get() = device.name ?: "Unknown"
     }
 
-    class Ble(val device: android.bluetooth.BluetoothDevice) : AdapterTarget() {
+    /**
+     * [name] = the name it was found or remembered under: after a reboot Android often doesn't know a
+     * BLE device's name until it's seen again, and the remembered one shouldn't be lost.
+     */
+    class Ble(val device: android.bluetooth.BluetoothDevice, val name: String? = null) : AdapterTarget() {
         override val key: String get() = BleUart.keyFor(device.address)
         @get:android.annotation.SuppressLint("MissingPermission") // only made after the permission check
-        override val displayName: String get() = "${device.name ?: "Adapter"} (Bluetooth LE)"
+        override val displayName: String get() = BleUart.displayName(name ?: device.name)
     }
 
     class Wifi(val address: WifiAddress) : AdapterTarget() {

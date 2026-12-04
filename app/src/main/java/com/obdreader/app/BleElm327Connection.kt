@@ -10,74 +10,100 @@ import android.bluetooth.BluetoothProfile
 import android.bluetooth.BluetoothStatusCodes
 import android.content.Context
 import android.os.Build
+import com.obdreader.app.GattSteps.Op
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.OutputStream
 import java.util.UUID
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 
 /**
  * An ELM327 adapter over Bluetooth LE (GATT). The adapter's serial line is a pair of characteristics
  * ([BleUart.pick]): commands are written to one, replies arrive as notifications on the other and are
  * queued in a [ByteQueueInputStream]. The conversation itself is in [Elm327Link].
  *
- * GATT allows one operation at a time and answers on a binder thread: each step here starts one
- * operation and waits for its callback. All methods block, so call them from a background thread only.
- * Needs BLUETOOTH_CONNECT on Android 12+ (the caller checks it).
+ * GATT allows one operation at a time and answers on a binder thread; [GattSteps] starts each one and
+ * waits for its own callback. One instance per connection attempt: [connect] once, then [close].
+ * All methods block, so call them from a background thread only. Needs BLUETOOTH_CONNECT on
+ * Android 12+ (the controller checks it).
  */
 @SuppressLint("MissingPermission") // the controller checks the Bluetooth permission before connecting
 class BleElm327Connection(private val ctx: Context, log: (String) -> Unit) : Elm327Link(log) {
 
-    @Volatile private var gatt: BluetoothGatt? = null
-    @Volatile private var aborted = false
-    @Volatile private var connected = false
-    /** The GATT operation being waited for: its callback (or a disconnect) opens [Pending.done]. */
-    @Volatile private var pending: Pending? = null
+    private val steps = GattSteps()
+    /** Replies; ended (for good) when the connection closes, so this instance can't be reused. */
     private val input = ByteQueueInputStream()
-    private var writeChar: BluetoothGattCharacteristic? = null
-    private var writeType = BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
+    @Volatile private var gatt: BluetoothGatt? = null
+    @Volatile private var connected = false
+    @Volatile private var used = false
+    @Volatile private var line: BleUart.Line? = null
+    @Volatile private var writeChar: BluetoothGattCharacteristic? = null
     @Volatile private var mtu = BleUart.DEFAULT_MTU
-
-    private class Pending(val what: String) {
-        val done = CountDownLatch(1)
-        @Volatile var ok = false
-        @Volatile var detail = ""
-        fun finish(ok: Boolean, detail: String = "") { this.ok = ok; this.detail = detail; done.countDown() }
-    }
 
     override val isConnected: Boolean get() = connected
 
     @Throws(IOException::class)
     fun connect(device: BluetoothDevice) {
-        close()
+        check(!used) { "A BleElm327Connection connects once; make a new one" }
+        used = true
         try {
-            val g = step("connect", CONNECT_TIMEOUT_MS) {
-                device.connectGatt(ctx, false, callback, BluetoothDevice.TRANSPORT_LE).also { gatt = it }
-                true
-            }.let { gatt ?: throw IOException("Connection cancelled") }
-            // a bigger MTU fits a whole reply line in one notification; adapters that refuse keep 23
-            if (!stepOptional("MTU", OP_TIMEOUT_MS) { g.requestMtu(REQUESTED_MTU) }) log("BLE: MTU stays $mtu")
-            step("service discovery", DISCOVERY_TIMEOUT_MS) { g.discoverServices() }
-            val line = BleUart.pick(g.services.map(::describe))
+            val g = openGatt(device)
+            // a bigger MTU fits a whole reply line in one notification; an adapter that refuses keeps 23
+            try {
+                steps.run(Op.MTU, "MTU", OP_TIMEOUT_MS) { g.requestMtu(REQUESTED_MTU) }
+            } catch (e: GattSteps.Failed) {
+                log("BLE: MTU stays $mtu (${e.message})")
+            }
+            steps.run(Op.DISCOVER, "service discovery", DISCOVERY_TIMEOUT_MS) { g.discoverServices() }
+            val l = BleUart.pick(g.services.map(::describe))
                 ?: throw IOException("This Bluetooth LE device isn't an OBD adapter (no serial service found).")
-            log("BLE: service ${line.service}, replies ${line.notify}, commands ${line.write}")
-            val service = g.getService(UUID.fromString(line.service))
-            val notify = service.getCharacteristic(UUID.fromString(line.notify))
-            writeChar = service.getCharacteristic(UUID.fromString(line.write))
-            writeType = if (line.writeNoResponse) BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
-                else BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
-            enableReplies(g, notify, line.indicate)
-            if (aborted) throw IOException("Connection cancelled")
-        } catch (e: IOException) {
+            log("BLE: service ${l.service}, replies ${l.notify}, commands ${l.write}")
+            val service = g.getService(UUID.fromString(l.service)) ?: throw IOException("Bluetooth LE: the adapter's service went away")
+            val notify = service.getCharacteristic(UUID.fromString(l.notify)) ?: throw IOException("Bluetooth LE: no reply characteristic")
+            writeChar = service.getCharacteristic(UUID.fromString(l.write)) ?: throw IOException("Bluetooth LE: no command characteristic")
+            line = l
+            enableReplies(g, notify, l.indicate)
+        } catch (e: Exception) {
+            // anything (a SecurityException too): let go of the GATT client, or the adapter stays taken
             close()
-            throw if (aborted) IOException("Connection cancelled") else e
+            throw when {
+                steps.aborted -> IOException(GattSteps.CANCELLED)
+                e is IOException -> e
+                else -> IOException("Bluetooth LE: ${e.message ?: e.javaClass.simpleName}", e)
+            }
         }
         try {
             start(input, BleOutput())
         } catch (e: IOException) {
-            throw if (aborted) IOException("Connection cancelled") else e
+            throw if (steps.aborted) IOException(GattSteps.CANCELLED) else e
         }
+    }
+
+    /**
+     * Connect, trying once more after Android's catch-all error 133, which a second attempt often
+     * clears. A failure says what to check in plain words; the status number goes to the log.
+     */
+    private fun openGatt(device: BluetoothDevice): BluetoothGatt {
+        for (attempt in 1..CONNECT_ATTEMPTS) {
+            try {
+                steps.run(Op.CONNECT, "connect", CONNECT_TIMEOUT_MS) {
+                    val g = device.connectGatt(ctx, false, callback, BluetoothDevice.TRANSPORT_LE)
+                        ?: throw IOException("Bluetooth LE isn't available right now. Turn Bluetooth off and on.")
+                    gatt = g
+                    true
+                }
+                return gatt ?: throw IOException(GattSteps.CANCELLED)
+            } catch (e: GattSteps.Failed) {
+                val status = e.status
+                log("BLE: ${e.message}")
+                closeGatt()
+                if (status == BleUart.STATUS_GATT_ERROR && attempt < CONNECT_ATTEMPTS) {
+                    Thread.sleep(RETRY_PAUSE_MS)
+                    continue
+                }
+                throw IOException(if (status != null) BleUart.connectProblem(status) else e.message, e)
+            }
+        }
+        error("unreachable: the last attempt returns or throws")
     }
 
     private fun enableReplies(g: BluetoothGatt, notify: BluetoothGattCharacteristic, indicate: Boolean) {
@@ -85,36 +111,10 @@ class BleElm327Connection(private val ctx: Context, log: (String) -> Unit) : Elm
         // the switch on the adapter's side; a few adapters send replies without one
         val cccd = notify.getDescriptor(CCCD) ?: return
         val value = if (indicate) BluetoothGattDescriptor.ENABLE_INDICATION_VALUE else BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
-        step("turning on replies", OP_TIMEOUT_MS) {
+        steps.run(Op.DESCRIPTOR, "turning on replies", OP_TIMEOUT_MS, key = notify.uuid.toString()) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) g.writeDescriptor(cccd, value) == BluetoothStatusCodes.SUCCESS
             else @Suppress("DEPRECATION") run { cccd.value = value; g.writeDescriptor(cccd) }
         }
-    }
-
-    /** Start one GATT operation with [begin] (false = refused) and wait for its callback. */
-    private fun <T> step(what: String, timeoutMs: Long, begin: () -> T): T {
-        if (aborted) throw IOException("Connection cancelled")
-        val p = Pending(what)
-        pending = p
-        try {
-            val started = begin()
-            if (started == false) throw IOException("Bluetooth LE: $what couldn't start")
-            if (!p.done.await(timeoutMs, TimeUnit.MILLISECONDS)) throw IOException("Bluetooth LE: no answer to $what")
-            if (aborted) throw IOException("Connection cancelled")
-            if (!p.ok) throw IOException("Bluetooth LE: $what failed${if (p.detail.isEmpty()) "" else " (${p.detail})"}")
-            return started
-        } finally {
-            if (pending === p) pending = null
-        }
-    }
-
-    /** Like [step], for one that may fail: false instead of an exception (unless cancelled). */
-    private fun stepOptional(what: String, timeoutMs: Long, begin: () -> Boolean): Boolean = try {
-        step(what, timeoutMs, begin)
-        true
-    } catch (e: IOException) {
-        if (aborted) throw e
-        false
     }
 
     private fun describe(s: android.bluetooth.BluetoothGattService) = BleUart.Service(
@@ -135,30 +135,33 @@ class BleElm327Connection(private val ctx: Context, log: (String) -> Unit) : Elm
         override fun onConnectionStateChange(g: BluetoothGatt, status: Int, newState: Int) {
             if (newState == BluetoothProfile.STATE_CONNECTED && status == BluetoothGatt.GATT_SUCCESS) {
                 connected = true
-                pending?.takeIf { it.what == "connect" }?.finish(true)
+                steps.finish(Op.CONNECT, ok = true)
                 return
             }
-            // disconnected (or a failed connect): wake whoever waits, and end the reply stream
+            // disconnected (or a failed connect): wake whoever waits; a connection that was up has
+            // ended, so end the reply stream too (not on a failed first try: it's retried after 133)
+            val wasConnected = connected
             connected = false
-            input.close()
-            pending?.finish(false, "disconnected, status $status")
+            if (wasConnected) input.close()
+            steps.failAll(status, "disconnected, status $status")
         }
 
         override fun onMtuChanged(g: BluetoothGatt, mtu: Int, status: Int) {
+            // also arrives unasked (Android 14 sets the MTU by itself): only finishes an MTU step
             if (status == BluetoothGatt.GATT_SUCCESS) this@BleElm327Connection.mtu = mtu
-            pending?.finish(status == BluetoothGatt.GATT_SUCCESS, "status $status")
+            steps.finish(Op.MTU, status == BluetoothGatt.GATT_SUCCESS, status, detail = "status $status")
         }
 
         override fun onServicesDiscovered(g: BluetoothGatt, status: Int) {
-            pending?.finish(status == BluetoothGatt.GATT_SUCCESS, "status $status")
+            steps.finish(Op.DISCOVER, status == BluetoothGatt.GATT_SUCCESS, status, detail = "status $status")
         }
 
         override fun onDescriptorWrite(g: BluetoothGatt, d: BluetoothGattDescriptor, status: Int) {
-            pending?.finish(status == BluetoothGatt.GATT_SUCCESS, "status $status")
+            steps.finish(Op.DESCRIPTOR, status == BluetoothGatt.GATT_SUCCESS, status, d.characteristic.uuid.toString(), "status $status")
         }
 
         override fun onCharacteristicWrite(g: BluetoothGatt, c: BluetoothGattCharacteristic, status: Int) {
-            pending?.finish(status == BluetoothGatt.GATT_SUCCESS, "status $status")
+            steps.finish(Op.WRITE, status == BluetoothGatt.GATT_SUCCESS, status, c.uuid.toString(), "status $status")
         }
 
         // Android 13+ calls this one only (it's overridden without calling super, so never both)
@@ -166,6 +169,11 @@ class BleElm327Connection(private val ctx: Context, log: (String) -> Unit) : Elm
             input.offer(value)
         }
 
+        /**
+         * Android 12 and older. On adapters with one characteristic both ways, a reply arriving while
+         * a command is being written could read the command's bytes from the shared value; the ELM327
+         * only answers after a whole command, so in practice nothing arrives then.
+         */
         @Deprecated("Android 12 and older")
         override fun onCharacteristicChanged(g: BluetoothGatt, c: BluetoothGattCharacteristic) {
             @Suppress("DEPRECATION") c.value?.let { input.offer(it.copyOf()) }
@@ -184,33 +192,42 @@ class BleElm327Connection(private val ctx: Context, log: (String) -> Unit) : Elm
             buffer.reset()
             val g = gatt ?: throw IOException("Not connected")
             val c = writeChar ?: throw IOException("Not connected")
-            for (packet in BleUart.packets(bytes, BleUart.payloadFor(mtu))) {
-                step("sending a command", OP_TIMEOUT_MS) { writePacket(g, c, packet) }
+            val l = line ?: throw IOException("Not connected")
+            val packets = BleUart.packets(bytes, BleUart.payloadFor(mtu))
+            // one packet: as fast as possible; several: wait for each, so a small adapter buffer keeps up
+            val type = if (l.writeNoResponse && (packets.size == 1 || !l.writeWithResponse))
+                BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE else BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
+            for (packet in packets) {
+                steps.run(Op.WRITE, "sending a command", OP_TIMEOUT_MS, key = c.uuid.toString()) { writePacket(g, c, packet, type) }
             }
         }
     }
 
-    private fun writePacket(g: BluetoothGatt, c: BluetoothGattCharacteristic, packet: ByteArray): Boolean =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) g.writeCharacteristic(c, packet, writeType) == BluetoothStatusCodes.SUCCESS
-        else @Suppress("DEPRECATION") run { c.writeType = writeType; c.value = packet; g.writeCharacteristic(c) }
+    private fun writePacket(g: BluetoothGatt, c: BluetoothGattCharacteristic, packet: ByteArray, type: Int): Boolean =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) g.writeCharacteristic(c, packet, type) == BluetoothStatusCodes.SUCCESS
+        else @Suppress("DEPRECATION") run { c.writeType = type; c.value = packet; g.writeCharacteristic(c) }
 
     /**
      * Cancel from another thread: a connect in progress fails at once with an IOException, and a
      * connection that is already open is closed. An aborted instance can't be reused.
      */
     fun abort() {
-        aborted = true
+        steps.abort()
         closeTransport()
     }
 
     override fun closeTransport() {
         connected = false
         input.close()
-        pending?.finish(false, "closed")
+        steps.failAll(null, "closed")
+        closeGatt()
+    }
+
+    private fun closeGatt() {
         val g = gatt ?: return
         gatt = null
         g.disconnect()
-        g.close() // no callbacks after this, so the reply stream was ended above
+        g.close() // no callbacks after this, so whoever waits was woken above
     }
 
     private companion object {
@@ -222,5 +239,8 @@ class BleElm327Connection(private val ctx: Context, log: (String) -> Unit) : Elm
         const val OP_TIMEOUT_MS = 3_000L
         /** Most adapters accept this; Android caps what it really uses. */
         const val REQUESTED_MTU = 247
+        /** A second try after error 133, a moment later. */
+        const val CONNECT_ATTEMPTS = 2
+        const val RETRY_PAUSE_MS = 500L
     }
 }

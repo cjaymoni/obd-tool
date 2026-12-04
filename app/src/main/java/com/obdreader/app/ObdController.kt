@@ -210,11 +210,16 @@ object ObdController {
     /** A Bluetooth LE device seen while scanning. [likelyAdapter] = its name looks like an OBD adapter. */
     class BleFound(val device: BluetoothDevice, val name: String, val rssi: Int, val likelyAdapter: Boolean)
 
-    /** Why a scan couldn't start. */
-    enum class BleScanProblem { NO_BLUETOOTH, BLUETOOTH_OFF, NO_PERMISSION }
+    /**
+     * Why a scan couldn't start. LOCATION_OFF: Android 11 and older only find BLE devices with
+     * location switched on. TOO_SOON: Android allows 5 scans in 30 s and returns nothing for more.
+     */
+    enum class BleScanProblem { NO_BLUETOOTH, BLUETOOTH_OFF, NO_PERMISSION, LOCATION_OFF, TOO_SOON }
 
     private var bleScan: ScanCallback? = null
     private var bleScanStop: Runnable? = null
+    /** When recent scans started, for Android's limit ([BleUart.scanAllowed]). Main thread. */
+    private val bleScanStarts = ArrayDeque<Long>()
 
     /**
      * Look for Bluetooth LE devices for [BLE_SCAN_MS] (10 s). [onFound] gets the whole list each time
@@ -228,6 +233,10 @@ object ObdController {
         val adapter = ctx.getSystemService(BluetoothManager::class.java)?.adapter ?: return BleScanProblem.NO_BLUETOOTH
         if (!hasBleScanPermissions(ctx)) return BleScanProblem.NO_PERMISSION
         if (!adapter.isEnabled) return BleScanProblem.BLUETOOTH_OFF
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S && !locationOn(ctx)) return BleScanProblem.LOCATION_OFF
+        val now = System.currentTimeMillis()
+        while (bleScanStarts.isNotEmpty() && now - bleScanStarts.first() >= BleUart.SCAN_WINDOW_MS) bleScanStarts.removeFirst()
+        if (!BleUart.scanAllowed(bleScanStarts.toList(), now)) return BleScanProblem.TOO_SOON
         val scanner = adapter.bluetoothLeScanner ?: return BleScanProblem.BLUETOOTH_OFF
         stopBleScan()
         val found = LinkedHashMap<String, BleFound>()
@@ -252,11 +261,25 @@ object ObdController {
         }
         bleScan = cb
         val settings = ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build()
-        scanner.startScan(null, settings, cb)
+        try {
+            scanner.startScan(null, settings, cb)
+        } catch (e: IllegalStateException) {
+            bleScan = null // Bluetooth went off since the check above
+            Session.log("Bluetooth LE scan didn't start: ${e.message}")
+            return BleScanProblem.BLUETOOTH_OFF
+        }
+        bleScanStarts.addLast(now)
         val stop = Runnable { finish() }
         bleScanStop = stop
         main.postDelayed(stop, BLE_SCAN_MS)
         return null
+    }
+
+    private fun locationOn(ctx: Context): Boolean {
+        val lm = ctx.getSystemService(android.location.LocationManager::class.java) ?: return false
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) lm.isLocationEnabled
+        else @Suppress("DEPRECATION") (lm.isProviderEnabled(android.location.LocationManager.GPS_PROVIDER) ||
+            lm.isProviderEnabled(android.location.LocationManager.NETWORK_PROVIDER))
     }
 
     /** Stop a scan started with [startBleScan] (nothing happens if none is running). */
@@ -274,13 +297,16 @@ object ObdController {
         }
     }
 
-    /** Connect to a Bluetooth LE adapter found by [startBleScan]. Needs [bluetoothPermissions]. */
-    fun connectBle(device: BluetoothDevice) = connectBle(device, quiet = false)
+    /**
+     * Connect to a Bluetooth LE adapter found by [startBleScan]; pass [BleFound.name] as [name] so it's
+     * remembered under it. Needs [bluetoothPermissions].
+     */
+    fun connectBle(device: BluetoothDevice, name: String? = null) = connectBle(device, name, quiet = false)
 
-    private fun connectBle(device: BluetoothDevice, quiet: Boolean, keepIds: Boolean = false) {
+    private fun connectBle(device: BluetoothDevice, name: String?, quiet: Boolean, keepIds: Boolean = false) {
         val ctx = requireContext("connectBle")
         Session.isDemo = false
-        Session.lastAdapter = AdapterTarget.Ble(device)
+        Session.lastAdapter = AdapterTarget.Ble(device, name)
         val conn = BleElm327Connection(ctx) { Session.log(it) }
         runConnect(keepIds = keepIds, quiet = quiet, cancel = { conn.abort() }) { conn.also { it.connect(device) } }
     }
@@ -326,7 +352,7 @@ object ObdController {
     /** Reconnect to [target] (after a dropout, or on launch). */
     private fun connectTo(target: AdapterTarget, quiet: Boolean, keepIds: Boolean) = when (target) {
         is AdapterTarget.Bluetooth -> connectBluetooth(target.device, quiet, keepIds)
-        is AdapterTarget.Ble -> connectBle(target.device, quiet, keepIds)
+        is AdapterTarget.Ble -> connectBle(target.device, target.name, quiet, keepIds)
         is AdapterTarget.Wifi -> connectWifi(target.address, quiet, keepIds)
     }
 
@@ -407,7 +433,8 @@ object ObdController {
                 val device = paired.firstOrNull { it.address.equals(decision.address, ignoreCase = true) }
                 when {
                     wifi != null -> connectWifi(wifi, quiet = true)
-                    ble != null && adapter != null -> connectBle(adapter.getRemoteDevice(ble), quiet = true)
+                    ble != null && adapter != null ->
+                        connectBle(adapter.getRemoteDevice(ble), BleUart.nameFromDisplay(saved?.name), quiet = true)
                     device != null -> connectBluetooth(device, quiet = true)
                     else -> Session.log("Auto-connect skipped: ${decision.address} isn't paired") // decide() checked; can't happen
                 }
