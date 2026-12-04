@@ -37,6 +37,10 @@ abstract class Screen(protected val a: MainActivity) {
     open fun onLogChanged() {}
     /** False = the screen fills the window and handles its own scrolling (e.g. the log). */
     open val scrolls: Boolean = true
+    /** How this build arrives on screen; NONE on data refreshes (set by the host before [build]). */
+    var entering: Motion.Enter = Motion.Enter.NONE
+    /** True only when the screen is being opened, so intro animations never replay on a refresh. */
+    protected val intro: Boolean get() = entering != Motion.Enter.NONE && Motion.enabled
 }
 
 /**
@@ -168,17 +172,17 @@ class MainActivity : Activity(), ObdView {
             3 -> ProfileScreen(this)
             else -> HomeScreen(this)
         })
-        render()
+        render(enter = Motion.Enter.TAB)
     }
 
-    fun push(s: Screen) { stack.addLast(s); render() }
+    fun push(s: Screen) { stack.addLast(s); render(enter = Motion.Enter.PUSH) }
 
     /** Redraw the current screen in place (e.g. after picking a chip). */
     fun rerender() = render(keepScroll = true)
 
     fun back() {
         when {
-            stack.size > 1 -> { stack.removeLast(); render() }
+            stack.size > 1 -> { stack.removeLast(); render(enter = Motion.Enter.POP) }
             Session.tab != 0 -> openTab(0)
             else -> finish()
         }
@@ -187,10 +191,17 @@ class MainActivity : Activity(), ObdView {
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() = back()
 
-    private fun render(keepScroll: Boolean = false) {
+    private fun render(keepScroll: Boolean = false, enter: Motion.Enter = Motion.Enter.NONE) {
         val s = stack.lastOrNull() ?: return
         val y = if (keepScroll) scroll?.scrollY ?: 0 else 0
+        s.entering = enter
         val content = s.build()
+        s.entering = Motion.Enter.NONE
+        if (enter != Motion.Enter.NONE) {
+            Motion.screenIn(content, enter)
+            // sections of the page settle in one after another
+            (content.findViewWithTag<View>(PAGE_TAG) as? ViewGroup)?.let { Motion.stagger(it) }
+        }
         val container: ViewGroup = if (s.scrolls) ScrollView(this).apply {
             isFillViewport = true
             clipToPadding = false
@@ -204,7 +215,7 @@ class MainActivity : Activity(), ObdView {
         applyContentPadding()
         scroll = container as? ScrollView
         if (y > 0) scroll?.let { sv -> sv.post { sv.scrollTo(0, y) } }
-        buildNav(s.navTab)
+        buildNav(s.navTab, animate = enter == Motion.Enter.TAB)
     }
 
     /** Keeps content clear of the system bars and the floating nav bar. */
@@ -223,7 +234,7 @@ class MainActivity : Activity(), ObdView {
         if (s.refreshesOn(e)) render(keepScroll = true)
     }
 
-    private fun buildNav(active: Int) {
+    private fun buildNav(active: Int, animate: Boolean = false) {
         navHost.removeAllViews()
         if (active < 0) { navHost.visibility = View.GONE; return }
         navHost.visibility = View.VISIBLE
@@ -240,7 +251,13 @@ class MainActivity : Activity(), ObdView {
                         background = shape(color(R.color.nav_active_bg), 24f)
                         setPadding(dp(18), 0, dp(18), 0)
                         add(icon(iconRes, R.color.nav_active_text, 20))
-                        add(text(label, 14f, R.color.nav_active_text, Ui.Weight.MEDIUM))
+                        add(text(label, 14f, R.color.nav_active_text, Ui.Weight.MEDIUM).also { if (animate) Motion.fadeIn(it, 60) })
+                        // the active pill pops in when you switch tabs
+                        if (animate && Motion.enabled) {
+                            scaleX = 0.86f; scaleY = 0.86f
+                            animate().scaleX(1f).scaleY(1f).setDuration(260)
+                                .setInterpolator(android.view.animation.OvershootInterpolator(1.6f)).start()
+                        }
                     } else FrameLayout(this@MainActivity).apply {
                         background = pressable(shape(Color.TRANSPARENT, 24f), onDark = true)
                         addView(icon(iconRes, R.color.nav_icon, 22), FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER))
@@ -305,6 +322,8 @@ class MainActivity : Activity(), ObdView {
             setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
             setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             setGravity(Gravity.BOTTOM)
+            // slide up from the bottom edge, like a real sheet
+            if (Motion.enabled) setWindowAnimations(android.R.style.Animation_InputMethod)
         }
         d.show()
     }
