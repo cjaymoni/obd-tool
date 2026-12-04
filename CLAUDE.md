@@ -278,7 +278,8 @@ answers alongside the engine.
 **Test results (Mode 06):** `Session.tests: List<TestResult>?` (`null` = not read). Each has
 `monitor` (e.g. "Misfire cylinder 1", "Catalyst bank 1"), `test`, `value`, `min`, `max`,
 `unit`, `passed`, `module` → `onTestsRunning(Boolean)`, `onTestsChanged()`. `value`, `min` and
-`max` are metric: show them with `Units.of(value, unit, decimals)`. Group by `monitor`;
+`max` are metric: show them with `Units.of(t.value, t.unit, t.decimals)` (`decimals` comes from
+the car's scaling). Group by `monitor`;
 misfire counts per cylinder are the headline. Only CAN cars report these.
 
 **Misfire verdict:** `Session.misfire: MisfireSummary?` (`null` = tests not read, or the car
@@ -330,7 +331,8 @@ bars; converted exactly, so a dial may round its ends outward). For the rest: `U
 `smallPressure(pa)` (EVAP: inches of water with psi), `torque(nm)` (lb-ft with psi),
 `volume(litres)`, `fuelRate(litresPerHour)`, `economy(lPer100km)` (mpg or km/L is the inverse,
 so 0 or null has no value), and `Units.of(value, metricUnit, decimals)` for any value given with
-its metric unit (self-test results); units it doesn't convert (%, V, g/s…) come back unchanged.
+its metric unit (self-test results; Pa/s follows Pa); `Units.number(v)` for a number with no unit
+(plain digits on every phone). Units it doesn't convert (%, V, g/s…) come back unchanged.
 Not-a-number values show "—" like null. Pressures aren't marked gauge or absolute (the label says).
 The choice is `ObdController.units` (`Units.Settings`: temperature, distance and speed, pressure,
 economy, fuel volume; the UK preset is mpg with fuel in litres, as UK pumps sell it); `Units.Preset` has METRIC, US and UK with a

@@ -119,8 +119,9 @@ object ObdController {
     var units: Units.Settings
         get() = Units.current
         set(s) {
+            val ctx = requireContext("units") // before changing anything: nothing half-set if this throws
+            unitPrefs(ctx).edit().putString(KEY_UNITS, Units.encode(s)).apply()
             Units.current = s
-            unitPrefs(requireContext("units")).edit().putString(KEY_UNITS, Units.encode(s)).apply()
         }
 
     private fun loadUnits(ctx: Context) {

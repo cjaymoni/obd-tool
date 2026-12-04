@@ -53,7 +53,10 @@ object Units {
         }
     }
 
-    /** The units in use. Metric until [ObdController] loads the saved choice. */
+    /**
+     * The units in use. Metric until [ObdController] loads the saved choice. Only [ObdController.units]
+     * sets it (that also saves it); UI code sets that, never this.
+     */
     @Volatile var current: Settings = Preset.METRIC.settings
 
     /**
@@ -134,7 +137,7 @@ object Units {
     // ------------------------------------------------------------------ values with a metric unit
 
     /** The kind of quantity a value is, from the metric unit it's given in. */
-    private enum class Kind { TEMPERATURE, SPEED, DISTANCE, PRESSURE, SMALL_PRESSURE, TORQUE, VOLUME, FUEL_RATE, OTHER }
+    private enum class Kind { TEMPERATURE, SPEED, DISTANCE, PRESSURE, SMALL_PRESSURE, SMALL_PRESSURE_RATE, TORQUE, VOLUME, FUEL_RATE, OTHER }
 
     private fun kindOf(metricUnit: String): Kind = when (metricUnit) {
         "°C" -> Kind.TEMPERATURE
@@ -142,10 +145,11 @@ object Units {
         "km" -> Kind.DISTANCE
         "kPa" -> Kind.PRESSURE
         "Pa" -> Kind.SMALL_PRESSURE
+        "Pa/s" -> Kind.SMALL_PRESSURE_RATE
         "Nm" -> Kind.TORQUE
         "L" -> Kind.VOLUME
         "L/h" -> Kind.FUEL_RATE
-        else -> Kind.OTHER // %, rpm, V, g/s, λ, Pa/s, ms…: the same everywhere
+        else -> Kind.OTHER // %, rpm, V, g/s, λ, ° (crank angle), ms…: the same everywhere
     }
 
     /**
@@ -159,11 +163,15 @@ object Units {
         Kind.DISTANCE -> distance(value, s, decimals)
         Kind.PRESSURE -> pressure(value, s, pressureDecimals(decimals, s))
         Kind.SMALL_PRESSURE -> smallPressure(value, s, decimals)
+        Kind.SMALL_PRESSURE_RATE -> smallPressure(value, s, decimals).let { it.copy(unit = it.unit + "/s") }
         Kind.TORQUE -> torque(value, s, decimals)
         Kind.VOLUME -> volume(value, s, decimals)
         Kind.FUEL_RATE -> fuelRate(value, s, decimals)
         Kind.OTHER -> Reading(value, metricUnit, decimals)
     }
+
+    /** A number with no unit (rpm, %, a count), with plain digits whatever the phone's language. */
+    fun number(value: Double?, decimals: Int = 0): String = Reading(value, "", decimals).number
 
     // ------------------------------------------------------------------ live values
 

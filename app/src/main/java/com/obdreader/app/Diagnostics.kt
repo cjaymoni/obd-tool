@@ -1,5 +1,7 @@
 package com.obdreader.app
 
+import kotlin.math.pow
+
 /**
  * Deeper diagnostics: which modules (ECUs) answer, fault codes per module, and Mode 06
  * on-board test results. Pure Kotlin (no Android), so it can be unit-tested on a JVM.
@@ -31,6 +33,8 @@ data class TestResult(
     val max: Double,
     val unit: String,
     val module: String,
+    /** Decimals the car's scaling gives (0.1 °C per step → 1), for [Units.of]. */
+    val decimals: Int = 0,
 ) {
     val passed: Boolean get() = value >= min && value <= max
 }
@@ -154,7 +158,7 @@ object Diagnostics {
                 // the supported-MIDs bitmask records (MID 00, 20, 40 …) are not tests
                 if (mid % 0x20 != 0 || tid != 0) {
                     out += TestResult(mid, tid, midName(mid), tidName(mid, tid),
-                        v(d[i + 3], d[i + 4]), v(d[i + 5], d[i + 6]), v(d[i + 7], d[i + 8]), unit, module)
+                        v(d[i + 3], d[i + 4]), v(d[i + 5], d[i + 6]), v(d[i + 7], d[i + 8]), unit, module, decimalsFor(scale))
                 }
                 i += 9
             }
@@ -215,6 +219,15 @@ object Diagnostics {
         }
         return if (tid >= 0x80) "Manufacturer test %02X".format(tid) else "Test %02X".format(tid)
     }
+
+    /** The fewest decimals that show every step of [scale] (0.25 → 2, 0.1 → 1, 10 → 0), at most 6. */
+    internal fun decimalsFor(scale: Double): Int =
+        (0..MAX_DECIMALS).firstOrNull { d ->
+            val steps = scale * 10.0.pow(d)
+            kotlin.math.abs(steps - kotlin.math.round(steps)) < 1e-9
+        } ?: MAX_DECIMALS
+
+    private const val MAX_DECIMALS = 6
 
     /** Unit and Scaling IDs (SAE J1979): scale, unit, offset. IDs ≥ 0x80 are signed. */
     private val UAS: Map<Int, Triple<Double, String, Double>> = mapOf(

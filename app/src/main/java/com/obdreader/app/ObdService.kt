@@ -141,7 +141,7 @@ class ObdService : Service() {
         val speed = History.latest(Pids.SPEED)
         val trip = Trip.snapshot()
         val parts = mutableListOf<String>()
-        if (rpm != null) parts += Units.of(rpm, "rpm", 0).text
+        if (rpm != null) parts += "${Units.number(rpm)} rpm"
         if (speed != null) parts += Units.speed(speed).text
         if (trip.distanceKm >= MIN_DISTANCE_KM) parts += Units.distance(trip.distanceKm).text
         if (Recorder.isRecording) parts += "● recording"

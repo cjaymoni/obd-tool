@@ -2,6 +2,7 @@
 // The project has no unit-test setup yet; run with tools/units_check/run.sh.
 // Once JUnit is approved this moves to app/src/test.
 
+import com.obdreader.app.Diagnostics
 import com.obdreader.app.Pids
 import com.obdreader.app.Units
 import com.obdreader.app.Units.Preset
@@ -88,6 +89,17 @@ fun main() {
     check("test fuel volume", Units.of(3.785411784, "L", 3, us).text == "1.000 gal")
     check("units the app doesn't convert stay", Units.of(12.5, "g/s", 2, us).text == "12.50 g/s" && Units.of(3.0, "", 0, us).text == "3")
     check("no test value", Units.of(null, "°C", 1, us).text == "—")
+    check("test distance, small pressure, torque, fuel rate", Units.of(10.0, "km", 1, us).text == "6.2 mi" &&
+        Units.of(249.08891, "Pa", 0, us).text == "1.00 inH2O" && Units.of(100.0, "Nm", 0, us).text == "74 lb-ft" &&
+        Units.of(3.785411784, "L/h", 2, us).text == "1.00 gal/h")
+    check("EVAP leak rate matches its pressure unit", Units.of(249.08891, "Pa/s", 0, us).text == "1.00 inH2O/s" &&
+        Units.of(10.0, "Pa/s", 2, metric).text == "10.00 Pa/s")
+    check("crank angles aren't temperatures", Units.of(10.0, "°", 2, us).text == "10.00 °")
+    check("negative test temperature", Units.of(-10.0, "°C", 1, us).text == "14.0 °F")
+    check("decimals out of range are clamped", Units.of(1.0, "", 9, us).number == "1.000000" && Units.of(1.4, "", -1, us).number == "1")
+    check("plain number", Units.number(2512.6) == "2513" && Units.number(null) == "—")
+    check("test decimals from the car's scaling", Diagnostics.decimalsFor(0.1) == 1 && Diagnostics.decimalsFor(0.25) == 2 &&
+        Diagnostics.decimalsFor(10.0) == 0 && Diagnostics.decimalsFor(0.0039062) == 6 && Diagnostics.decimalsFor(0.0117) == 4)
 
     // formatting edges
     check("not a number shows a dash", Units.temperature(Double.NaN, us).text == "—" && Units.speed(Double.POSITIVE_INFINITY, us).number == "—")
