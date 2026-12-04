@@ -105,9 +105,26 @@ object ObdController {
         val ctx = appContext
         if (!launchChecked && ctx != null) {
             launchChecked = true
+            Units.current = Units.decode(unitPrefs(ctx).getString(KEY_UNITS, null))
             connectLastAdapter(ctx)
         }
     }
+
+    /**
+     * Display units (see [Units]: metric, US, UK or mixed), saved on the phone. Takes effect at once
+     * for everything formatted after the change; redraw the screen after setting it. Readings, alert
+     * rules, history and recordings stay metric. Throws if used before [attach].
+     */
+    var units: Units.Settings
+        get() = Units.current
+        set(s) {
+            Units.current = s
+            unitPrefs(requireContext("units")).edit().putString(KEY_UNITS, Units.encode(s)).apply()
+        }
+
+    private fun unitPrefs(ctx: Context) = ctx.getSharedPreferences(UNITS_PREFS, Context.MODE_PRIVATE)
+    private const val UNITS_PREFS = "obd_units"
+    private const val KEY_UNITS = "units"
 
     fun detach(v: ObdView) { if (view === v) view = null }
 
@@ -820,7 +837,10 @@ object ObdController {
         worker.execute { applyAlerts(listOfNotNull(alertMonitor.dismiss(kind)), byUser = true) }
     }
 
-    private fun newAlertMonitor() = AlertMonitor { DtcDescriptions.describe(it, Session.vin) }
+    private fun newAlertMonitor() = AlertMonitor(
+        describe = { DtcDescriptions.describe(it, Session.vin) },
+        temperatureText = { Units.temperature(it).text },
+    )
 
     /** A new connection starts with no alerts and no known codes. Worker thread. */
     private fun resetAlerts() {

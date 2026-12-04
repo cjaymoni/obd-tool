@@ -40,6 +40,7 @@ object DevActions {
                 else ctl.importHistory(RecordingsProvider.exportUriFor(a, json))
             },
             "Trip computer" to { info(a, "Trip", trip()) },
+            "Units (${Units.Preset.of(ctl.units)?.name?.lowercase() ?: "mixed"})" to { units(a) },
             "Reset trip" to { ctl.resetTrip(); info(a, "Trip", "Trip reset.") },
             (if (ctl.isRecording) "Stop recording" else "Start recording") to {
                 if (ctl.isRecording) ctl.stopRecording() else ctl.startRecording()
@@ -110,17 +111,29 @@ object DevActions {
         }
     }
 
+    /** Pick metric / US / UK until the UI has a settings row (redraws the screen after). */
+    private fun units(a: Activity) {
+        val presets = Units.Preset.entries
+        AlertDialog.Builder(a)
+            .setTitle("Units")
+            .setItems(presets.map { it.label }.toTypedArray()) { _, i ->
+                ctl.units = presets[i].settings
+                a.recreate() // simplest full redraw: the connection survives it (see CLAUDE.md)
+            }
+            .show()
+    }
+
     private fun trip(): String {
         val t = ctl.trip
         fun hms(s: Double) = "%d:%02d:%02d".format((s / 3600).toInt(), (s / 60 % 60).toInt(), (s % 60).toInt())
         return buildString {
             appendLine("Duration      ${hms(t.durationS)}  (moving ${hms(t.movingS)}, idle ${hms(t.idleS)})")
-            appendLine("Distance      %.2f km".format(t.distanceKm))
-            appendLine("Avg speed     %.1f km/h   ·   max %.0f km/h".format(t.avgSpeedKmh, t.maxSpeedKmh))
+            appendLine("Distance      ${Units.distance(t.distanceKm, decimals = 2).text}")
+            appendLine("Avg speed     ${Units.speed(t.avgSpeedKmh, decimals = 1).text}   ·   max ${Units.speed(t.maxSpeedKmh).text}")
             appendLine("Max RPM       %.0f".format(t.maxRpm))
-            appendLine("Fuel used     ${t.fuelUsedL?.let { "%.2f L".format(it) } ?: "not available"}")
-            appendLine("Average       ${t.avgLPer100km?.let { "%.1f L/100 km".format(it) } ?: "—"}")
-            appendLine("Right now     ${t.instantLPer100km?.let { "%.1f L/100 km".format(it) } ?: t.instantLPerHour?.let { "%.2f L/h (stopped)".format(it) } ?: "—"}")
+            appendLine("Fuel used     ${t.fuelUsedL?.let { Units.volume(it).text } ?: "not available"}")
+            appendLine("Average       ${Units.economy(t.avgLPer100km).text}")
+            appendLine("Right now     ${t.instantLPer100km?.let { Units.economy(it).text } ?: t.instantLPerHour?.let { Units.fuelRate(it).text + " (stopped)" } ?: "—"}")
             append("Fuel source   ${t.fuelSource ?: "none (car reports neither fuel rate nor air flow)"}")
         }
     }

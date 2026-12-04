@@ -142,7 +142,7 @@ MainActivity (UI)  ──calls──▶  ObdController (functionality)  ──fi
   `pairedAdapters(ctx)` (→ `Paired.NoBluetooth` / `BluetoothOff` / `Devices(list)`),
   `deviceName(device)`, and `notificationPermissions()` (see Background below).
   Read `ObdController.state`, `isLive`, `isRecording`, `currentRecording`, `trip`; read and set
-  `ObdController.autoConnect`.
+  `ObdController.autoConnect` and `ObdController.units`.
 - The screen implements **`ObdView`** and calls `ObdController.attach(this)` in `onCreate`
   (the controller takes its application context from the attached Activity),
   `detach(this)` in `onDestroy`, and `shutdown()` in `onDestroy` **only when `isFinishing`**
@@ -161,6 +161,7 @@ Alerts.kt             driving alert rules (thresholds, debounce, new-code detect
 AutoConnect.kt        remembered adapter + auto-connect-on-launch setting and rules; adapters that skip the
                       automatic VIN read
 VinAutoRead.kt        rules for reading the VIN by itself after connecting
+Units.kt              display units (metric / US / UK): converts and formats metric values for screens
 ObdController.kt      connect/disconnect, auto-reconnect, live polling, codes, freeze frame,
                       vehicle info, VIN/IDs, Mode 06 tests, trip, recording, bridge;
                       calls ObdView callbacks
@@ -184,9 +185,10 @@ PollScheduler.kt      which live value to ask for next (RPM ~every 200 ms, speed
                       700 ms, others 1.5–3.5 s), MissTracker (hiding values that never answer) and
                       LiveTiming (the "Live timing:" log line every 10 s)
 CodeCheck.kt          the driving-alert code check, one request per polling tick
-tools/                laptop-side scripts; tools/alerts_check, history_check, live_check, dtc_check and
-                      vin_check (each run.sh) check the alert rules, the history format, the live polling
-                      order, the fault-code descriptions and the VIN read on the computer
+tools/                laptop-side scripts; tools/alerts_check, history_check, live_check, dtc_check,
+                      vin_check and units_check (each run.sh) check the alert rules, the history format,
+                      the live polling order, the fault-code descriptions, the VIN read and the units
+                      on the computer
 ```
 
 ---
@@ -315,6 +317,19 @@ the user exports, since they may send the file to someone. The developer menu ha
 `instantLPer100km?` (null when stopped), `instantLPerHour?`, `fuelSource?`) →
 `onTripChanged()` about once a second. Fuel values are `null` when the car reports neither fuel
 rate nor air flow, or is not petrol (MAF estimate). Say "not available" rather than 0.
+
+**Units:** every value above is metric (°C, km/h, km, kPa, L, L/100 km) and stays metric inside
+the app. Don't convert numbers in UI code: show them through `Units`, which follows the user's
+choice. `Units.live(pid, value)` gives a `Reading` for a live value (`text` = "194 °F", `number`,
+`unit`; `"—"` for null), `Units.liveUnit(pid)` and `Units.liveRange(pid)` (min..max for dials and
+bars). For the rest: `Units.temperature(c)`, `speed(kmh)`, `distance(km)`, `pressure(kpa)`,
+`volume(litres)`, `fuelRate(litresPerHour)`, `economy(lPer100km)` (mpg or km/L is the inverse,
+so 0 or null has no value). The choice is `ObdController.units` (`Units.Settings`: temperature,
+distance and speed, pressure, economy and fuel volume); `Units.Preset` has METRIC, US and UK with a
+`label` for a settings row, and `Preset.of(settings)` (null = mixed by hand). It's saved on the
+phone; after setting it, redraw. Alert messages use it too (from the next alert). Saved checks and
+recordings stay metric: recording columns name their unit, so a file means the same whatever the
+setting. The developer menu has a Units item until there's a settings row.
 
 **Graphs:** `History.series(pid, windowMs)` → `List<Sample(timeMs, value)>` (last 15 minutes),
 `History.latest(pid)`. Read on the main thread when drawing; new points arrive with

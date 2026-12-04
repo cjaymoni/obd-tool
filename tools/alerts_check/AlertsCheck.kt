@@ -37,6 +37,13 @@ fun main() {
 
     // ---- Coolant
     run {
+        // the rules stay in °C; only the message follows the driver's units
+        val m = AlertMonitor(temperatureText = { "${(it * 9 / 5 + 32).toInt()} °F" })
+        m.reading(0x05, 117.0, 800.0, 0)
+        m.reading(0x05, 117.0, 800.0, 5_000)
+        check("coolant: message uses the given units, thresholds don't move", "242 °F" in m.alerts.single().message)
+    }
+    run {
         val m = AlertMonitor()
         check("coolant: 114 (map-thermostat range) never raises", m.reading(0x05, 114.0, 800.0, 0).isEmpty() && m.reading(0x05, 114.0, 800.0, 10_000).isEmpty())
         m.reading(0x05, 116.0, 800.0, 20_000)
