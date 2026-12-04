@@ -252,7 +252,7 @@ quieter or offer a web search) and whether it's `manufacturerSpecific`, with the
 `Session.freeze: Pair<String?, List<Pair<label, value>>>?`: the code that triggered it plus
 label/value rows; `null` = not read yet; empty = car has none.
 
-**Vehicle tab:** `Session.vin` (read by itself about 2 s after connecting, then `onVehicleChanged()`; `"—"` until then, `"Not reported by this car"` if it has none; an adapter that dropped out during that read is remembered and skipped, so "Read VIN & computer IDs" stays the way to get it there and to get the calibration ID and computer name), `Session.battery` (text like "13.6V"), `Session.info:
+**Vehicle tab:** `Session.vin` (read by itself about 2 s after connecting, then `onVehicleChanged()`; `"—"` until then, `"Not reported by this car"` only when the car answered without one; a failed read leaves `"—"`. An adapter that drops out during that read twice in a row is skipped from then on (`forgetAdapter()` clears that), so "Read VIN & computer IDs" stays the way to get it there and to get the calibration ID and computer name. Compare with `Session.VIN_UNKNOWN` / `VIN_NOT_REPORTED` rather than the literals), `Session.battery` (text like "13.6V"), `Session.info:
 List<Pair<label, value>>` (fuel system, OBD standard, fuel type, O2 sensors…),
 `Session.readiness: Pair<diesel: Boolean, List<Readiness.Monitor>>?` (each monitor COMPLETE /
 INCOMPLETE / NOT_SUPPORTED), `Session.ecu: List<Pair<label, value>>` (calibration ID, computer

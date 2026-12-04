@@ -63,6 +63,10 @@ object ObdParser {
         return lines.all { line -> ERROR_WORDS.any { line.contains(it.replace(" ", "")) } || !line.all(::isHex) }
     }
 
+    /** True if any line of [raw] is an adapter error or timeout, e.g. a multi-part reply cut off by "NO DATA". */
+    fun hasErrorLine(raw: String): Boolean =
+        cleanLines(raw.uppercase()).any { line -> ERROR_WORDS.any { line.contains(it.replace(" ", "")) } }
+
     fun isHex(c: Char) = c in '0'..'9' || c in 'A'..'F'
 
     fun hexToBytes(hex: String): IntArray {

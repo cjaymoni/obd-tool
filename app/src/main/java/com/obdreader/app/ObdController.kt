@@ -630,60 +630,68 @@ object ObdController {
         }
     }
 
-    /** When the automatic VIN read last started on [vinReadLink] (worker thread; 0 = none on this link). */
-    private var vinReadStartedMs = 0L
-    private var vinReadLink: ObdLink? = null
-    private var vinReadAdapter: String? = null
+    /** Which link loss to blame on the automatic VIN read (worker thread only). */
+    private val vinBlame = VinAutoRead.LossBlame()
 
     /**
      * After connecting: read the VIN by itself, unless it's known already or this adapter dropped out
      * doing it before (see [VinAutoRead]). Main thread; the read runs on the worker between ticks.
      */
-    private fun scheduleVinRead(l: ObdLink) {
+    private fun scheduleVinRead(l: ObdLink, delayMs: Long = VinAutoRead.DELAY_MS) {
         val ctx = appContext
         val address = if (Session.isDemo) null else Session.lastDevice?.address
         val skipped = address != null && ctx != null && AutoConnect.skipsAutoVin(ctx, address)
         if (skipped) Session.log("Not reading the VIN by itself: this adapter dropped out doing it before")
-        if (!VinAutoRead.shouldRead(Session.vin != Session.VIN_UNKNOWN, skipped, Session.bridgeBusy)) return
-        worker.schedule({ readVinOnce(l, address) }, VinAutoRead.DELAY_MS, TimeUnit.MILLISECONDS)
+        if (!VinAutoRead.shouldRead(Session.vin != Session.VIN_UNKNOWN, skipped)) return
+        val gen = connectGen
+        worker.schedule({ readVinOnce(l, address, gen) }, delayMs, TimeUnit.MILLISECONDS)
     }
 
     /** One VIN read (support list, then PID 02) from the engine computer only. Worker thread. */
-    private fun readVinOnce(l: ObdLink, address: String?) {
-        if (Session.link !== l || Session.bridgeBusy || Session.vin != Session.VIN_UNKNOWN) return
-        vinReadStartedMs = System.currentTimeMillis(); vinReadLink = l; vinReadAdapter = address
+    private fun readVinOnce(l: ObdLink, address: String?, gen: Int) {
+        if (Session.link !== l || Session.vin != Session.VIN_UNKNOWN) return
+        if (Session.bridgeBusy) { main.post { if (gen == connectGen) scheduleVinRead(l, VinAutoRead.BRIDGE_RETRY_MS) }; return }
+        vinBlame.started(l, address)
         try {
             val vin = l.engineOnly {
                 val support = l.send("0900")
-                if (VinAutoRead.adapterRestarted(support)) throw IOException("The adapter restarted while reading the VIN")
+                checkNotRestarted(support)
                 val sup9 = ObdParser.supportedPids(support, 0x00, "49")
-                val reply = if (VinAutoRead.shouldAskVin(sup9)) l.send("0902", VinAutoRead.TIMEOUT_MS) else null
-                if (reply != null && VinAutoRead.adapterRestarted(reply)) throw IOException("The adapter restarted while reading the VIN")
-                VinAutoRead.vinFrom(reply)
+                if (!VinAutoRead.shouldAskVin(sup9)) Session.VIN_NOT_REPORTED
+                else l.send("0902", VinAutoRead.TIMEOUT_MS).also { checkNotRestarted(it) }.let { VinAutoRead.vinFrom(it) }
             }
-            // vinReadStartedMs stays: an adapter that restarts just after answering fails on the next request
-            if (Session.link !== l) return // disconnected meanwhile: this VIN may belong to the last car
-            Session.vin = vin
-            Session.log("VIN read after connecting: $vin")
-            emit { it.onVehicleChanged() }
+            vinBlame.returned(System.currentTimeMillis())
+            if (vin == null) { Session.log("Couldn't read the VIN (no clear answer); it stays unknown"); return }
+            address?.let { a -> appContext?.let { AutoConnect.clearAutoVinStrikes(it, a) } }
+            // on the main thread, so a disconnect that happened meanwhile can't get this car's VIN
+            main.post {
+                if (gen != connectGen || Session.link !== l || Session.vin != Session.VIN_UNKNOWN) return@post
+                Session.vin = vin
+                Session.log("VIN read after connecting: $vin")
+                emit { it.onVehicleChanged() }
+            }
         } catch (e: IOException) {
-            linkLost(l, e) // noteVinReadLoss() remembers the adapter
+            linkLost(l, e) // onLinkLost asks vinBlame whether this read caused it
         } catch (e: Exception) {
+            vinBlame.returned(System.currentTimeMillis())
             Session.log("Couldn't read the VIN: ${e.message}")
         }
     }
 
-    /**
-     * Called when a link is lost (worker thread): if an automatic VIN read on it started moments ago,
-     * the read is the likely cause, so this adapter isn't asked again by itself.
-     */
+    /** Throws if [reply] shows the adapter restarted; a low-voltage reset isn't blamed on the read. */
+    private fun checkNotRestarted(reply: String) {
+        when (VinAutoRead.restartIn(reply)) {
+            VinAutoRead.Restart.OVERFLOW -> throw IOException("The adapter restarted while reading the VIN")
+            VinAutoRead.Restart.LOW_VOLTAGE -> { vinBlame.clear(); throw IOException("The adapter restarted (low voltage)") }
+            null -> Unit
+        }
+    }
+
+    /** A link was lost (worker thread): if an automatic VIN read on it caused that, give the adapter a strike. */
     private fun noteVinReadLoss() {
-        val started = vinReadStartedMs
-        vinReadStartedMs = 0L
-        if (vinReadLink !== Session.link || !VinAutoRead.lossCausedByRead(started, System.currentTimeMillis())) return
-        val address = vinReadAdapter ?: return
-        appContext?.let { AutoConnect.markSkipsAutoVin(it, address) }
-        Session.log("The adapter dropped out while reading the VIN; it won't be read automatically on this adapter again")
+        val address = vinBlame.onLoss(Session.link, System.currentTimeMillis()) ?: return
+        appContext?.let { AutoConnect.strikeAutoVin(it, address) }
+        Session.log("The adapter dropped out while reading the VIN (after ${VinAutoRead.STRIKES_TO_SKIP} times in a row it won't be read automatically on this adapter)")
     }
 
     // ================================================================ modules & codes per module

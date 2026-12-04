@@ -5,41 +5,88 @@
 import com.obdreader.app.ObdParser
 import com.obdreader.app.Session
 import com.obdreader.app.VinAutoRead
+import com.obdreader.app.VinAutoRead.Restart
 
 private var failures = 0
 private fun check(name: String, ok: Boolean) {
     if (ok) println("PASS  $name") else { println("FAIL  $name"); failures++ }
 }
 
+private const val CAN_VIN = "014\r0:490201314847\r1:434D3832363333\r2:41303034333532"
+private const val ADDR = "00:1D:A5:68:98:8B"
+
 fun main() {
     val v = VinAutoRead
 
-    check("reads when the VIN isn't known", v.shouldRead(vinKnown = false, adapterSkipped = false, bridgeBusy = false))
-    check("not when it's known (same-car reconnect)", !v.shouldRead(vinKnown = true, adapterSkipped = false, bridgeBusy = false))
-    check("not on an adapter that dropped out doing it", !v.shouldRead(vinKnown = false, adapterSkipped = true, bridgeBusy = false))
-    check("not while a laptop uses the adapter", !v.shouldRead(vinKnown = false, adapterSkipped = false, bridgeBusy = true))
+    check("reads when the VIN isn't known", v.shouldRead(vinKnown = false, adapterSkipped = false))
+    check("not when it's known (same-car reconnect)", !v.shouldRead(vinKnown = true, adapterSkipped = false))
+    check("not on a skipped adapter", !v.shouldRead(vinKnown = false, adapterSkipped = true))
 
-    check("restart banner is noticed", v.adapterRestarted("\r\rELM327 v1.5"))
-    check("lower-case banner too", v.adapterRestarted("elm327 v2.1"))
-    check("low-voltage reset is noticed", v.adapterRestarted("LV RESET"))
-    check("a normal VIN reply isn't a restart", !v.adapterRestarted("014\r0:490201314847\r1:434D3832363333\r2:41303034333532"))
-    check("NO DATA isn't a restart", !v.adapterRestarted("NO DATA"))
+    // what a restart looks like
+    check("restart banner = overflow", v.restartIn("\r\rELM327 v1.5") == Restart.OVERFLOW)
+    check("lower-case banner too", v.restartIn("elm327 v2.1") == Restart.OVERFLOW)
+    check("low-voltage reset isn't blamed on the read", v.restartIn("LV RESET") == Restart.LOW_VOLTAGE)
+    check("a normal VIN reply isn't a restart", v.restartIn(CAN_VIN) == null)
+    check("NO DATA isn't a restart", v.restartIn("NO DATA") == null)
 
-    check("a drop-out 3 s after the read started is blamed on it", v.lossCausedByRead(10_000, 13_000))
-    check("at the edge of the window too", v.lossCausedByRead(10_000, 10_000 + VinAutoRead.RISK_WINDOW_MS))
-    check("not after the window", !v.lossCausedByRead(10_000, 10_001 + VinAutoRead.RISK_WINDOW_MS))
-    check("not without a read", !v.lossCausedByRead(0, 5_000))
-    check("not for a clock that went backwards", !v.lossCausedByRead(10_000, 9_000))
-
+    // which PIDs to ask
     val sup = ObdParser.supportedPids("4900 54 40 00 00", 0x00, "49")
     check("asks for the VIN when the car lists it", 0x02 in sup && v.shouldAskVin(sup))
     check("asks when the car lists nothing (no answer to 0900)", v.shouldAskVin(emptySet()))
     check("doesn't ask when the car lists other PIDs only", !v.shouldAskVin(setOf(0x04, 0x0A)))
 
-    val canReply = "014\r0:490201314847\r1:434D3832363333\r2:41303034333532"
-    check("VIN from a CAN reply", v.vinFrom(canReply) == "1HGCM82633A004352")
-    check("no reply: not reported", v.vinFrom(null) == Session.VIN_NOT_REPORTED)
-    check("unreadable reply: not reported", v.vinFrom("NO DATA") == Session.VIN_NOT_REPORTED)
+    // what to keep from the reply
+    check("VIN from a CAN reply", v.vinFrom(CAN_VIN) == "1HGCM82633A004352")
+    check("timeout: stays unknown, not 'not reported'", v.vinFrom("NO DATA") == null)
+    check("reply cut off by a timeout: stays unknown", v.vinFrom("014\r0:490201314847\nNO DATA") == null)
+    check("bus error: stays unknown", v.vinFrom("CAN ERROR") == null)
+    check("empty reply: stays unknown", v.vinFrom("") == null)
+    check("car answered with an empty VIN: not reported", v.vinFrom("490201000000000000000000000000000000000000") == Session.VIN_NOT_REPORTED)
+
+    // strikes: two in a row before an adapter is skipped
+    val (s1, k1) = v.afterStrike(emptySet(), emptySet(), ADDR)
+    check("first strike: noted, not skipped", s1 == setOf(ADDR) && k1.isEmpty())
+    val (s2, k2) = v.afterStrike(s1, k1, ADDR.lowercase())
+    check("second strike (any case): skipped, strike cleared", s2.isEmpty() && k2 == setOf(ADDR))
+    val (s3, k3) = v.afterStrike(setOf("AA:BB:CC:DD:EE:FF"), emptySet(), ADDR)
+    check("another adapter's strike doesn't count", s3 == setOf("AA:BB:CC:DD:EE:FF", ADDR) && k3.isEmpty())
+    check("STRIKES_TO_SKIP matches the rule above", VinAutoRead.STRIKES_TO_SKIP == 2)
+
+    // blaming a lost link on the read
+    val linkA = Any(); val linkB = Any()
+    run {
+        val b = VinAutoRead.LossBlame()
+        b.started(linkA, ADDR)
+        check("loss during the read is blamed", b.onLoss(linkA, 5_000) == ADDR)
+        check("and only once", b.onLoss(linkA, 5_001) == null)
+    }
+    run {
+        val b = VinAutoRead.LossBlame()
+        b.started(linkA, ADDR); b.returned(10_000)
+        check("loss within the grace period after it returned is blamed", b.onLoss(linkA, 10_000 + VinAutoRead.GRACE_MS) == ADDR)
+    }
+    run {
+        val b = VinAutoRead.LossBlame()
+        b.started(linkA, ADDR); b.returned(10_000)
+        check("loss later (engine started 5 s on) isn't blamed", b.onLoss(linkA, 15_000) == null)
+    }
+    run {
+        val b = VinAutoRead.LossBlame()
+        b.started(linkA, ADDR)
+        check("loss of another link isn't blamed", b.onLoss(linkB, 5_000) == null)
+        check("nor anything after that", b.onLoss(linkA, 5_001) == null)
+    }
+    run {
+        val b = VinAutoRead.LossBlame()
+        b.started(linkA, null)
+        check("demo car (no address): nothing to mark", b.onLoss(linkA, 5_000) == null)
+    }
+    run {
+        val b = VinAutoRead.LossBlame()
+        b.started(linkA, ADDR); b.clear()
+        check("after clear (low-voltage reset) nothing is blamed", b.onLoss(linkA, 5_000) == null)
+    }
+    check("no read, no blame", VinAutoRead.LossBlame().onLoss(linkA, 1) == null)
 
     println(if (failures == 0) "ALL PASSED" else "$failures FAILED")
     if (failures > 0) kotlin.system.exitProcess(1)
