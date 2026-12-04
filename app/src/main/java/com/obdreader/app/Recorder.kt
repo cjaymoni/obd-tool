@@ -161,7 +161,11 @@ class RecordingsProvider : ContentProvider() {
 
     override fun onCreate() = true
 
-    override fun getType(uri: Uri) = if (uri.lastPathSegment?.endsWith(".json") == true) "application/json" else "text/csv"
+    override fun getType(uri: Uri) = when (uri.lastPathSegment?.substringAfterLast('.')) {
+        "json" -> "application/json"
+        "txt" -> "text/plain"
+        else -> "text/csv"
+    }
 
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor? {
         val f = fileFor(uri) ?: throw java.io.FileNotFoundException(uri.toString())

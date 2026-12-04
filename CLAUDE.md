@@ -193,14 +193,17 @@ BridgeServer.kt       Wi-Fi bridge (TCP 35000)
 Session.kt            state that survives Activity recreation
 DtcDescriptions.kt    fault-code descriptions (generic codes, a few per make from the VIN, fallbacks)
 AndroidManifest.xml   permissions (UI may only touch label/icon/theme attributes)
+MakerProbe.kt         manufacturer-specific data probe (Mode 21/22, read-only requests to the engine and gearbox
+                      computers, report + samples to share); developer menu only, for mapping a car's extra values
 PollScheduler.kt      which live value to ask for next (RPM ~every 200 ms, speed 400 ms, throttle/load
                       700 ms, others 1.5–3.5 s), MissTracker (hiding values that never answer) and
                       LiveTiming (the "Live timing:" log line every 10 s)
 CodeCheck.kt          the driving-alert code check, one request per polling tick
 tools/                laptop-side scripts; tools/alerts_check, history_check, live_check, dtc_check,
-                      vin_check, units_check and adapter_check (each run.sh) check the alert rules, the
+                      vin_check, units_check, adapter_check and maker_check (each run.sh) check the alert rules, the
                       history format, the live polling order, the fault-code descriptions, the VIN read,
-                      the units and Wi-Fi addresses, Bluetooth LE, auto-connect and the ELM327 connection on the computer
+                      the units and Wi-Fi addresses, Bluetooth LE, auto-connect, the ELM327 connection and the
+                      extra-data probe on the computer
 ```
 
 ---
