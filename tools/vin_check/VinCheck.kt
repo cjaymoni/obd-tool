@@ -45,6 +45,10 @@ fun main() {
         v.vinFrom("014\r0:490201314847\r1:434D3832363333") == null)
     check("CAN reply with only its first frame: stays unknown", v.vinFrom("014\r0:490201314847") == null)
     check("legacy reply with 2 of its 5 lines: stays unknown", v.vinFrom("49020100000031\r490202484743") == null)
+    check("padded first frame, real VIN after, last frame lost: stays unknown",
+        v.vinFrom("014\r0:490201000000\r1:31484743434D38") == null)
+    check("FF first frame only, the rest lost: stays unknown", v.vinFrom("014\r0:490201FFFFFF") == null)
+    check("bare header with no data: stays unknown", v.vinFrom("490201") == null && v.vinFrom("4902") == null)
     check("car answered with FF padding only: not reported", v.vinFrom("014\r0:490201FFFFFF\r1:FFFFFFFFFFFFFF\r2:FFFFFFFFFFFFFF") == Session.VIN_NOT_REPORTED)
     check("car answered with an empty VIN: not reported", v.vinFrom("490201000000000000000000000000000000000000") == Session.VIN_NOT_REPORTED)
 

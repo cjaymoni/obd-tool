@@ -613,8 +613,8 @@ object ObdController {
                 }
                 if (sup9.isEmpty() || 0x02 in sup9) {
                     // same rule as the automatic read: a failed or partial reply leaves the VIN as it was
-                    VinAutoRead.vinFrom(l.send("0902", VinAutoRead.TIMEOUT_MS))?.let { Session.vin = it }
-                        ?: Session.log("Couldn't read the VIN (no clear answer)")
+                    val vin = VinAutoRead.vinFrom(l.send("0902", VinAutoRead.TIMEOUT_MS))
+                    if (vin != null) Session.vin = vin else Session.log("Couldn't read the VIN (no clear answer)")
                     emit { it.onVehicleChanged() }
                 }
                 if (0x04 in sup9) ObdParser.parseAscii(l.send("0904", 8000), 0x04, l.isCan)

@@ -14,7 +14,10 @@ object AutoConnect {
     private const val KEY_ENABLED = "auto_connect"
     private const val KEY_ADDRESS = "last_adapter_address"
     private const val KEY_NAME = "last_adapter_name"
-    /** v2: the first version skipped after one drop-out; those entries are left behind on purpose. */
+    /**
+     * v2: the first version skipped an adapter after a single drop-out. Those v1 entries aren't
+     * carried over (so they stop counting); forget() removes the old key.
+     */
     private const val KEY_NO_AUTO_VIN = "no_auto_vin_adapters_v2"
     private const val KEY_NO_AUTO_VIN_V1 = "no_auto_vin_adapters"
     private const val KEY_AUTO_VIN_STRIKES = "auto_vin_strike_adapters"
@@ -76,7 +79,8 @@ object AutoConnect {
     }
 
     /**
-     * True if [address] dropped out during automatic VIN reads twice in a row, so it isn't asked by itself any more. Both lists hold at most one entry per adapter ever used.
+     * True if [address] dropped out during automatic VIN reads twice in a row, so it isn't asked by
+     * itself any more. Both lists hold at most one entry per adapter ever used.
      */
     fun skipsAutoVin(ctx: Context, address: String): Boolean =
         stringSet(ctx, KEY_NO_AUTO_VIN).any { it.equals(address, ignoreCase = true) }

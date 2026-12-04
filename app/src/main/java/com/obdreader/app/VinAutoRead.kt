@@ -20,6 +20,8 @@ object VinAutoRead {
     const val GRACE_MS = 2_000L
     /** Long enough for a slow car's multi-part reply. */
     const val TIMEOUT_MS = 8_000L
+    /** Characters in a VIN, and so bytes in a complete PID 02 answer (after any padding). */
+    const val VIN_LENGTH = 17
     /** While a laptop has the adapter, look again this often. */
     const val BRIDGE_RETRY_MS = 10_000L
 
@@ -57,10 +59,11 @@ object VinAutoRead {
     fun vinFrom(vinReply: String): String? {
         ObdParser.parseVin(vinReply)?.let { return it }
         if (ObdParser.hasErrorLine(vinReply)) return null
-        val lines = ObdParser.cleanLines(vinReply).filter { it.startsWith("4902") }
-        if (lines.isEmpty()) return null
-        // after "49 02" and the message/frame number byte
-        val payload = ObdParser.hexToBytes(lines.joinToString("") { it.drop(6) })
+        val lines = ObdParser.cleanLines(vinReply)
+        if (lines.none { it.startsWith("4902") }) return null
+        // every line, as parseVin reads it: CAN continuation frames have no "4902" of their own
+        val payload = ObdParser.hexToBytes(lines.joinToString("") { if (it.startsWith("4902")) it.drop(6) else it })
+        if (payload.size < VIN_LENGTH) return null // cut off: padding so far can't tell us there's no VIN
         return if (payload.all { it == 0x00 || it == 0xFF }) Session.VIN_NOT_REPORTED else null
     }
 
