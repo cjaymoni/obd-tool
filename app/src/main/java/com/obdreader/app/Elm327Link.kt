@@ -104,8 +104,9 @@ abstract class Elm327Link(protected val log: (String) -> Unit) : ObdLink {
         out.flush()
 
         val sb = StringBuilder()
-        val deadline = System.currentTimeMillis() + timeoutMs
-        while (System.currentTimeMillis() < deadline) {
+        // the monotonic clock: the phone setting its time from the network mustn't end (or stretch) a wait
+        val deadline = System.nanoTime() + timeoutMs * NANOS_PER_MS
+        while (System.nanoTime() - deadline < 0) {
             if (inp.available() > 0) {
                 val c = inp.read()
                 if (c < 0) throw IOException("Connection closed")
@@ -133,5 +134,6 @@ abstract class Elm327Link(protected val log: (String) -> Unit) : ObdLink {
         const val RESET_TIMEOUT_MS = 3_000L
         const val SEARCH_TIMEOUT_MS = 15_000L
         const val POLL_SLEEP_MS = 5L
+        const val NANOS_PER_MS = 1_000_000L
     }
 }

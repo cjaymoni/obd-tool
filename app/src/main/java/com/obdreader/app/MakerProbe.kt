@@ -274,7 +274,8 @@ object MakerProbe {
         val d = try {
             asker.learnName()
             // headers on: every reply says which computer sent it (put back off by finish)
-            if (!asker.adapter("ATH1").contains("OK")) throw Stopped(NO_HEADERS)
+            // tried twice like every setting: a stray late reply to ATI can't cost the run
+            if (!asker.confirmed("ATH1")) throw Stopped(NO_HEADERS)
             discover(asker, progress, localIds, ids)
         } catch (e: Stopped) {
             // the user let go of this adapter: it's being closed, so don't keep it busy putting it back
@@ -463,7 +464,9 @@ object MakerProbe {
                 reply = timed(SETTLE).lines().map { it.trim() }.firstOrNull { it.isNotEmpty() && !it.equals(SETTLE, true) }.orEmpty()
                 if (unsettledAdapter) continue
                 if (reply.length >= MIN_NAME && NOT_A_NAME.none { reply.contains(it, ignoreCase = true) }) { name = reply; return }
-                break // answered in time, but not with a name: asking again won't change that
+                // after a slow try this may be what was left of it ("?", "STOPPED"): ask again. On the first
+                // try it's the adapter's real answer, and asking again won't change that
+                if (attempt == 0) break
             }
             // the fallback still recognises an ELM327 that says so: nothing worth reporting. Still slow: the
             // next request settles it first, or stops the probe as busy (NO_SETTLE)
@@ -493,7 +496,8 @@ object MakerProbe {
             }
         }
 
-        private fun confirmed(cmd: String) = (1..2).any { adapter(cmd).contains("OK") }
+        /** [cmd] answered OK, tried twice. */
+        fun confirmed(cmd: String) = (1..2).any { adapter(cmd).contains("OK") }
 
         /** False once settling failed, or if the last send ran out of time and settling it now fails. */
         fun inStep(): Boolean {

@@ -171,7 +171,8 @@ private fun connectionChecks() {
         val link = WifiElm327Connection(log)
         val error = try { link.connect(WifiAddress("127.0.0.1", fake.port)); null } catch (e: IOException) { e.message }
         check("car not answering: clear error", error?.contains("car did not answer") == true)
-        if (error?.contains("car did not answer") != true) println("      got: $error")
+        if (error?.contains("car did not answer") != true)
+            println("      got: $error; sent ${synchronized(fake.commands) { fake.commands.toList() }}; protocol ${link.protocol}, ${link.elmVersion}")
         check("car not answering: socket released", !link.isConnected && fake.clientGone.await(2, TimeUnit.SECONDS))
     }
 

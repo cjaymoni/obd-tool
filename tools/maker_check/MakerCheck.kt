@@ -527,6 +527,27 @@ fun main() {
             catch (e: MakerProbe.Stopped) { e }
         check("name: an adapter that's always slow to answer stops the probe as busy", e?.message == MakerProbe.NO_SETTLE &&
             link.sent.none { it.startsWith("21") })
+        // asked SETTLE_TRIES times to learn it, then as many times trying to settle it: bounded
+        check("name: asked a bounded number of times", link.sent.count { it == "ATI" } == 2 * MakerProbe.SETTLE_TRIES)
+    }
+    run {
+        // slow, then what's left of it ("?"), then the name: the leftover isn't taken as the final answer
+        var now = 0L
+        val answers = ArrayDeque(listOf("OBDII v1.5", "?", "OBDII v1.5"))
+        var first = true
+        val link = FakeLink(at = { if (it == "ATI") { if (first) { first = false; now += MakerProbe.REQUEST_TIMEOUT_MS }
+            answers.removeFirstOrNull() ?: "OBDII v1.5" } else "OK" }) { _, _ -> "NO DATA" }
+        val r = MakerProbe.run(link, {}, localIds = listOf("2101"), ids = emptyList(), rounds = 0, clock = { now }, pause = {})
+        check("name: a leftover after a slow answer is asked past, not noted", r.notes.isEmpty() && r.restored)
+    }
+    run {
+        // the user leaves while the name is being asked again: stopped, nothing put back
+        var now = 0L
+        var left = false
+        val link = FakeLink(at = { if (it == "ATI") { now += MakerProbe.REQUEST_TIMEOUT_MS; left = true; "ELM327 v1.5" } else "OK" }) { _, _ -> "NO DATA" }
+        val e = try { MakerProbe.run(link, {}, localIds = listOf("2101"), ids = emptyList(), clock = { now }, stop = { left }, pause = {}); null }
+            catch (e: MakerProbe.Stopped) { e }
+        check("name: leaving while it's asked stops at once", e?.message == MakerProbe.STOPPED && !e.restored && link.sent == listOf("ATI"))
     }
     run {
         // an ELM327 slow at the start needs no note: the fallback name recognises it
