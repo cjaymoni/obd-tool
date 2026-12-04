@@ -95,6 +95,41 @@ fun MainActivity.confirmClear() = sheet { dismiss ->
     }
 }
 
+/**
+ * Driving alerts in force right now (overheating, battery, check-engine light, new codes), newest
+ * first, or null when there are none. Shown on Home and Live; they also arrive as phone notifications.
+ */
+fun Ui.alertBanners(a: MainActivity): View? {
+    val alerts = Session.alerts
+    if (alerts.isEmpty()) return null
+    return vbox(8) {
+        alerts.forEach { add(alertBanner(a, it)) }
+        accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+    }
+}
+
+private fun Ui.alertBanner(a: MainActivity, alert: Alert): View {
+    val (fg, bg) = if (alert.critical) R.color.red_text to R.color.red_bg else R.color.amber_text to R.color.amber_bg
+    val aboutCodes = alert.kind == AlertKind.NEW_CODE || alert.kind == AlertKind.CHECK_ENGINE
+    return hbox(12, center = false) {
+        setPadding(dp(14), dp(12), dp(2), dp(12))
+        add(icon(if (alert.critical) R.drawable.ic_octagon else R.drawable.ic_warning, fg, 20))
+        add(vbox(3) {
+            add(text(alert.title, 15f, fg, Ui.Weight.MEDIUM))
+            add(text(alert.message, 13.5f, R.color.text, spacing = 1.35f))
+            if (aboutCodes) add(text("See what it means", 13.5f, fg, Ui.Weight.MEDIUM).apply { setPadding(0, dp(4), 0, 0) })
+        }, weight = 1f)
+        add(FrameLayout(c).apply {
+            addView(icon(R.drawable.ic_close, fg, 18), FrameLayout.LayoutParams(dp(18), dp(18), Gravity.CENTER))
+            background = pressable(shape(0, 22f))
+            contentDescription = "Dismiss: ${alert.title}"
+            isClickable = true; setOnClickListener { a.ctl.dismissAlert(alert.kind) }
+        }, width = 44, height = 44)
+        background = if (aboutCodes) pressable(shape(color(bg), 18f)) else shape(color(bg), 18f)
+        if (aboutCodes) { isClickable = true; setOnClickListener { a.push(CodesScreen(a)) } }
+    }
+}
+
 // Home -------------------------------------------------------------------------------------------
 
 class HomeScreen(a: MainActivity) : Screen(a) {
@@ -122,6 +157,7 @@ class HomeScreen(a: MainActivity) : Screen(a) {
                 })
                 setOnLongClickListener { a.openDevMenu(); true }
             })
+            alertBanners(a)?.let { add(it) }
 
             // hero
             add(card(dark = true, gap = 18) {
@@ -216,7 +252,7 @@ class HomeScreen(a: MainActivity) : Screen(a) {
         views.third.setTextColor(ui.color(CarStatus.textColor(level)))
     }
 
-    override fun refreshesOn(e: Ev) = e in setOf(Ev.STATE, Ev.MIL, Ev.CODES, Ev.SCAN, Ev.CLEARED, Ev.VEHICLE, Ev.BRIDGE, Ev.LIVE_PIDS)
+    override fun refreshesOn(e: Ev) = e in setOf(Ev.STATE, Ev.MIL, Ev.CODES, Ev.SCAN, Ev.CLEARED, Ev.VEHICLE, Ev.BRIDGE, Ev.LIVE_PIDS, Ev.ALERTS)
 
     /** Coloured dot plus a word or two: the adapter's state, shown next to the car name. */
     private fun Ui.connectionStatus(): View {
@@ -371,6 +407,7 @@ class LiveScreen(a: MainActivity) : Screen(a) {
                     add(button("Connect adapter", iconRes = R.drawable.ic_bluetooth) { a.push(ConnectScreen(a)) })
                     return@page
                 }
+                alertBanners(a)?.let { add(it) }
                 if (Session.bridgeBusy) add(notice("A laptop is using the adapter. Live readings are paused until it disconnects.", R.color.blue_text, R.color.blue_bg, R.drawable.ic_laptop))
 
                 // dials
@@ -482,7 +519,7 @@ class LiveScreen(a: MainActivity) : Screen(a) {
         if (pid.pid == selected) { graphValue?.text = fmt(pid, value); updateSpark(pid) }
     }
 
-    override fun refreshesOn(e: Ev) = e in setOf(Ev.STATE, Ev.LIVE_PIDS, Ev.LIVE_RUNNING, Ev.BRIDGE)
+    override fun refreshesOn(e: Ev) = e in setOf(Ev.STATE, Ev.LIVE_PIDS, Ev.LIVE_RUNNING, Ev.BRIDGE, Ev.ALERTS)
 }
 
 // Battery ----------------------------------------------------------------------------------------
