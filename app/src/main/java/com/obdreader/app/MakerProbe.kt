@@ -156,6 +156,10 @@ object MakerProbe {
         val samples: List<Sample>,
         /** The adapter confirmed it's back to every computer; false = reconnect to be sure. */
         val restored: Boolean,
+        /** Why sampling stopped before its last round; null = it didn't. */
+        val samplingEnded: String? = null,
+        /** Things worth knowing about this adapter (e.g. a setting it refused). */
+        val notes: List<String> = emptyList(),
     )
 
     fun key(f: Found) = "${f.target.request} ${f.answer.command}"
@@ -181,6 +185,8 @@ object MakerProbe {
             r.silent[t].orEmpty().takeIf { it.isNotEmpty() }?.let { appendLine("No answer: ${ranges(it)}") }
             appendLine()
         }
+        r.notes.forEach { appendLine("Note: $it") }
+        r.samplingEnded?.let { appendLine("Sampling ended early after ${r.samples.size} rounds: $it") }
         appendLine("Sampled ${r.sampled.size} of ${r.found.size} in ${r.samples.size} rounds (see the _samples.csv file);")
         appendLine("identification answers (22F1xx) aren't sampled, and ones that read as text come last.")
         appendLine("Each row's time is when its round began.")
@@ -240,11 +246,14 @@ object MakerProbe {
      * Ask [link] (11-bit CAN) about every target, then sample what answered. Turns reply headers on
      * first, and puts the adapter back to broadcast requests, all replies and headers off when done, also
      * on failure ([Result.restored] / [Stopped.restored] say whether it confirmed that).
+     * If sampling ends early for any reason but the user's, the discovery and the rounds so far are
+     * kept ([Result.samplingEnded] says why).
      * [localIds] and [ids] can be narrowed (checks); [progress] gets one line per stage; [stop] is asked
-     * before every request (true = the user disconnected or connected elsewhere).
+     * before every request (true = the user disconnected or connected elsewhere); [pause] waits between
+     * attempts to settle a busy adapter.
      * @throws java.io.IOException when the link fails (the caller treats it as a lost connection).
-     * @throws Stopped when [stop] says so, nothing answers any more (ignition off?), the adapter won't
-     *   turn headers on ([NO_HEADERS]) or won't switch to a computer ([NO_ADDRESS]).
+     * @throws Stopped when [stop] says so, or during discovery: nothing answers any more (ignition off?),
+     *   the adapter won't turn headers on ([NO_HEADERS]), switch computers ([NO_ADDRESS]) or settle ([NO_SETTLE]).
      */
     fun run(
         link: ObdLink,
@@ -254,31 +263,53 @@ object MakerProbe {
         rounds: Int = SAMPLE_ROUNDS,
         clock: () -> Long = System::currentTimeMillis,
         stop: () -> Boolean = { false },
+        pause: (Long) -> Unit = { Thread.sleep(it) },
     ): Result {
-        val asker = Asker(link, stop, clock, progress)
+        val asker = Asker(link, stop, clock, pause)
         val d = try {
-            // headers on: every reply says which computer sent it (put back off by broadcast)
+            asker.learnName()
+            // headers on: every reply says which computer sent it (put back off by finish)
             if (!asker.adapter("ATH1").contains("OK")) throw Stopped(NO_HEADERS)
-            discover(asker, progress, localIds, ids).also { found ->
-                val sampled = pickSamples(found.found)
-                if (sampled.isNotEmpty()) progress("Sampling ${sampled.size} values now: rev a little, then move the gear lever")
-                found.sampled = sampled
-                found.samples = if (sampled.isEmpty()) emptyList() else sample(asker, sampled, rounds, clock)
-            }
+            discover(asker, progress, localIds, ids)
         } catch (e: Stopped) {
             // the user let go of this adapter: it's being closed, so don't keep it busy putting it back
             if (stop()) throw e
-            throw Stopped(e.message ?: QUIET, restored = broadcast(link, progress), cause = e)
+            throw Stopped(e.message ?: QUIET, restored = finish(asker, link, progress), cause = e)
         } catch (e: Throwable) {
-            broadcast(link, progress) // the error on its way out says what happened
+            finish(asker, link, progress) // the error on its way out says what happened
             throw e
         }
-        return Result(d.found, d.refused, d.silent, d.skipped, d.silentServices, d.absent, d.sampled, d.samples, restored = broadcast(link, progress))
+        val sampled = pickSamples(d.found)
+        val samples = mutableListOf<Sample>()
+        var ended: String? = null
+        if (sampled.isNotEmpty()) {
+            progress("Sampling ${sampled.size} values now: rev a little, then move the gear lever")
+            try {
+                sample(asker, sampled, rounds, clock, samples)
+            } catch (e: Stopped) {
+                if (stop()) throw e
+                ended = e.message ?: QUIET
+                progress("Sampling ended after ${samples.size} of $rounds rounds: $ended")
+            } catch (e: Throwable) {
+                finish(asker, link, progress)
+                throw e
+            }
+        }
+        return Result(d.found, d.refused, d.silent, d.skipped, d.silentServices, d.absent, sampled, samples,
+            restored = finish(asker, link, progress), samplingEnded = ended, notes = asker.notes.toList())
+    }
+
+    /**
+     * Put the adapter back ([broadcast]), settling it first if the last request ran out of time; true if
+     * confirmed. An adapter that has shown it's out of step isn't trusted to confirm anything: false, so
+     * the app reconnects (ATZ is the only reliable reset then).
+     */
+    private fun finish(asker: Asker, link: ObdLink, log: (String) -> Unit): Boolean {
+        if (!asker.inStep()) { log("The adapter is out of step: not putting it back, the app reconnects"); return false }
+        return broadcast(link, log)
     }
 
     private class Discovery {
-        var sampled: List<Found> = emptyList()
-        var samples: List<Sample> = emptyList()
         val found = mutableListOf<Found>()
         val refused = mutableMapOf<Target, MutableMap<Int?, MutableList<String>>>()
         val silent = mutableMapOf<Target, MutableList<String>>()
@@ -340,26 +371,27 @@ object MakerProbe {
         }
     }
 
-    private fun sample(asker: Asker, sampled: List<Found>, rounds: Int, clock: () -> Long): List<Sample> {
+    /**
+     * Read [sampled] [rounds] times into [out]. Only whole rounds are added: a half round would show the
+     * gearbox as silent when it was never asked.
+     */
+    private fun sample(asker: Asker, sampled: List<Found>, rounds: Int, clock: () -> Long, out: MutableList<Sample>) {
         val start = clock()
         val byTarget = sampled.groupBy { it.target }
-        val out = mutableListOf<Sample>()
         repeat(rounds) {
             val time = clock() - start
-            // a computer switch the adapter won't take ends sampling with the rounds so far, not the run
-            try { asker.address(ENGINE) } catch (e: Stopped) { if (e.message == NO_ADDRESS) return out else throw e }
+            asker.address(ENGINE)
             val reference = REFERENCE_PIDS.associateWith { pid -> asker.reference(pid) }
             val battery = volts(asker.adapter("ATRV"))
             val bytes = mutableMapOf<String, IntArray?>()
             for ((t, list) in byTarget) {
-                try { asker.address(t) } catch (e: Stopped) { if (e.message == NO_ADDRESS) return out else throw e }
+                asker.address(t)
                 for (f in list) {
                     bytes[key(f)] = asker.ask(t, f.answer.command).takeIf { it.outcome == Outcome.DATA && it.complete }?.data
                 }
             }
             out += Sample(time, reference, battery, bytes)
         }
-        return out
     }
 
     /**
@@ -371,21 +403,46 @@ object MakerProbe {
         private val link: ObdLink,
         private val stop: () -> Boolean,
         private val clock: () -> Long,
-        private val log: (String) -> Unit,
+        private val pause: (Long) -> Unit,
     ) {
         private var silentInARow = 0
         private var current: Target? = null
         /** The last send ran out of time: the adapter may still be busy with it, or its reply still on the way. */
         private var unsettledAdapter = false
+        /** Settling failed: the adapter's replies can't be matched to commands any more. */
+        private var outOfStep = false
+        /** What this adapter answers to ATI ("ELM327 v1.5", or a clone's own name). */
+        private var name = ADAPTER_NAME
+        /** Things worth knowing about this adapter, for the report (each once). */
+        val notes = linkedSetOf<String>()
+
+        /** Ask the adapter its name while nothing is pending, to recognise it when settling later. */
+        fun learnName() {
+            val reply = adapter(SETTLE).lines().map { it.trim() }.firstOrNull { it.isNotEmpty() }.orEmpty()
+            val looksLikeAName = reply.length >= MIN_NAME && NOT_A_NAME.none { reply.contains(it, ignoreCase = true) }
+            if (!unsettledAdapter && looksLikeAName) name = reply
+        }
 
         /**
-         * Point requests at [t] (must be confirmed, tried twice: a missed switch would ask the wrong
-         * computer) and listen to it only (best effort: replies are told apart by their header anyway).
+         * Point requests at [t] and listen to it only. Both must be confirmed (tried twice): a missed
+         * header asks the wrong computer, and a missed filter keeps the last computer's, so [t]'s replies
+         * are dropped. A filter the adapter refuses is cleared instead (all replies, told apart by header).
          */
         fun address(t: Target) {
-            if ((1..2).none { adapter("ATSH${t.request}").contains("OK") }) throw Stopped(NO_ADDRESS)
+            if (!confirmed("ATSH${t.request}")) throw Stopped(NO_ADDRESS)
             current = t
-            if (!adapter("ATCRA${t.reply}").contains("OK")) log("The adapter refused ATCRA${t.reply}; going by reply headers")
+            if (confirmed("ATCRA${t.reply}")) return
+            if (!confirmed(CLEAR_FILTER)) throw Stopped(NO_ADDRESS)
+            notes += "The adapter refused ATCRA${t.reply}: listened to every computer for it, told apart by reply headers."
+        }
+
+        private fun confirmed(cmd: String) = (1..2).any { adapter(cmd).contains("OK") }
+
+        /** False once settling failed, or if the last send ran out of time and settling it now fails. */
+        fun inStep(): Boolean {
+            if (outOfStep) return false
+            if (!unsettledAdapter) return true
+            return try { settle(); true } catch (e: Stopped) { false }
         }
 
         /**
@@ -403,10 +460,14 @@ object MakerProbe {
          * late reply, a "?" for the rest of an interrupted command) is taken by these, not a real command.
          */
         private fun settle() {
-            repeat(SETTLE_TRIES) {
+            repeat(SETTLE_TRIES) { attempt ->
+                if (stop()) throw Stopped(STOPPED)
+                // a moment between tries: whatever is still on its way arrives, and the next send drains it
+                if (attempt > 0) pause(SETTLE_PAUSE_MS)
                 val reply = timed(SETTLE)
-                if (!unsettledAdapter && reply.contains(ADAPTER_NAME, ignoreCase = true)) return
+                if (!unsettledAdapter && reply.contains(name, ignoreCase = true)) return
             }
+            outOfStep = true
             throw Stopped(NO_SETTLE)
         }
 
@@ -456,8 +517,15 @@ object MakerProbe {
     /** Asks the adapter its name: harmless, and doesn't reach the car. */
     private const val SETTLE = "ATI"
     private const val SETTLE_TRIES = 3
-    /** In every ELM327's (and clone's) answer to ATI. */
+    /** What to recognise when the adapter's own ATI answer couldn't be learned. */
     private const val ADAPTER_NAME = "ELM"
+    /** Shorter than this isn't taken as the adapter's name (e.g. a stray "OK"). */
+    private const val MIN_NAME = 3
+    /** In a reply that isn't the adapter's name (an interrupted or refused command). */
+    private val NOT_A_NAME = listOf("?", "STOPPED", "NO DATA", "ERROR", "OK")
+    private const val SETTLE_PAUSE_MS = 300L
+    /** ATCRA with no address: listen to every computer again. */
+    private const val CLEAR_FILTER = "ATCRA"
     const val QUIET = "The car stopped answering (ignition off, or the adapter lost the car). Probe stopped."
     /** Silent answers in a row before checking the car is still there. */
     const val STALL_AFTER = 30
