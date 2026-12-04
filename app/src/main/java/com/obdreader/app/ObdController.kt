@@ -218,7 +218,7 @@ object ObdController {
 
     private var bleScan: ScanCallback? = null
     private var bleScanStop: Runnable? = null
-    /** When recent scans started (elapsedRealtime), for Android's limit ([BleUart.scanAllowed]). Main thread. */
+    /** When recent scans started (elapsedRealtime), for Android's limit ([BleUart.admitScan]). Main thread. */
     private val bleScanStarts = mutableListOf<Long>()
 
     /**
@@ -235,7 +235,7 @@ object ObdController {
         if (!adapter.isEnabled) return BleScanProblem.BLUETOOTH_OFF
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S && !locationOn(ctx)) return BleScanProblem.LOCATION_OFF
         val now = android.os.SystemClock.elapsedRealtime() // the wall clock can jump
-        if (!BleUart.scanAllowed(bleScanStarts, now)) return BleScanProblem.TOO_SOON
+        if (!BleUart.admitScan(bleScanStarts, now)) return BleScanProblem.TOO_SOON
         val scanner = adapter.bluetoothLeScanner ?: return BleScanProblem.BLUETOOTH_OFF
         stopBleScan()
         val found = LinkedHashMap<String, BleFound>()

@@ -78,13 +78,24 @@ fun bleChecks(check: (String, Boolean) -> Unit) {
         BleUart.nameFromDisplay("OBDII") == null && BleUart.nameFromDisplay(null) == null)
     check("BLE: the placeholder isn't remembered as a name", BleUart.nameFromDisplay(BleUart.displayName(null)) == null)
     val now = 100_000L
-    check("BLE: 5 scans in 30 s, then wait", BleUart.scanAllowed(MutableList(4) { now - it * 1000L }, now) &&
-        !BleUart.scanAllowed(MutableList(5) { now - it * 1000L }, now))
+    check("BLE: 5 scans in 30 s, then wait", BleUart.admitScan(MutableList(4) { now - it * 1000L }, now) &&
+        !BleUart.admitScan(MutableList(5) { now - it * 1000L }, now))
     val old = MutableList(5) { now - 31_000L - it }
-    check("BLE: old scans stop counting and are dropped", BleUart.scanAllowed(old, now) && old.isEmpty())
-    check("BLE: a start in the future (clock jumped) doesn't count", BleUart.scanAllowed(MutableList(5) { now + 1000L }, now))
+    check("BLE: old scans stop counting and are dropped", BleUart.admitScan(old, now) && old.isEmpty())
+    check("BLE: a start in the future (clock jumped) doesn't count", BleUart.admitScan(MutableList(5) { now + 1000L }, now))
     check("BLE: status 133 in plain words", BleUart.connectProblem(133).startsWith("Couldn't reach the Bluetooth LE adapter") &&
         "133" !in BleUart.connectProblem(133) && BleUart.connectProblem(999).contains("999"))
+
+    check("BLE: one retry after 133", BleUart.retryAfter(133, attempt = 1, attempts = 2) &&
+        !BleUart.retryAfter(133, attempt = 2, attempts = 2))
+    check("BLE: no retry for other errors", !BleUart.retryAfter(8, 1, 2) && !BleUart.retryAfter(null, 1, 2))
+    check("BLE: set-up wording", BleUart.setupProblem(connecting = true, dropped = false, status = 133) == BleUart.connectProblem(133) &&
+        BleUart.setupProblem(connecting = false, dropped = true, status = null).contains("disconnected") &&
+        BleUart.setupProblem(connecting = false, dropped = true, status = 8) == BleUart.connectProblem(8) &&
+        BleUart.setupProblem(connecting = false, dropped = false, status = 5).contains("didn't accept") &&
+        BleUart.setupProblem(connecting = true, dropped = false, status = null) == BleUart.connectProblem(BleUart.STATUS_TIMEOUT))
+    check("BLE: set-up wording has no status numbers", listOf(null, 5, 133).all { "133" !in BleUart.setupProblem(false, false, it) &&
+        " 5" !in BleUart.setupProblem(false, false, it) })
 
     gattStepChecks(check)
     queueChecks(check)
@@ -236,7 +247,31 @@ private fun gattStepChecks(check: (String, Boolean) -> Unit) {
 
     steps = GattSteps()
     steps.finish(Op.MTU, ok = true) // nothing waiting: ignored, and the next step isn't pre-finished
-    steps.disconnected(8)
     result = startStep(steps, Op.MTU, timeoutMs = 200)
-    check("GATT: callbacks with nothing waiting are dropped", result()?.contains("no answer") == true)
+    check("GATT: a callback with nothing waiting is dropped", result()?.contains("no answer") == true)
+
+    steps = GattSteps()
+    steps.newAttempt(1)
+    steps.disconnected(8) // between two steps
+    begun = false
+    result = startStep(steps, Op.DISCOVER) { begun = true; true }
+    check("GATT: a drop between steps fails the next one as a drop", result()?.startsWith("dropped:") == true && result()!!.contains("8"))
+    check("GATT: (without starting it)", !begun)
+    result = startStep(steps, Op.DESCRIPTOR)
+    check("GATT: and every later one in that attempt", result()?.startsWith("dropped:") == true)
+
+    steps.newAttempt(2)
+    result = startStep(steps, Op.CONNECT)
+    steps.finish(Op.CONNECT, ok = true, from = 2)
+    check("GATT: a new attempt starts clean", result() == null)
+
+    steps = GattSteps()
+    steps.newAttempt(2)
+    result = startStep(steps, Op.CONNECT, timeoutMs = 300)
+    steps.disconnected(133, from = 1) // the first attempt's late drop
+    steps.finish(Op.CONNECT, ok = true, from = 1)
+    check("GATT: an earlier attempt's late callbacks are ignored", result()?.contains("no answer") == true)
+    result = startStep(steps, Op.DISCOVER)
+    steps.finish(Op.DISCOVER, ok = true, from = 2)
+    check("GATT: (and its drop doesn't stick)", result() == null)
 }

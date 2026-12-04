@@ -65,7 +65,11 @@ class BleElm327Connection(private val ctx: Context, log: (String) -> Unit) : Elm
         try {
             start(input, BleOutput())
         } catch (e: IOException) {
-            throw if (steps.aborted) IOException(GattSteps.CANCELLED) else e
+            throw when {
+                steps.aborted -> IOException(GattSteps.CANCELLED)
+                e is GattSteps.Disconnected -> IOException(BleUart.setupProblem(connecting = false, dropped = true, status = e.status), e)
+                else -> e
+            }
         }
     }
 
@@ -83,18 +87,22 @@ class BleElm327Connection(private val ctx: Context, log: (String) -> Unit) : Elm
                 log("BLE: ${e.message}")
                 closeGatt()
                 connected = false
-                val status = e.status
-                if (status == BleUart.STATUS_GATT_ERROR && n < CONNECT_ATTEMPTS) {
+                if (BleUart.retryAfter(e.status, n, CONNECT_ATTEMPTS)) {
                     pause(RETRY_PAUSE_MS)
                     continue
                 }
-                throw if (status != null) IOException(BleUart.connectProblem(status), e) else e
+                val connecting = e.op == Op.CONNECT
+                throw IOException(BleUart.setupProblem(connecting, dropped = e is GattSteps.Disconnected, status = e.status), e)
             }
         }
     }
 
     private fun setUp(device: BluetoothDevice, n: Int) {
         attempt = n
+        steps.newAttempt(n) // the last attempt's drop and late callbacks no longer count
+        mtu = BleUart.DEFAULT_MTU
+        line = null
+        writeChar = null
         val cb = AttemptCallback(n)
         try {
             steps.run(Op.CONNECT, "connect", CONNECT_TIMEOUT_MS) {
@@ -163,7 +171,10 @@ class BleElm327Connection(private val ctx: Context, log: (String) -> Unit) : Elm
         },
     )
 
-    /** The callbacks of connection attempt [n]; after a retry, the earlier attempt's late ones do nothing. */
+    /**
+     * The callbacks of connection attempt [n]. [GattSteps] ignores an earlier attempt's late ones under
+     * its own lock; [current] keeps them from touching this connection's state and replies too.
+     */
     private inner class AttemptCallback(private val n: Int) : BluetoothGattCallback() {
         private val current: Boolean get() = n == attempt
 
@@ -172,36 +183,36 @@ class BleElm327Connection(private val ctx: Context, log: (String) -> Unit) : Elm
             if (newState == BluetoothProfile.STATE_CONNECTED && status == BluetoothGatt.GATT_SUCCESS) {
                 if (steps.aborted) return // cancelled meanwhile: connect() closes it
                 connected = true
-                steps.finish(Op.CONNECT, ok = true)
+                steps.finish(Op.CONNECT, ok = true, from = n)
                 return
             }
             // disconnected (or a failed connect): wake whoever waits. Once in use the connection is
             // over, so end the reply stream; during set-up it stays open for the retry.
             connected = false
             if (started) input.close()
-            steps.disconnected(status)
+            steps.disconnected(status, from = n)
         }
 
         override fun onMtuChanged(g: BluetoothGatt, mtu: Int, status: Int) {
             if (!current) return
             // also arrives unasked (Android 14 sets the MTU by itself): only finishes an MTU step
             if (status == BluetoothGatt.GATT_SUCCESS) this@BleElm327Connection.mtu = mtu
-            steps.finish(Op.MTU, status == BluetoothGatt.GATT_SUCCESS, status, detail = "status $status")
+            steps.finish(Op.MTU, status == BluetoothGatt.GATT_SUCCESS, status, detail = "status $status", from = n)
         }
 
         override fun onServicesDiscovered(g: BluetoothGatt, status: Int) {
             if (!current) return
-            steps.finish(Op.DISCOVER, status == BluetoothGatt.GATT_SUCCESS, status, detail = "status $status")
+            steps.finish(Op.DISCOVER, status == BluetoothGatt.GATT_SUCCESS, status, detail = "status $status", from = n)
         }
 
         override fun onDescriptorWrite(g: BluetoothGatt, d: BluetoothGattDescriptor, status: Int) {
             if (!current) return
-            steps.finish(Op.DESCRIPTOR, status == BluetoothGatt.GATT_SUCCESS, status, d.characteristic.uuid.toString(), "status $status")
+            steps.finish(Op.DESCRIPTOR, status == BluetoothGatt.GATT_SUCCESS, status, d.characteristic.uuid.toString(), "status $status", from = n)
         }
 
         override fun onCharacteristicWrite(g: BluetoothGatt, c: BluetoothGattCharacteristic, status: Int) {
             if (!current) return
-            steps.finish(Op.WRITE, status == BluetoothGatt.GATT_SUCCESS, status, c.uuid.toString(), "status $status")
+            steps.finish(Op.WRITE, status == BluetoothGatt.GATT_SUCCESS, status, c.uuid.toString(), "status $status", from = n)
         }
 
         // Android 13+ calls this one only (it's overridden without calling super, so never both)

@@ -129,10 +129,10 @@ object BleUart {
 
     /**
      * Whether another scan may start now, given when the recent ones started (on a clock that doesn't
-     * jump, e.g. elapsedRealtime); drops the starts that no longer count from [recentStartsMs]. Android allows 5 starts
+     * jump, e.g. elapsedRealtime). Changes [recentStartsMs]: drops the starts that no longer count. Android allows 5 starts
      * in 30 s and silently returns nothing for more, so the app refuses instead of showing an empty list.
      */
-    fun scanAllowed(recentStartsMs: MutableList<Long>, nowMs: Long): Boolean {
+    fun admitScan(recentStartsMs: MutableList<Long>, nowMs: Long): Boolean {
         recentStartsMs.removeAll { nowMs - it !in 0 until SCAN_WINDOW_MS } // old ones no longer count
         return recentStartsMs.size < SCANS_PER_WINDOW
     }
@@ -143,6 +143,19 @@ object BleUart {
             "Couldn't reach the Bluetooth LE adapter. Is it plugged in, with the ignition on, and not connected to another phone?"
         STATUS_REMOTE_ENDED -> "The Bluetooth LE adapter ended the connection. Unplug it for a few seconds and try again."
         else -> "The Bluetooth LE connection failed (status $status). Try again, or turn Bluetooth off and on."
+    }
+
+    /** Whether a failed BLE set-up gets another try: after Android's catch-all error 133, once. */
+    fun retryAfter(status: Int?, attempt: Int, attempts: Int): Boolean = status == STATUS_GATT_ERROR && attempt < attempts
+
+    /**
+     * What to tell the user when BLE set-up failed: the connection itself (failed, timed out, dropped)
+     * by its status, otherwise that the adapter didn't take the set-up. Numbers go to the log only.
+     */
+    fun setupProblem(connecting: Boolean, dropped: Boolean, status: Int?): String = when {
+        dropped && status == null -> "The Bluetooth LE adapter disconnected. Unplug it for a few seconds and try again."
+        connecting || dropped -> connectProblem(status ?: STATUS_TIMEOUT)
+        else -> "The Bluetooth LE adapter didn't accept the connection set-up. Turn Bluetooth off and on, then try again."
     }
 
     /** Android's catch-all GATT error: often gone on a second try. */
@@ -213,11 +226,12 @@ class GattSteps {
     class Timeout(what: String) : IOException("Bluetooth LE: no answer to $what")
 
     /** The operation ended badly; [status] is the GATT status, if there was one. */
-    open class Failed(what: String, val status: Int?, detail: String) :
+    open class Failed(what: String, val op: Op, val status: Int?, detail: String) :
         IOException("Bluetooth LE: $what failed${if (detail.isEmpty()) "" else " ($detail)"}")
 
-    /** The connection dropped while waiting (not the adapter refusing the operation). */
-    class Disconnected(what: String, status: Int?) : Failed(what, status, "disconnected${status?.let { ", status $it" } ?: ""}")
+    /** The connection dropped (while waiting, or earlier in this attempt): not the adapter refusing. */
+    class Disconnected(what: String, op: Op, status: Int?) :
+        Failed(what, op, status, "disconnected${status?.let { ", status $it" } ?: ""}")
 
     private class Pending(val op: Op, val key: String?) {
         val done = java.util.concurrent.CountDownLatch(1)
@@ -227,56 +241,82 @@ class GattSteps {
         @Volatile var dropped = false
     }
 
-    @Volatile private var pending: Pending? = null
+    private val lock = Any()
+    private var pending: Pending? = null
+    /** The connection attempt callbacks may speak for ([newAttempt]); older ones are ignored. */
+    private var attempt = 0
+    /** This attempt's connection dropped (sticky: a drop between steps fails the next one). */
+    private var droppedStatus: Int? = null
+    private var dropped = false
     @Volatile var aborted = false
         private set
+
+    /** A new connection attempt [n]: forget the last one's drop; its late callbacks are ignored from now. */
+    fun newAttempt(n: Int) {
+        synchronized(lock) {
+            attempt = n
+            dropped = false
+            droppedStatus = null
+        }
+    }
 
     /**
      * Start [op] with [begin] (false = Android refused to start it) and wait up to [timeoutMs] for its
      * callback. [key] = the characteristic or descriptor it's for, if any.
-     * @throws IOException "Connection cancelled" after [abort], [Timeout], or [Failed].
+     * @throws IOException "Connection cancelled" after [abort], [Timeout], [Disconnected] or [Failed].
      */
     fun run(op: Op, what: String, timeoutMs: Long, key: String? = null, begin: () -> Boolean) {
         val p = Pending(op, key)
-        pending = p
+        synchronized(lock) {
+            pending = p
+            // after setting pending: an abort() or a drop from now on wakes this step
+            if (aborted) { pending = null; throw IOException(CANCELLED) }
+            if (dropped) { pending = null; throw Disconnected(what, op, droppedStatus) }
+        }
         try {
-            checkNotAborted() // after setting pending: an abort() from now on wakes this step
-            if (!begin()) throw Failed(what, null, "couldn't start")
+            if (!begin()) throw Failed(what, op, null, "couldn't start")
             val answered = try {
                 p.done.await(timeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS)
             } catch (e: InterruptedException) {
                 Thread.currentThread().interrupt() // keep the flag for whoever is stopping this thread
                 throw IOException(CANCELLED, e)
             }
+            if (aborted) throw IOException(CANCELLED)
+            if (p.dropped) throw Disconnected(what, op, p.status)
             if (!answered) throw Timeout(what)
-            checkNotAborted()
-            if (p.dropped) throw Disconnected(what, p.status)
-            if (!p.ok) throw Failed(what, p.status, p.detail)
+            if (!p.ok) throw Failed(what, op, p.status, p.detail)
         } finally {
-            if (pending === p) pending = null
+            synchronized(lock) { if (pending === p) pending = null }
         }
     }
 
-    /** The callback for [op] (on [key], if given) arrived. Ignored if that isn't the step being waited for. */
-    fun finish(op: Op, ok: Boolean, status: Int? = null, key: String? = null, detail: String = "") {
-        val p = pending ?: return
-        if (p.op != op || !p.key.equals(key, ignoreCase = true)) return // null only matches null
-        p.ok = ok; p.status = status; p.detail = detail
-        p.done.countDown()
+    /**
+     * The callback for [op] (on [key], if any) of connection attempt [from] arrived. Ignored unless it's
+     * the step being waited for, in the current attempt.
+     */
+    fun finish(op: Op, ok: Boolean, status: Int? = null, key: String? = null, detail: String = "", from: Int = attempt) {
+        synchronized(lock) {
+            if (from != attempt) return
+            val p = pending ?: return
+            if (p.op != op || !p.key.equals(key, ignoreCase = true)) return // null only matches null
+            p.ok = ok; p.status = status; p.detail = detail
+            p.done.countDown()
+        }
+    }
+
+    /** Attempt [from]'s connection dropped: the waiting step fails, and so does every later one in it. */
+    fun disconnected(status: Int?, from: Int = attempt) {
+        synchronized(lock) {
+            if (from != attempt) return
+            dropped = true
+            droppedStatus = status
+            pending?.let { it.dropped = true; it.status = status; it.done.countDown() }
+        }
     }
 
     /** Closed: whatever step is waiting fails. */
-    fun failAll(status: Int?, detail: String) {
-        val p = pending ?: return
-        p.ok = false; p.status = status; p.detail = detail
-        p.done.countDown()
-    }
-
-    /** The connection dropped: whatever step is waiting fails with [Disconnected]. */
-    fun disconnected(status: Int?) {
-        val p = pending ?: return
-        p.dropped = true
-        failAll(status, "disconnected")
+    fun failAll(status: Int?, detail: String) = synchronized(lock) {
+        pending?.let { it.ok = false; it.status = status; it.detail = detail; it.done.countDown() }
     }
 
     /** Cancel: the waiting step and every later one end with "Connection cancelled". */
@@ -284,8 +324,6 @@ class GattSteps {
         aborted = true
         failAll(null, "cancelled")
     }
-
-    private fun checkNotAborted() { if (aborted) throw IOException(CANCELLED) }
 
     companion object {
         const val CANCELLED = "Connection cancelled"
