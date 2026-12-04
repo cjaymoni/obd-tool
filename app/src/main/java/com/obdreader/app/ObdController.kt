@@ -1099,7 +1099,8 @@ object ObdController {
                     emit { it.onMessage("Probe done: ${result.found.size} values answered.$early Share the report from the developer menu." +
                         if (reset) " The adapter didn't go back to normal, so the app resets the connection." else "") }
                 }
-                if (dropped != null && ours) linkLost(l, dropped)
+                // asked again: the user may have let go of this adapter while the files were written
+                if (dropped != null && Session.link === l) linkLost(l, dropped)
             } catch (e: MakerProbe.Stopped) {
                 Session.log("Probe: ${e.message}")
                 emit { it.onMessage(e.message ?: MakerProbe.STOPPED) }

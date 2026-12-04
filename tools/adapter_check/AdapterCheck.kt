@@ -34,11 +34,13 @@ private class FakeAdapter(private val carAnswer: String = "4100BE3EB813", privat
     val port: Int get() = server.localPort
     val commands = mutableListOf<String>()
     val clientGone = CountDownLatch(1)
+    /** The app's socket reached the adapter (counted when accepted). */
+    val clientCame = CountDownLatch(1)
 
     init {
         thread(isDaemon = true) {
             try {
-                server.accept().use { serve(it) }
+                server.accept().use { clientCame.countDown(); serve(it) }
             } catch (e: IOException) {
                 // the check closed the server, or the app reset the connection: nothing more to answer
                 clientGone.countDown()
@@ -169,13 +171,16 @@ private fun connectionChecks() {
         val link = WifiElm327Connection(log)
         val error = try { link.connect(WifiAddress("127.0.0.1", fake.port)); null } catch (e: IOException) { e.message }
         check("car not answering: clear error", error?.contains("car did not answer") == true)
+        if (error?.contains("car did not answer") != true)
+            println("      got: $error; sent ${synchronized(fake.commands) { fake.commands.toList() }}; protocol ${link.protocol}, ${link.elmVersion}")
         check("car not answering: socket released", !link.isConnected && fake.clientGone.await(2, TimeUnit.SECONDS))
     }
 
     FakeAdapter(silent = true).use { fake ->
         // the adapter accepted but never answers ATZ: a cancel during set-up stops it and lets go
         val link = WifiElm327Connection(log)
-        thread { Thread.sleep(300); link.abort() }
+        // only once the adapter has the connection: a fixed delay could cancel before it's made (cold JVM)
+        thread { if (fake.clientCame.await(5, TimeUnit.SECONDS)) Thread.sleep(200); link.abort() }
         val started = System.currentTimeMillis()
         val error = try { link.connect(WifiAddress("127.0.0.1", fake.port)); null } catch (e: IOException) { e.message }
         check("cancel during set-up", error == "Connection cancelled" && System.currentTimeMillis() - started < 2000)

@@ -510,6 +510,67 @@ fun main() {
         check("name: an unrecognised ATI answer is noted in the report", MakerProbe.report(ur, emptyList()).contains("answer to ATI"))
     }
     run {
+        // the first ATI answer is slow: asked again, and a name that isn't ELM is still learned
+        var now = 0L
+        var asked = 0
+        val link = FakeLink(at = { if (it == "ATI") { if (++asked == 1) now += MakerProbe.REQUEST_TIMEOUT_MS; "OBDII v1.5" } else "OK" }) { to, cmd ->
+            if (to == "7E0" && cmd == "2101") { now += MakerProbe.REQUEST_TIMEOUT_MS; "NO DATA" } else single("7E8", "7F2131") }
+        val r = try { MakerProbe.run(link, {}, localIds = listOf("2101", "2102"), ids = emptyList(), rounds = 0, clock = { now }, pause = {}) }
+            catch (e: MakerProbe.Stopped) { println("      stopped: ${e.message}"); null }
+        check("name: a slow first answer is asked again and learned", r != null && r.restored && r.notes.isEmpty() && link.sent.contains("2102"))
+    }
+    run {
+        // always slow: the probe stops as busy rather than asking computers with replies landing on the wrong request
+        var now = 0L
+        val link = FakeLink(at = { if (it == "ATI") { now += MakerProbe.REQUEST_TIMEOUT_MS; "OBDII v1.5" } else "OK" }) { _, _ -> "NO DATA" }
+        val e = try { MakerProbe.run(link, {}, localIds = listOf("2101"), ids = emptyList(), rounds = 0, clock = { now }, pause = {}); null }
+            catch (e: MakerProbe.Stopped) { e }
+        check("name: an adapter that's always slow to answer stops the probe as busy", e?.message == MakerProbe.NO_SETTLE &&
+            link.sent.none { it.startsWith("21") })
+        // asked SETTLE_TRIES times to learn it, then as many times trying to settle it: bounded
+        // retried to learn it, then again trying to settle it, but not without end
+        check("name: asked again, a bounded number of times", link.sent.count { it == "ATI" } in (MakerProbe.SETTLE_TRIES + 1)..(2 * MakerProbe.SETTLE_TRIES))
+    }
+    run {
+        // slow, then what's left of it ("?"), then the name: the leftover isn't taken as the final answer
+        var now = 0L
+        val answers = ArrayDeque(listOf("OBDII v1.5", "?", "OBDII v1.5"))
+        var first = true
+        val link = FakeLink(at = { if (it == "ATI") { if (first) { first = false; now += MakerProbe.REQUEST_TIMEOUT_MS }
+            answers.removeFirstOrNull() ?: "OBDII v1.5" } else "OK" }) { to, cmd ->
+            // a timeout later on: settling it needs the learned name (the ELM fallback wouldn't match)
+            if (to == "7E0" && cmd == "2101") { now += MakerProbe.REQUEST_TIMEOUT_MS; "NO DATA" } else "NO DATA" }
+        val r = try { MakerProbe.run(link, {}, localIds = listOf("2101", "2102"), ids = emptyList(), rounds = 0, clock = { now }, pause = {}) }
+            catch (e: MakerProbe.Stopped) { println("      stopped: ${e.message}"); null }
+        check("name: a leftover after a slow answer is asked past, and the name used", r != null && r.notes.isEmpty() && r.restored &&
+            link.sent.contains("2102"))
+    }
+    run {
+        // slow, then only leftovers: no note quoting a leftover as the adapter's answer
+        var now = 0L
+        var first = true
+        val link = FakeLink(at = { if (it == "ATI") { if (first) { first = false; now += MakerProbe.REQUEST_TIMEOUT_MS; "ELM" } else "?" } else "OK" }) { _, _ -> "NO DATA" }
+        val r = MakerProbe.run(link, {}, localIds = listOf("2101"), ids = emptyList(), rounds = 0, clock = { now }, pause = {})
+        check("name: leftovers after a slow answer aren't quoted in the report", r.notes.none { it.contains("\"?\"") })
+    }
+    run {
+        // the user leaves while the name is being asked again: stopped, nothing put back
+        var now = 0L
+        var left = false
+        val link = FakeLink(at = { if (it == "ATI") { now += MakerProbe.REQUEST_TIMEOUT_MS; left = true; "ELM327 v1.5" } else "OK" }) { _, _ -> "NO DATA" }
+        val e = try { MakerProbe.run(link, {}, localIds = listOf("2101"), ids = emptyList(), clock = { now }, stop = { left }, pause = {}); null }
+            catch (e: MakerProbe.Stopped) { e }
+        check("name: leaving while it's asked stops at once", e?.message == MakerProbe.STOPPED && !e.restored && link.sent == listOf("ATI"))
+    }
+    run {
+        // an ELM327 slow at the start needs no note: the fallback name recognises it
+        var now = 0L
+        var asked = 0
+        val link = FakeLink(at = { if (it == "ATI") { if (++asked <= MakerProbe.SETTLE_TRIES) now += MakerProbe.REQUEST_TIMEOUT_MS; "ELM327 v2.1" } else "OK" }) { _, _ -> "NO DATA" }
+        val r = MakerProbe.run(link, {}, localIds = listOf("2101"), ids = emptyList(), rounds = 0, clock = { now }, pause = {})
+        check("name: a slow ELM327 is recognised without a note", r.notes.isEmpty() && r.restored)
+    }
+    run {
         // only the 'rev now' line goes to the screen
         val shown = mutableListOf<String>()
         val demo = DemoLink {}
@@ -526,7 +587,14 @@ fun main() {
         val refusing = FakeLink(at = { if (it == "ATH1") "?" else "OK" }) { _, _ -> "NO DATA" }
         val e = try { MakerProbe.run(refusing, {}, localIds = listOf("2101"), ids = emptyList()); null } catch (e: MakerProbe.Stopped) { e }
         check("headers: an adapter that won't turn them on stops the probe", e?.message == MakerProbe.NO_HEADERS &&
-            refusing.sent.none { it.startsWith("21") })
+            refusing.sent.none { it.startsWith("21") } && refusing.sent.count { it == "ATH1" } == 2)
+        // a stray late answer lands on the first ATH1: the second try turns headers on and the probe runs
+        var tries = 0
+        val stray = FakeLink(at = { if (it == "ATH1" && ++tries == 1) "ELM327 v1.5" else if (it == "ATI") "ELM327 v1.5" else "OK" }) { _, _ -> "NO DATA" }
+        val sr = try { MakerProbe.run(stray, {}, localIds = listOf("2101"), ids = emptyList(), rounds = 0) } catch (e: MakerProbe.Stopped) {
+            println("      stopped: ${e.message}"); null }
+        check("headers: a stray reply on the first try isn't the end", sr != null && sr.restored && stray.sent.count { it == "ATH1" } == 2 &&
+            stray.sent.contains("2101"))
     }
     run {
         // the adapter goes away while being put back: the finished results are kept
