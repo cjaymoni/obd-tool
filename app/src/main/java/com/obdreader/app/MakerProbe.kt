@@ -1,5 +1,6 @@
 package com.obdreader.app
 
+import java.io.IOException
 import java.util.Locale
 
 /**
@@ -160,6 +161,8 @@ object MakerProbe {
         val samplingEnded: String? = null,
         /** Things worth knowing about this adapter (e.g. a setting it refused). */
         val notes: List<String> = emptyList(),
+        /** The link broke while sampling (the discovery is still whole): the caller treats it as a lost connection. */
+        val linkError: IOException? = null,
     )
 
     fun key(f: Found) = "${f.target.request} ${f.answer.command}"
@@ -247,12 +250,12 @@ object MakerProbe {
      * first, and puts the adapter back to broadcast requests, all replies and headers off when done, also
      * on failure ([Result.restored] / [Stopped.restored] say whether it confirmed that).
      * If sampling ends early for any reason but the user's, the discovery and the rounds so far are
-     * kept ([Result.samplingEnded] says why).
+     * kept ([Result.samplingEnded] says why; [Result.linkError] if the link broke).
      * [localIds] and [ids] can be narrowed (checks); [progress] gets one line per stage; [stop] is asked
      * before every request (true = the user disconnected or connected elsewhere); [pause] waits between
      * attempts to settle a busy adapter; [screen] gets the one line the user should see while it runs
      * (when to rev and move the lever).
-     * @throws java.io.IOException when the link fails (the caller treats it as a lost connection).
+     * @throws IOException when the link fails before sampling (the caller treats it as a lost connection).
      * @throws Stopped when [stop] says so, or during discovery: nothing answers any more (ignition off?),
      *   the adapter won't turn headers on ([NO_HEADERS]), switch computers ([NO_ADDRESS]) or settle ([NO_SETTLE]).
      */
@@ -284,6 +287,7 @@ object MakerProbe {
         val sampled = pickSamples(d.found)
         val samples = mutableListOf<Sample>()
         var ended: String? = null
+        var linkError: IOException? = null
         if (sampled.isNotEmpty()) {
             val now = "Sampling ${sampled.size} values now: rev a little, then move the gear lever"
             progress(now)
@@ -294,13 +298,20 @@ object MakerProbe {
                 if (stop()) throw e
                 ended = (e.message ?: QUIET).removeSuffix(STOPPED_SUFFIX)
                 progress("Sampling ended after ${samples.size} of $rounds rounds: $ended")
+            } catch (e: IOException) {
+                // a dropout while the user revs is likely on a cheap adapter: the discovery is already whole
+                linkError = e
+                ended = LINK_LOST
+                progress("Sampling ended after ${samples.size} of $rounds rounds: $LINK_LOST (${e.message})")
             } catch (e: Throwable) {
                 finish(asker, link, progress)
                 throw e
             }
         }
         return Result(d.found, d.refused, d.silent, d.skipped, d.silentServices, d.absent, sampled, samples,
-            restored = finish(asker, link, progress), samplingEnded = ended, notes = asker.notes.toList())
+            // nothing to put back over a broken link: the caller reconnects
+            restored = linkError == null && finish(asker, link, progress), samplingEnded = ended,
+            notes = asker.notes.toList(), linkError = linkError)
     }
 
     /**
@@ -314,12 +325,13 @@ object MakerProbe {
             asker.inStep()
         } catch (e: InterruptedException) {
             Thread.currentThread().interrupt() // keep the flag for whoever is stopping this thread
-            false
+            return false
         } catch (e: Exception) {
             // never throws: a finished probe's results are kept whatever happens here
             log("Couldn't settle the adapter before putting it back: ${e.message}")
-            false
+            return false
         }
+        if (asker.userLeft()) return false // left while it was settling: not the adapter's fault
         if (!inStep) { log("The adapter is out of step: not putting it back, so the app reconnects to reset it"); return false }
         return broadcast(link, log)
     }
@@ -443,8 +455,10 @@ object MakerProbe {
             val reply = adapter(SETTLE).lines().map { it.trim() }.firstOrNull { it.isNotEmpty() && !it.equals(SETTLE, true) }.orEmpty()
             val looksLikeAName = reply.length >= MIN_NAME && NOT_A_NAME.none { reply.contains(it, ignoreCase = true) }
             if (!unsettledAdapter && looksLikeAName) { name = reply; return }
-            notes += "The adapter's answer to ATI (\"$reply\") wasn't recognised: after a request that runs out of " +
-                "time, the probe may stop."
+            // the fallback still recognises an ELM327 that says so: nothing worth reporting
+            if (reply.contains(ADAPTER_NAME, ignoreCase = true)) return
+            notes += (if (unsettledAdapter) "The adapter was slow to answer ATI" else "The adapter's answer to ATI (\"$reply\") wasn't recognised") +
+                ": after a request that runs out of time, the probe may stop."
         }
 
         /**
@@ -459,7 +473,7 @@ object MakerProbe {
             if (filter !in refusedFilters) {
                 if (confirmed(filter)) { filterSet = true; return }
                 refusedFilters += filter
-                notes += "The adapter refused $filter: its replies were told apart by their headers instead."
+                notes += "The adapter didn't confirm $filter: its replies were told apart by their headers instead."
             }
             // the last computer's filter would drop this one's replies: clear it (ATAR is the oldest way, v1.2)
             if (filterSet) {
@@ -558,7 +572,8 @@ object MakerProbe {
     private const val SETTLE_PAUSE_MS = 300L
     /** Ways to drop a reply filter: automatic receive (ELM327 v1.2), then bare ATCRA (v1.4b). */
     private val CLEAR_FILTERS = listOf("ATAR", "ATCRA")
-    private const val STOPPED_SUFFIX = " Probe stopped."
+    internal const val STOPPED_SUFFIX = " Probe stopped."
+    const val LINK_LOST = "The connection to the adapter was lost."
     const val QUIET = "The car stopped answering (ignition off, or the adapter lost the car). Probe stopped."
     /** Silent answers in a row before checking the car is still there. */
     const val STALL_AFTER = 30

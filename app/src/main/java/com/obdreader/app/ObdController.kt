@@ -1087,15 +1087,19 @@ object ObdController {
                     "OBD Reader extra-data probe, " + SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(started),
                     "VIN: ${Session.vin}", "Adapter: ${l.elmVersion}, protocol ${l.protocol}",
                     "Read-only requests (Mode 21 and 22) to the engine (7E0) and gearbox (7E1).")
-                val reset = !result.restored && Session.link === l
+                val ours = Session.link === l
+                val dropped = result.linkError
+                val reset = !result.restored && ours && dropped == null
                 Session.log("Probe: ${result.found.size} answered, ${result.absent.size} computers silent")
                 // before the files: whatever happens writing them, the adapter mustn't stay on one computer
+                // (a dropped link reconnects; that comes after the files, so they're written before the screen changes)
                 if (reset) resetAfterProbe(l)
                 if (writeProbe(ctx, started, result, intro)) {
                     val early = result.samplingEnded?.let { " Sampling ended early (${result.samples.size} rounds): $it" }.orEmpty()
                     emit { it.onMessage("Probe done: ${result.found.size} values answered.$early Share the report from the developer menu." +
                         if (reset) " The adapter didn't go back to normal, so the app resets the connection." else "") }
                 }
+                if (dropped != null && ours) linkLost(l, dropped)
             } catch (e: MakerProbe.Stopped) {
                 Session.log("Probe: ${e.message}")
                 emit { it.onMessage(e.message ?: MakerProbe.STOPPED) }
