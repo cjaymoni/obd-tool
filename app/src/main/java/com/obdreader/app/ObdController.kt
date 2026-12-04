@@ -297,6 +297,7 @@ object ObdController {
                         rememberAdapter()
                     }
                     if (pollTask == null) startLive() // live data straight away
+                    scheduleVinRead(l)
                 }
             } catch (e: Exception) {
                 opened?.close()
@@ -340,6 +341,7 @@ object ObdController {
 
     /** Called from the worker thread when the adapter link breaks. */
     private fun onLinkLost(e: Exception) {
+        noteVinReadLoss()
         lostLink = Session.link // worker thread: polling skips this link instead of reporting it again
         Session.log("Link lost: ${e.message}")
         Recorder.event("link lost", e.message ?: "")
@@ -610,7 +612,7 @@ object ObdController {
                     emit { it.onVehicleChanged() }
                 }
                 if (sup9.isEmpty() || 0x02 in sup9) {
-                    Session.vin = ObdParser.parseVin(l.send("0902", 8000)) ?: "Not reported by this car"
+                    Session.vin = ObdParser.parseVin(l.send("0902", VinAutoRead.TIMEOUT_MS)) ?: Session.VIN_NOT_REPORTED
                     emit { it.onVehicleChanged() }
                 }
                 if (0x04 in sup9) ObdParser.parseAscii(l.send("0904", 8000), 0x04, l.isCan)
@@ -626,6 +628,62 @@ object ObdController {
                 onLinkLost(e)
             }
         }
+    }
+
+    /** When the automatic VIN read last started on [vinReadLink] (worker thread; 0 = none on this link). */
+    private var vinReadStartedMs = 0L
+    private var vinReadLink: ObdLink? = null
+    private var vinReadAdapter: String? = null
+
+    /**
+     * After connecting: read the VIN by itself, unless it's known already or this adapter dropped out
+     * doing it before (see [VinAutoRead]). Main thread; the read runs on the worker between ticks.
+     */
+    private fun scheduleVinRead(l: ObdLink) {
+        val ctx = appContext
+        val address = if (Session.isDemo) null else Session.lastDevice?.address
+        val skipped = address != null && ctx != null && AutoConnect.skipsAutoVin(ctx, address)
+        if (skipped) Session.log("Not reading the VIN by itself: this adapter dropped out doing it before")
+        if (!VinAutoRead.shouldRead(Session.vin != Session.VIN_UNKNOWN, skipped, Session.bridgeBusy)) return
+        worker.schedule({ readVinOnce(l, address) }, VinAutoRead.DELAY_MS, TimeUnit.MILLISECONDS)
+    }
+
+    /** One VIN read (support list, then PID 02) from the engine computer only. Worker thread. */
+    private fun readVinOnce(l: ObdLink, address: String?) {
+        if (Session.link !== l || Session.bridgeBusy || Session.vin != Session.VIN_UNKNOWN) return
+        vinReadStartedMs = System.currentTimeMillis(); vinReadLink = l; vinReadAdapter = address
+        try {
+            val vin = l.engineOnly {
+                val support = l.send("0900")
+                if (VinAutoRead.adapterRestarted(support)) throw IOException("The adapter restarted while reading the VIN")
+                val sup9 = ObdParser.supportedPids(support, 0x00, "49")
+                val reply = if (VinAutoRead.shouldAskVin(sup9)) l.send("0902", VinAutoRead.TIMEOUT_MS) else null
+                if (reply != null && VinAutoRead.adapterRestarted(reply)) throw IOException("The adapter restarted while reading the VIN")
+                VinAutoRead.vinFrom(reply)
+            }
+            // vinReadStartedMs stays: an adapter that restarts just after answering fails on the next request
+            if (Session.link !== l) return // disconnected meanwhile: this VIN may belong to the last car
+            Session.vin = vin
+            Session.log("VIN read after connecting: $vin")
+            emit { it.onVehicleChanged() }
+        } catch (e: IOException) {
+            linkLost(l, e) // noteVinReadLoss() remembers the adapter
+        } catch (e: Exception) {
+            Session.log("Couldn't read the VIN: ${e.message}")
+        }
+    }
+
+    /**
+     * Called when a link is lost (worker thread): if an automatic VIN read on it started moments ago,
+     * the read is the likely cause, so this adapter isn't asked again by itself.
+     */
+    private fun noteVinReadLoss() {
+        val started = vinReadStartedMs
+        vinReadStartedMs = 0L
+        if (vinReadLink !== Session.link || !VinAutoRead.lossCausedByRead(started, System.currentTimeMillis())) return
+        val address = vinReadAdapter ?: return
+        appContext?.let { AutoConnect.markSkipsAutoVin(it, address) }
+        Session.log("The adapter dropped out while reading the VIN; it won't be read automatically on this adapter again")
     }
 
     // ================================================================ modules & codes per module

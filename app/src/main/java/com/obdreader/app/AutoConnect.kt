@@ -14,6 +14,7 @@ object AutoConnect {
     private const val KEY_ENABLED = "auto_connect"
     private const val KEY_ADDRESS = "last_adapter_address"
     private const val KEY_NAME = "last_adapter_name"
+    private const val KEY_NO_AUTO_VIN = "no_auto_vin_adapters"
 
     /** The adapter to try: its Bluetooth address and the name it had when it last connected. */
     data class Adapter(val address: String, val name: String)
@@ -69,6 +70,15 @@ object AutoConnect {
     fun remember(ctx: Context, adapter: Adapter) {
         require(adapter.address.isNotBlank()) { "Adapter address is blank" }
         prefs(ctx).edit().putString(KEY_ADDRESS, adapter.address).putString(KEY_NAME, adapter.name).apply()
+    }
+
+    /** True if [address] dropped out while reading the VIN by itself, so it isn't asked again ([VinAutoRead]). */
+    fun skipsAutoVin(ctx: Context, address: String): Boolean =
+        prefs(ctx).getStringSet(KEY_NO_AUTO_VIN, emptySet()).orEmpty().any { it.equals(address, ignoreCase = true) }
+
+    fun markSkipsAutoVin(ctx: Context, address: String) {
+        val now = prefs(ctx).getStringSet(KEY_NO_AUTO_VIN, emptySet()).orEmpty() + address.uppercase()
+        prefs(ctx).edit().putStringSet(KEY_NO_AUTO_VIN, now).apply() // a copy: never mutate the returned set
     }
 
     fun forget(ctx: Context) = prefs(ctx).edit().remove(KEY_ADDRESS).remove(KEY_NAME).apply()
