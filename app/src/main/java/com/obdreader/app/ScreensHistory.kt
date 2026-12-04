@@ -68,7 +68,8 @@ private fun sameDay(a: Calendar, b: Calendar) =
 
 private fun shortDate(ms: Long) = SimpleDateFormat("d MMM", Locale.getDefault()).format(Date(ms))
 
-private fun describe(code: String) = DtcDescriptions.describe(code).replaceFirstChar { it.uppercase() }
+/** A saved check's code, described with that check's own VIN (never the current car's: it may be another car). */
+private fun describe(code: String, vin: String?) = describeCode(code, vin)
 
 private fun kindLabel(k: Dtc.Kind) = when (k) {
     Dtc.Kind.STORED -> "Confirmed"
@@ -135,7 +136,7 @@ class HistoryScreen(a: MainActivity) : Screen(a) {
             val sub = listOf("Cleared ${shortDate(cb.clearedAtMs)}", "back ${shortDate(cb.backAtMs)}", cb.module)
                 .filter { it.isNotEmpty() }.joinToString(" · ")
             val check = byTime[cb.backAtMs]
-            add(row(describe(cb.code), sub, leading = codeChip(cb.code, R.color.red_text, R.color.red_bg),
+            add(row(describe(cb.code, check?.vin), sub, leading = codeChip(cb.code, R.color.red_text, R.color.red_bg),
                 onClick = check?.let { r -> { a.push(CheckDetailScreen(a, r)) } }))
         }
     }
@@ -207,14 +208,14 @@ class CheckDetailScreen(a: MainActivity, private val r: CheckRecord) : Screen(a)
                 else -> "still there"
             }
             val sub = listOfNotNull(kindLabel(d.kind), d.module.ifEmpty { null }, change).joinToString(" · ")
-            add(row(describe(d.code), sub, leading = codeChip(d.code, fg, bg)))
+            add(row(describe(d.code, r.vin), sub, leading = codeChip(d.code, fg, bg)))
         }
         if (diff == null) add(note("This is the first check saved for this car, so there's nothing to compare with yet.")
             .apply { setPadding(0, dp(8), 0, 0) })
         else if (diff.goneCodes.isNotEmpty()) {
             add(label("Gone since the check before").apply { setPadding(0, dp(12), 0, 0) })
             diff.goneCodes.forEach { code ->
-                add(row(describe(code), leading = codeChip(code, R.color.green_text, R.color.green_bg)))
+                add(row(describe(code, r.vin), leading = codeChip(code, R.color.green_text, R.color.green_bg)))
             }
         }
     }

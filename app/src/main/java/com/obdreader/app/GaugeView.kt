@@ -15,6 +15,13 @@ import kotlin.math.min
 import kotlin.math.sin
 
 /**
+ * How long a gauge or bar takes to move to a new reading. Live readings now arrive every
+ * 250–400 ms on a real adapter, so this must finish well inside that gap or the needle
+ * never catches up and trails the engine.
+ */
+const val READING_ANIM_MS = 120L
+
+/**
  * Round dashboard dial: 240° arc, tick marks, red zone and an animated value.
  */
 class GaugeView @JvmOverloads constructor(
@@ -75,7 +82,7 @@ class GaugeView @JvmOverloads constructor(
         hasValue = v != null
         animator?.cancel()
         animator = ValueAnimator.ofFloat(shown, target).apply {
-            duration = 350
+            duration = READING_ANIM_MS
             interpolator = DecelerateInterpolator()
             addUpdateListener { shown = it.animatedValue as Float; invalidate() }
             start()
@@ -150,7 +157,7 @@ class BarView @JvmOverloads constructor(
         val target = f.coerceIn(0f, 1f)
         animator?.cancel()
         animator = ValueAnimator.ofFloat(fraction, target).apply {
-            duration = 350
+            duration = READING_ANIM_MS
             addUpdateListener { fraction = it.animatedValue as Float; invalidate() }
             start()
         }

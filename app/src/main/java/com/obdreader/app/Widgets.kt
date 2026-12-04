@@ -23,8 +23,23 @@ class DialView(context: Context) : View(context) {
     var redFrom: Float? = null
     var unit = ""
     var maxLabel = "8k"
+    /** The reading. The number shows it at once; the arc glides to it in [READING_ANIM_MS]. */
     var value: Float? = null
-        set(v) { field = v; contentDescription = "${v?.let { format(it) } ?: "no reading"} $unit"; invalidate() }
+        set(v) {
+            val first = field == null
+            field = v
+            contentDescription = "${v?.let { format(it) } ?: "no reading"} $unit"
+            animator?.cancel()
+            if (v == null || first) { shown = v ?: 0f; invalidate(); return }
+            animator = android.animation.ValueAnimator.ofFloat(shown, v).apply {
+                duration = READING_ANIM_MS
+                interpolator = android.view.animation.LinearInterpolator()
+                addUpdateListener { shown = it.animatedValue as Float; invalidate() }
+                start()
+            }
+        }
+    private var shown = 0f
+    private var animator: android.animation.ValueAnimator? = null
 
     private val d = resources.displayMetrics.density
     private val sp = resources.displayMetrics.scaledDensity
@@ -78,7 +93,7 @@ class DialView(context: Context) : View(context) {
         }
         val v = value
         if (v != null) {
-            val f = (v / maxValue).coerceIn(0f, 1f)
+            val f = (shown / maxValue).coerceIn(0f, 1f)
             stroke.strokeWidth = 5 * d
             stroke.color = text
             if (f > 0.002f) canvas.drawArc(oval, start, sweep * f, false, stroke)
