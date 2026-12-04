@@ -60,7 +60,8 @@ object MakerProbe {
         }
     }
 
-    enum class Outcome { DATA, REFUSED, NO_ANSWER }
+    /** BUSY = only "busy, the answer follows" came back in time: the computer is there, no answer yet. */
+    enum class Outcome { DATA, REFUSED, BUSY, NO_ANSWER }
 
     /** What [command] got back: [data] = the bytes after the echoed service and identifier; [nrc] = why it was refused. */
     class Answer(val command: String, val outcome: Outcome, val data: IntArray = IntArray(0), val nrc: Int? = null)
@@ -77,7 +78,9 @@ object MakerProbe {
         val refusal = messages.lastOrNull { m ->
             m.data.size >= 3 && m.data[0] == NEGATIVE && m.data[1] == request[0] && m.data[2] != RESPONSE_PENDING
         }
-        return if (refusal != null) Answer(command, Outcome.REFUSED, nrc = refusal.data[2]) else Answer(command, Outcome.NO_ANSWER)
+        if (refusal != null) return Answer(command, Outcome.REFUSED, nrc = refusal.data[2])
+        val busy = messages.any { m -> m.data.size >= 3 && m.data[0] == NEGATIVE && m.data[1] == request[0] && m.data[2] == RESPONSE_PENDING }
+        return Answer(command, if (busy) Outcome.BUSY else Outcome.NO_ANSWER)
     }
 
     /** The computer says it doesn't do this service at all: the rest of its identifiers needn't be asked. */
@@ -95,6 +98,7 @@ object MakerProbe {
         0x33 -> "security access denied"
         0x7E -> "not supported in this session"
         0x7F -> "service not supported in this session"
+        RESPONSE_PENDING -> "busy, no answer in time"
         null -> "no reason given"
         else -> "code %02X".format(nrc)
     }
@@ -139,9 +143,13 @@ object MakerProbe {
         val silent: Map<Target, List<String>>,
         /** Per target and service: skipped after the computer said it doesn't do that service. */
         val skipped: Map<Target, List<Int>>,
+        /** Per target and service: no answer to its first [ABSENT_AFTER] requests, so the rest weren't asked. */
+        val silentServices: Map<Target, List<Int>>,
         val absent: List<Target>,
         val sampled: List<Found>,
         val samples: List<Sample>,
+        /** The adapter confirmed it's back to every computer; false = reconnect to be sure. */
+        val restored: Boolean,
     )
 
     fun key(f: Found) = "${f.target.request} ${f.answer.command}"
@@ -161,11 +169,13 @@ object MakerProbe {
                 if (looksLikeText(d)) appendLine("        text: ${ascii(d)}")
             }
             r.skipped[t].orEmpty().forEach { appendLine("Service %02X: not supported, rest not asked".format(it)) }
+            r.silentServices[t].orEmpty().forEach { appendLine("Service %02X: no answer to the first $ABSENT_AFTER, rest not asked".format(it)) }
             r.refused[t].orEmpty().forEach { (nrc, cmds) -> appendLine("Refused (${refusalText(nrc)}): ${ranges(cmds)}") }
             r.silent[t].orEmpty().takeIf { it.isNotEmpty() }?.let { appendLine("No answer: ${ranges(it)}") }
             appendLine()
         }
-        appendLine("Sampled ${r.sampled.size} of ${r.found.size} in ${r.samples.size} rounds (see the _samples.csv file).")
+        appendLine("Sampled ${r.sampled.size} of ${r.found.size} in ${r.samples.size} rounds (see the _samples.csv file);")
+        appendLine("identification (22F1xx) and text answers aren't sampled. Each row's time is when its round began.")
     }
 
     /** One row per sampling round: time, standard readings, battery, then each probed answer as hex bytes. */
@@ -187,11 +197,17 @@ object MakerProbe {
 
     // ------------------------------------------------------------------ asking the car
 
+    /** The probe ended early for a reason that isn't a broken link: cancelled, or the car went quiet. */
+    class Stopped(message: String) : Exception(message)
+
     /**
      * Ask [link] (headers already on, 11-bit CAN) about every target, then sample what answered.
-     * Puts the adapter back to broadcast requests and all replies when done, also on failure.
-     * [localIds] and [ids] can be narrowed (checks); [progress] gets one line per stage.
+     * Puts the adapter back to broadcast requests and all replies when done, also on failure
+     * ([Result.restored] says whether it confirmed that).
+     * [localIds] and [ids] can be narrowed (checks); [progress] gets one line per stage; [stop] is asked
+     * before every request (true = the user disconnected or connected elsewhere).
      * @throws java.io.IOException when the link fails (the caller treats it as a lost connection).
+     * @throws Stopped when [stop] says so, or nothing answers any more (ignition off?).
      */
     fun run(
         link: ObdLink,
@@ -200,92 +216,164 @@ object MakerProbe {
         ids: List<String> = IDS,
         rounds: Int = SAMPLE_ROUNDS,
         clock: () -> Long = System::currentTimeMillis,
+        stop: () -> Boolean = { false },
     ): Result {
+        val asker = Asker(link, stop)
+        var finished = false
+        try {
+            val d = discover(asker, progress, localIds, ids)
+            val sampled = pickSamples(d.found)
+            progress("Sampling ${sampled.size} values now: rev a little, then move the gear lever")
+            val samples = sample(asker, sampled, rounds, clock)
+            finished = true
+            return Result(d.found, d.refused, d.silent, d.skipped, d.silentServices, d.absent, sampled, samples, restored = broadcast(link, progress))
+        } finally {
+            if (!finished) broadcast(link, progress) // the error on its way out says what happened
+        }
+    }
+
+    private class Discovery {
         val found = mutableListOf<Found>()
         val refused = mutableMapOf<Target, MutableMap<Int?, MutableList<String>>>()
         val silent = mutableMapOf<Target, MutableList<String>>()
         val skipped = mutableMapOf<Target, MutableList<Int>>()
+        val silentServices = mutableMapOf<Target, MutableList<Int>>()
         val absent = mutableListOf<Target>()
-        try {
-            for (t in TARGETS) {
-                progress("Asking the ${t.name.lowercase()} computer…")
-                address(link, t)
-                var asked = 0
-                var answered = 0
-                services@ for (commands in listOf(localIds, ids)) {
-                    for (cmd in commands) {
-                        val a = ask(link, t, cmd)
-                        asked++
-                        if (a.outcome != Outcome.NO_ANSWER) answered++
-                        if (asked == ABSENT_AFTER && answered == 0) { absent += t; break@services }
-                        if (serviceUnsupported(a)) {
-                            skipped.getOrPut(t) { mutableListOf() } += cmd.take(2).toInt(16)
-                            continue@services
-                        }
-                        when (a.outcome) {
-                            Outcome.DATA -> found += Found(t, a)
-                            Outcome.REFUSED -> refused.getOrPut(t) { mutableMapOf() }.getOrPut(a.nrc) { mutableListOf() } += cmd
-                            Outcome.NO_ANSWER -> silent.getOrPut(t) { mutableListOf() } += cmd
-                        }
+    }
+
+    private fun discover(asker: Asker, progress: (String) -> Unit, localIds: List<String>, ids: List<String>): Discovery {
+        val d = Discovery()
+        for (t in TARGETS) {
+            progress("Asking the ${t.name.lowercase()} computer…")
+            asker.address(t)
+            val services = listOf(localIds, ids).filter { it.isNotEmpty() }
+            for (commands in services) {
+                val service = commands.first().take(2).toInt(16)
+                var heard = false
+                for ((i, cmd) in commands.withIndex()) {
+                    val a = asker.ask(t, cmd)
+                    if (a.outcome != Outcome.NO_ANSWER) heard = true
+                    // judged per service: a UDS computer may ignore Mode 21 yet answer Mode 22
+                    if ((i + 1 == ABSENT_AFTER || i == commands.lastIndex) && !heard) { d.silentServices.getOrPut(t) { mutableListOf() } += service; break }
+                    if (serviceUnsupported(a)) { d.skipped.getOrPut(t) { mutableListOf() } += service; break }
+                    when (a.outcome) {
+                        Outcome.DATA -> d.found += Found(t, a)
+                        Outcome.REFUSED -> d.refused.getOrPut(t) { mutableMapOf() }.getOrPut(a.nrc) { mutableListOf() } += cmd
+                        Outcome.BUSY -> d.refused.getOrPut(t) { mutableMapOf() }.getOrPut(RESPONSE_PENDING) { mutableListOf() } += cmd
+                        Outcome.NO_ANSWER -> d.silent.getOrPut(t) { mutableListOf() } += cmd
                     }
                 }
             }
-            val sampled = found.take(MAX_SAMPLED)
-            progress("Sampling ${sampled.size} answers next to standard readings…")
-            val samples = sample(link, sampled, rounds, clock)
-            return Result(found, refused, silent, skipped, absent, sampled, samples)
-        } finally {
-            broadcast(link, progress)
+            if (services.isNotEmpty() && d.silentServices[t]?.size == services.size) d.absent += t
+        }
+        return d
+    }
+
+    /**
+     * What to sample: values that can change (no identification block F180–F19F, nothing that reads as
+     * text), shared between the computers so the gearbox gets its turn even when the engine answers a lot.
+     */
+    fun pickSamples(found: List<Found>): List<Found> {
+        val changing = found.filter { !it.answer.command.startsWith(IDENTIFICATION) && !looksLikeText(it.answer.data) }
+        val perTarget = TARGETS.associateWith { t -> changing.filter { it.target == t } }
+        val share = MAX_SAMPLED / TARGETS.size
+        // each computer its share first, then the slots one didn't need go to the others, in order
+        var spare = MAX_SAMPLED - perTarget.values.sumOf { minOf(it.size, share) }
+        return TARGETS.flatMap { t ->
+            val list = perTarget.getValue(t)
+            val extra = list.drop(share).take(spare)
+            spare -= extra.size
+            list.take(share) + extra
         }
     }
 
-    private fun sample(link: ObdLink, sampled: List<Found>, rounds: Int, clock: () -> Long): List<Sample> {
+    private fun sample(asker: Asker, sampled: List<Found>, rounds: Int, clock: () -> Long): List<Sample> {
         val start = clock()
         val byTarget = sampled.groupBy { it.target }
         return List(rounds) {
             val time = clock() - start
-            address(link, ENGINE)
-            val reference = REFERENCE_PIDS.associateWith { pid -> reference(link, pid) }
-            val battery = volts(link.send("ATRV"))
+            asker.address(ENGINE)
+            val reference = REFERENCE_PIDS.associateWith { pid -> asker.reference(pid) }
+            val battery = volts(asker.adapter("ATRV"))
             val bytes = mutableMapOf<String, IntArray?>()
             for ((t, list) in byTarget) {
-                address(link, t)
-                for (f in list) bytes[key(f)] = ask(link, t, f.answer.command).takeIf { it.outcome == Outcome.DATA }?.data
+                asker.address(t)
+                for (f in list) bytes[key(f)] = asker.ask(t, f.answer.command).takeIf { it.outcome == Outcome.DATA }?.data
             }
             Sample(time, reference, battery, bytes)
         }
     }
 
+    /**
+     * Sends the probe's requests: read-only only, [stop] asked before each one, and after [STALL_AFTER]
+     * silent answers in a row a check that the engine still answers a standard request (a computer may
+     * just ignore identifiers it doesn't have; a car that switched off answers nothing).
+     */
+    private class Asker(private val link: ObdLink, private val stop: () -> Boolean) {
+        private var silentInARow = 0
+        private var current: Target? = null
+
+        fun address(t: Target) {
+            adapter("ATSH${t.request}")
+            adapter("ATCRA${t.reply}")
+            current = t
+        }
+
+        fun adapter(cmd: String): String {
+            if (stop()) throw Stopped(STOPPED)
+            return link.send(cmd, REQUEST_TIMEOUT_MS)
+        }
+
+        fun ask(t: Target, command: String): Answer {
+            require(isReadOnly(command)) { "Not a read request: $command" }
+            val a = answer(command, adapter(command), t)
+            silentInARow = if (a.outcome == Outcome.NO_ANSWER) silentInARow + 1 else 0
+            if (silentInARow >= STALL_AFTER) {
+                if (!engineAnswers()) throw Stopped(QUIET)
+                silentInARow = 0
+            }
+            return a
+        }
+
+        private fun engineAnswers(): Boolean {
+            val back = current
+            address(ENGINE)
+            val ok = Diagnostics.messages(adapter("0100"), isCan = true, is29bit = false)
+                .any { it.header == ENGINE.reply && it.data.size >= 2 && it.data[0] == 0x41 && it.data[1] == 0x00 }
+            if (back != null && back != ENGINE) address(back)
+            return ok
+        }
+
+        fun reference(pid: Int): Double? {
+            val p = Pids.LIVE.firstOrNull { it.pid == pid } ?: return null
+            val m = Diagnostics.messages(adapter("01%02X".format(pid)), isCan = true, is29bit = false)
+                .firstOrNull { it.header == ENGINE.reply && it.data.size >= 2 + p.bytes && it.data[0] == 0x41 && it.data[1] == pid }
+                ?: return null
+            return p.decode(m.data.copyOfRange(2, 2 + p.bytes))
+        }
+    }
+
+    const val STOPPED = "Probe stopped"
+    const val QUIET = "The car stopped answering (ignition off, or the adapter lost the car). Probe stopped."
+    /** Silent answers in a row before checking the car is still there. */
+    const val STALL_AFTER = 30
+    private const val IDENTIFICATION = "22F1"
+
     /** "12.6V" → 12.6; anything else (an adapter without ATRV) → null. */
     internal fun volts(reply: String): Double? =
         Regex("""(\d{1,2}(\.\d+)?)\s*V""", RegexOption.IGNORE_CASE).find(reply)?.groupValues?.get(1)?.toDoubleOrNull()
 
-    private fun ask(link: ObdLink, t: Target, command: String): Answer {
-        require(isReadOnly(command)) { "Not a read request: $command" }
-        return answer(command, link.send(command, REQUEST_TIMEOUT_MS), t)
-    }
-
-    private fun reference(link: ObdLink, pid: Int): Double? {
-        val p = Pids.LIVE.firstOrNull { it.pid == pid } ?: return null
-        val m = Diagnostics.messages(link.send("01%02X".format(pid), REQUEST_TIMEOUT_MS), isCan = true, is29bit = false)
-            .firstOrNull { it.header == ENGINE.reply && it.data.size >= 2 + p.bytes && it.data[0] == 0x41 && it.data[1] == pid }
-            ?: return null
-        return p.decode(m.data.copyOfRange(2, 2 + p.bytes))
-    }
-
-    private fun address(link: ObdLink, t: Target) {
-        link.send("ATSH${t.request}")
-        link.send("ATCRA${t.reply}")
-    }
-
-    /** Back to the app's normal addressing: broadcast requests (7DF), replies from every computer. */
-    private fun broadcast(link: ObdLink, log: (String) -> Unit) {
-        try {
-            link.send("ATAR")
-            link.send("ATSH7DF")
-        } catch (e: java.io.IOException) {
-            // usually the link is gone and the probe's own error says so; if not, the next request will
-            log("Couldn't put the adapter back to all computers: ${e.message}")
-        }
+    /**
+     * Back to the app's normal addressing: broadcast requests (7DF), replies from every computer. Each
+     * command is tried twice; true if the adapter said OK to both.
+     */
+    private fun broadcast(link: ObdLink, log: (String) -> Unit): Boolean = try {
+        val ok = listOf("ATAR", "ATSH7DF").all { cmd -> (1..2).any { link.send(cmd).contains("OK") } }
+        if (!ok) log("The adapter didn't confirm going back to all computers")
+        ok
+    } catch (e: java.io.IOException) {
+        // usually the link is gone and the probe's own error says so; if not, the next request will
+        log("Couldn't put the adapter back to all computers: ${e.message}")
+        false
     }
 }

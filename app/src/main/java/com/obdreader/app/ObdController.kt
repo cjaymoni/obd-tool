@@ -139,8 +139,11 @@ object ObdController {
     private fun unitPrefs(ctx: Context) = ctx.getSharedPreferences(UNITS_PREFS, Context.MODE_PRIVATE)
     private const val UNITS_PREFS = "obd_units"
     private const val KEY_UNITS = "units"
-    /** Probe reports in the exports folder start with this (see [probeMakerData]). */
+    /** Probe report files start with this (see [probeMakerData]). */
     private const val PROBE_PREFIX = "obd-probe-"
+    /** Probe runs kept on the phone, and how many of the newest are shared (cold + warm). */
+    private const val PROBES_KEPT = 4
+    private const val PROBES_SHARED = 2
 
     fun detach(v: ObdView) { if (view === v) view = null }
 
@@ -1063,18 +1066,22 @@ object ObdController {
      */
     fun probeMakerData() {
         if (bridgeBlocks()) return
-        val l = Session.link ?: return
-        val ctx = appContext ?: return
+        val l = Session.link
+        val ctx = appContext
+        if (l == null || ctx == null) { emit { it.onMessage("Connect to the car first") }; return }
         if (!l.isCan || l.is29bit) {
             emit { it.onMessage("The extra-data probe works on cars with 11-bit CAN only (protocol 6 or 8); this one is ${l.protocol}") }
             return
         }
-        if (!probing.compareAndSet(false, true)) return
-        emit { it.onMessage("Probing the car: live values pause for a few minutes") }
+        if (!probing.compareAndSet(false, true)) { emit { it.onMessage("The probe is already running") }; return }
+        emit { it.onMessage("Probing the car: live values and warnings pause for a few minutes") }
         worker.execute {
             try {
                 val started = Date()
-                val result = withHeaders(l) { MakerProbe.run(l, Session::log) }
+                // a disconnect, or a connection to anything else, replaces Session.link: stop at the next request
+                val result = withHeaders(l) {
+                    MakerProbe.run(l, ::probeProgress, stop = { Session.link !== l })
+                }
                 val intro = listOf(
                     "OBD Reader extra-data probe, " + SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(started),
                     "VIN: ${Session.vin}", "Adapter: ${l.elmVersion}, protocol ${l.protocol}",
@@ -1082,37 +1089,60 @@ object ObdController {
                 writeProbe(ctx, started, result, intro)
                 Session.log("Probe: ${result.found.size} answered, ${result.absent.size} computers silent")
                 emit { it.onMessage("Probe done: ${result.found.size} values answered. Share the report from the developer menu.") }
+                if (!result.restored) onLinkLost(IOException("The adapter didn't go back to normal after the probe"))
+            } catch (e: MakerProbe.Stopped) {
+                Session.log("Probe: ${e.message}")
+                emit { it.onMessage(e.message ?: MakerProbe.STOPPED) }
             } catch (e: IOException) {
                 Session.log("Probe stopped: ${e.message}")
                 onLinkLost(e)
+            } catch (e: Exception) {
+                // a bug, not the car: say so instead of ending without a word (the adapter was put back on the way out)
+                Session.log("Probe failed: ${e.javaClass.simpleName}: ${e.message}")
+                emit { it.onMessage("The probe failed: ${e.message ?: e.javaClass.simpleName}. The Log tab has details.") }
             } finally {
                 probing.set(false)
             }
         }
     }
 
+    /** Probe stages go to the log; the start of sampling also to the screen, since the user acts then. */
+    private fun probeProgress(line: String) {
+        Session.log("Probe: $line")
+        if (line.startsWith("Sampling")) emit { it.onMessage(line) }
+    }
+
+    /** Saves the report and samples, then keeps only the last [PROBES_KEPT] runs. Worker thread. */
     private fun writeProbe(ctx: Context, started: Date, result: MakerProbe.Result, intro: List<String>) {
-        val dir = RecordingsProvider.exportsDir(ctx)
-        dir.listFiles { f -> f.name.startsWith(PROBE_PREFIX) }?.forEach { it.delete() } // only the latest is kept
-        val base = PROBE_PREFIX + SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(started)
+        val dir = RecordingsProvider.probesDir(ctx)
+        val base = PROBE_PREFIX + SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(started)
         try {
             File(dir, "$base.txt").writeText(MakerProbe.report(result, intro))
             File(dir, "${base}_samples.csv").writeText(MakerProbe.samplesCsv(result))
         } catch (e: IOException) {
             // not the adapter's fault: keep the connection, say what happened
-            Session.log("Probe report couldn't be written: ${e.message}")
+            Session.log("Probe report $base couldn't be written: ${e.message}")
             emit { it.onMessage("The probe finished, but its report couldn't be saved: ${e.message}") }
+            return
+        }
+        probeRuns(dir).drop(PROBES_KEPT).flatten().forEach { f ->
+            if (!f.delete()) Session.log("Couldn't delete old probe file ${f.name}")
         }
     }
 
-    /** Share intent for the last probe's report and samples, or null if there is none. */
+    /** Probe runs, newest first, each its files (report, samples). */
+    private fun probeRuns(dir: File): List<List<File>> =
+        (dir.listFiles { f -> f.name.startsWith(PROBE_PREFIX) } ?: emptyArray())
+            .groupBy { it.name.removeSuffix(".txt").removeSuffix("_samples.csv") }
+            .toSortedMap(compareByDescending { it }).values.map { it.sortedBy(File::getName) }
+
+    /** Share intent for the last two probe runs (e.g. cold and warm), or null if there is none. */
     fun probeShareIntent(): Intent? {
         val ctx = requireContext("probeShareIntent")
-        val files = RecordingsProvider.exportsDir(ctx).listFiles { f -> f.name.startsWith(PROBE_PREFIX) }
-            ?.sortedBy { it.name }?.takeIf { it.isNotEmpty() } ?: return null
+        val files = probeRuns(RecordingsProvider.probesDir(ctx)).take(PROBES_SHARED).flatten().takeIf { it.isNotEmpty() } ?: return null
         return Intent(Intent.ACTION_SEND_MULTIPLE).apply {
             type = "*/*"
-            putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(files.map { RecordingsProvider.exportUriFor(ctx, it) }))
+            putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(files.map { RecordingsProvider.probeUriFor(ctx, it) }))
             putExtra(Intent.EXTRA_SUBJECT, "OBD Reader extra-data probe")
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }

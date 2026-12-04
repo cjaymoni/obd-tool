@@ -157,11 +157,12 @@ object DevActions {
         AlertDialog.Builder(a)
             .setTitle("Probe extra data")
             .setMessage("Asks the engine and gearbox computers which extra values they report, using read-only " +
-                "requests, then samples them for about a minute. It takes a few minutes and live values pause meanwhile.\n\n" +
-                "Engine running, parked. While it samples, rev the engine a little in P, then, foot on the brake, " +
-                "move the gear lever through R, N and D and back to P.\n\n" +
-                "Run it once from cold and once after a 20-minute drive, and share both reports. They contain " +
-                "the car's VIN.")
+                "requests, then reads them 20 times next to the usual readings. It takes a few minutes; live values " +
+                "and warnings pause meanwhile.\n\n" +
+                "Engine running, parked. When the message says it's sampling, rev the engine a little in P, then, " +
+                "foot on the brake, move the gear lever through R, N and D and back to P, holding each for about 10 seconds.\n\n" +
+                "Run it once from cold and once after a 20-minute drive; \"Share probe results\" sends both. " +
+                "They contain the car's VIN.")
             .setPositiveButton("Start") { _, _ -> ctl.probeMakerData() }
             .setNegativeButton("Cancel", null)
             .show()

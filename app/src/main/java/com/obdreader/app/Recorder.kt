@@ -133,17 +133,23 @@ object Recorder {
  * Read-only access to shared files for other apps (share sheet), without AndroidX FileProvider.
  * content://<package>.recordings/<file name>          a recording
  * content://<package>.recordings/exports/<file name> a check-history export
+ * content://<package>.recordings/probes/<file name>  an extra-data probe report
  */
 class RecordingsProvider : ContentProvider() {
 
     companion object {
         private const val EXPORTS = "exports"
+        private const val PROBES = "probes"
         fun authority(ctx: Context) = ctx.packageName + ".recordings"
         fun uriFor(ctx: Context, file: File): Uri = Uri.parse("content://${authority(ctx)}/${Uri.encode(file.name)}")
         fun exportUriFor(ctx: Context, file: File): Uri =
             Uri.parse("content://${authority(ctx)}/$EXPORTS/${Uri.encode(file.name)}")
         /** Where history exports are written before sharing (cache: the system may clear it, which is fine). */
         fun exportsDir(ctx: Context): File = File(ctx.cacheDir, EXPORTS).apply { mkdirs() }
+        /** Extra-data probe reports: kept (not cache), since the owner runs it twice and shares both. */
+        fun probesDir(ctx: Context): File = File(ctx.filesDir, PROBES).apply { mkdirs() }
+        fun probeUriFor(ctx: Context, file: File): Uri =
+            Uri.parse("content://${authority(ctx)}/$PROBES/${Uri.encode(file.name)}")
     }
 
     private fun fileFor(uri: Uri): File? {
@@ -152,6 +158,7 @@ class RecordingsProvider : ContentProvider() {
         val (dir, name) = when {
             segments.size == 1 -> Recorder.dir(ctx) to segments[0]
             segments.size == 2 && segments[0] == EXPORTS -> exportsDir(ctx) to segments[1]
+            segments.size == 2 && segments[0] == PROBES -> probesDir(ctx) to segments[1]
             else -> return null
         }
         if (name.contains('/') || name.contains("..")) return null
