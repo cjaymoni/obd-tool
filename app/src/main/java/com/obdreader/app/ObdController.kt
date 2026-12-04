@@ -612,7 +612,9 @@ object ObdController {
                     emit { it.onVehicleChanged() }
                 }
                 if (sup9.isEmpty() || 0x02 in sup9) {
-                    Session.vin = ObdParser.parseVin(l.send("0902", VinAutoRead.TIMEOUT_MS)) ?: Session.VIN_NOT_REPORTED
+                    // same rule as the automatic read: a failed or partial reply leaves the VIN as it was
+                    VinAutoRead.vinFrom(l.send("0902", VinAutoRead.TIMEOUT_MS))?.let { Session.vin = it }
+                        ?: Session.log("Couldn't read the VIN (no clear answer)")
                     emit { it.onVehicleChanged() }
                 }
                 if (0x04 in sup9) ObdParser.parseAscii(l.send("0904", 8000), 0x04, l.isCan)
@@ -690,8 +692,12 @@ object ObdController {
     /** A link was lost (worker thread): if an automatic VIN read on it caused that, give the adapter a strike. */
     private fun noteVinReadLoss() {
         val address = vinBlame.onLoss(Session.link, System.currentTimeMillis()) ?: return
-        appContext?.let { AutoConnect.strikeAutoVin(it, address) }
-        Session.log("The adapter dropped out while reading the VIN (after ${VinAutoRead.STRIKES_TO_SKIP} times in a row it won't be read automatically on this adapter)")
+        val ctx = appContext ?: return
+        if (AutoConnect.strikeAutoVin(ctx, address)) {
+            Session.log("The adapter dropped out while reading the VIN twice in a row: from now on it's only read from the menu")
+        } else {
+            Session.log("The adapter dropped out while reading the VIN (once; a second time in a row and it won't be read automatically)")
+        }
     }
 
     // ================================================================ modules & codes per module

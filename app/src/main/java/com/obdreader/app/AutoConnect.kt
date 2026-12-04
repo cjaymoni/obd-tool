@@ -14,7 +14,9 @@ object AutoConnect {
     private const val KEY_ENABLED = "auto_connect"
     private const val KEY_ADDRESS = "last_adapter_address"
     private const val KEY_NAME = "last_adapter_name"
-    private const val KEY_NO_AUTO_VIN = "no_auto_vin_adapters"
+    /** v2: the first version skipped after one drop-out; those entries are left behind on purpose. */
+    private const val KEY_NO_AUTO_VIN = "no_auto_vin_adapters_v2"
+    private const val KEY_NO_AUTO_VIN_V1 = "no_auto_vin_adapters"
     private const val KEY_AUTO_VIN_STRIKES = "auto_vin_strike_adapters"
 
     /** The adapter to try: its Bluetooth address and the name it had when it last connected. */
@@ -74,19 +76,24 @@ object AutoConnect {
     }
 
     /**
-     * True if [address] dropped out during automatic VIN reads [VinAutoRead.STRIKES_TO_SKIP] times in a
-     * row, so it isn't asked by itself any more. Both lists hold at most one entry per adapter ever used.
+     * True if [address] dropped out during automatic VIN reads twice in a row, so it isn't asked by itself any more. Both lists hold at most one entry per adapter ever used.
      */
     fun skipsAutoVin(ctx: Context, address: String): Boolean =
         stringSet(ctx, KEY_NO_AUTO_VIN).any { it.equals(address, ignoreCase = true) }
 
-    /** [address] dropped out during an automatic VIN read. Worker thread. */
-    fun strikeAutoVin(ctx: Context, address: String) {
+    /**
+     * [address] dropped out during an automatic VIN read. Worker thread.
+     * @return true if that was its second strike in a row, so it's skipped from now on.
+     */
+    @Synchronized // read-modify-write: must not interleave with forget() on the main thread
+    fun strikeAutoVin(ctx: Context, address: String): Boolean {
         val (strikes, skipped) = VinAutoRead.afterStrike(stringSet(ctx, KEY_AUTO_VIN_STRIKES), stringSet(ctx, KEY_NO_AUTO_VIN), address)
         prefs(ctx).edit().putStringSet(KEY_AUTO_VIN_STRIKES, strikes).putStringSet(KEY_NO_AUTO_VIN, skipped).apply()
+        return skipped.any { it.equals(address, ignoreCase = true) }
     }
 
     /** An automatic VIN read on [address] went fine: earlier strikes no longer count. */
+    @Synchronized
     fun clearAutoVinStrikes(ctx: Context, address: String) {
         val strikes = stringSet(ctx, KEY_AUTO_VIN_STRIKES)
         if (strikes.none { it.equals(address, ignoreCase = true) }) return
@@ -94,8 +101,9 @@ object AutoConnect {
     }
 
     /** Also forgets which adapters skip the automatic VIN read, so a fresh start reads it again. */
+    @Synchronized
     fun forget(ctx: Context) = prefs(ctx).edit().remove(KEY_ADDRESS).remove(KEY_NAME)
-        .remove(KEY_AUTO_VIN_STRIKES).remove(KEY_NO_AUTO_VIN).apply()
+        .remove(KEY_AUTO_VIN_STRIKES).remove(KEY_NO_AUTO_VIN).remove(KEY_NO_AUTO_VIN_V1).apply()
 
     /** A copy of a stored set: the one SharedPreferences returns must never be changed. */
     private fun stringSet(ctx: Context, key: String): Set<String> = prefs(ctx).getStringSet(key, emptySet()).orEmpty().toSet()

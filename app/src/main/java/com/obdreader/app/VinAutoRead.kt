@@ -6,8 +6,8 @@ package com.obdreader.app
  *
  * The VIN is a long multi-part reply, which can make cheap clone adapters restart. It's sent to the
  * engine computer only ([ObdLink.engineOnly]), which avoids most of that. An adapter that still
- * restarts during the read (or just after it) gets a strike; after [STRIKES_TO_SKIP] in a row it
- * isn't asked by itself any more, since a restart on every connect would turn into a reconnect
+ * restarts during the read (or just after it) gets a strike; after two in a row it isn't asked by
+ * itself any more, since a restart on every connect would turn into a reconnect
  * loop. A successful read wipes its strikes, and forgetting the adapter clears everything. The
  * user can always read it from the menu.
  *
@@ -22,8 +22,6 @@ object VinAutoRead {
     const val TIMEOUT_MS = 8_000L
     /** While a laptop has the adapter, look again this often. */
     const val BRIDGE_RETRY_MS = 10_000L
-    /** Strikes in a row before an adapter is skipped: one drop-out can be the engine starting. */
-    const val STRIKES_TO_SKIP = 2
 
     /**
      * Whether to read the VIN now.
@@ -51,25 +49,29 @@ object VinAutoRead {
     fun shouldAskVin(supported: Set<Int>): Boolean = supported.isEmpty() || 0x02 in supported
 
     /**
-     * The VIN to keep from a PID 02 reply, or null if the read failed (timeout, error, cut-off reply)
-     * and the VIN should stay unknown. "Not reported" only when the car answered and the answer
-     * holds no VIN, so a busy or slow car isn't labelled as having none.
+     * The VIN to keep from a PID 02 reply, or null if the read failed and the VIN should stay unknown:
+     * a timeout, an error, or a reply with only part of a VIN (cheap adapters drop CAN frames without
+     * saying so). "Not reported" only when the car answered and the answer holds no VIN characters at
+     * all (padding of 00 or FF), so a busy car or a flaky adapter doesn't label the car as having none.
      */
     fun vinFrom(vinReply: String): String? {
         ObdParser.parseVin(vinReply)?.let { return it }
         if (ObdParser.hasErrorLine(vinReply)) return null
-        return if (ObdParser.cleanLines(vinReply).any { it.contains("4902") }) Session.VIN_NOT_REPORTED else null
+        val lines = ObdParser.cleanLines(vinReply).filter { it.startsWith("4902") }
+        if (lines.isEmpty()) return null
+        // after "49 02" and the message/frame number byte
+        val payload = ObdParser.hexToBytes(lines.joinToString("") { it.drop(6) })
+        return if (payload.all { it == 0x00 || it == 0xFF }) Session.VIN_NOT_REPORTED else null
     }
 
     /**
-     * The strike lists after [address] got a strike: on the [STRIKES_TO_SKIP]th in a row it moves from
-     * [strikes] to [skipped]. Addresses are compared without case.
+     * The strike lists after [address] got a strike: on the second in a row (one drop-out can be the
+     * engine starting) it moves from [strikes] to [skipped]. Addresses are compared without case.
      */
     fun afterStrike(strikes: Set<String>, skipped: Set<String>, address: String): Pair<Set<String>, Set<String>> {
         val a = address.uppercase()
         val had = strikes.any { it.equals(a, ignoreCase = true) }
         val rest = strikes.filterNot { it.equals(a, ignoreCase = true) }.toSet()
-        // STRIKES_TO_SKIP is 2: one earlier strike plus this one
         return if (had) rest to (skipped + a) else (rest + a) to skipped
     }
 

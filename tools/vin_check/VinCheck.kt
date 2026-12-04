@@ -41,6 +41,11 @@ fun main() {
     check("reply cut off by a timeout: stays unknown", v.vinFrom("014\r0:490201314847\nNO DATA") == null)
     check("bus error: stays unknown", v.vinFrom("CAN ERROR") == null)
     check("empty reply: stays unknown", v.vinFrom("") == null)
+    check("CAN reply missing its last frame (no error printed): stays unknown",
+        v.vinFrom("014\r0:490201314847\r1:434D3832363333") == null)
+    check("CAN reply with only its first frame: stays unknown", v.vinFrom("014\r0:490201314847") == null)
+    check("legacy reply with 2 of its 5 lines: stays unknown", v.vinFrom("49020100000031\r490202484743") == null)
+    check("car answered with FF padding only: not reported", v.vinFrom("014\r0:490201FFFFFF\r1:FFFFFFFFFFFFFF\r2:FFFFFFFFFFFFFF") == Session.VIN_NOT_REPORTED)
     check("car answered with an empty VIN: not reported", v.vinFrom("490201000000000000000000000000000000000000") == Session.VIN_NOT_REPORTED)
 
     // strikes: two in a row before an adapter is skipped
@@ -50,7 +55,6 @@ fun main() {
     check("second strike (any case): skipped, strike cleared", s2.isEmpty() && k2 == setOf(ADDR))
     val (s3, k3) = v.afterStrike(setOf("AA:BB:CC:DD:EE:FF"), emptySet(), ADDR)
     check("another adapter's strike doesn't count", s3 == setOf("AA:BB:CC:DD:EE:FF", ADDR) && k3.isEmpty())
-    check("STRIKES_TO_SKIP matches the rule above", VinAutoRead.STRIKES_TO_SKIP == 2)
 
     // blaming a lost link on the read
     val linkA = Any(); val linkB = Any()
