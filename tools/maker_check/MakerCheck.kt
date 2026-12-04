@@ -16,7 +16,7 @@ private val GEARBOX = MakerProbe.GEARBOX
 /** A link that records what was sent and answers with [reply] (request target, command) → raw text. */
 private class FakeLink(
     private val failAfter: Int = Int.MAX_VALUE,
-    private val at: (String) -> String = { "OK" },
+    private val at: (String) -> String = { if (it == "ATI") "ELM327 v1.5" else "OK" },
     private val reply: (String, String) -> String,
 ) : ObdLink {
     val sent = mutableListOf<String>()
@@ -28,8 +28,10 @@ private class FakeLink(
     override fun send(cmd: String, timeoutMs: Long): String {
         if (sent.size >= failAfter) throw IOException("Connection closed")
         sent += cmd
-        if (cmd.startsWith("ATSH")) to = cmd.substring(4)
-        return if (cmd.startsWith("AT")) at(cmd) else reply(to, cmd)
+        if (!cmd.startsWith("AT")) return reply(to, cmd)
+        val r = at(cmd)
+        if (cmd.startsWith("ATSH") && r.contains("OK")) to = cmd.substring(4) // a swallowed one changes nothing
+        return r
     }
     override fun close() {}
 }
@@ -89,7 +91,8 @@ fun main() {
         val wrapped = Diagnostics.messages("7E8108E6101AABBCCDD\r$long", true, false).single()
         check("frames: a long reply wraps the counter and stays complete", wrapped.complete && wrapped.data.size == 0x8E)
         // engine and gearbox interleaved; the gearbox loses a frame
-        val mixed = "7E8101461010102030405".take(19) + "\r7E9101461010A0B0C0D\r7E82105060708091011\r" +
+        // first frames carry 6 data bytes: "7E8 10 14 | 61 01 01 02 03 04"
+        val mixed = "7E81014610101020304" + "\r7E9101461010A0B0C0D\r7E82105060708091011\r" +
             "7E9221314151617181A\r7E8221213141516171800"
         val both = Diagnostics.messages(mixed, true, false).associateBy { it.header }
         check("frames: interleaved computers tracked apart", both["7E8"]?.complete == true && both["7E9"]?.complete == false)
@@ -341,6 +344,35 @@ fun main() {
         check("timeout: only after a timeout", link.sent.count { it == "ATI" } == 1)
     }
     run {
+        // the last engine request times out: the settle comes before switching to the gearbox
+        var now = 0L
+        val link = FakeLink { to, cmd ->
+            if (to == "7E0" && cmd == "2102") { now += MakerProbe.REQUEST_TIMEOUT_MS; "NO DATA" } else single("7E8", "7F${cmd.take(2)}31")
+        }
+        MakerProbe.run(link, {}, localIds = listOf("2101", "2102"), ids = emptyList(), rounds = 0, clock = { now })
+        val i = link.sent.indexOf("2102")
+        check("timeout: settled before a computer switch", link.sent.subList(i + 1, i + 3) == listOf("ATI", "ATSH7E1"))
+    }
+    run {
+        // the settle itself is cut off ("STOPPED"), then the adapter prints "?" for the rest of it
+        var now = 0L
+        val replies = ArrayDeque(listOf("STOPPED", "?", "ELM327 v1.5"))
+        val link = FakeLink(at = { if (it == "ATI") replies.removeFirstOrNull() ?: "ELM327 v1.5" else "OK" }) { to, cmd ->
+            when {
+                to == "7E0" && cmd == "2101" -> { now += MakerProbe.REQUEST_TIMEOUT_MS; "NO DATA" }
+                to == "7E0" && cmd == "2102" -> single("7E8", "610277")
+                else -> single("7E8", "7F2131")
+            }
+        }
+        val r = MakerProbe.run(link, {}, localIds = listOf("2101", "2102"), ids = emptyList(), rounds = 0, clock = { now })
+        check("settle: repeated until the adapter answers like itself", link.sent.count { it == "ATI" } == 3 &&
+            r.found.map { it.answer.command } == listOf("2102"))
+        val stuck = FakeLink(at = { if (it == "ATI") "STOPPED" else "OK" }) { to, cmd ->
+            if (cmd == "2101") { now += MakerProbe.REQUEST_TIMEOUT_MS; "NO DATA" } else single("7E8", "7F2131") }
+        val e = try { MakerProbe.run(stuck, {}, localIds = listOf("2101", "2102"), ids = emptyList(), clock = { now }); null } catch (e: MakerProbe.Stopped) { e }
+        check("settle: an adapter that stays busy stops the probe", e?.message == MakerProbe.NO_SETTLE && stuck.sent.none { it == "2102" })
+    }
+    run {
         // the adapter was still busy: the gearbox header is swallowed ("STOPPED") the first time
         var swallowed = false
         val link = FakeLink(at = { if (it == "ATSH7E1" && !swallowed) { swallowed = true; "STOPPED" } else "OK" }) { to, cmd ->
@@ -349,10 +381,25 @@ fun main() {
         val r = MakerProbe.run(link, {}, localIds = listOf("2101", "2102"), ids = emptyList(), rounds = 0)
         check("address: a swallowed setting is sent again", link.sent.count { it == "ATSH7E1" } == 2 &&
             r.found.map { "${it.target.request} ${it.answer.command}" } == listOf("7E1 2101"))
-        val never = FakeLink(at = { if (it == "ATCRA7E9") "?" else "OK" }) { _, _ -> single("7E8", "7F2131") }
+        val lenient = FakeLink(at = { if (it == "ATCRA7E9") "?" else "OK" }) { to, cmd ->
+            if (to == "7E1" && cmd == "2101") single("7E9", "610142") else single(if (to == "7E1") "7E9" else "7E8", "7F2131") }
+        val log = mutableListOf<String>()
+        val lr = MakerProbe.run(lenient, { log += it }, localIds = listOf("2101"), ids = emptyList(), rounds = 0)
+        check("address: a refused reply filter is only logged", lr.found.size == 1 && log.any { it.contains("ATCRA7E9") })
+        val never = FakeLink(at = { if (it == "ATSH7E1") "?" else "OK" }) { _, _ -> single("7E8", "7F2131") }
         val e = try { MakerProbe.run(never, {}, localIds = listOf("2101"), ids = emptyList()); null } catch (e: MakerProbe.Stopped) { e }
         check("address: an adapter that won't switch stops the probe, put back", e?.message == MakerProbe.NO_ADDRESS &&
             never.sent.takeLast(3) == listOf("ATAR", "ATSH7DF", "ATH0") && e.restored)
+    }
+
+    run {
+        // the adapter stops taking computer switches in the 2nd round (discovery + 2 per round): round 1 is kept
+        var switches = 0
+        val link = FakeLink(at = { if (it == "ATSH7E0" && ++switches > 3) "?" else if (it == "ATI") "ELM327" else "OK" }) { to, cmd ->
+            if (to == "7E0" && cmd == "2101") single("7E8", "610111") else single(if (to == "7E1") "7E9" else "7E8", "7F2131")
+        }
+        val r = MakerProbe.run(link, {}, localIds = listOf("2101"), ids = emptyList(), rounds = 5)
+        check("sampling: a refused switch keeps the rounds so far", r.found.size == 1 && r.samples.size == 1)
     }
 
     // ---- headers
