@@ -44,6 +44,8 @@ class DemoLink(private val log: (String) -> Unit) : ObdLink {
     private var headers = false
     /** set by ATCRA 7E8 (engine-only replies), cleared by ATAR */
     private var onlyEngine = false
+    /** where requests go (ATSH): 7DF = every computer, 7E0 = engine, 7E1 = gearbox */
+    private var requestTo = BROADCAST
 
     override val isConnected get() = open
     override val isCan = true
@@ -70,7 +72,7 @@ class DemoLink(private val log: (String) -> Unit) : ObdLink {
         return reply
     }
 
-    override fun restoreFormat() { echo = false; spaces = false; headers = false; onlyEngine = false }
+    override fun restoreFormat() { echo = false; spaces = false; headers = false; onlyEngine = false; requestTo = BROADCAST }
 
     // demo supports the same engine-only addressing as the real adapter
     override fun <T> engineOnly(block: () -> T): T {
@@ -94,6 +96,7 @@ class DemoLink(private val log: (String) -> Unit) : ObdLink {
             c.startsWith("ATS") && c.length == 4 && c[3] in "01" -> { spaces = c.endsWith("1"); "OK" }
             c.startsWith("ATH") -> { headers = c.endsWith("1"); "OK" }
             c.startsWith("ATCRA") -> { onlyEngine = c.length > 5; "OK" }
+            c.startsWith("ATSH") && c.length == 7 -> { requestTo = c.substring(4); "OK" }
             c == "ATAR" -> { onlyEngine = false; "OK" }
             else -> "OK"
         }
@@ -106,6 +109,7 @@ class DemoLink(private val log: (String) -> Unit) : ObdLink {
         val req = if (c.length == 5 && c.startsWith("01")) c.substring(0, 4) else c
         if (req.startsWith("02") && req.length == 6) return freeze(req)
         if (req.startsWith("06")) return mode06(req)
+        if (req.startsWith("21") || req.startsWith("22")) return maker(req)
         val data = obdData(req) ?: return "NO DATA"
         val reply = format(data)
         if (onlyEngine) return reply
@@ -118,6 +122,34 @@ class DemoLink(private val log: (String) -> Unit) : ObdLink {
             else -> null
         }
         return if (second != null) reply + "\r" + format(second, "7E9") else reply
+    }
+
+    /**
+     * Manufacturer-specific reads (Mode 21 / 22), Hyundai/Kia style, so the probe can be tried: the
+     * engine answers local ids 01 and 02 and refuses the rest, and doesn't do Mode 22; the gearbox
+     * answers 2101 (fluid temperature in byte 5, °C + 40; gear lever in byte 8) and 22F190, and
+     * refuses the rest. Nothing answers a broadcast.
+     */
+    private fun maker(req: String): String {
+        val t = (System.currentTimeMillis() - t0) / 1000.0
+        val service = req.substring(0, 2)
+        fun refuse(nrc: String, head: String) = format("7F${service}$nrc", head)
+        return when (requestTo) {
+            "7E0" -> when {
+                service == "22" -> refuse("11", "7E8")
+                req == "2101" -> format("6101" + "FFFFFFFF" + hex1((coolantAt(t) + 40).roundToInt()) + "00".repeat(9) +
+                    hex2((780 + 900 * (0.5 + 0.5 * sin(t / 4.0))).roundToInt()) + "0000", "7E8")
+                req == "2102" -> format("6102" + "1A2B3C", "7E8")
+                else -> refuse("12", "7E8")
+            }
+            "7E1" -> when (req) {
+                "2101" -> format("6101" + "00000000" + hex1((min(85.0, 25 + t * 0.6) + 40).roundToInt()) + "0000" +
+                    hex1(if (sin(t / 4.0) > -0.6) 0x0D else 0x00) + "00000000", "7E9")
+                "22F190" -> format("62F190" + ascii("1HGCM82633A004352"), "7E9")
+                else -> refuse("31", "7E9")
+            }
+            else -> "NO DATA"
+        }
     }
 
     /** Mode 06: on-board test results (engine only). */
@@ -287,6 +319,7 @@ class DemoLink(private val log: (String) -> Unit) : ObdLink {
     override fun close() { open = false }
 
     private companion object {
+        const val BROADCAST = "7DF"
         const val ALERT_CYCLE_S = 900.0
         val OVERHEAT_S = 150.0..210.0
         val NOT_CHARGING_S = 360.0..540.0 // 3 min: the alert needs 2 min below 12.3 V

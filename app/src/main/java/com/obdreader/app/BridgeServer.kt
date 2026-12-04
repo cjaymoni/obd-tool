@@ -130,11 +130,13 @@ class BridgeServer(val port: Int = DEFAULT_PORT) {
     private fun relay(cmd: String): String {
         val link = Session.link ?: return "UNABLE TO CONNECT"
         val timeout = if (cmd.startsWith("AT")) 4000L else 12000L
+        val future = Session.worker.submit(Callable { link.send(cmd, timeout) })
         return try {
-            Session.worker.submit(Callable { link.send(cmd, timeout) })
-                .get(timeout + 5000, TimeUnit.MILLISECONDS)
+            future.get(timeout + 5000, TimeUnit.MILLISECONDS)
                 .replace("\r\n", "\r").replace('\n', '\r').trim()
         } catch (e: Exception) {
+            // the app had the adapter busy (e.g. a probe): drop the command, or it would run later, out of turn
+            future.cancel(false)
             Session.log("Bridge relay failed for $cmd: ${e.cause?.message ?: e.message}")
             "CAN ERROR"
         }

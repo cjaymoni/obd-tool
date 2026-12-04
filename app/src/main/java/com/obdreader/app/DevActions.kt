@@ -52,6 +52,12 @@ object DevActions {
                 info(a, "Recording", if (ctl.isRecording) "Recording to ${ctl.currentRecording?.name}" else "Recording stopped.")
             },
             "Recordings / share" to { recordings(a) },
+            (if (ctl.isProbing) "Probe running… (see Log)" else "Probe extra data (Mode 21/22)…") to { probe(a) },
+            "Share probe results" to {
+                val intent = ctl.probeShareIntent()
+                if (intent == null) info(a, "Probe", "Run the probe first.")
+                else a.startActivity(Intent.createChooser(intent, "Share probe results"))
+            },
         )
         AlertDialog.Builder(a)
             .setTitle("Developer tools")
@@ -144,6 +150,23 @@ object DevActions {
     }
 
     private const val BLE_PERMISSION_REQUEST = 7301
+
+    /** Explain, then start the manufacturer-specific data probe (issue #5). */
+    private fun probe(a: Activity) {
+        if (ctl.isProbing) { info(a, "Probe", "The probe is already running. The Log tab shows how far it is."); return }
+        AlertDialog.Builder(a)
+            .setTitle("Probe extra data")
+            .setMessage("Asks the engine and gearbox computers which extra values they report, using read-only " +
+                "requests, then reads them 20 times next to the usual readings. It takes a few minutes; live values " +
+                "and warnings pause meanwhile.\n\n" +
+                "Engine running, parked. When the message says it's sampling, rev the engine a little in P, then, " +
+                "foot on the brake, move the gear lever through R, N and D and back to P, holding each for about 10 seconds.\n\n" +
+                "Run it once from cold and once after a 20-minute drive; \"Share probe results\" sends the last two runs. " +
+                "They contain the car's VIN.")
+            .setPositiveButton("Start") { _, _ -> ctl.probeMakerData() }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
 
     /** Type a Wi-Fi adapter's address until the device picker offers Wi-Fi adapters. */
     private fun wifi(a: Activity) {
