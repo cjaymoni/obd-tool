@@ -122,7 +122,7 @@ sealed class AdapterTarget {
     class Ble(val device: android.bluetooth.BluetoothDevice, val name: String? = null) : AdapterTarget() {
         override val key: String get() = BleUart.keyFor(device.address)
         @get:android.annotation.SuppressLint("MissingPermission") // only made after the permission check
-        override val displayName: String get() = BleUart.displayName(name ?: device.name)
+        override val displayName: String get() = BleUart.displayName(name?.takeIf { it.isNotBlank() } ?: device.name)
     }
 
     class Wifi(val address: WifiAddress) : AdapterTarget() {

@@ -116,7 +116,8 @@ object BleUart {
 
     /** The plain name in a [displayName], e.g. a remembered one, or null if there's none. */
     fun nameFromDisplay(display: String?): String? =
-        display?.removeSuffix(BLE_SUFFIX)?.takeIf { it.isNotBlank() && it != display }
+        display?.takeIf { it != displayName(null) } // the placeholder isn't a name: let Android's win
+            ?.removeSuffix(BLE_SUFFIX)?.takeIf { it.isNotBlank() && it != display }
 
     private const val BLE_SUFFIX = " (Bluetooth LE)"
 
@@ -127,11 +128,14 @@ object BleUart {
     }
 
     /**
-     * Whether another scan may start now, given when the recent ones started. Android allows 5 starts
+     * Whether another scan may start now, given when the recent ones started (on a clock that doesn't
+     * jump, e.g. elapsedRealtime); drops the starts that no longer count from [recentStartsMs]. Android allows 5 starts
      * in 30 s and silently returns nothing for more, so the app refuses instead of showing an empty list.
      */
-    fun scanAllowed(recentStartsMs: List<Long>, nowMs: Long): Boolean =
-        recentStartsMs.count { nowMs - it in 0 until SCAN_WINDOW_MS } < SCANS_PER_WINDOW
+    fun scanAllowed(recentStartsMs: MutableList<Long>, nowMs: Long): Boolean {
+        recentStartsMs.removeAll { nowMs - it !in 0 until SCAN_WINDOW_MS } // old ones no longer count
+        return recentStartsMs.size < SCANS_PER_WINDOW
+    }
 
     /** A plain sentence for a GATT status from a failed connection (the number goes to the log). */
     fun connectProblem(status: Int): String = when (status) {
@@ -143,7 +147,7 @@ object BleUart {
 
     /** Android's catch-all GATT error: often gone on a second try. */
     const val STATUS_GATT_ERROR = 133
-    private const val STATUS_TIMEOUT = 8
+    const val STATUS_TIMEOUT = 8
     private const val STATUS_REMOTE_ENDED = 19
     private const val STATUS_FAILED_TO_ESTABLISH = 62
     const val SCAN_WINDOW_MS = 30_000L
@@ -209,14 +213,18 @@ class GattSteps {
     class Timeout(what: String) : IOException("Bluetooth LE: no answer to $what")
 
     /** The operation ended badly; [status] is the GATT status, if there was one. */
-    class Failed(what: String, val status: Int?, detail: String) :
+    open class Failed(what: String, val status: Int?, detail: String) :
         IOException("Bluetooth LE: $what failed${if (detail.isEmpty()) "" else " ($detail)"}")
+
+    /** The connection dropped while waiting (not the adapter refusing the operation). */
+    class Disconnected(what: String, status: Int?) : Failed(what, status, "disconnected${status?.let { ", status $it" } ?: ""}")
 
     private class Pending(val op: Op, val key: String?) {
         val done = java.util.concurrent.CountDownLatch(1)
         @Volatile var ok = false
         @Volatile var status: Int? = null
         @Volatile var detail = ""
+        @Volatile var dropped = false
     }
 
     @Volatile private var pending: Pending? = null
@@ -234,8 +242,15 @@ class GattSteps {
         try {
             checkNotAborted() // after setting pending: an abort() from now on wakes this step
             if (!begin()) throw Failed(what, null, "couldn't start")
-            if (!p.done.await(timeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS)) throw Timeout(what)
+            val answered = try {
+                p.done.await(timeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS)
+            } catch (e: InterruptedException) {
+                Thread.currentThread().interrupt() // keep the flag for whoever is stopping this thread
+                throw IOException(CANCELLED, e)
+            }
+            if (!answered) throw Timeout(what)
             checkNotAborted()
+            if (p.dropped) throw Disconnected(what, p.status)
             if (!p.ok) throw Failed(what, p.status, p.detail)
         } finally {
             if (pending === p) pending = null
@@ -245,16 +260,23 @@ class GattSteps {
     /** The callback for [op] (on [key], if given) arrived. Ignored if that isn't the step being waited for. */
     fun finish(op: Op, ok: Boolean, status: Int? = null, key: String? = null, detail: String = "") {
         val p = pending ?: return
-        if (p.op != op || (p.key != null && key != null && !p.key.equals(key, ignoreCase = true))) return
+        if (p.op != op || !p.key.equals(key, ignoreCase = true)) return // null only matches null
         p.ok = ok; p.status = status; p.detail = detail
         p.done.countDown()
     }
 
-    /** Disconnected or closed: whatever step is waiting fails with [status]. */
+    /** Closed: whatever step is waiting fails. */
     fun failAll(status: Int?, detail: String) {
         val p = pending ?: return
         p.ok = false; p.status = status; p.detail = detail
         p.done.countDown()
+    }
+
+    /** The connection dropped: whatever step is waiting fails with [Disconnected]. */
+    fun disconnected(status: Int?) {
+        val p = pending ?: return
+        p.dropped = true
+        failAll(status, "disconnected")
     }
 
     /** Cancel: the waiting step and every later one end with "Connection cancelled". */

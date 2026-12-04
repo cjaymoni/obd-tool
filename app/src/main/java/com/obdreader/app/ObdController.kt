@@ -218,8 +218,8 @@ object ObdController {
 
     private var bleScan: ScanCallback? = null
     private var bleScanStop: Runnable? = null
-    /** When recent scans started, for Android's limit ([BleUart.scanAllowed]). Main thread. */
-    private val bleScanStarts = ArrayDeque<Long>()
+    /** When recent scans started (elapsedRealtime), for Android's limit ([BleUart.scanAllowed]). Main thread. */
+    private val bleScanStarts = mutableListOf<Long>()
 
     /**
      * Look for Bluetooth LE devices for [BLE_SCAN_MS] (10 s). [onFound] gets the whole list each time
@@ -234,9 +234,8 @@ object ObdController {
         if (!hasBleScanPermissions(ctx)) return BleScanProblem.NO_PERMISSION
         if (!adapter.isEnabled) return BleScanProblem.BLUETOOTH_OFF
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S && !locationOn(ctx)) return BleScanProblem.LOCATION_OFF
-        val now = System.currentTimeMillis()
-        while (bleScanStarts.isNotEmpty() && now - bleScanStarts.first() >= BleUart.SCAN_WINDOW_MS) bleScanStarts.removeFirst()
-        if (!BleUart.scanAllowed(bleScanStarts.toList(), now)) return BleScanProblem.TOO_SOON
+        val now = android.os.SystemClock.elapsedRealtime() // the wall clock can jump
+        if (!BleUart.scanAllowed(bleScanStarts, now)) return BleScanProblem.TOO_SOON
         val scanner = adapter.bluetoothLeScanner ?: return BleScanProblem.BLUETOOTH_OFF
         stopBleScan()
         val found = LinkedHashMap<String, BleFound>()
@@ -268,7 +267,7 @@ object ObdController {
             Session.log("Bluetooth LE scan didn't start: ${e.message}")
             return BleScanProblem.BLUETOOTH_OFF
         }
-        bleScanStarts.addLast(now)
+        bleScanStarts += now
         val stop = Runnable { finish() }
         bleScanStop = stop
         main.postDelayed(stop, BLE_SCAN_MS)

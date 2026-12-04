@@ -15,6 +15,8 @@ import com.obdreader.app.GattSteps.Op
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.OutputStream
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
 private fun ch(uuid: String, notify: Boolean = false, indicate: Boolean = false, write: Boolean = false, noResponse: Boolean = false) =
@@ -74,9 +76,13 @@ fun bleChecks(check: (String, Boolean) -> Unit) {
         BleUart.displayName(" ") == "Adapter (Bluetooth LE)")
     check("BLE: remembered name back", BleUart.nameFromDisplay("IOS-Vlink (Bluetooth LE)") == "IOS-Vlink" &&
         BleUart.nameFromDisplay("OBDII") == null && BleUart.nameFromDisplay(null) == null)
+    check("BLE: the placeholder isn't remembered as a name", BleUart.nameFromDisplay(BleUart.displayName(null)) == null)
     val now = 100_000L
-    check("BLE: 5 scans in 30 s, then wait", BleUart.scanAllowed(List(4) { now - it * 1000L }, now) &&
-        !BleUart.scanAllowed(List(5) { now - it * 1000L }, now) && BleUart.scanAllowed(List(5) { now - 31_000L - it }, now))
+    check("BLE: 5 scans in 30 s, then wait", BleUart.scanAllowed(MutableList(4) { now - it * 1000L }, now) &&
+        !BleUart.scanAllowed(MutableList(5) { now - it * 1000L }, now))
+    val old = MutableList(5) { now - 31_000L - it }
+    check("BLE: old scans stop counting and are dropped", BleUart.scanAllowed(old, now) && old.isEmpty())
+    check("BLE: a start in the future (clock jumped) doesn't count", BleUart.scanAllowed(MutableList(5) { now + 1000L }, now))
     check("BLE: status 133 in plain words", BleUart.connectProblem(133).startsWith("Couldn't reach the Bluetooth LE adapter") &&
         "133" !in BleUart.connectProblem(133) && BleUart.connectProblem(999).contains("999"))
 
@@ -143,51 +149,73 @@ private fun conversationChecks(check: (String, Boolean) -> Unit) {
         try { link.send("010C", 2000); false } catch (e: IOException) { true })
 }
 
-/** Run [op] on a thread; returns a function giving its error message (null = OK) once it's done. */
+/**
+ * Run [op] on a thread and wait until it has started (its operation began, so a callback from now on
+ * is for it). Returns a function giving its error message (null = OK) once it's done.
+ */
 private fun startStep(steps: GattSteps, op: Op, key: String? = null, timeoutMs: Long = 2000, begin: () -> Boolean = { true }): () -> String? {
     var error: String? = "still running"
-    val t = thread { error = try { steps.run(op, op.name.lowercase(), timeoutMs, key, begin); null } catch (e: IOException) { e.message } }
+    val began = CountDownLatch(1)
+    val t = thread {
+        error = try {
+            steps.run(op, op.name.lowercase(), timeoutMs, key) { began.countDown(); begin() }
+            null
+        } catch (e: GattSteps.Disconnected) {
+            "dropped: ${e.message}"
+        } catch (e: IOException) {
+            e.message
+        }
+        began.countDown() // a step that never began (cancelled) still lets the caller go on
+    }
+    began.await(2, TimeUnit.SECONDS)
     return { t.join(5000); error }
 }
 
 private fun gattStepChecks(check: (String, Boolean) -> Unit) {
     var steps = GattSteps()
     var result = startStep(steps, Op.DISCOVER)
-    Thread.sleep(50)
     steps.finish(Op.MTU, ok = true) // late or unasked MTU change: not this step's
-    Thread.sleep(50)
     steps.finish(Op.DISCOVER, ok = true)
     check("GATT: another operation's callback doesn't end a step", result() == null)
 
     steps = GattSteps()
     result = startStep(steps, Op.WRITE, key = "FFF2", timeoutMs = 300)
-    Thread.sleep(50)
     steps.finish(Op.WRITE, ok = true, key = "fff9") // a write on another characteristic
     check("GATT: a callback for another characteristic doesn't either", result()?.contains("no answer") == true)
 
     steps = GattSteps()
+    result = startStep(steps, Op.WRITE, key = "FFF2", timeoutMs = 300)
+    steps.finish(Op.WRITE, ok = true) // no characteristic named
+    check("GATT: a callback without a key doesn't end a keyed step", result()?.contains("no answer") == true)
+
+    steps = GattSteps()
+    result = startStep(steps, Op.MTU, timeoutMs = 300)
+    steps.finish(Op.MTU, ok = true, key = "fff2")
+    check("GATT: a keyed callback doesn't end a step without one", result()?.contains("no answer") == true)
+
+    steps = GattSteps()
     result = startStep(steps, Op.WRITE, key = "fff2")
-    Thread.sleep(50)
     steps.finish(Op.WRITE, ok = true, key = "FFF2")
     check("GATT: the right callback ends it (case doesn't matter)", result() == null)
 
     steps = GattSteps()
     result = startStep(steps, Op.DESCRIPTOR)
-    Thread.sleep(50)
     steps.finish(Op.DESCRIPTOR, ok = false, status = 5, detail = "status 5")
     check("GATT: a failed operation says so", result()?.contains("failed (status 5)") == true)
 
     steps = GattSteps()
-    result = startStep(steps, Op.CONNECT)
-    Thread.sleep(50)
-    steps.failAll(133, "disconnected, status 133")
-    val failure = try { GattSteps().also { it.failAll(1, "") }; null } catch (e: Exception) { e }
-    check("GATT: a disconnect wakes the waiting step", result()?.contains("133") == true && failure == null)
+    result = startStep(steps, Op.MTU)
+    steps.disconnected(133)
+    check("GATT: a drop is told apart from a refusal", result()?.startsWith("dropped:") == true && result()!!.contains("133"))
+
+    steps = GattSteps()
+    result = startStep(steps, Op.MTU)
+    steps.finish(Op.MTU, ok = false, status = 6)
+    check("GATT: a refusal isn't a drop", result()?.startsWith("dropped:") == false)
 
     steps = GattSteps()
     val started = System.currentTimeMillis()
     result = startStep(steps, Op.CONNECT, timeoutMs = 10_000)
-    Thread.sleep(50)
     steps.abort()
     check("GATT: cancel during a step, at once", result() == GattSteps.CANCELLED && System.currentTimeMillis() - started < 2000)
 
@@ -195,7 +223,8 @@ private fun gattStepChecks(check: (String, Boolean) -> Unit) {
     steps.abort()
     var begun = false
     result = startStep(steps, Op.MTU) { begun = true; true }
-    check("GATT: after a cancel nothing more starts", result() == GattSteps.CANCELLED && !begun)
+    check("GATT: after a cancel nothing more starts", result() == GattSteps.CANCELLED)
+    check("GATT: (and its operation isn't begun)", !begun)
 
     steps = GattSteps()
     result = startStep(steps, Op.MTU, timeoutMs = 200)
@@ -207,6 +236,7 @@ private fun gattStepChecks(check: (String, Boolean) -> Unit) {
 
     steps = GattSteps()
     steps.finish(Op.MTU, ok = true) // nothing waiting: ignored, and the next step isn't pre-finished
+    steps.disconnected(8)
     result = startStep(steps, Op.MTU, timeoutMs = 200)
-    check("GATT: a callback with nothing waiting is dropped", result()?.contains("no answer") == true)
+    check("GATT: callbacks with nothing waiting are dropped", result()?.contains("no answer") == true)
 }
