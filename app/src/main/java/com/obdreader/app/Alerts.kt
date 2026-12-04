@@ -84,7 +84,12 @@ class Debounce(private val holdMs: Long, private val staleMs: Long = DEFAULT_STA
 /**
  * The rules. One instance per connection; not thread-safe (the controller uses it from the worker only).
  */
-class AlertMonitor(private val describe: (String) -> String = { "" }) {
+class AlertMonitor(
+    /** A temperature (°C) as the driver reads it, e.g. "248 °F"; the rules themselves stay in °C. */
+    private val temperatureText: (Double) -> String = { String.format(Locale.US, "%.0f °C", it) },
+    // last, so `AlertMonitor { code -> … }` keeps meaning the description, as before
+    private val describe: (String) -> String = { "" },
+) {
 
     companion object {
         // Coolant: most engines run 85–105 °C, but map-thermostat engines (BMW, VW/Audi, Mercedes)
@@ -132,12 +137,12 @@ class AlertMonitor(private val describe: (String) -> String = { "" }) {
     fun reading(pid: Int, value: Double, rpm: Double?, nowMs: Long): List<AlertChange> = when (pid) {
         PID_COOLANT -> temperature(coolant, AlertKind.COOLANT_HOT, value >= COOLANT_RAISE_C, value < COOLANT_CLEAR_C, nowMs) {
             Alert(AlertKind.COOLANT_HOT, critical = true, "Engine is overheating",
-                "Coolant is at ${whole(value)} °C. Stop somewhere safe and let the engine cool down. " +
+                "Coolant is at ${temperatureText(value)}. Stop somewhere safe and let the engine cool down. " +
                     "Don't open the radiator cap while it's hot.", nowMs)
         }
         PID_OIL -> temperature(oil, AlertKind.OIL_HOT, value >= OIL_RAISE_C, value < OIL_CLEAR_C, nowMs) {
             Alert(AlertKind.OIL_HOT, critical = true, "Engine oil is too hot",
-                "Oil is at ${whole(value)} °C. Ease off and let the engine cool down.", nowMs)
+                "Oil is at ${temperatureText(value)}. Ease off and let the engine cool down.", nowMs)
         }
         PID_MODULE_VOLTAGE -> voltage(value, rpm, nowMs)
         else -> emptyList()
@@ -242,6 +247,5 @@ class AlertMonitor(private val describe: (String) -> String = { "" }) {
         describe(code).takeIf { it.isNotBlank() }?.let { "$code: $it" } ?: code
     }
 
-    private fun whole(v: Double) = String.format(Locale.US, "%.0f", v)
     private fun tenths(v: Double) = String.format(Locale.US, "%.1f", v)
 }

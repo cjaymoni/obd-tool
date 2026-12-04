@@ -105,9 +105,32 @@ object ObdController {
         val ctx = appContext
         if (!launchChecked && ctx != null) {
             launchChecked = true
+            loadUnits(ctx)
             connectLastAdapter(ctx)
         }
     }
+
+    /**
+     * Display units (see [Units]: metric, US, UK or mixed), saved on the phone. Takes effect at once
+     * for everything formatted after the change; redraw the screen after setting it. Readings, alert
+     * rules, history and recordings stay metric. Reading it before [attach] gives metric (the saved
+     * choice isn't loaded yet); setting it before [attach] throws, since there's nowhere to save it.
+     */
+    var units: Units.Settings
+        get() = Units.current
+        set(s) {
+            val ctx = requireContext("units") // before changing anything: nothing half-set if this throws
+            unitPrefs(ctx).edit().putString(KEY_UNITS, Units.encode(s)).apply()
+            Units.current = s
+        }
+
+    private fun loadUnits(ctx: Context) {
+        Units.current = Units.decode(unitPrefs(ctx).getString(KEY_UNITS, null))
+    }
+
+    private fun unitPrefs(ctx: Context) = ctx.getSharedPreferences(UNITS_PREFS, Context.MODE_PRIVATE)
+    private const val UNITS_PREFS = "obd_units"
+    private const val KEY_UNITS = "units"
 
     fun detach(v: ObdView) { if (view === v) view = null }
 
@@ -517,7 +540,7 @@ object ObdController {
             alertMonitor.codesRead(mil?.first, stored + pending) // seen now: no "new code" alert for these later
             Recorder.event("codes scanned", if (list.isEmpty()) "none" else list.joinToString("; ") { "${it.code} ${it.kind.name.lowercase()} (${it.module})" })
             emit { it.onMilChanged(); it.onCodesChanged() }
-            Session.freeze = readFreezeFrame(l)
+            Session.freezeFrame = readFreezeFrame(l)
             saveCheck(l)
             emit { it.onFreezeChanged(); it.onHistoryChanged() }
         } finally {
@@ -539,7 +562,7 @@ object ObdController {
                 Session.mil = Triple(mil?.first, mil?.second ?: 0, 0)
                 // permanent codes are NOT cleared by mode 04; the car removes them after re-testing
                 if (ok) {
-                    Session.codes = Pair(emptyList(), emptyList()); Session.freeze = null
+                    Session.codes = Pair(emptyList(), emptyList()); Session.freezeFrame = null
                     Session.dtcList = Session.dtcList.filter { it.kind == Dtc.Kind.PERMANENT }
                     applyAlerts(alertMonitor.codesCleared(mil?.first), byUser = true)
                 }
@@ -554,17 +577,17 @@ object ObdController {
     }
 
     /** Mode 02: the snapshot saved when a fault code was set. Worker thread. */
-    private fun readFreezeFrame(l: ObdLink): Pair<String?, List<Pair<String, String>>> {
+    private fun readFreezeFrame(l: ObdLink): FreezeFrame {
         val sup = ObdParser.supportedPids(l.send("020000"), 0x00, "42")
         val dtc = ObdParser.freezeData(l.send("020200"), 0x02, 2)?.let { ObdParser.decodeDtc(it[0], it[1]) }
-        if (sup.isEmpty() && dtc == null) return null to emptyList()
-        val rows = mutableListOf<Pair<String, String>>()
+        if (sup.isEmpty() && dtc == null) return FreezeFrame(null, emptyList())
+        val values = mutableListOf<Pair<Pid, Double>>()
         for (p in Pids.LIVE) {
             if (p.pid !in sup) continue
             val d = ObdParser.freezeData(l.send("02%02X00".format(p.pid)), p.pid, p.bytes) ?: continue
-            rows += p.label to ("%.${p.decimals}f".format(p.decode(d)) + if (p.unit.isEmpty()) "" else " ${p.unit}")
+            values += p to p.decode(d)
         }
-        return dtc to rows
+        return FreezeFrame(dtc, values)
     }
 
     // ================================================================ vehicle info
@@ -820,7 +843,10 @@ object ObdController {
         worker.execute { applyAlerts(listOfNotNull(alertMonitor.dismiss(kind)), byUser = true) }
     }
 
-    private fun newAlertMonitor() = AlertMonitor { DtcDescriptions.describe(it, Session.vin) }
+    private fun newAlertMonitor() = AlertMonitor(
+        describe = { DtcDescriptions.describe(it, Session.vin) },
+        temperatureText = { Units.temperature(it).text },
+    )
 
     /** A new connection starts with no alerts and no known codes. Worker thread. */
     private fun resetAlerts() {

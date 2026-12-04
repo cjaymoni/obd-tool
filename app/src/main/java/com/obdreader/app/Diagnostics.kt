@@ -1,5 +1,8 @@
 package com.obdreader.app
 
+import kotlin.math.ceil
+import kotlin.math.log10
+
 /**
  * Deeper diagnostics: which modules (ECUs) answer, fault codes per module, and Mode 06
  * on-board test results. Pure Kotlin (no Android), so it can be unit-tested on a JVM.
@@ -31,6 +34,8 @@ data class TestResult(
     val max: Double,
     val unit: String,
     val module: String,
+    /** Decimals the car's scaling gives (0.1 °C per step → 1), for [Units.of]. */
+    val decimals: Int = 0,
 ) {
     val passed: Boolean get() = value >= min && value <= max
 }
@@ -154,7 +159,7 @@ object Diagnostics {
                 // the supported-MIDs bitmask records (MID 00, 20, 40 …) are not tests
                 if (mid % 0x20 != 0 || tid != 0) {
                     out += TestResult(mid, tid, midName(mid), tidName(mid, tid),
-                        v(d[i + 3], d[i + 4]), v(d[i + 5], d[i + 6]), v(d[i + 7], d[i + 8]), unit, module)
+                        v(d[i + 3], d[i + 4]), v(d[i + 5], d[i + 6]), v(d[i + 7], d[i + 8]), unit, module, decimalsFor(scale))
                 }
                 i += 9
             }
@@ -215,6 +220,14 @@ object Diagnostics {
         }
         return if (tid >= 0x80) "Manufacturer test %02X".format(tid) else "Test %02X".format(tid)
     }
+
+    /**
+     * Decimals for a value scaled in steps of [scale]: enough that one step shows (0.1 → 1,
+     * 0.0039 → 3, 0.25 → 1, 10 → 0), not every digit of it, which would print "12.503906 mA".
+     */
+    internal fun decimalsFor(scale: Double): Int =
+        // the small allowance keeps 0.1 and 0.01 (not exact in binary) at 1 and 2
+        ceil(-log10(scale) - 1e-9).toInt().coerceIn(0, Units.MAX_DECIMALS)
 
     /** Unit and Scaling IDs (SAE J1979): scale, unit, offset. IDs ≥ 0x80 are signed. */
     private val UAS: Map<Int, Triple<Double, String, Double>> = mapOf(
