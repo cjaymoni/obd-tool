@@ -192,7 +192,7 @@ object ObdController {
     }
 
     @SuppressLint("MissingPermission")
-    fun deviceName(d: BluetoothDevice): String = d.name ?: "Unknown"
+    fun deviceName(d: BluetoothDevice): String = AdapterTarget.Bluetooth(d).displayName
 
     // ================================================================ connecting
 
@@ -263,7 +263,7 @@ object ObdController {
                 isWifi = caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI),
                 isVpn = caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN) ||
                     !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN),
-                hasInternet = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED),
+                isValidated = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED),
                 subnets = subnets,
             )
         }
@@ -302,7 +302,7 @@ object ObdController {
         val paired = if (hasPermission && bluetoothOn) adapter?.bondedDevices.orEmpty() else emptySet()
         val decision = AutoConnect.decide(AutoConnect.isEnabled(ctx), saved, hasPermission, bluetoothOn,
             paired.map { it.address }.toSet(), offline = state == State.OFFLINE,
-            wifiConnected = WifiNetworks.onAdapterLikeWifi(networkCandidates(ctx)))
+            onAdapterWifi = saved?.wifi?.let { WifiNetworks.onAdapterLikeWifi(networkCandidates(ctx), it) } == true)
         when (decision) {
             is AutoConnect.Decision.Wait -> Session.log("Auto-connect skipped: ${decision.skip.reason}")
             is AutoConnect.Decision.Connect -> {
@@ -329,9 +329,15 @@ object ObdController {
 
     /** Opens a link on the worker thread, discovers supported PIDs, reads basics, starts live data. */
     private fun runConnect(keepIds: Boolean = false, quiet: Boolean = false, cancel: (() -> Unit)? = null, open: () -> ObdLink) {
-        // connecting while another adapter is open (e.g. from the developer menu): let go of it first,
-        // or its socket stays open and a Bluetooth adapter is found busy next time
-        if (Session.link != null) disconnect("Switching adapter")
+        // a reconnect after a dropout (keepIds) always starts with the link already gone: it keeps the drive
+        check(!keepIds || Session.link == null) { "a same-car reconnect must not replace an open link" }
+        when {
+            // another adapter is open (e.g. connecting from the developer menu): let go of it first,
+            // or its socket stays open and a Bluetooth adapter is found busy next time
+            Session.link != null -> disconnect("Switching adapter")
+            // e.g. the demo picked while "Reconnecting…": the old car's recording and service must stop too
+            !keepIds -> endDrive()
+        }
         cancelConnect()
         val gen = connectGen
         cancelPending = cancel
@@ -396,7 +402,7 @@ object ObdController {
                 main.post {
                     if (gen != connectGen) return@post // superseded: whoever cancelled it has set the state
                     cancelPending = null
-                    if (keepIds) clearAlerts() // the reconnect failed: the drive is over
+                    if (keepIds) endDrive() // the reconnect failed: the drive is over
                     if (quiet) {
                         // e.g. the app was opened away from the car: no error sheet, just stay offline
                         Session.log("Auto-connect failed: $reason")
@@ -410,16 +416,22 @@ object ObdController {
         }
     }
 
+    /**
+     * The drive is over: clear alerts, stop the recording and the background service. A reconnect
+     * after a dropout keeps all three, so this runs on a real disconnect, a failed reconnect and a new
+     * connection. Safe to call when nothing is running.
+     */
+    private fun endDrive() {
+        clearAlerts()
+        if (Recorder.isRecording) { Recorder.stop(); emit { it.onRecordingChanged() } }
+        appContext?.let { ObdService.stop(it) }
+    }
+
     private fun disconnect(message: String, keepIds: Boolean) {
         cancelConnect()
         stopPolling()
         Recorder.event("disconnected", message)
-        if (!keepIds) {
-            // a real disconnect (not an automatic reconnect): stop recording and the background service
-            clearAlerts()
-            if (Recorder.isRecording) { Recorder.stop(); emit { it.onRecordingChanged() } }
-            appContext?.let { ObdService.stop(it) }
-        }
+        if (!keepIds) endDrive() // a real disconnect, not an automatic reconnect
         Session.stopBridge()
         val l = Session.link; Session.link = null
         Session.resetVehicle(keepIds)

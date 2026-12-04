@@ -53,8 +53,8 @@ object AutoConnect {
     /**
      * Whether to connect on launch. Pure, so the rules are easy to check:
      * only when it's on, an adapter is remembered and nothing else is connecting; then for Bluetooth,
-     * when Bluetooth is usable and the adapter is still paired, and for Wi-Fi, when the phone is on a
-     * Wi-Fi without internet like an adapter's ([WifiNetworks.onAdapterLikeWifi]), so it isn't tried
+     * when Bluetooth is usable and the adapter is still paired, and for Wi-Fi, when [onAdapterWifi]:
+     * the phone is on a Wi-Fi like the adapter's ([WifiNetworks.onAdapterLikeWifi]), so it isn't tried
      * on home Wi-Fi every time the app opens.
      */
     fun decide(
@@ -64,12 +64,12 @@ object AutoConnect {
         bluetoothOn: Boolean,
         pairedAddresses: Set<String>,
         offline: Boolean,
-        wifiConnected: Boolean = false,
+        onAdapterWifi: Boolean = false,
     ): Decision = when {
         !enabled -> Decision.Wait(Skip.DISABLED)
         saved == null -> Decision.Wait(Skip.NO_SAVED_ADAPTER)
         !offline -> Decision.Wait(Skip.BUSY)
-        saved.wifi != null -> if (wifiConnected) Decision.Connect(saved.address) else Decision.Wait(Skip.NO_WIFI)
+        saved.wifi != null -> if (onAdapterWifi) Decision.Connect(saved.address) else Decision.Wait(Skip.NO_WIFI)
         !hasPermission -> Decision.Wait(Skip.NO_PERMISSION)
         !bluetoothOn -> Decision.Wait(Skip.BLUETOOTH_OFF)
         pairedAddresses.none { it.equals(saved.address, ignoreCase = true) } -> Decision.Wait(Skip.NOT_PAIRED)

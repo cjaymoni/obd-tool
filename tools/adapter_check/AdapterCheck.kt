@@ -85,6 +85,8 @@ private fun wifiChecks() {
     check("a damaged key isn't one", WifiAddress.fromKey("wifi://nonsense:port") == null)
 }
 
+private fun noSubnetFirst() = Candidate("no-internet-elsewhere", true, false, false, listOf("172.16.5.9" to 24))
+
 private fun networkChecks() {
     val adapter = WifiAddress.DEFAULT
     fun net(name: String, wifi: Boolean = true, vpn: Boolean = false, internet: Boolean = false, vararg subnets: Pair<String, Int>) =
@@ -97,14 +99,20 @@ private fun networkChecks() {
     check("never a VPN, even one that looks like Wi-Fi", WifiNetworks.pick(listOf(vpnOverWifi, obd), adapter) == "obd" &&
         WifiNetworks.pick(listOf(vpnOverWifi, mobile), adapter) == null)
     val noSubnet = net("other-no-internet")
+    val adapterNetChecked = net("adapter-net", internet = true, subnets = arrayOf("192.168.0.2" to 24))
+    check("the subnet beats having no internet", WifiNetworks.pick(listOf(noSubnetFirst(), adapterNetChecked), adapter) == "adapter-net")
     check("then a Wi-Fi without internet", WifiNetworks.pick(listOf(home, noSubnet), adapter) == "other-no-internet")
     check("then any Wi-Fi", WifiNetworks.pick(listOf(mobile, home), adapter) == "home")
     check("no Wi-Fi: none", WifiNetworks.pick(listOf(mobile), adapter) == null && WifiNetworks.pick(emptyList<Candidate<String>>(), adapter) == null)
     check("subnet maths", WifiNetworks.sameSubnet("192.168.0.2", "192.168.0.10", 24) && !WifiNetworks.sameSubnet("192.168.1.2", "192.168.0.10", 24) &&
         WifiNetworks.sameSubnet("192.168.1.2", "192.168.0.10", 16) && WifiNetworks.sameSubnet("192.168.0.10", "192.168.0.10", 32) &&
         !WifiNetworks.sameSubnet("192.168.0.2", "192.168.0.10", 0) && !WifiNetworks.sameSubnet("fe80::1", "192.168.0.10", 24))
-    check("auto-connect only on Wi-Fi without internet", WifiNetworks.onAdapterLikeWifi(listOf(obd)) &&
-        !WifiNetworks.onAdapterLikeWifi(listOf(home, mobile)) && !WifiNetworks.onAdapterLikeWifi(listOf(vpnOverWifi.copy(hasInternet = false))))
+    check("auto-connect on the adapter's kind of Wi-Fi", WifiNetworks.onAdapterLikeWifi(listOf(obd), adapter))
+    check("not on Wi-Fi with internet", !WifiNetworks.onAdapterLikeWifi(listOf(home, mobile), adapter) &&
+        !WifiNetworks.onAdapterLikeWifi(listOf(adapterNetChecked), adapter))
+    check("not through a VPN", !WifiNetworks.onAdapterLikeWifi(listOf(vpnOverWifi), adapter))
+    check("not on a Wi-Fi without internet that can't hold the adapter",
+        !WifiNetworks.onAdapterLikeWifi(listOf(noSubnet, net("guest", subnets = arrayOf("172.16.5.9" to 24))), adapter))
 }
 
 /** A socket whose connect() waits until it's closed, like one to an address nothing answers. */
@@ -130,7 +138,7 @@ private fun autoConnectChecks() {
     val wifi = Adapter(WifiAddress.DEFAULT.key, "Wi-Fi adapter 192.168.0.10:35000")
     fun decide(saved: Adapter?, enabled: Boolean = true, permission: Boolean = true, btOn: Boolean = true,
                paired: Set<String> = setOf("00:1d:a5:68:98:8b"), offline: Boolean = true, onWifi: Boolean = true) =
-        AutoConnect.decide(enabled, saved, permission, btOn, paired, offline, onWifi)
+        AutoConnect.decide(enabled, saved, permission, btOn, paired, offline, onAdapterWifi = onWifi)
     check("Bluetooth: connects when paired", decide(bt) == Decision.Connect(bt.address))
     check("Bluetooth: not paired", decide(bt, paired = emptySet()) == Decision.Wait(Skip.NOT_PAIRED))
     check("Bluetooth: off", decide(bt, btOn = false) == Decision.Wait(Skip.BLUETOOTH_OFF))

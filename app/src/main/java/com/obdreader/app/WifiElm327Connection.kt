@@ -34,8 +34,9 @@ class WifiElm327Connection(
             s.connect(InetSocketAddress(address.host, address.port), CONNECT_TIMEOUT_MS)
             if (aborted) throw IOException(CANCELLED)
             s.getInputStream() to s.getOutputStream()
-        } catch (e: IOException) {
-            close()
+        } catch (e: Exception) {
+            close() // whatever went wrong (a network-bound factory can also throw SecurityException…)
+            if (e !is IOException) throw e
             throw if (aborted) IOException(CANCELLED) else
                 IOException("Couldn't reach the Wi-Fi adapter at $address. Is the phone on the adapter's Wi-Fi? (${e.message})", e)
         }

@@ -59,14 +59,16 @@ object WifiNetworks {
 
     /**
      * One network the phone is on. [subnets] are its IPv4 addresses with prefix length
-     * (("192.168.0.5", 24)). [hasInternet] = Android checked it reaches the internet.
+     * (("192.168.0.5", 24)). [isValidated] = Android checked it reaches the internet (an adapter's
+     * Wi-Fi never is; a network can also be unchecked for a few seconds after joining, or behind a
+     * sign-in page).
      * A VPN reports the transports of the network under it, so [isVpn] must be checked too.
      */
     data class Candidate<T>(
         val network: T,
         val isWifi: Boolean,
         val isVpn: Boolean,
-        val hasInternet: Boolean,
+        val isValidated: Boolean,
         val subnets: List<Pair<String, Int>>,
     )
 
@@ -78,17 +80,21 @@ object WifiNetworks {
      */
     fun <T> pick(networks: List<Candidate<T>>, adapter: WifiAddress): T? {
         val wifi = networks.filter { it.isWifi && !it.isVpn }
-        return (wifi.firstOrNull { n -> n.subnets.any { (ip, prefix) -> sameSubnet(ip, adapter.host, prefix) } }
-            ?: wifi.firstOrNull { !it.hasInternet }
+        return (wifi.firstOrNull { inSubnet(it, adapter) }
+            ?: wifi.firstOrNull { !it.isValidated }
             ?: wifi.firstOrNull())?.network
     }
 
     /**
-     * Whether to try a remembered Wi-Fi adapter by itself on launch: only on a Wi-Fi network without
-     * internet, like an adapter's own. Home or work Wi-Fi has internet, so it isn't tried there.
+     * Whether to try the remembered Wi-Fi adapter at [adapter] by itself on launch: only on a Wi-Fi
+     * without internet, like an adapter's own, whose subnet holds the adapter's address. Home or work
+     * Wi-Fi has internet, so it isn't tried there.
      */
-    fun <T> onAdapterLikeWifi(networks: List<Candidate<T>>): Boolean =
-        networks.any { it.isWifi && !it.isVpn && !it.hasInternet }
+    fun <T> onAdapterLikeWifi(networks: List<Candidate<T>>, adapter: WifiAddress): Boolean =
+        networks.any { n -> n.isWifi && !n.isVpn && !n.isValidated && inSubnet(n, adapter) }
+
+    private fun inSubnet(n: Candidate<*>, adapter: WifiAddress) =
+        n.subnets.any { (ip, prefix) -> sameSubnet(ip, adapter.host, prefix) }
 
     /** True if IPv4 addresses [a] and [b] share the first [prefix] bits (false for anything not IPv4). */
     internal fun sameSubnet(a: String, b: String, prefix: Int): Boolean {

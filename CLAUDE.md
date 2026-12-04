@@ -364,8 +364,8 @@ the first successful connection. The connection works either way.
 the app opens (first screen of the process only, not on a theme change), the controller connects
 to it by itself if `ObdController.autoConnect` is on (default) and, for a Bluetooth adapter,
 Bluetooth is on and permitted and the adapter is still paired, or for a Wi-Fi adapter, the phone is
-on a Wi-Fi without internet, like an adapter's own (so not on home Wi-Fi, and not on the emulator,
-whose Wi-Fi has internet). You'll see the usual CONNECTING → CONNECTED callbacks. If that
+on a Wi-Fi without internet whose addresses include the adapter's, like an adapter's own (so not
+on home Wi-Fi, and not on the emulator, whose Wi-Fi has internet). You'll see the usual CONNECTING → CONNECTED callbacks. If that
 attempt fails (for example, the phone is away from the car), there is **no** `onConnectFailed`:
 the state goes back to OFFLINE with a `detail` starting "Couldn't connect automatically:" plus
 the reason. The UI should show that detail, since nothing else tells the user. Away from the car,
@@ -379,7 +379,8 @@ The demo car is never remembered.
 adapter's Wi-Fi in Android's settings (the app doesn't switch networks). Most adapters are at
 `WifiAddress.DEFAULT` (192.168.0.10:35000); for a typed address use `WifiAddress.parse(text)`
 (null = not a usable address; IPv4 only, no names; no port means 35000), and `toString()` to show
-one. Connecting while another adapter is open closes that one first. After that it's
+one. Connecting while another adapter is open closes that one first: the UI briefly gets
+`onStateChanged(OFFLINE, "Switching adapter")` before CONNECTING, which isn't an error. After that it's
 the same as Bluetooth: CONNECTING → CONNECTED, `onConnectFailed(reason)` (it says to check the
 phone is on the adapter's Wi-Fi), automatic reconnect, auto-connect on launch, and
 `lastAdapterName()` reads "Wi-Fi adapter 192.168.0.10:35000". No Bluetooth permission is needed
