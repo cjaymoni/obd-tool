@@ -52,7 +52,7 @@ class DialView(context: Context) : View(context) {
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val big = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = text; textAlign = Paint.Align.CENTER; textSize = 30 * sp
-        typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+        typeface = context.resources.getFont(R.font.inter_medium)
         fontFeatureSettings = "tnum"; letterSpacing = -0.03f
     }
     private val small = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = muted; textAlign = Paint.Align.CENTER; textSize = 12 * sp }
