@@ -237,13 +237,14 @@ object MakerProbe {
     class Stopped(message: String, val restored: Boolean = false, cause: Throwable? = null) : Exception(message, cause)
 
     /**
-     * Ask [link] (headers already on, 11-bit CAN) about every target, then sample what answered.
-     * Puts the adapter back to broadcast requests and all replies when done, also on failure
-     * ([Result.restored] says whether it confirmed that).
+     * Ask [link] (11-bit CAN) about every target, then sample what answered. Turns reply headers on
+     * first, and puts the adapter back to broadcast requests, all replies and headers off when done, also
+     * on failure ([Result.restored] / [Stopped.restored] say whether it confirmed that).
      * [localIds] and [ids] can be narrowed (checks); [progress] gets one line per stage; [stop] is asked
      * before every request (true = the user disconnected or connected elsewhere).
      * @throws java.io.IOException when the link fails (the caller treats it as a lost connection).
-     * @throws Stopped when [stop] says so, or nothing answers any more (ignition off?).
+     * @throws Stopped when [stop] says so, nothing answers any more (ignition off?), the adapter won't
+     *   turn headers on ([NO_HEADERS]) or won't switch to a computer ([NO_ADDRESS]).
      */
     fun run(
         link: ObdLink,
@@ -254,7 +255,7 @@ object MakerProbe {
         clock: () -> Long = System::currentTimeMillis,
         stop: () -> Boolean = { false },
     ): Result {
-        val asker = Asker(link, stop)
+        val asker = Asker(link, stop, clock)
         val d = try {
             // headers on: every reply says which computer sent it (put back off by broadcast)
             if (!asker.adapter("ATH1").contains("OK")) throw Stopped(NO_HEADERS)
@@ -363,27 +364,44 @@ object MakerProbe {
      * silent answers in a row a check that the engine still answers a standard request (a computer may
      * just ignore identifiers it doesn't have; a car that switched off answers nothing).
      */
-    private class Asker(private val link: ObdLink, private val stop: () -> Boolean) {
+    private class Asker(private val link: ObdLink, private val stop: () -> Boolean, private val clock: () -> Long) {
         private var silentInARow = 0
         private var current: Target? = null
+        /** The last send ran out of time: the adapter may still be busy with it, or its reply still on the way. */
+        private var unsettledAdapter = false
 
+        /** Point requests at [t] and listen to it only; each setting must be confirmed (tried twice). */
         fun address(t: Target) {
-            adapter("ATSH${t.request}")
-            adapter("ATCRA${t.reply}")
+            for (cmd in listOf("ATSH${t.request}", "ATCRA${t.reply}")) {
+                if ((1..2).none { adapter(cmd).contains("OK") }) throw Stopped(NO_ADDRESS)
+            }
             current = t
         }
 
+        /**
+         * Send [cmd]. After a send that ran out of time, a throw-away command goes first: it takes the
+         * adapter's "STOPPED" or the late reply, so neither lands on [cmd] (whoever sends it).
+         */
         fun adapter(cmd: String): String {
             if (stop()) throw Stopped(STOPPED)
-            return link.send(cmd, REQUEST_TIMEOUT_MS)
+            if (unsettledAdapter) {
+                unsettledAdapter = false
+                timed(SETTLE)
+            }
+            return timed(cmd)
+        }
+
+        private fun timed(cmd: String): String {
+            val started = clock()
+            return link.send(cmd, REQUEST_TIMEOUT_MS).also { unsettledAdapter = clock() - started >= REQUEST_TIMEOUT_MS }
         }
 
         fun ask(t: Target, command: String): Answer {
             require(isReadOnly(command)) { "Not a read request: $command" }
             val raw = adapter(command)
-            // "busy" with no answer in time, or this request cut the adapter's last one off (STOPPED): the
-            // late reply may still come, so ask the same id again; a late refusal then lands on the right id
-            val a = if (unsettled(raw, answer(command, raw, t))) answer(command, adapter(command), t) else answer(command, raw, t)
+            val first = answer(command, raw, t)
+            // only "busy" in time, or this request cut the adapter's last one off: ask the same id again
+            val a = if (unsettled(raw, first)) answer(command, adapter(command), t) else first
             silentInARow = if (a.outcome == Outcome.NO_ANSWER) silentInARow + 1 else 0
             if (silentInARow >= STALL_AFTER) {
                 if (!engineAnswers()) throw Stopped(QUIET)
@@ -414,6 +432,9 @@ object MakerProbe {
 
     const val STOPPED = "Probe stopped"
     const val NO_HEADERS = "The adapter didn't switch on reply headers, which the probe needs. Probe stopped."
+    const val NO_ADDRESS = "The adapter didn't switch to the engine or gearbox computer. Probe stopped."
+    /** Asks the adapter its name: harmless, and doesn't reach the car. */
+    private const val SETTLE = "ATI"
     const val QUIET = "The car stopped answering (ignition off, or the adapter lost the car). Probe stopped."
     /** Silent answers in a row before checking the car is still there. */
     const val STALL_AFTER = 30
@@ -431,7 +452,8 @@ object MakerProbe {
      * probe's results are kept whatever happens here.
      */
     private fun broadcast(link: ObdLink, log: (String) -> Unit): Boolean = try {
-        val ok = listOf("ATAR", "ATSH7DF", "ATH0").all { cmd -> (1..2).any { link.send(cmd).contains("OK") } }
+        // all three are sent even if one fails, so headers go off whatever happened to the addressing
+        val ok = listOf("ATAR", "ATSH7DF", "ATH0").map { cmd -> (1..2).any { link.send(cmd).contains("OK") } }.all { it }
         if (!ok) log("The adapter didn't confirm going back to normal (all computers, no headers)")
         ok
     } catch (e: InterruptedException) {

@@ -1088,11 +1088,12 @@ object ObdController {
                     "Read-only requests (Mode 21 and 22) to the engine (7E0) and gearbox (7E1).")
                 val reset = !result.restored && Session.link === l
                 Session.log("Probe: ${result.found.size} answered, ${result.absent.size} computers silent")
-                emit { it.onMessage("Probe done: ${result.found.size} values answered. Share the report from the developer menu." +
-                    if (reset) " The adapter reconnects now to reset itself." else "") }
                 // before the files: whatever happens writing them, the adapter mustn't stay on one computer
                 if (reset) resetAfterProbe(l)
-                writeProbe(ctx, started, result, intro)
+                if (writeProbe(ctx, started, result, intro)) {
+                    emit { it.onMessage("Probe done: ${result.found.size} values answered. Share the report from the developer menu." +
+                        if (reset) " The adapter didn't go back to normal, so the app resets the connection." else "") }
+                }
             } catch (e: MakerProbe.Stopped) {
                 Session.log("Probe: ${e.message}")
                 emit { it.onMessage(e.message ?: MakerProbe.STOPPED) }
@@ -1101,9 +1102,11 @@ object ObdController {
                 Session.log("Probe stopped: ${e.message}")
                 if (Session.link === l) linkLost(l, e) // else the user already let go of this adapter
             } catch (e: Exception) {
-                // a bug, not the car: say so instead of ending without a word (the adapter was put back on the way out)
+                // a bug, not the car: say so instead of ending without a word. The probe tried to put the
+                // adapter back, unconfirmed; resetting is cheap next to live data read the wrong way
                 Session.log("Probe failed: ${e.javaClass.simpleName}: ${e.message}")
                 emit { it.onMessage("The probe failed: ${e.message ?: e.javaClass.simpleName}. The Log tab has details.") }
+                if (Session.link === l) resetAfterProbe(l)
             } finally {
                 probing.set(false)
             }
@@ -1122,8 +1125,8 @@ object ObdController {
         if (line.startsWith("Sampling")) emit { it.onMessage(line) }
     }
 
-    /** Saves the report and samples, then keeps only the last [PROBES_KEPT] runs. Worker thread. */
-    private fun writeProbe(ctx: Context, started: Date, result: MakerProbe.Result, intro: List<String>) {
+    /** Saves the report and samples, then keeps only the last [PROBES_KEPT] runs; false if they couldn't be saved. Worker thread. */
+    private fun writeProbe(ctx: Context, started: Date, result: MakerProbe.Result, intro: List<String>): Boolean {
         val dir = RecordingsProvider.probesDir(ctx)
         val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(started)
         val (report, samples) = MakerProbe.fileNames(PROBE_PREFIX, stamp)
@@ -1134,11 +1137,12 @@ object ObdController {
             // not the adapter's fault: keep the connection, say what happened
             Session.log("Probe report $stamp couldn't be written: ${e.message}")
             emit { it.onMessage("The probe finished, but its report couldn't be saved: ${e.message}") }
-            return
+            return false
         }
         MakerProbe.toDelete(dir.list()?.toList().orEmpty(), PROBE_PREFIX, PROBES_KEPT, PROBE_PREFIX + stamp).forEach { name ->
             if (!File(dir, name).delete()) Session.log("Couldn't delete old probe file $name")
         }
+        return true
     }
 
     /** Share intent for the last two probe runs (e.g. cold and warm), or null if there is none. */

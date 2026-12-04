@@ -93,7 +93,7 @@ object Diagnostics {
                 }
                 0x2 -> { // consecutive frame
                     val p = pending[header] ?: continue
-                    if (b[0] and 0x0F != p.next) p.gap = true // a frame went missing: later bytes are shifted
+                    if ((b[0] and 0x0F) != p.next) p.gap = true // a frame went missing: later bytes are shifted
                     p.next = (p.next + 1) % SEQUENCE_WRAP
                     p.bytes += b.drop(1)
                     if (p.bytes.size >= p.length) {
