@@ -449,16 +449,27 @@ object MakerProbe {
 
         fun userLeft() = stop()
 
-        /** Ask the adapter its name while nothing is pending, to recognise it when settling later. */
+        /**
+         * Ask the adapter its name while nothing is pending, to recognise it when settling later. A slow
+         * answer is asked again (up to [SETTLE_TRIES]): otherwise only an adapter that calls itself ELM
+         * could be settled after a timeout.
+         */
         fun learnName() {
-            // the first line that isn't the command itself (an adapter with echo on repeats it)
-            val reply = adapter(SETTLE).lines().map { it.trim() }.firstOrNull { it.isNotEmpty() && !it.equals(SETTLE, true) }.orEmpty()
-            val looksLikeAName = reply.length >= MIN_NAME && NOT_A_NAME.none { reply.contains(it, ignoreCase = true) }
-            if (!unsettledAdapter && looksLikeAName) { name = reply; return }
-            // the fallback still recognises an ELM327 that says so: nothing worth reporting
-            if (reply.contains(ADAPTER_NAME, ignoreCase = true)) return
-            notes += (if (unsettledAdapter) "The adapter was slow to answer ATI" else "The adapter's answer to ATI (\"$reply\") wasn't recognised") +
-                ": after a request that runs out of time, the probe may stop."
+            var reply = ""
+            for (attempt in 0 until SETTLE_TRIES) {
+                if (stop()) throw Stopped(STOPPED)
+                if (attempt > 0) pause(SETTLE_PAUSE_MS) // the late answer arrives, and the next send drains it
+                // the first line that isn't the command itself (an adapter with echo on repeats it)
+                reply = timed(SETTLE).lines().map { it.trim() }.firstOrNull { it.isNotEmpty() && !it.equals(SETTLE, true) }.orEmpty()
+                if (unsettledAdapter) continue
+                if (reply.length >= MIN_NAME && NOT_A_NAME.none { reply.contains(it, ignoreCase = true) }) { name = reply; return }
+                break // answered in time, but not with a name: asking again won't change that
+            }
+            // the fallback still recognises an ELM327 that says so: nothing worth reporting. Still slow: the
+            // next request settles it first, or stops the probe as busy (NO_SETTLE)
+            if (unsettledAdapter || reply.contains(ADAPTER_NAME, ignoreCase = true)) return
+            notes += "The adapter's answer to ATI (\"$reply\") wasn't recognised: after a request that runs out of " +
+                "time, the probe may stop."
         }
 
         /**
@@ -562,7 +573,7 @@ object MakerProbe {
     const val NO_SETTLE = "The adapter stayed busy and didn't answer like itself. Probe stopped."
     /** Asks the adapter its name: harmless, and doesn't reach the car. */
     private const val SETTLE = "ATI"
-    private const val SETTLE_TRIES = 3
+    internal const val SETTLE_TRIES = 3
     /** What to recognise when the adapter's own ATI answer couldn't be learned. */
     private const val ADAPTER_NAME = "ELM"
     /** Shorter than this isn't taken as the adapter's name (e.g. a stray "OK"). */

@@ -510,6 +510,33 @@ fun main() {
         check("name: an unrecognised ATI answer is noted in the report", MakerProbe.report(ur, emptyList()).contains("answer to ATI"))
     }
     run {
+        // the first ATI answer is slow: asked again, and a name that isn't ELM is still learned
+        var now = 0L
+        var asked = 0
+        val link = FakeLink(at = { if (it == "ATI") { if (++asked == 1) now += MakerProbe.REQUEST_TIMEOUT_MS; "OBDII v1.5" } else "OK" }) { to, cmd ->
+            if (to == "7E0" && cmd == "2101") { now += MakerProbe.REQUEST_TIMEOUT_MS; "NO DATA" } else single("7E8", "7F2131") }
+        val r = try { MakerProbe.run(link, {}, localIds = listOf("2101", "2102"), ids = emptyList(), rounds = 0, clock = { now }, pause = {}) }
+            catch (e: MakerProbe.Stopped) { println("      stopped: ${e.message}"); null }
+        check("name: a slow first answer is asked again and learned", r != null && r.restored && r.notes.isEmpty() && link.sent.contains("2102"))
+    }
+    run {
+        // always slow: the probe stops as busy rather than asking computers with replies landing on the wrong request
+        var now = 0L
+        val link = FakeLink(at = { if (it == "ATI") { now += MakerProbe.REQUEST_TIMEOUT_MS; "OBDII v1.5" } else "OK" }) { _, _ -> "NO DATA" }
+        val e = try { MakerProbe.run(link, {}, localIds = listOf("2101"), ids = emptyList(), rounds = 0, clock = { now }, pause = {}); null }
+            catch (e: MakerProbe.Stopped) { e }
+        check("name: an adapter that's always slow to answer stops the probe as busy", e?.message == MakerProbe.NO_SETTLE &&
+            link.sent.none { it.startsWith("21") })
+    }
+    run {
+        // an ELM327 slow at the start needs no note: the fallback name recognises it
+        var now = 0L
+        var asked = 0
+        val link = FakeLink(at = { if (it == "ATI") { if (++asked <= MakerProbe.SETTLE_TRIES) now += MakerProbe.REQUEST_TIMEOUT_MS; "ELM327 v2.1" } else "OK" }) { _, _ -> "NO DATA" }
+        val r = MakerProbe.run(link, {}, localIds = listOf("2101"), ids = emptyList(), rounds = 0, clock = { now }, pause = {})
+        check("name: a slow ELM327 is recognised without a note", r.notes.isEmpty() && r.restored)
+    }
+    run {
         // only the 'rev now' line goes to the screen
         val shown = mutableListOf<String>()
         val demo = DemoLink {}
