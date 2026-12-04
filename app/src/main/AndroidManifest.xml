@@ -7,8 +7,12 @@
     <!-- Android 12+ : needed to talk to an already-paired device -->
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
 
-    <!-- Wi-Fi bridge: lets a laptop connect to the phone on port 35000 -->
+    <!-- Wi-Fi bridge (a laptop connects to the phone on port 35000) and Wi-Fi adapters -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Wi-Fi adapters: find the Wi-Fi network to open the socket on (it has no internet) -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Android 14+: the background service with a Wi-Fi adapter, when Bluetooth permission wasn't given -->
+    <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
 
     <!-- Stay connected with the screen off / app in the background -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />

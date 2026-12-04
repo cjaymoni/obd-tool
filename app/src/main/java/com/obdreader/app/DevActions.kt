@@ -3,6 +3,8 @@ package com.obdreader.app
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
+import android.text.InputType
+import android.widget.EditText
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -20,6 +22,7 @@ object DevActions {
 
     fun show(a: Activity) {
         val items = listOf(
+            "Connect to a Wi-Fi adapter…" to { wifi(a) },
             "Modules answering" to { info(a, "Modules", modules()) },
             "Codes by module" to { info(a, "Codes by module", codes()) },
             "Read test results (Mode 06)" to {
@@ -109,6 +112,26 @@ object DevActions {
                 appendLine()
             }
         }
+    }
+
+    /** Type a Wi-Fi adapter's address until the device picker offers Wi-Fi adapters. */
+    private fun wifi(a: Activity) {
+        val field = EditText(a).apply {
+            setText(WifiAddress.DEFAULT.toString())
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+            setSingleLine()
+        }
+        AlertDialog.Builder(a)
+            .setTitle("Wi-Fi adapter")
+            .setMessage("Join the adapter's Wi-Fi in the phone's settings first. Address (host:port):")
+            .setView(field)
+            .setPositiveButton("Connect") { _, _ ->
+                val address = WifiAddress.parse(field.text.toString())
+                if (address == null) info(a, "Wi-Fi adapter", "That isn't an address like 192.168.0.10:35000.")
+                else ctl.connectWifi(address)
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
     }
 
     /** Pick metric / US / UK until the UI has a settings row (redraws the screen after). */

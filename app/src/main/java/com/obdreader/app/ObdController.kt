@@ -10,7 +10,10 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.Uri
+import javax.net.SocketFactory
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -206,9 +209,46 @@ object ObdController {
      */
     private fun connectBluetooth(device: BluetoothDevice, quiet: Boolean, keepIds: Boolean = false) {
         Session.isDemo = false
-        Session.lastDevice = device
+        Session.lastAdapter = AdapterTarget.Bluetooth(device)
         val conn = Elm327Connection { Session.log(it) }
         runConnect(keepIds = keepIds, quiet = quiet, cancel = { conn.abort() }) { conn.also { it.connect(device) } }
+    }
+
+    /**
+     * Connect to a Wi-Fi ELM327 adapter. The phone must already be on the adapter's Wi-Fi network
+     * (joined in Android's settings). Get [address] from [WifiAddress.parse] of what the user typed,
+     * or use [WifiAddress.DEFAULT]. Throws if used before [attach].
+     */
+    fun connectWifi(address: WifiAddress) = connectWifi(address, quiet = false)
+
+    private fun connectWifi(address: WifiAddress, quiet: Boolean, keepIds: Boolean = false) {
+        val factory = wifiSocketFactory(requireContext("connectWifi"))
+        Session.isDemo = false
+        Session.lastAdapter = AdapterTarget.Wifi(address)
+        val conn = WifiElm327Connection({ Session.log(it) }, factory)
+        runConnect(keepIds = keepIds, quiet = quiet, cancel = { conn.abort() }) { conn.also { it.connect(address) } }
+    }
+
+    /** Reconnect to [target] (after a dropout, or on launch). */
+    private fun connectTo(target: AdapterTarget, quiet: Boolean, keepIds: Boolean) = when (target) {
+        is AdapterTarget.Bluetooth -> connectBluetooth(target.device, quiet, keepIds)
+        is AdapterTarget.Wifi -> connectWifi(target.address, quiet, keepIds)
+    }
+
+    /**
+     * Sockets on the Wi-Fi network. An adapter's Wi-Fi has no internet, so Android keeps mobile data
+     * as the default network and a plain socket would go there and never reach the adapter.
+     * With no Wi-Fi network (or on an emulator) the default is used, and the connect error says why.
+     */
+    private fun wifiSocketFactory(ctx: Context): SocketFactory {
+        val network = wifiNetwork(ctx) ?: return SocketFactory.getDefault()
+        return network.socketFactory
+    }
+
+    private fun wifiNetwork(ctx: Context): android.net.Network? {
+        val cm = ctx.getSystemService(ConnectivityManager::class.java) ?: return null
+        @Suppress("DEPRECATION") // allNetworks: the replacement needs a callback, and this is a one-off look
+        return cm.allNetworks.firstOrNull { cm.getNetworkCapabilities(it)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true }
     }
 
     /** Make any connect in progress give up; its socket is closed off the main thread. */
@@ -226,7 +266,7 @@ object ObdController {
         get() = AutoConnect.isEnabled(requireContext("autoConnect"))
         set(on) = AutoConnect.setEnabled(requireContext("autoConnect"), on)
 
-    /** Name of the adapter auto-connect would use, or null if none has connected yet. */
+    /** Name of the adapter auto-connect would use (Wi-Fi ones: "Wi-Fi adapter 192.168.0.10:35000"), or null if none has connected yet. */
     fun lastAdapterName(): String? = AutoConnect.saved(requireContext("lastAdapterName"))?.name
 
     /** Forget the remembered adapter (auto-connect then waits for the next successful connection). */
@@ -243,13 +283,14 @@ object ObdController {
         val bluetoothOn = adapter?.isEnabled == true
         val paired = if (hasPermission && bluetoothOn) adapter?.bondedDevices.orEmpty() else emptySet()
         val decision = AutoConnect.decide(AutoConnect.isEnabled(ctx), saved, hasPermission, bluetoothOn,
-            paired.map { it.address }.toSet(), offline = state == State.OFFLINE)
+            paired.map { it.address }.toSet(), offline = state == State.OFFLINE, wifiConnected = wifiNetwork(ctx) != null)
         when (decision) {
             is AutoConnect.Decision.Wait -> Session.log("Auto-connect skipped: ${decision.skip.reason}")
             is AutoConnect.Decision.Connect -> {
-                val device = paired.first { it.address.equals(decision.address, ignoreCase = true) }
                 Session.log("Auto-connecting to ${saved?.name ?: decision.address}…")
-                connectBluetooth(device, quiet = true)
+                val wifi = WifiAddress.fromKey(decision.address)
+                if (wifi != null) connectWifi(wifi, quiet = true)
+                else connectBluetooth(paired.first { it.address.equals(decision.address, ignoreCase = true) }, quiet = true)
             }
         }
     }
@@ -257,8 +298,12 @@ object ObdController {
     /** After a successful real connection: this is the adapter to auto-connect to next time. */
     private fun rememberAdapter() {
         val ctx = appContext ?: return
-        val device = Session.lastDevice ?: return
-        AutoConnect.remember(ctx, AutoConnect.Adapter(device.address, deviceName(device)))
+        val target = Session.lastAdapter ?: return
+        val name = when (target) {
+            is AdapterTarget.Bluetooth -> deviceName(target.device)
+            is AdapterTarget.Wifi -> "Wi-Fi adapter ${target.address}"
+        }
+        AutoConnect.remember(ctx, AutoConnect.Adapter(target.key, name))
     }
 
     fun disconnect(message: String = "Disconnected") = disconnect(message, keepIds = false)
@@ -370,10 +415,10 @@ object ObdController {
         Recorder.event("link lost", e.message ?: "")
         main.post {
             if (state != State.CONNECTED) return@post
-            val device = Session.lastDevice
-            val canRetry = !Session.isDemo && device != null &&
+            val target = Session.lastAdapter
+            val canRetry = !Session.isDemo && target != null &&
                 System.currentTimeMillis() - Session.lastAutoReconnect > 20_000
-            if (device == null || !canRetry) { disconnect("Connection lost. Tap Connect to retry.", false); return@post }
+            if (target == null || !canRetry) { disconnect("Connection lost. Tap Connect to retry.", false); return@post }
             // Cheap adapters often reboot after a long reply: reconnect by ourselves.
             Session.lastAutoReconnect = System.currentTimeMillis()
             disconnect("Adapter dropped out. Reconnecting…", keepIds = true)
@@ -381,7 +426,7 @@ object ObdController {
             // a user Disconnect, another connect or closing the app in the meantime bumps the generation
             val genAtDrop = connectGen
             main.postDelayed({
-                if (connectGen == genAtDrop) connectBluetooth(device, quiet = false, keepIds = true)
+                if (connectGen == genAtDrop) connectTo(target, quiet = false, keepIds = true)
             }, 2500)
         }
     }
@@ -664,7 +709,7 @@ object ObdController {
      */
     private fun scheduleVinRead(l: ObdLink, delayMs: Long = VinAutoRead.DELAY_MS) {
         val ctx = appContext
-        val address = if (Session.isDemo) null else Session.lastDevice?.address
+        val address = if (Session.isDemo) null else Session.lastAdapter?.key
         val skipped = address != null && ctx != null && AutoConnect.skipsAutoVin(ctx, address)
         if (skipped) Session.log("Not reading the VIN by itself: this adapter dropped out doing it before")
         if (!VinAutoRead.shouldRead(Session.vin != Session.VIN_UNKNOWN, skipped)) return
