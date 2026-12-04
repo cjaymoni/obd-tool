@@ -200,14 +200,15 @@ fun main() {
         val p = "obd-probe-"
         fun run(stamp: String) = MakerProbe.fileNames(p, stamp)
         val names = run("20261204-100000") + run("20261204-110000") + run("20261204-120000") + run("20261204-130000") +
-            run("20261204-140000") + listOf("$p" + "20261204-090000.txt", "obd-history-1.json", "${p}notes.md")
+            run("20261204-140000") + listOf("$p" + "20261204-090000.txt", "obd-history-1.json", "${p}notes.md", "${p}notes.txt",
+                "${p}20261204-140000 (1).txt")
         val runs = MakerProbe.runs(names, p)
         check("files: report and samples grouped, newest first", runs.size == 6 && runs.first() == run("20261204-140000") &&
             runs.last() == listOf("${p}20261204-090000.txt"))
         val gone = MakerProbe.toDelete(names, p, keep = 4, justWritten = "${p}20261204-140000")
         check("files: keeps the 4 newest runs, deletes the rest (a lone report too)",
             gone.sorted() == (run("20261204-100000") + "${p}20261204-090000.txt").sorted())
-        check("files: never other files", gone.none { !it.startsWith(p) || it.endsWith(".md") })
+        check("files: never other files", gone.none { !it.startsWith(p) || it.contains("notes") || it.contains("(1)") })
         val clockBack = MakerProbe.toDelete(names, p, keep = 4, justWritten = "${p}20261204-090000")
         check("files: the run just written stays even if the clock went back", clockBack.none { it.contains("090000") } &&
             clockBack.size == 4) // 140000 kept with 3 others: 100000 and 110000 go
@@ -244,8 +245,9 @@ fun main() {
         val link = FakeLink { _, _ -> single("7E8", "7F2131") }
         val stopped = try {
             MakerProbe.run(link, {}, localIds = (1..20).map { "21%02X".format(it) }, ids = emptyList(), stop = { ++calls > 10 }); null
-        } catch (e: MakerProbe.Stopped) { e.message }
-        check("stop: ends at the next request", stopped == MakerProbe.STOPPED && link.sent.count { it.startsWith("21") } < 10)
+        } catch (e: MakerProbe.Stopped) { e }
+        check("stop: ends at the next request", stopped?.message == MakerProbe.STOPPED && link.sent.count { it.startsWith("21") } < 10)
+        check("stop: says the adapter wasn't put back", stopped?.restored == false)
         check("stop: the adapter being let go isn't kept busy putting it back", "ATAR" !in link.sent)
     }
     run {
@@ -253,10 +255,18 @@ fun main() {
         var on = true
         val link = FakeLink { _, cmd -> if (on) { on = false; single("7E8", "610101") } else "NO DATA" }
         val ids = (1..0xFF).map { "21%02X".format(it) }
-        val stopped = try { MakerProbe.run(link, {}, localIds = ids, ids = emptyList()); null } catch (e: MakerProbe.Stopped) { e.message }
-        check("quiet car: stops after ${MakerProbe.STALL_AFTER} silent answers", stopped == MakerProbe.QUIET &&
+        val stopped = try { MakerProbe.run(link, {}, localIds = ids, ids = emptyList()); null } catch (e: MakerProbe.Stopped) { e }
+        check("quiet car: stops after ${MakerProbe.STALL_AFTER} silent answers", stopped?.message == MakerProbe.QUIET &&
             link.sent.count { it.startsWith("21") } <= MakerProbe.STALL_AFTER + 1)
-        check("quiet car: adapter put back", link.sent.takeLast(2) == listOf("ATAR", "ATSH7DF"))
+        check("quiet car: adapter put back, and it says so", link.sent.takeLast(2) == listOf("ATAR", "ATSH7DF") && stopped?.restored == true)
+    }
+    run {
+        var on = true
+        val link = FakeLink(at = { if (it == "ATAR") "?" else "OK" }) { _, _ -> if (on) { on = false; single("7E8", "610101") } else "NO DATA" }
+        val stopped = try {
+            MakerProbe.run(link, {}, localIds = (1..0xFF).map { "21%02X".format(it) }, ids = emptyList()); null
+        } catch (e: MakerProbe.Stopped) { e }
+        check("quiet car, adapter doesn't confirm: says so (the app reconnects)", stopped?.message == MakerProbe.QUIET && stopped.restored == false)
     }
     run {
         // a gearbox that ignores identifiers it doesn't have, while the engine is fine
@@ -280,6 +290,12 @@ fun main() {
         val link = FakeLink(at = { if (it == "ATAR") "?" else "OK" }) { _, _ -> "NO DATA" }
         val r = MakerProbe.run(link, {}, localIds = listOf("2101"), ids = emptyList(), rounds = 0)
         check("restore: an adapter that doesn't confirm is reported", !r.restored && link.sent.count { it == "ATAR" } == 2)
+    }
+    run {
+        val link = FakeLink(at = { if (it == "ATAR") throw IllegalStateException("adapter bug") else "OK" }) { _, cmd ->
+            if (cmd == "2101") single("7E8", "610101") else single("7E8", "7F2131") }
+        val r = try { MakerProbe.run(link, {}, localIds = listOf("2101"), ids = emptyList(), rounds = 1) } catch (e: Exception) { null }
+        check("restore: a failure putting it back doesn't throw the results away", r != null && !r.restored && r.found.size == 1)
     }
     run {
         val link = FakeLink { _, cmd -> if (cmd == "2102") throw IllegalStateException("surprise") else "NO DATA" }

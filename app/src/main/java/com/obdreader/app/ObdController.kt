@@ -1082,6 +1082,8 @@ object ObdController {
                 val result = withHeaders(l) {
                     MakerProbe.run(l, ::probeProgress, stop = { Session.link !== l })
                 }
+                // before the files: whatever happens writing them, the adapter mustn't stay on one computer
+                if (!result.restored && Session.link === l) resetAfterProbe(l)
                 val intro = listOf(
                     "OBD Reader extra-data probe, " + SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(started),
                     "VIN: ${Session.vin}", "Adapter: ${l.elmVersion}, protocol ${l.protocol}",
@@ -1089,14 +1091,13 @@ object ObdController {
                 writeProbe(ctx, started, result, intro)
                 Session.log("Probe: ${result.found.size} answered, ${result.absent.size} computers silent")
                 emit { it.onMessage("Probe done: ${result.found.size} values answered. Share the report from the developer menu.") }
-                if (!result.restored) resetAfterProbe(l)
             } catch (e: MakerProbe.Stopped) {
                 Session.log("Probe: ${e.message}")
                 emit { it.onMessage(e.message ?: MakerProbe.STOPPED) }
                 if (!e.restored && Session.link === l) resetAfterProbe(l)
             } catch (e: IOException) {
                 Session.log("Probe stopped: ${e.message}")
-                onLinkLost(e)
+                linkLost(l, e)
             } catch (e: Exception) {
                 // a bug, not the car: say so instead of ending without a word (the adapter was put back on the way out)
                 Session.log("Probe failed: ${e.javaClass.simpleName}: ${e.message}")

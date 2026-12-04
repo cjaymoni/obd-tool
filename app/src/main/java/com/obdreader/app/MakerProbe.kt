@@ -202,10 +202,12 @@ object MakerProbe {
     fun fileNames(prefix: String, stamp: String) = listOf("$prefix$stamp.txt", "$prefix${stamp}_samples.csv")
 
     /** File names grouped by run (report with its samples), newest first; other names are left out. */
-    fun runs(names: List<String>, prefix: String): List<List<String>> =
-        names.filter { it.startsWith(prefix) && (it.endsWith(".txt") || it.endsWith("_samples.csv")) }
+    fun runs(names: List<String>, prefix: String): List<List<String>> {
+        val ours = Regex(Regex.escape(prefix) + """\d{8}-\d{6}(\.txt|_samples\.csv)""")
+        return names.filter { ours.matches(it) }
             .groupBy { it.removeSuffix(".txt").removeSuffix("_samples.csv") }
             .toSortedMap(compareByDescending { it }).values.map { it.sorted() }
+    }
 
     /**
      * Which files to delete so only the [keep] newest runs stay. The run [justWritten] (its base name)
@@ -213,7 +215,7 @@ object MakerProbe {
      */
     fun toDelete(names: List<String>, prefix: String, keep: Int, justWritten: String): List<String> {
         val all = runs(names, prefix)
-        val mine = all.filter { run -> run.any { it.startsWith(justWritten) } }
+        val mine = all.filter { run -> run.any { it.removeSuffix(".txt").removeSuffix("_samples.csv") == justWritten } }
         return (mine + (all - mine.toSet()).take((keep - mine.size).coerceAtLeast(0))).let { kept ->
             (all - kept.toSet()).flatten()
         }
@@ -225,7 +227,7 @@ object MakerProbe {
      * The probe ended early for a reason that isn't a broken link: cancelled, or the car went quiet.
      * [restored] = the adapter confirmed it's back to every computer (false after a cancel: not tried).
      */
-    class Stopped(message: String, val restored: Boolean = false) : Exception(message)
+    class Stopped(message: String, val restored: Boolean = false, cause: Throwable? = null) : Exception(message, cause)
 
     /**
      * Ask [link] (headers already on, 11-bit CAN) about every target, then sample what answered.
@@ -256,7 +258,7 @@ object MakerProbe {
         } catch (e: Stopped) {
             // the user let go of this adapter: it's being closed, so don't keep it busy putting it back
             if (stop()) throw e
-            throw Stopped(e.message ?: QUIET, restored = broadcast(link, progress))
+            throw Stopped(e.message ?: QUIET, restored = broadcast(link, progress), cause = e)
         } catch (e: Throwable) {
             broadcast(link, progress) // the error on its way out says what happened
             throw e
@@ -412,8 +414,9 @@ object MakerProbe {
         val ok = listOf("ATAR", "ATSH7DF").all { cmd -> (1..2).any { link.send(cmd).contains("OK") } }
         if (!ok) log("The adapter didn't confirm going back to all computers")
         ok
-    } catch (e: java.io.IOException) {
-        // usually the link is gone and the probe's own error says so; if not, the next request will
+    } catch (e: Exception) {
+        // usually the link is gone and the probe's own error says so; either way it isn't confirmed,
+        // and a finished probe's results aren't thrown away for it
         log("Couldn't put the adapter back to all computers: ${e.message}")
         false
     }
