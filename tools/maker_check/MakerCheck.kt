@@ -149,6 +149,71 @@ fun main() {
         check("cap: the gearbox gets its turn though the engine answers more", gearbox == 5)
     }
 
+    // ---- live bytes that look like text are still sampled, after the rest
+    run {
+        val link = FakeLink { to, cmd ->
+            when {
+                to == "7E0" && cmd == "2101" -> single("7E8", "61015A003C41") // live, printable-looking
+                to == "7E0" && cmd == "2102" -> single("7E8", "610200")
+                to == "7E0" && cmd == "22F190" -> single("7E8", "62F190313233")
+                else -> single(if (to == "7E0") "7E8" else "7E9", "7F${cmd.take(2)}31")
+            }
+        }
+        val r = MakerProbe.run(link, {}, localIds = listOf("2101", "2102"), ids = listOf("22F190"), rounds = 1)
+        check("text-looking live answer sampled, after the others", r.sampled.map { it.answer.command } == listOf("2102", "2101"))
+        check("identification ids not sampled", r.sampled.none { it.answer.command.startsWith("22F1") })
+    }
+
+    // ---- spare slots go to the computer that has more
+    run {
+        val link = FakeLink { to, cmd ->
+            when {
+                cmd == "0100" -> single("7E8", "410080000000")
+                to == "7E0" && cmd.substring(2).toInt(16) <= 3 -> single("7E8", "61" + cmd.substring(2) + "01")
+                to == "7E1" -> single("7E9", "61" + cmd.substring(2) + "02")
+                else -> single("7E8", "7F2131")
+            }
+        }
+        val r = MakerProbe.run(link, {}, localIds = (1..30).map { "21%02X".format(it) }, ids = emptyList(), rounds = 1)
+        check("cap: the engine's unused slots go to the gearbox", r.sampled.count { it.target == ENGINE } == 3 &&
+            r.sampled.count { it.target == GEARBOX } == MakerProbe.MAX_SAMPLED - 3)
+    }
+
+    // ---- nothing answered: no sampling
+    run {
+        val log = mutableListOf<String>()
+        val link = FakeLink { to, cmd -> single(if (to == "7E0") "7E8" else "7E9", "7F${cmd.take(2)}31") }
+        val r = MakerProbe.run(link, { log += it }, localIds = listOf("2101"), ids = emptyList())
+        check("nothing found: no sampling and no 'rev now'", r.samples.isEmpty() && log.none { it.startsWith("Sampling") } &&
+            "0105" !in link.sent)
+    }
+
+    // ---- silent ids are listed once, as the service
+    run {
+        val link = FakeLink { _, _ -> "NO DATA" }
+        val r = MakerProbe.run(link, {}, localIds = listOf("2101", "2102", "2103", "2104"), ids = emptyList(), rounds = 0)
+        check("silent service: ids not listed again", r.silent[ENGINE].isNullOrEmpty())
+    }
+
+    // ---- report files
+    run {
+        val p = "obd-probe-"
+        fun run(stamp: String) = MakerProbe.fileNames(p, stamp)
+        val names = run("20261204-100000") + run("20261204-110000") + run("20261204-120000") + run("20261204-130000") +
+            run("20261204-140000") + listOf("$p" + "20261204-090000.txt", "obd-history-1.json", "${p}notes.md")
+        val runs = MakerProbe.runs(names, p)
+        check("files: report and samples grouped, newest first", runs.size == 6 && runs.first() == run("20261204-140000") &&
+            runs.last() == listOf("${p}20261204-090000.txt"))
+        val gone = MakerProbe.toDelete(names, p, keep = 4, justWritten = "${p}20261204-140000")
+        check("files: keeps the 4 newest runs, deletes the rest (a lone report too)",
+            gone.sorted() == (run("20261204-100000") + "${p}20261204-090000.txt").sorted())
+        check("files: never other files", gone.none { !it.startsWith(p) || it.endsWith(".md") })
+        val clockBack = MakerProbe.toDelete(names, p, keep = 4, justWritten = "${p}20261204-090000")
+        check("files: the run just written stays even if the clock went back", clockBack.none { it.contains("090000") } &&
+            clockBack.size == 4) // 140000 kept with 3 others: 100000 and 110000 go
+        check("files: nothing to delete", MakerProbe.toDelete(run("20261204-100000"), p, 4, "${p}20261204-100000").isEmpty())
+    }
+
     // ---- a computer that ignores Mode 21 but answers Mode 22
     run {
         val link = FakeLink { to, cmd ->
@@ -181,7 +246,7 @@ fun main() {
             MakerProbe.run(link, {}, localIds = (1..20).map { "21%02X".format(it) }, ids = emptyList(), stop = { ++calls > 10 }); null
         } catch (e: MakerProbe.Stopped) { e.message }
         check("stop: ends at the next request", stopped == MakerProbe.STOPPED && link.sent.count { it.startsWith("21") } < 10)
-        check("stop: adapter put back", link.sent.takeLast(2) == listOf("ATAR", "ATSH7DF"))
+        check("stop: the adapter being let go isn't kept busy putting it back", "ATAR" !in link.sent)
     }
     run {
         // ignition off after the first answer: nothing answers, not even a standard request
@@ -191,6 +256,7 @@ fun main() {
         val stopped = try { MakerProbe.run(link, {}, localIds = ids, ids = emptyList()); null } catch (e: MakerProbe.Stopped) { e.message }
         check("quiet car: stops after ${MakerProbe.STALL_AFTER} silent answers", stopped == MakerProbe.QUIET &&
             link.sent.count { it.startsWith("21") } <= MakerProbe.STALL_AFTER + 1)
+        check("quiet car: adapter put back", link.sent.takeLast(2) == listOf("ATAR", "ATSH7DF"))
     }
     run {
         // a gearbox that ignores identifiers it doesn't have, while the engine is fine

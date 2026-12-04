@@ -161,7 +161,7 @@ object DevActions {
                 "and warnings pause meanwhile.\n\n" +
                 "Engine running, parked. When the message says it's sampling, rev the engine a little in P, then, " +
                 "foot on the brake, move the gear lever through R, N and D and back to P, holding each for about 10 seconds.\n\n" +
-                "Run it once from cold and once after a 20-minute drive; \"Share probe results\" sends both. " +
+                "Run it once from cold and once after a 20-minute drive; \"Share probe results\" sends the last two runs. " +
                 "They contain the car's VIN.")
             .setPositiveButton("Start") { _, _ -> ctl.probeMakerData() }
             .setNegativeButton("Cancel", null)

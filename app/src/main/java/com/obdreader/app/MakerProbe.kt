@@ -175,7 +175,8 @@ object MakerProbe {
             appendLine()
         }
         appendLine("Sampled ${r.sampled.size} of ${r.found.size} in ${r.samples.size} rounds (see the _samples.csv file);")
-        appendLine("identification (22F1xx) and text answers aren't sampled. Each row's time is when its round began.")
+        appendLine("identification answers (22F1xx) aren't sampled, and ones that read as text come last.")
+        appendLine("Each row's time is when its round began.")
     }
 
     /** One row per sampling round: time, standard readings, battery, then each probed answer as hex bytes. */
@@ -195,10 +196,36 @@ object MakerProbe {
 
     private fun csv(cell: String) = if (cell.any { it == ',' || it == '"' || it == '\n' }) "\"${cell.replace("\"", "\"\"")}\"" else cell
 
+    // ------------------------------------------------------------------ report files
+
+    /** Report and samples file names for a run started at [stamp] ("20261204-134816"). */
+    fun fileNames(prefix: String, stamp: String) = listOf("$prefix$stamp.txt", "$prefix${stamp}_samples.csv")
+
+    /** File names grouped by run (report with its samples), newest first; other names are left out. */
+    fun runs(names: List<String>, prefix: String): List<List<String>> =
+        names.filter { it.startsWith(prefix) && (it.endsWith(".txt") || it.endsWith("_samples.csv")) }
+            .groupBy { it.removeSuffix(".txt").removeSuffix("_samples.csv") }
+            .toSortedMap(compareByDescending { it }).values.map { it.sorted() }
+
+    /**
+     * Which files to delete so only the [keep] newest runs stay. The run [justWritten] (its base name)
+     * is never deleted, even if the clock went back and it sorts as the oldest.
+     */
+    fun toDelete(names: List<String>, prefix: String, keep: Int, justWritten: String): List<String> {
+        val all = runs(names, prefix)
+        val mine = all.filter { run -> run.any { it.startsWith(justWritten) } }
+        return (mine + (all - mine.toSet()).take((keep - mine.size).coerceAtLeast(0))).let { kept ->
+            (all - kept.toSet()).flatten()
+        }
+    }
+
     // ------------------------------------------------------------------ asking the car
 
-    /** The probe ended early for a reason that isn't a broken link: cancelled, or the car went quiet. */
-    class Stopped(message: String) : Exception(message)
+    /**
+     * The probe ended early for a reason that isn't a broken link: cancelled, or the car went quiet.
+     * [restored] = the adapter confirmed it's back to every computer (false after a cancel: not tried).
+     */
+    class Stopped(message: String, val restored: Boolean = false) : Exception(message)
 
     /**
      * Ask [link] (headers already on, 11-bit CAN) about every target, then sample what answered.
@@ -219,20 +246,27 @@ object MakerProbe {
         stop: () -> Boolean = { false },
     ): Result {
         val asker = Asker(link, stop)
-        var finished = false
-        try {
-            val d = discover(asker, progress, localIds, ids)
-            val sampled = pickSamples(d.found)
-            progress("Sampling ${sampled.size} values now: rev a little, then move the gear lever")
-            val samples = sample(asker, sampled, rounds, clock)
-            finished = true
-            return Result(d.found, d.refused, d.silent, d.skipped, d.silentServices, d.absent, sampled, samples, restored = broadcast(link, progress))
-        } finally {
-            if (!finished) broadcast(link, progress) // the error on its way out says what happened
+        val d = try {
+            discover(asker, progress, localIds, ids).also { found ->
+                val sampled = pickSamples(found.found)
+                if (sampled.isNotEmpty()) progress("Sampling ${sampled.size} values now: rev a little, then move the gear lever")
+                found.sampled = sampled
+                found.samples = if (sampled.isEmpty()) emptyList() else sample(asker, sampled, rounds, clock)
+            }
+        } catch (e: Stopped) {
+            // the user let go of this adapter: it's being closed, so don't keep it busy putting it back
+            if (stop()) throw e
+            throw Stopped(e.message ?: QUIET, restored = broadcast(link, progress))
+        } catch (e: Throwable) {
+            broadcast(link, progress) // the error on its way out says what happened
+            throw e
         }
+        return Result(d.found, d.refused, d.silent, d.skipped, d.silentServices, d.absent, d.sampled, d.samples, restored = broadcast(link, progress))
     }
 
     private class Discovery {
+        var sampled: List<Found> = emptyList()
+        var samples: List<Sample> = emptyList()
         val found = mutableListOf<Found>()
         val refused = mutableMapOf<Target, MutableMap<Int?, MutableList<String>>>()
         val silent = mutableMapOf<Target, MutableList<String>>()
@@ -254,7 +288,11 @@ object MakerProbe {
                     val a = asker.ask(t, cmd)
                     if (a.outcome != Outcome.NO_ANSWER) heard = true
                     // judged per service: a UDS computer may ignore Mode 21 yet answer Mode 22
-                    if ((i + 1 == ABSENT_AFTER || i == commands.lastIndex) && !heard) { d.silentServices.getOrPut(t) { mutableListOf() } += service; break }
+                    if ((i + 1 == ABSENT_AFTER || i == commands.lastIndex) && !heard) {
+                        d.silentServices.getOrPut(t) { mutableListOf() } += service
+                        d.silent[t]?.removeAll(commands.take(i)) // said once, as the service
+                        break
+                    }
                     if (serviceUnsupported(a)) { d.skipped.getOrPut(t) { mutableListOf() } += service; break }
                     when (a.outcome) {
                         Outcome.DATA -> d.found += Found(t, a)
@@ -270,12 +308,15 @@ object MakerProbe {
     }
 
     /**
-     * What to sample: values that can change (no identification block F180–F19F, nothing that reads as
-     * text), shared between the computers so the gearbox gets its turn even when the engine answers a lot.
+     * What to sample: not the identification block (22F180–F19F: part numbers, VIN), and answers that
+     * read as text only after the rest (live bytes can look like text too: 5A 00 3C 41), shared between
+     * the computers so the gearbox gets its turn even when the engine answers a lot.
      */
     fun pickSamples(found: List<Found>): List<Found> {
-        val changing = found.filter { !it.answer.command.startsWith(IDENTIFICATION) && !looksLikeText(it.answer.data) }
-        val perTarget = TARGETS.associateWith { t -> changing.filter { it.target == t } }
+        val candidates = found.filter { !it.answer.command.startsWith(IDENTIFICATION) }
+        val perTarget = TARGETS.associateWith { t ->
+            candidates.filter { it.target == t }.sortedBy { looksLikeText(it.answer.data) } // stable: false first
+        }
         val share = MAX_SAMPLED / TARGETS.size
         // each computer its share first, then the slots one didn't need go to the others, in order
         var spare = MAX_SAMPLED - perTarget.values.sumOf { minOf(it.size, share) }

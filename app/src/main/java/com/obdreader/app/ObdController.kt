@@ -1089,10 +1089,11 @@ object ObdController {
                 writeProbe(ctx, started, result, intro)
                 Session.log("Probe: ${result.found.size} answered, ${result.absent.size} computers silent")
                 emit { it.onMessage("Probe done: ${result.found.size} values answered. Share the report from the developer menu.") }
-                if (!result.restored) onLinkLost(IOException("The adapter didn't go back to normal after the probe"))
+                if (!result.restored) resetAfterProbe(l)
             } catch (e: MakerProbe.Stopped) {
                 Session.log("Probe: ${e.message}")
                 emit { it.onMessage(e.message ?: MakerProbe.STOPPED) }
+                if (!e.restored && Session.link === l) resetAfterProbe(l)
             } catch (e: IOException) {
                 Session.log("Probe stopped: ${e.message}")
                 onLinkLost(e)
@@ -1106,6 +1107,12 @@ object ObdController {
         }
     }
 
+    /** The adapter may still be talking to one computer only: reconnect, which sets it up afresh. Worker thread. */
+    private fun resetAfterProbe(l: ObdLink) {
+        Session.log("The adapter didn't confirm it's back to all computers after the probe: reconnecting to reset it")
+        linkLost(l, IOException("Reconnecting to reset the adapter after the probe"))
+    }
+
     /** Probe stages go to the log; the start of sampling also to the screen, since the user acts then. */
     private fun probeProgress(line: String) {
         Session.log("Probe: $line")
@@ -1115,31 +1122,28 @@ object ObdController {
     /** Saves the report and samples, then keeps only the last [PROBES_KEPT] runs. Worker thread. */
     private fun writeProbe(ctx: Context, started: Date, result: MakerProbe.Result, intro: List<String>) {
         val dir = RecordingsProvider.probesDir(ctx)
-        val base = PROBE_PREFIX + SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(started)
+        val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(started)
+        val (report, samples) = MakerProbe.fileNames(PROBE_PREFIX, stamp)
         try {
-            File(dir, "$base.txt").writeText(MakerProbe.report(result, intro))
-            File(dir, "${base}_samples.csv").writeText(MakerProbe.samplesCsv(result))
+            File(dir, report).writeText(MakerProbe.report(result, intro))
+            File(dir, samples).writeText(MakerProbe.samplesCsv(result))
         } catch (e: IOException) {
             // not the adapter's fault: keep the connection, say what happened
-            Session.log("Probe report $base couldn't be written: ${e.message}")
+            Session.log("Probe report $stamp couldn't be written: ${e.message}")
             emit { it.onMessage("The probe finished, but its report couldn't be saved: ${e.message}") }
             return
         }
-        probeRuns(dir).drop(PROBES_KEPT).flatten().forEach { f ->
-            if (!f.delete()) Session.log("Couldn't delete old probe file ${f.name}")
+        MakerProbe.toDelete(dir.list()?.toList().orEmpty(), PROBE_PREFIX, PROBES_KEPT, PROBE_PREFIX + stamp).forEach { name ->
+            if (!File(dir, name).delete()) Session.log("Couldn't delete old probe file $name")
         }
     }
-
-    /** Probe runs, newest first, each its files (report, samples). */
-    private fun probeRuns(dir: File): List<List<File>> =
-        (dir.listFiles { f -> f.name.startsWith(PROBE_PREFIX) } ?: emptyArray())
-            .groupBy { it.name.removeSuffix(".txt").removeSuffix("_samples.csv") }
-            .toSortedMap(compareByDescending { it }).values.map { it.sortedBy(File::getName) }
 
     /** Share intent for the last two probe runs (e.g. cold and warm), or null if there is none. */
     fun probeShareIntent(): Intent? {
         val ctx = requireContext("probeShareIntent")
-        val files = probeRuns(RecordingsProvider.probesDir(ctx)).take(PROBES_SHARED).flatten().takeIf { it.isNotEmpty() } ?: return null
+        val dir = RecordingsProvider.probesDir(ctx)
+        val files = MakerProbe.runs(dir.list()?.toList().orEmpty(), PROBE_PREFIX).take(PROBES_SHARED).flatten()
+            .map { File(dir, it) }.takeIf { it.isNotEmpty() } ?: return null
         return Intent(Intent.ACTION_SEND_MULTIPLE).apply {
             type = "*/*"
             putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(files.map { RecordingsProvider.probeUriFor(ctx, it) }))
