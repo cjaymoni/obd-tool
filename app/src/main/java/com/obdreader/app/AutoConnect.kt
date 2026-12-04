@@ -29,6 +29,8 @@ object AutoConnect {
     data class Adapter(val address: String, val name: String) {
         /** The Wi-Fi address, or null for a Bluetooth adapter. */
         val wifi: WifiAddress? get() = WifiAddress.fromKey(address)
+        /** The Bluetooth LE adapter's address, or null for another kind. */
+        val ble: String? get() = BleUart.addressFromKey(address)
     }
 
     /** Why a launch didn't auto-connect (logged, so a "why didn't it connect?" is easy to answer). */
@@ -46,6 +48,8 @@ object AutoConnect {
         data class Connect(val address: String) : Decision() {
             /** The Wi-Fi adapter to connect to, or null for a Bluetooth one. */
             val wifi: WifiAddress? get() = WifiAddress.fromKey(address)
+            /** The Bluetooth LE adapter's address, or null for another kind. */
+            val ble: String? get() = BleUart.addressFromKey(address)
         }
         data class Wait(val skip: Skip) : Decision()
     }
@@ -53,7 +57,7 @@ object AutoConnect {
     /**
      * Whether to connect on launch. Pure, so the rules are easy to check:
      * only when it's on, an adapter is remembered and nothing else is connecting; then for Bluetooth,
-     * when Bluetooth is usable and the adapter is still paired, and for Wi-Fi, when [onAdapterWifi]:
+     * when Bluetooth is usable and (Bluetooth Classic only) the adapter is still paired, and for Wi-Fi, when [onAdapterWifi]:
      * the phone is on a Wi-Fi like the adapter's ([WifiNetworks.onAdapterLikeWifi]), so it isn't tried
      * on home Wi-Fi every time the app opens.
      */
@@ -72,6 +76,7 @@ object AutoConnect {
         saved.wifi != null -> if (onAdapterWifi) Decision.Connect(saved.address) else Decision.Wait(Skip.NO_WIFI)
         !hasPermission -> Decision.Wait(Skip.NO_PERMISSION)
         !bluetoothOn -> Decision.Wait(Skip.BLUETOOTH_OFF)
+        saved.ble != null -> Decision.Connect(saved.address) // BLE adapters aren't paired: just try it
         pairedAddresses.none { it.equals(saved.address, ignoreCase = true) } -> Decision.Wait(Skip.NOT_PAIRED)
         else -> Decision.Connect(saved.address)
     }

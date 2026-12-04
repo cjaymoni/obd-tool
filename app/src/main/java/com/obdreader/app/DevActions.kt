@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
 import android.text.InputType
+import android.widget.ArrayAdapter
 import android.widget.EditText
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -23,6 +24,7 @@ object DevActions {
     fun show(a: Activity) {
         val items = listOf(
             "Connect to a Wi-Fi adapter…" to { wifi(a) },
+            "Scan for Bluetooth LE adapters…" to { ble(a) },
             "Modules answering" to { info(a, "Modules", modules()) },
             "Codes by module" to { info(a, "Codes by module", codes()) },
             "Read test results (Mode 06)" to {
@@ -113,6 +115,35 @@ object DevActions {
             }
         }
     }
+
+    /** Scan for Bluetooth LE adapters and connect to one, until the device picker offers them. */
+    private fun ble(a: Activity) {
+        if (!ctl.hasBleScanPermissions(a)) {
+            a.requestPermissions(ctl.bleScanPermissions(), BLE_PERMISSION_REQUEST)
+            info(a, "Bluetooth LE", "Allow the permission, then open this again.")
+            return
+        }
+        val found = mutableListOf<ObdController.BleFound>()
+        val rows = ArrayAdapter<String>(a, android.R.layout.simple_list_item_1)
+        val dialog = AlertDialog.Builder(a)
+            .setTitle("Scanning…")
+            .setAdapter(rows) { _, i -> found.getOrNull(i)?.let { ctl.connectBle(it.device, it.name) } }
+            .setNegativeButton("Close", null)
+            .setOnDismissListener { ctl.stopBleScan() }
+            .create()
+        val problem = ctl.startBleScan(
+            onFound = { list ->
+                found.clear(); found += list
+                rows.clear()
+                rows.addAll(list.map { "${it.name}${if (it.likelyAdapter) "  ✓" else ""}   ${it.rssi} dBm" })
+            },
+            onDone = { dialog.setTitle(if (found.isEmpty()) "No Bluetooth LE devices found" else "Pick the adapter") },
+        )
+        if (problem != null) { info(a, "Bluetooth LE", "Can't scan: ${problem.name.lowercase().replace('_', ' ')}."); return }
+        dialog.show()
+    }
+
+    private const val BLE_PERMISSION_REQUEST = 7301
 
     /** Type a Wi-Fi adapter's address until the device picker offers Wi-Fi adapters. */
     private fun wifi(a: Activity) {
