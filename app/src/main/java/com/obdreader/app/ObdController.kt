@@ -1078,26 +1078,28 @@ object ObdController {
         worker.execute {
             try {
                 val started = Date()
-                // a disconnect, or a connection to anything else, replaces Session.link: stop at the next request
-                val result = withHeaders(l) {
-                    MakerProbe.run(l, ::probeProgress, stop = { Session.link !== l })
-                }
-                // before the files: whatever happens writing them, the adapter mustn't stay on one computer
-                if (!result.restored && Session.link === l) resetAfterProbe(l)
+                // a disconnect, or a connection to anything else, replaces Session.link: stop at the next request.
+                // The probe turns headers on and off itself, so a failure putting them back can't lose its results.
+                val result = MakerProbe.run(l, ::probeProgress, stop = { Session.link !== l })
+                // read before any reset, which may clear the car's details
                 val intro = listOf(
                     "OBD Reader extra-data probe, " + SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(started),
                     "VIN: ${Session.vin}", "Adapter: ${l.elmVersion}, protocol ${l.protocol}",
                     "Read-only requests (Mode 21 and 22) to the engine (7E0) and gearbox (7E1).")
-                writeProbe(ctx, started, result, intro)
+                val reset = !result.restored && Session.link === l
                 Session.log("Probe: ${result.found.size} answered, ${result.absent.size} computers silent")
-                emit { it.onMessage("Probe done: ${result.found.size} values answered. Share the report from the developer menu.") }
+                emit { it.onMessage("Probe done: ${result.found.size} values answered. Share the report from the developer menu." +
+                    if (reset) " The adapter reconnects now to reset itself." else "") }
+                // before the files: whatever happens writing them, the adapter mustn't stay on one computer
+                if (reset) resetAfterProbe(l)
+                writeProbe(ctx, started, result, intro)
             } catch (e: MakerProbe.Stopped) {
                 Session.log("Probe: ${e.message}")
                 emit { it.onMessage(e.message ?: MakerProbe.STOPPED) }
                 if (!e.restored && Session.link === l) resetAfterProbe(l)
             } catch (e: IOException) {
                 Session.log("Probe stopped: ${e.message}")
-                linkLost(l, e)
+                if (Session.link === l) linkLost(l, e) // else the user already let go of this adapter
             } catch (e: Exception) {
                 // a bug, not the car: say so instead of ending without a word (the adapter was put back on the way out)
                 Session.log("Probe failed: ${e.javaClass.simpleName}: ${e.message}")

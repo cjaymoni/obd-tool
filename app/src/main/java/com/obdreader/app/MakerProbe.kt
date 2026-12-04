@@ -63,8 +63,12 @@ object MakerProbe {
     /** BUSY = only "busy, the answer follows" came back in time: the computer is there, no answer yet. */
     enum class Outcome { DATA, REFUSED, BUSY, NO_ANSWER }
 
-    /** What [command] got back: [data] = the bytes after the echoed service and identifier; [nrc] = why it was refused. */
-    class Answer(val command: String, val outcome: Outcome, val data: IntArray = IntArray(0), val nrc: Int? = null)
+    /**
+     * What [command] got back: [data] = the bytes after the echoed service and identifier; [nrc] = why it
+     * was refused; [complete] = false when a long answer came cut short or with a frame missing.
+     */
+    class Answer(val command: String, val outcome: Outcome, val data: IntArray = IntArray(0), val nrc: Int? = null,
+                 val complete: Boolean = true)
 
     /** Read the reply (captured with headers on) to [command] from [target]. */
     fun answer(command: String, raw: String, target: Target): Answer {
@@ -74,7 +78,9 @@ object MakerProbe {
             m.data.size >= request.size && m.data[0] == request[0] + POSITIVE_OFFSET &&
                 (1 until request.size).all { m.data[it] == request[it] }
         }
-        if (positive != null) return Answer(command, Outcome.DATA, positive.data.copyOfRange(request.size, positive.data.size))
+        if (positive != null) {
+            return Answer(command, Outcome.DATA, positive.data.copyOfRange(request.size, positive.data.size), complete = positive.complete)
+        }
         val refusal = messages.lastOrNull { m ->
             m.data.size >= 3 && m.data[0] == NEGATIVE && m.data[1] == request[0] && m.data[2] != RESPONSE_PENDING
         }
@@ -165,7 +171,8 @@ object MakerProbe {
             appendLine("Answered: ${found.size}")
             for (f in found) {
                 val d = f.answer.data
-                appendLine("  ${f.answer.command}  ${d.size} bytes  ${hex(d)}")
+                val cut = if (f.answer.complete) "" else "  (cut short or a frame missing: don't read by position)"
+                appendLine("  ${f.answer.command}  ${d.size} bytes  ${hex(d)}$cut")
                 if (looksLikeText(d)) appendLine("        text: ${ascii(d)}")
             }
             r.skipped[t].orEmpty().forEach { appendLine("Service %02X: not supported, rest not asked".format(it)) }
@@ -249,6 +256,8 @@ object MakerProbe {
     ): Result {
         val asker = Asker(link, stop)
         val d = try {
+            // headers on: every reply says which computer sent it (put back off by broadcast)
+            if (!asker.adapter("ATH1").contains("OK")) throw Stopped(NO_HEADERS)
             discover(asker, progress, localIds, ids).also { found ->
                 val sampled = pickSamples(found.found)
                 if (sampled.isNotEmpty()) progress("Sampling ${sampled.size} values now: rev a little, then move the gear lever")
@@ -341,7 +350,9 @@ object MakerProbe {
             val bytes = mutableMapOf<String, IntArray?>()
             for ((t, list) in byTarget) {
                 asker.address(t)
-                for (f in list) bytes[key(f)] = asker.ask(t, f.answer.command).takeIf { it.outcome == Outcome.DATA }?.data
+                for (f in list) {
+                    bytes[key(f)] = asker.ask(t, f.answer.command).takeIf { it.outcome == Outcome.DATA && it.complete }?.data
+                }
             }
             Sample(time, reference, battery, bytes)
         }
@@ -369,7 +380,10 @@ object MakerProbe {
 
         fun ask(t: Target, command: String): Answer {
             require(isReadOnly(command)) { "Not a read request: $command" }
-            val a = answer(command, adapter(command), t)
+            val raw = adapter(command)
+            // "busy" with no answer in time, or this request cut the adapter's last one off (STOPPED): the
+            // late reply may still come, so ask the same id again; a late refusal then lands on the right id
+            val a = if (unsettled(raw, answer(command, raw, t))) answer(command, adapter(command), t) else answer(command, raw, t)
             silentInARow = if (a.outcome == Outcome.NO_ANSWER) silentInARow + 1 else 0
             if (silentInARow >= STALL_AFTER) {
                 if (!engineAnswers()) throw Stopped(QUIET)
@@ -377,6 +391,8 @@ object MakerProbe {
             }
             return a
         }
+
+        private fun unsettled(raw: String, a: Answer) = a.outcome == Outcome.BUSY || raw.contains(ADAPTER_STOPPED)
 
         private fun engineAnswers(): Boolean {
             val back = current
@@ -397,23 +413,31 @@ object MakerProbe {
     }
 
     const val STOPPED = "Probe stopped"
+    const val NO_HEADERS = "The adapter didn't switch on reply headers, which the probe needs. Probe stopped."
     const val QUIET = "The car stopped answering (ignition off, or the adapter lost the car). Probe stopped."
     /** Silent answers in a row before checking the car is still there. */
     const val STALL_AFTER = 30
     private const val IDENTIFICATION = "22F1"
+    /** What an ELM327 prints when a new command interrupts the one it was still waiting on. */
+    private const val ADAPTER_STOPPED = "STOPPED"
 
     /** "12.6V" → 12.6; anything else (an adapter without ATRV) → null. */
     internal fun volts(reply: String): Double? =
         Regex("""(\d{1,2}(\.\d+)?)\s*V""", RegexOption.IGNORE_CASE).find(reply)?.groupValues?.get(1)?.toDoubleOrNull()
 
     /**
-     * Back to the app's normal addressing: broadcast requests (7DF), replies from every computer. Each
-     * command is tried twice; true if the adapter said OK to both.
+     * Back to the app's normal addressing: broadcast requests (7DF), replies from every computer, headers
+     * off. Each command is tried twice; true if the adapter said OK to all three. Never throws: a finished
+     * probe's results are kept whatever happens here.
      */
     private fun broadcast(link: ObdLink, log: (String) -> Unit): Boolean = try {
-        val ok = listOf("ATAR", "ATSH7DF").all { cmd -> (1..2).any { link.send(cmd).contains("OK") } }
-        if (!ok) log("The adapter didn't confirm going back to all computers")
+        val ok = listOf("ATAR", "ATSH7DF", "ATH0").all { cmd -> (1..2).any { link.send(cmd).contains("OK") } }
+        if (!ok) log("The adapter didn't confirm going back to normal (all computers, no headers)")
         ok
+    } catch (e: InterruptedException) {
+        Thread.currentThread().interrupt() // keep the flag for whoever is stopping this thread
+        log("Putting the adapter back was interrupted")
+        false
     } catch (e: Exception) {
         // usually the link is gone and the probe's own error says so; either way it isn't confirmed,
         // and a finished probe's results aren't thrown away for it
