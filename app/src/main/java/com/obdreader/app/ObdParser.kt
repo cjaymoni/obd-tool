@@ -63,6 +63,10 @@ object ObdParser {
         return lines.all { line -> ERROR_WORDS.any { line.contains(it.replace(" ", "")) } || !line.all(::isHex) }
     }
 
+    /** True if any line of [raw] is an adapter error or timeout, e.g. a multi-part reply cut off by "NO DATA". */
+    fun hasErrorLine(raw: String): Boolean =
+        cleanLines(raw.uppercase()).any { line -> ERROR_WORDS.any { line.contains(it.replace(" ", "")) } }
+
     fun isHex(c: Char) = c in '0'..'9' || c in 'A'..'F'
 
     fun hexToBytes(hex: String): IntArray {
@@ -147,7 +151,8 @@ object ObdParser {
             0 -> 'P'; 1 -> 'C'; 2 -> 'B'; else -> 'U'
         }
         val d1 = (b0 shr 4) and 0x03
-        return "%c%d%X%02X".format(letter, d1, b0 and 0x0F, b1)
+        // Locale.ROOT: %d would print Persian or Arabic digits on phones set to those languages
+        return String.format(java.util.Locale.ROOT, "%c%d%X%02X", letter, d1, b0 and 0x0F, b1)
     }
 
     /**

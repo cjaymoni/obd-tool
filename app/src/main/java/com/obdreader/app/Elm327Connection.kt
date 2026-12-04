@@ -121,7 +121,10 @@ class Elm327Connection(private val log: (String) -> Unit) : ObdLink {
             try {
                 send("ATAR")
                 send(if (is29bit) "ATSHDB33F1" else "ATSH7DF")
-            } catch (_: Exception) { }
+            } catch (e: Exception) {
+                // the adapter stays engine-only: other modules' codes won't be seen until it reconnects
+                log("Couldn't switch back to all modules: ${e.message}")
+            }
         }
     }
 

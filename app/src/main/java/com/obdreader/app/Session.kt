@@ -25,7 +25,10 @@ object Session {
 
     fun stopBridge() { bridge?.stop() }
 
-    var vin = "—"
+    /** [vin] before it has been read, and when the car has none. */
+    const val VIN_UNKNOWN = "—"
+    const val VIN_NOT_REPORTED = "Not reported by this car"
+    @Volatile var vin = VIN_UNKNOWN
     var battery = "—"
     var tab = 0
     /** Check-engine light: (on?, stored count, pending count); on = null when unknown */
@@ -77,7 +80,7 @@ object Session {
     /** keepIds = keep VIN / computer IDs (used when reconnecting to the same car) */
     fun resetVehicle(keepIds: Boolean = false) {
         // a same-car reconnect keeps alerts: a fault that made the adapter drop out must still show
-        if (!keepIds) { vin = "—"; ecu = emptyList(); alerts = emptyList() }
+        if (!keepIds) { vin = VIN_UNKNOWN; ecu = emptyList(); alerts = emptyList() }
         battery = "—"; mil = Triple(null, 0, 0); codes = null; permanent = emptyList()
         dtcList = emptyList(); modules = emptyList(); tests = null; misfire = null; fuelType = null
         info = emptyList(); readiness = null; freeze = null

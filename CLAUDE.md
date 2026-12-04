@@ -158,7 +158,9 @@ MainActivity (UI)  ──calls──▶  ObdController (functionality)  ──fi
 ```
 HistoryBackup.kt      check-history file format: backup/storage JSON, import checks, merge, CSV
 Alerts.kt             driving alert rules (thresholds, debounce, new-code detection): Alert, AlertKind
-AutoConnect.kt        remembered adapter + auto-connect-on-launch setting and rules
+AutoConnect.kt        remembered adapter + auto-connect-on-launch setting and rules; adapters that skip the
+                      automatic VIN read
+VinAutoRead.kt        rules for reading the VIN by itself after connecting
 ObdController.kt      connect/disconnect, auto-reconnect, live polling, codes, freeze frame,
                       vehicle info, VIN/IDs, Mode 06 tests, trip, recording, bridge;
                       calls ObdView callbacks
@@ -176,15 +178,15 @@ PidTable.kt           Pids (all live values + formulas), InfoPids, Readiness dec
 DemoLink.kt           ObdLink interface + simulated car
 BridgeServer.kt       Wi-Fi bridge (TCP 35000)
 Session.kt            state that survives Activity recreation
-DtcDescriptions.kt    fault-code descriptions
+DtcDescriptions.kt    fault-code descriptions (generic codes, a few per make from the VIN, fallbacks)
 AndroidManifest.xml   permissions (UI may only touch label/icon/theme attributes)
 PollScheduler.kt      which live value to ask for next (RPM ~every 200 ms, speed 400 ms, throttle/load
                       700 ms, others 1.5–3.5 s), MissTracker (hiding values that never answer) and
                       LiveTiming (the "Live timing:" log line every 10 s)
 CodeCheck.kt          the driving-alert code check, one request per polling tick
-tools/                laptop-side scripts; tools/alerts_check/run.sh, tools/history_check/run.sh and
-                      tools/live_check/run.sh check the alert rules, the history format and the live
-                      polling order on the computer
+tools/                laptop-side scripts; tools/alerts_check, history_check, live_check, dtc_check and
+                      vin_check (each run.sh) check the alert rules, the history format, the live polling
+                      order, the fault-code descriptions and the VIN read on the computer
 ```
 
 ---
@@ -240,11 +242,17 @@ needle trail the engine.
 
 **Codes tab:** `Session.mil: Triple<Boolean?, Int, Int>` (check-engine light on? / stored count /
 pending count; `null` = unknown), `Session.codes: Pair<stored, pending>?` (`null` = not
-scanned yet), `Session.permanent: List<String>`, `DtcDescriptions.describe(code)`.
+scanned yet), `Session.permanent: List<String>`, `DtcDescriptions.describe(code, vin)`.
+Pass the VIN of the car the code came from: `Session.vin` for the current car, `CheckRecord.vin`
+for a saved check (never the current car's VIN for an old check, which may be another car). With no
+VIN, codes set by the car maker (P1xxx, B/C/U 1xxx…) only say that their meaning depends on the make.
+`DtcDescriptions.info(code, vin)` also tells you whether the code was `known` (false = a fallback
+such as "Fuel and air system fault (this code isn't in the app's list)", which could be styled
+quieter or offer a web search) and whether it's `manufacturerSpecific`, with the `make` it applies to.
 `Session.freeze: Pair<String?, List<Pair<label, value>>>?`: the code that triggered it plus
 label/value rows; `null` = not read yet; empty = car has none.
 
-**Vehicle tab:** `Session.vin`, `Session.battery` (text like "13.6V"), `Session.info:
+**Vehicle tab:** `Session.vin` (read by itself about 2 s after connecting, then `onVehicleChanged()`; `"—"` until then, `"Not reported by this car"` only when the car answered without one; a failed read leaves `"—"`. An adapter that drops out during that read twice in a row is skipped from then on (`forgetAdapter()` clears that), so "Read VIN & computer IDs" stays the way to get it there and to get the calibration ID and computer name. Compare with `Session.VIN_UNKNOWN` / `VIN_NOT_REPORTED` rather than the literals), `Session.battery` (text like "13.6V"), `Session.info:
 List<Pair<label, value>>` (fuel system, OBD standard, fuel type, O2 sensors…),
 `Session.readiness: Pair<diesel: Boolean, List<Readiness.Monitor>>?` (each monitor COMPLETE /
 INCOMPLETE / NOT_SUPPORTED), `Session.ecu: List<Pair<label, value>>` (calibration ID, computer
