@@ -1,6 +1,7 @@
 package com.obdreader.app
 
-import kotlin.math.pow
+import kotlin.math.ceil
+import kotlin.math.log10
 
 /**
  * Deeper diagnostics: which modules (ECUs) answer, fault codes per module, and Mode 06
@@ -220,14 +221,13 @@ object Diagnostics {
         return if (tid >= 0x80) "Manufacturer test %02X".format(tid) else "Test %02X".format(tid)
     }
 
-    /** The fewest decimals that show every step of [scale] (0.25 → 2, 0.1 → 1, 10 → 0), at most 6. */
+    /**
+     * Decimals for a value scaled in steps of [scale]: enough that one step shows (0.1 → 1,
+     * 0.0039 → 3, 0.25 → 1, 10 → 0), not every digit of it, which would print "12.503906 mA".
+     */
     internal fun decimalsFor(scale: Double): Int =
-        (0..MAX_DECIMALS).firstOrNull { d ->
-            val steps = scale * 10.0.pow(d)
-            kotlin.math.abs(steps - kotlin.math.round(steps)) < 1e-9
-        } ?: MAX_DECIMALS
-
-    private const val MAX_DECIMALS = 6
+        // the small allowance keeps 0.1 and 0.01 (not exact in binary) at 1 and 2
+        ceil(-log10(scale) - 1e-9).toInt().coerceIn(0, Units.MAX_DECIMALS)
 
     /** Unit and Scaling IDs (SAE J1979): scale, unit, offset. IDs ≥ 0x80 are signed. */
     private val UAS: Map<Int, Triple<Double, String, Double>> = mapOf(

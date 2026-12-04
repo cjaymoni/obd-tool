@@ -75,8 +75,8 @@ object DevActions {
         val failed = t.count { !it.passed }
         return "${t.size} results · $failed outside limits\n\n" + t.groupBy { it.monitor }.entries.joinToString("\n\n") { (mon, list) ->
             mon + "\n" + list.joinToString("\n") { r ->
-                val f = { v: Double -> if (r.unit == "counts" || r.unit.isEmpty()) "%.0f".format(v) else "%.3f".format(v) }
-                "   ${if (r.passed) "✓" else "✗"} ${r.test}: ${f(r.value)} ${r.unit}  (limits ${f(r.min)}–${f(r.max)})"
+                val f = { v: Double -> Units.of(v, r.unit, r.decimals).text }
+                "   ${if (r.passed) "✓" else "✗"} ${r.test}: ${f(r.value)}  (limits ${f(r.min)} to ${f(r.max)})"
             }
         }
     }

@@ -71,6 +71,8 @@ object Units {
     }
 
     const val NO_VALUE = "—"
+    /** Most decimals any value is shown with. */
+    const val MAX_DECIMALS = 6
     private const val KM_PER_MILE = 1.609344
     private const val KPA_PER_PSI = 6.894757
     private const val L_PER_US_GAL = 3.785411784
@@ -124,9 +126,12 @@ object Units {
         return Reading(v, s.economy.unit, decimals)
     }
 
-    /** Small pressure from Pa (EVAP system): inches of water with psi, else Pa. */
+    /**
+     * Small pressure from Pa (EVAP system): inches of water with psi, else Pa. An inch of water is
+     * about 250 Pa, so it gets more decimals, or a 5 Pa reading and a 6 Pa limit would look the same.
+     */
     fun smallPressure(pa: Double?, s: Settings = current, decimals: Int = 0): Reading =
-        if (s.pressure == Pressure.PSI) Reading(pa?.let { it / PA_PER_INCH_WATER }, "inH2O", maxOf(decimals, 2))
+        if (s.pressure == Pressure.PSI) Reading(pa?.let { it / PA_PER_INCH_WATER }, "inH2O", (decimals + 2).coerceIn(2, 4))
         else Reading(pa, "Pa", decimals)
 
     /** Torque from Nm: lb-ft with psi, else Nm. */
@@ -212,7 +217,7 @@ object Units {
 
     /** Fixed decimals with "." and plain ASCII digits (the phone's locale could give other digits); no "-0". */
     private fun formatNumber(v: Double, decimals: Int): String {
-        val d = decimals.coerceIn(0, 6)
+        val d = decimals.coerceIn(0, MAX_DECIMALS)
         val scale = 10.0.pow(d)
         val rounded = (abs(v) * scale).roundToLong()
         val sign = if (v < 0 && rounded != 0L) "-" else ""

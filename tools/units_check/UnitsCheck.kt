@@ -68,7 +68,7 @@ fun main() {
     check("rail pressure in the thousands of psi has none", Units.live(rail, 100000.0, us).text == "14504 psi")
     check("RPM is the same everywhere", Units.live(rpm, 2500.0, us).text == Units.live(rpm, 2500.0, metric).text)
     check("EVAP stays in Pa in metric", Units.liveUnit(evap, metric) == "Pa")
-    check("EVAP in inches of water with psi", Units.live(evap, 249.08891, us).text == "1.00 inH2O")
+    check("EVAP in inches of water with psi", Units.live(evap, 249.08891, us).text == "1.000 inH2O")
     val torque = Pids.LIVE.first { it.pid == 0x63 }
     check("torque in lb-ft with psi", Units.live(torque, 100.0, us).text == "74 lb-ft")
     check("torque in Nm in metric", Units.live(torque, 100.0, metric).text == "100 Nm")
@@ -93,13 +93,27 @@ fun main() {
         Units.of(249.08891, "Pa", 0, us).text == "1.00 inH2O" && Units.of(100.0, "Nm", 0, us).text == "74 lb-ft" &&
         Units.of(3.785411784, "L/h", 2, us).text == "1.00 gal/h")
     check("EVAP leak rate matches its pressure unit", Units.of(249.08891, "Pa/s", 0, us).text == "1.00 inH2O/s" &&
+        Units.of(5.0, "Pa/s", 2, us).text != Units.of(6.0, "Pa/s", 2, us).text &&
         Units.of(10.0, "Pa/s", 2, metric).text == "10.00 Pa/s")
     check("crank angles aren't temperatures", Units.of(10.0, "°", 2, us).text == "10.00 °")
     check("negative test temperature", Units.of(-10.0, "°C", 1, us).text == "14.0 °F")
     check("decimals out of range are clamped", Units.of(1.0, "", 9, us).number == "1.000000" && Units.of(1.4, "", -1, us).number == "1")
     check("plain number", Units.number(2512.6) == "2513" && Units.number(null) == "—")
-    check("test decimals from the car's scaling", Diagnostics.decimalsFor(0.1) == 1 && Diagnostics.decimalsFor(0.25) == 2 &&
-        Diagnostics.decimalsFor(10.0) == 0 && Diagnostics.decimalsFor(0.0039062) == 6 && Diagnostics.decimalsFor(0.0117) == 4)
+    // every scale in the UAS table: one step shows, without the noise of every digit
+    val expected = mapOf(
+        0.0000305 to 5, 0.000305 to 4, 0.001 to 3, 0.001526 to 3, 0.003052 to 3, 0.0039062 to 3, 0.00390625 to 3,
+        0.01 to 2, 0.0117 to 2, 0.05 to 2, 0.079 to 2, 0.1 to 1, 0.122 to 1, 0.25 to 1, 0.5 to 1,
+        1.0 to 0, 10.0 to 0, 100.0 to 0,
+    )
+    check("test decimals from the car's scaling", expected.all { (scale, d) -> Diagnostics.decimalsFor(scale) == d })
+    // a Mode 06 reply: catalyst temperature (UAS 16: 0.1 °C, -40) and an EVAP leak rate (UAS 29: 0.25 Pa/s)
+    val reply = Diagnostics.Message("7E8", intArrayOf(
+        0x46, 0x21, 0x81, 0x16, 0x13, 0x88, 0x00, 0x00, 0xFF, 0xFF,
+        0x3D, 0x81, 0x29, 0x00, 0x14, 0x00, 0x00, 0x00, 0x18))
+    val tests = Diagnostics.testResults(listOf(reply), isCan = true, is29bit = false)
+    check("Mode 06 results carry their decimals", tests.size == 2 && tests[0].decimals == 1 && tests[1].decimals == 1 &&
+        kotlin.math.abs(tests[0].value - 460.0) < 1e-6 && tests[1].value == 5.0 && tests[1].max == 6.0)
+    check("Mode 06 result in US units", Units.of(tests[0].value, tests[0].unit, tests[0].decimals, us).text == "860.0 °F")
 
     // formatting edges
     check("not a number shows a dash", Units.temperature(Double.NaN, us).text == "—" && Units.speed(Double.POSITIVE_INFINITY, us).number == "—")
