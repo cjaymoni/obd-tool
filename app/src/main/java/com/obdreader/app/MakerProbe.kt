@@ -265,7 +265,8 @@ object MakerProbe {
         localIds: List<String> = LOCAL_IDS,
         ids: List<String> = IDS,
         rounds: Int = SAMPLE_ROUNDS,
-        clock: () -> Long = System::currentTimeMillis,
+        // monotonic, like the link's own wait: a clock set from the network mustn't hide a timeout
+        clock: () -> Long = { System.nanoTime() / NANOS_PER_MS },
         stop: () -> Boolean = { false },
         pause: (Long) -> Unit = { Thread.sleep(it) },
         screen: (String) -> Unit = {},
@@ -457,20 +458,22 @@ object MakerProbe {
          */
         fun learnName() {
             var reply = ""
+            var wasSlow = false
             for (attempt in 0 until SETTLE_TRIES) {
                 if (stop()) throw Stopped(STOPPED)
                 if (attempt > 0) pause(SETTLE_PAUSE_MS) // the late answer arrives, and the next send drains it
                 // the first line that isn't the command itself (an adapter with echo on repeats it)
                 reply = timed(SETTLE).lines().map { it.trim() }.firstOrNull { it.isNotEmpty() && !it.equals(SETTLE, true) }.orEmpty()
-                if (unsettledAdapter) continue
+                if (unsettledAdapter) { wasSlow = true; continue }
                 if (reply.length >= MIN_NAME && NOT_A_NAME.none { reply.contains(it, ignoreCase = true) }) { name = reply; return }
                 // after a slow try this may be what was left of it ("?", "STOPPED"): ask again. On the first
                 // try it's the adapter's real answer, and asking again won't change that
                 if (attempt == 0) break
             }
-            // the fallback still recognises an ELM327 that says so: nothing worth reporting. Still slow: the
-            // next request settles it first, or stops the probe as busy (NO_SETTLE)
-            if (unsettledAdapter || reply.contains(ADAPTER_NAME, ignoreCase = true)) return
+            // the fallback still recognises an ELM327 that says so: nothing worth reporting. Slow: the last
+            // answer may be a leftover, not the adapter's own, and the next request settles it first or stops
+            // the probe as busy (NO_SETTLE)
+            if (wasSlow || reply.contains(ADAPTER_NAME, ignoreCase = true)) return
             notes += "The adapter's answer to ATI (\"$reply\") wasn't recognised: after a request that runs out of " +
                 "time, the probe may stop."
         }
@@ -578,6 +581,7 @@ object MakerProbe {
     /** Asks the adapter its name: harmless, and doesn't reach the car. */
     private const val SETTLE = "ATI"
     internal const val SETTLE_TRIES = 3
+    private const val NANOS_PER_MS = 1_000_000L
     /** What to recognise when the adapter's own ATI answer couldn't be learned. */
     private const val ADAPTER_NAME = "ELM"
     /** Shorter than this isn't taken as the adapter's name (e.g. a stray "OK"). */
