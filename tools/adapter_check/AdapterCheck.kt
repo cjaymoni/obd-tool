@@ -1,0 +1,217 @@
+// Checks for adapter connections: Wi-Fi addresses, the auto-connect decision, and the ELM327
+// conversation over a real TCP socket to a small fake adapter on this computer.
+// The project has no unit-test setup yet; run with tools/adapter_check/run.sh.
+
+import com.obdreader.app.AutoConnect
+import com.obdreader.app.AutoConnect.Adapter
+import com.obdreader.app.AutoConnect.Decision
+import com.obdreader.app.AutoConnect.Skip
+import com.obdreader.app.WifiAddress
+import com.obdreader.app.WifiElm327Connection
+import com.obdreader.app.WifiNetworks
+import com.obdreader.app.WifiNetworks.Candidate
+import java.io.IOException
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.net.Socket
+import java.net.SocketAddress
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import javax.net.SocketFactory
+import kotlin.concurrent.thread
+
+private var failures = 0
+private fun check(name: String, ok: Boolean) {
+    if (ok) println("PASS  $name") else { println("FAIL  $name"); failures++ }
+}
+
+/**
+ * A fake ELM327 on a free local port: answers like a real one, or with [carAnswer] to 0100, or
+ * never answers at all ([silent]). [clientGone] opens when the app's side closes the connection.
+ */
+private class FakeAdapter(private val carAnswer: String = "4100BE3EB813", private val silent: Boolean = false) : AutoCloseable {
+    private val server = ServerSocket(0)
+    val port: Int get() = server.localPort
+    val commands = mutableListOf<String>()
+    val clientGone = CountDownLatch(1)
+
+    init {
+        thread(isDaemon = true) {
+            try {
+                server.accept().use { serve(it) }
+            } catch (e: IOException) {
+                // the check closed the server, or the app reset the connection: nothing more to answer
+                clientGone.countDown()
+            }
+        }
+    }
+
+    private fun serve(s: Socket) {
+        val inp = s.getInputStream(); val out = s.getOutputStream()
+        val line = StringBuilder()
+        while (true) {
+            val c = inp.read()
+            if (c < 0) { clientGone.countDown(); return }
+            if (silent) continue
+            if (c.toChar() != '\r') { line.append(c.toChar()); continue }
+            val cmd = line.toString(); line.clear()
+            synchronized(commands) { commands += cmd }
+            val reply = when (cmd) {
+                "ATZ" -> "\r\rELM327 v1.5"
+                "0100" -> carAnswer
+                "ATDPN" -> "A6"
+                "010C" -> "410C1AF8"
+                else -> "OK"
+            }
+            out.write("$reply\r\r>".toByteArray()); out.flush()
+        }
+    }
+
+    override fun close() = server.close()
+}
+
+private fun wifiChecks() {
+    check("plain address gets the usual port", WifiAddress.parse("192.168.0.10") == WifiAddress("192.168.0.10", 35000))
+    check("address with port", WifiAddress.parse(" 192.168.4.1:23 ") == WifiAddress("192.168.4.1", 23))
+    check("leading zeros dropped", WifiAddress.parse("192.168.000.010") == WifiAddress("192.168.0.10", 35000))
+    check("host names aren't taken (looked up over mobile data)", WifiAddress.parse("obd.local:35000") == null)
+    check("default", WifiAddress.DEFAULT.toString() == "192.168.0.10:35000")
+    val bad = listOf(null, "", "   ", ":35000", "192.168.0.10:", "192.168.0.10:0", "192.168.0.10:65536", "192.168.0.10:abc",
+        "192.168.0.256", "1.2.3", "a b", "host;rm -rf /", "http://192.168.0.10", "..", ".host", "host.", "-host", "a..b",
+        "[::1]:35000", "x".repeat(254), "١٩٢.١٦٨.٠.١٠", "1.2.3.4.5", "1234.1.1.1")
+    for (t in bad) check("rejected: ${t?.take(20)}", WifiAddress.parse(t) == null)
+    check("key round trip", WifiAddress.fromKey(WifiAddress("192.168.0.10", 35000).key) == WifiAddress("192.168.0.10", 35000))
+    check("a Bluetooth address isn't a Wi-Fi key", WifiAddress.fromKey("00:1D:A5:68:98:8B") == null && WifiAddress.fromKey(null) == null)
+    check("a damaged key isn't one", WifiAddress.fromKey("wifi://nonsense:port") == null)
+}
+
+private fun noSubnetFirst() = Candidate("no-internet-elsewhere", true, false, false, listOf("172.16.5.9" to 24))
+
+private fun networkChecks() {
+    val adapter = WifiAddress.DEFAULT
+    fun net(name: String, wifi: Boolean = true, vpn: Boolean = false, internet: Boolean = false, vararg subnets: Pair<String, Int>) =
+        Candidate(name, wifi, vpn, internet, subnets.toList())
+    val home = net("home", internet = true, subnets = arrayOf("10.0.0.7" to 24))
+    val obd = net("obd", subnets = arrayOf("192.168.0.2" to 24))
+    val vpnOverWifi = net("vpn", vpn = true, subnets = arrayOf("192.168.0.2" to 24))
+    val mobile = net("mobile", wifi = false, internet = true)
+    check("the adapter's subnet wins", WifiNetworks.pick(listOf(home, mobile, obd), adapter) == "obd")
+    check("never a VPN, even one that looks like Wi-Fi", WifiNetworks.pick(listOf(vpnOverWifi, obd), adapter) == "obd" &&
+        WifiNetworks.pick(listOf(vpnOverWifi, mobile), adapter) == null)
+    val noSubnet = net("other-no-internet")
+    val adapterNetChecked = net("adapter-net", internet = true, subnets = arrayOf("192.168.0.2" to 24))
+    check("the subnet beats having no internet", WifiNetworks.pick(listOf(noSubnetFirst(), adapterNetChecked), adapter) == "adapter-net")
+    check("then a Wi-Fi without internet", WifiNetworks.pick(listOf(home, noSubnet), adapter) == "other-no-internet")
+    check("then any Wi-Fi", WifiNetworks.pick(listOf(mobile, home), adapter) == "home")
+    check("no Wi-Fi: none", WifiNetworks.pick(listOf(mobile), adapter) == null && WifiNetworks.pick(emptyList<Candidate<String>>(), adapter) == null)
+    check("subnet maths", WifiNetworks.sameSubnet("192.168.0.2", "192.168.0.10", 24) && !WifiNetworks.sameSubnet("192.168.1.2", "192.168.0.10", 24) &&
+        WifiNetworks.sameSubnet("192.168.1.2", "192.168.0.10", 16) && WifiNetworks.sameSubnet("192.168.0.10", "192.168.0.10", 32) &&
+        !WifiNetworks.sameSubnet("192.168.0.2", "192.168.0.10", 0) && !WifiNetworks.sameSubnet("fe80::1", "192.168.0.10", 24))
+    check("auto-connect on the adapter's kind of Wi-Fi", WifiNetworks.onAdapterLikeWifi(listOf(obd), adapter))
+    check("not on Wi-Fi with internet", !WifiNetworks.onAdapterLikeWifi(listOf(home, mobile), adapter) &&
+        !WifiNetworks.onAdapterLikeWifi(listOf(adapterNetChecked), adapter))
+    check("not through a VPN", !WifiNetworks.onAdapterLikeWifi(listOf(vpnOverWifi), adapter))
+    check("not on a Wi-Fi without internet that can't hold the adapter",
+        !WifiNetworks.onAdapterLikeWifi(listOf(noSubnet, net("guest", subnets = arrayOf("172.16.5.9" to 24))), adapter))
+}
+
+/** A socket whose connect() waits until it's closed, like one to an address nothing answers. */
+private class HangingSocket : Socket() {
+    private val closed = CountDownLatch(1)
+    override fun connect(endpoint: SocketAddress?, timeout: Int) {
+        if (!closed.await(10, TimeUnit.SECONDS)) throw IOException("connect timed out")
+        throw IOException("Socket closed")
+    }
+    override fun close() { closed.countDown(); super.close() }
+}
+
+private object HangingFactory : SocketFactory() {
+    override fun createSocket(): Socket = HangingSocket()
+    override fun createSocket(host: String?, port: Int) = throw UnsupportedOperationException()
+    override fun createSocket(host: String?, port: Int, local: InetAddress?, localPort: Int) = throw UnsupportedOperationException()
+    override fun createSocket(host: InetAddress?, port: Int) = throw UnsupportedOperationException()
+    override fun createSocket(address: InetAddress?, port: Int, local: InetAddress?, localPort: Int) = throw UnsupportedOperationException()
+}
+
+private fun autoConnectChecks() {
+    val bt = Adapter("00:1D:A5:68:98:8B", "OBDII")
+    val wifi = Adapter(WifiAddress.DEFAULT.key, "Wi-Fi adapter 192.168.0.10:35000")
+    fun decide(saved: Adapter?, enabled: Boolean = true, permission: Boolean = true, btOn: Boolean = true,
+               paired: Set<String> = setOf("00:1d:a5:68:98:8b"), offline: Boolean = true, onWifi: Boolean = true) =
+        AutoConnect.decide(enabled, saved, permission, btOn, paired, offline, onAdapterWifi = onWifi)
+    check("Bluetooth: connects when paired", decide(bt) == Decision.Connect(bt.address))
+    check("Bluetooth: not paired", decide(bt, paired = emptySet()) == Decision.Wait(Skip.NOT_PAIRED))
+    check("Bluetooth: off", decide(bt, btOn = false) == Decision.Wait(Skip.BLUETOOTH_OFF))
+    check("Bluetooth: Wi-Fi doesn't matter", decide(bt, onWifi = false) == Decision.Connect(bt.address))
+    check("Wi-Fi: connects when on Wi-Fi", decide(wifi) == Decision.Connect(wifi.address))
+    check("Wi-Fi: not on Wi-Fi", decide(wifi, onWifi = false) == Decision.Wait(Skip.NO_WIFI))
+    check("Wi-Fi: Bluetooth off or not permitted doesn't matter",
+        decide(wifi, btOn = false, permission = false, paired = emptySet()) == Decision.Connect(wifi.address))
+    check("turned off", decide(wifi, enabled = false) == Decision.Wait(Skip.DISABLED))
+    check("busy", decide(wifi, offline = false) == Decision.Wait(Skip.BUSY))
+    check("nothing remembered", decide(null) == Decision.Wait(Skip.NO_SAVED_ADAPTER))
+    check("adapter knows it's Wi-Fi", wifi.wifi == WifiAddress.DEFAULT && bt.wifi == null)
+}
+
+private fun connectionChecks() {
+    val log = { _: String -> }
+    FakeAdapter().use { fake ->
+        val link = WifiElm327Connection(log)
+        link.connect(WifiAddress("127.0.0.1", fake.port))
+        check("connects and sets the adapter up", link.isConnected && link.protocol == "6" && link.isCan && link.elmVersion == "ELM327 v1.5")
+        check("set-up commands in order", synchronized(fake.commands) { fake.commands.take(3) } == listOf("ATZ", "ATE0", "ATL0"))
+        check("a request gets its reply", link.send("010C") == "410C1AF8")
+        link.close()
+        check("closed", !link.isConnected && link.protocol == "?")
+        check("sending after close fails", try { link.send("010C"); false } catch (e: IOException) { true })
+    }
+
+    FakeAdapter(carAnswer = "NO DATA").use { fake ->
+        val link = WifiElm327Connection(log)
+        val error = try { link.connect(WifiAddress("127.0.0.1", fake.port)); null } catch (e: IOException) { e.message }
+        check("car not answering: clear error", error?.contains("car did not answer") == true)
+        check("car not answering: socket released", !link.isConnected && fake.clientGone.await(2, TimeUnit.SECONDS))
+    }
+
+    FakeAdapter(silent = true).use { fake ->
+        // the adapter accepted but never answers ATZ: a cancel during set-up stops it and lets go
+        val link = WifiElm327Connection(log)
+        thread { Thread.sleep(300); link.abort() }
+        val started = System.currentTimeMillis()
+        val error = try { link.connect(WifiAddress("127.0.0.1", fake.port)); null } catch (e: IOException) { e.message }
+        check("cancel during set-up", error == "Connection cancelled" && System.currentTimeMillis() - started < 2000)
+        check("cancel during set-up: socket released", fake.clientGone.await(2, TimeUnit.SECONDS))
+    }
+
+    val closedPort = ServerSocket(0).use { it.localPort } // nothing listens there now
+    val refused = try { WifiElm327Connection(log).connect(WifiAddress("127.0.0.1", closedPort)); null } catch (e: IOException) { e.message }
+    check("nothing listening: says where and what to check", refused?.contains("127.0.0.1:$closedPort") == true && refused.contains("adapter's Wi-Fi"))
+
+    // a connect that would wait (an address nothing answers) is cancelled at once; no network needed
+    val link = WifiElm327Connection(log, HangingFactory)
+    val started = System.currentTimeMillis()
+    thread { Thread.sleep(300); link.abort() }
+    val cancelled = try { link.connect(WifiAddress.DEFAULT); null } catch (e: IOException) { e.message }
+    val took = System.currentTimeMillis() - started
+    check("cancel stops a waiting connect", cancelled == "Connection cancelled" && took < 3000)
+
+    // a factory that can't make a socket (the Wi-Fi went away): the helpful message, not the raw one
+    val noSocket = object : SocketFactory() {
+        override fun createSocket(): Socket = throw IOException("Binding socket to network 100 failed: ENONET")
+        override fun createSocket(host: String?, port: Int) = throw UnsupportedOperationException()
+        override fun createSocket(host: String?, port: Int, local: InetAddress?, localPort: Int) = throw UnsupportedOperationException()
+        override fun createSocket(host: InetAddress?, port: Int) = throw UnsupportedOperationException()
+        override fun createSocket(address: InetAddress?, port: Int, local: InetAddress?, localPort: Int) = throw UnsupportedOperationException()
+    }
+    val gone = try { WifiElm327Connection(log, noSocket).connect(WifiAddress.DEFAULT); null } catch (e: IOException) { e.message }
+    check("Wi-Fi gone while connecting: says what to check", gone?.contains("adapter's Wi-Fi") == true)
+}
+
+fun main() {
+    wifiChecks()
+    networkChecks()
+    autoConnectChecks()
+    connectionChecks()
+    println(if (failures == 0) "ALL PASSED" else "$failures FAILED")
+    if (failures > 0) kotlin.system.exitProcess(1)
+}

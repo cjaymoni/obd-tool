@@ -3,8 +3,8 @@ package com.obdreader.app
 import android.content.Context
 
 /**
- * Remembers the last Bluetooth adapter that connected successfully, and whether to connect to it
- * by itself when the app opens. Stored in the app's private preferences, so it survives restarts.
+ * Remembers the last adapter (Bluetooth or Wi-Fi) that connected successfully, and whether to connect
+ * to it by itself when the app opens. Stored in the app's private preferences, so it survives restarts.
  *
  * Functionality side. [ObdController] uses it; the UI reads and changes the setting through
  * [ObdController.autoConnect], [ObdController.lastAdapterName] and [ObdController.forgetAdapter].
@@ -22,8 +22,14 @@ object AutoConnect {
     private const val KEY_NO_AUTO_VIN_V1 = "no_auto_vin_adapters"
     private const val KEY_AUTO_VIN_STRIKES = "auto_vin_strike_adapters"
 
-    /** The adapter to try: its Bluetooth address and the name it had when it last connected. */
-    data class Adapter(val address: String, val name: String)
+    /**
+     * The adapter to try: its Bluetooth address, or a Wi-Fi adapter's [WifiAddress.key], and the
+     * name it had when it last connected.
+     */
+    data class Adapter(val address: String, val name: String) {
+        /** The Wi-Fi address, or null for a Bluetooth adapter. */
+        val wifi: WifiAddress? get() = WifiAddress.fromKey(address)
+    }
 
     /** Why a launch didn't auto-connect (logged, so a "why didn't it connect?" is easy to answer). */
     enum class Skip(val reason: String) {
@@ -33,17 +39,23 @@ object AutoConnect {
         BLUETOOTH_OFF("Bluetooth is off"),
         NOT_PAIRED("the last adapter is no longer paired"),
         BUSY("already connected or connecting"),
+        NO_WIFI("the phone isn't on an adapter's Wi-Fi (one without internet)"),
     }
 
     sealed class Decision {
-        data class Connect(val address: String) : Decision()
+        data class Connect(val address: String) : Decision() {
+            /** The Wi-Fi adapter to connect to, or null for a Bluetooth one. */
+            val wifi: WifiAddress? get() = WifiAddress.fromKey(address)
+        }
         data class Wait(val skip: Skip) : Decision()
     }
 
     /**
      * Whether to connect on launch. Pure, so the rules are easy to check:
-     * only when it's on, an adapter is remembered, Bluetooth is usable, the adapter is still
-     * paired, and nothing else is connecting.
+     * only when it's on, an adapter is remembered and nothing else is connecting; then for Bluetooth,
+     * when Bluetooth is usable and the adapter is still paired, and for Wi-Fi, when [onAdapterWifi]:
+     * the phone is on a Wi-Fi like the adapter's ([WifiNetworks.onAdapterLikeWifi]), so it isn't tried
+     * on home Wi-Fi every time the app opens.
      */
     fun decide(
         enabled: Boolean,
@@ -52,10 +64,12 @@ object AutoConnect {
         bluetoothOn: Boolean,
         pairedAddresses: Set<String>,
         offline: Boolean,
+        onAdapterWifi: Boolean = false,
     ): Decision = when {
         !enabled -> Decision.Wait(Skip.DISABLED)
         saved == null -> Decision.Wait(Skip.NO_SAVED_ADAPTER)
         !offline -> Decision.Wait(Skip.BUSY)
+        saved.wifi != null -> if (onAdapterWifi) Decision.Connect(saved.address) else Decision.Wait(Skip.NO_WIFI)
         !hasPermission -> Decision.Wait(Skip.NO_PERMISSION)
         !bluetoothOn -> Decision.Wait(Skip.BLUETOOTH_OFF)
         pairedAddresses.none { it.equals(saved.address, ignoreCase = true) } -> Decision.Wait(Skip.NOT_PAIRED)

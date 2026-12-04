@@ -39,6 +39,8 @@ under "Data the UI can display" below.
 - **Value history:** the last 15 minutes of every live value, ready for graphs.
 - **Background connection:** stays connected with the screen off, with a status notification
   (needs a notification-permission prompt on Android 13+).
+- **Wi-Fi adapters:** ELM327 adapters that make their own Wi-Fi network (usually 192.168.0.10,
+  port 35000). The device picker needs a "Wi-Fi adapter" choice; see "Wi-Fi adapters" below.
 
 **New data the UI doesn't use yet: UI to-do**
 - **Auto-connect on launch:** `ObdController.autoConnect`, `lastAdapterName()`, `forgetAdapter()`.
@@ -132,7 +134,7 @@ MainActivity (UI)  ──calls──▶  ObdController (functionality)  ──fi
 - **`MainActivity` is entirely UI.** It has no adapter, parsing or polling code. Restructure
   it however you like: fragments, custom views, a new layout system.
 - User actions call **`ObdController`** methods:
-  `connectDemo()`, `connectBluetooth(device)`, `disconnect()`, `toggleLive()`, `scanCodes()`,
+  `connectDemo()`, `connectBluetooth(device)`, `connectWifi(address)`, `disconnect()`, `toggleLive()`, `scanCodes()`,
   `clearCodes()`, `refreshVehicleInfo()`, `readEcuIds()`, `toggleBridge()`, `readTests()`,
   `resetTrip()`, `startRecording()`, `stopRecording()`, `recordings()`, `shareIntent(file)`,
   `deleteRecording(file)`, `checkHistory()`, `checkDiff(record)`, `comebacks()`,
@@ -173,7 +175,10 @@ Recorder.kt           drive recording to CSV + RecordingsProvider (sharing files
 ObdService.kt         foreground service + notification: stays connected in the background
 DevActions.kt         developer menu (long-press header): plain dialogs for the features
                       above until the UI has real screens for them
-Elm327Connection.kt   Bluetooth socket, ELM327 init and command/reply I/O
+Elm327Link.kt         the ELM327 conversation over any connection: init, command/reply I/O, engine-only
+Elm327Connection.kt   Bluetooth Classic socket (uses Elm327Link)
+WifiElm327Connection.kt  Wi-Fi (TCP) socket (uses Elm327Link)
+WifiAdapter.kt        WifiAddress: a Wi-Fi adapter's host and port, parsing what the user typed
 ObdParser.kt          reply cleaning, data extraction (FF-filler handling), DTC/VIN/ASCII parsing
 PidTable.kt           Pids (all live values + formulas), InfoPids, Readiness decoding
 DemoLink.kt           ObdLink interface + simulated car
@@ -186,9 +191,9 @@ PollScheduler.kt      which live value to ask for next (RPM ~every 200 ms, speed
                       LiveTiming (the "Live timing:" log line every 10 s)
 CodeCheck.kt          the driving-alert code check, one request per polling tick
 tools/                laptop-side scripts; tools/alerts_check, history_check, live_check, dtc_check,
-                      vin_check and units_check (each run.sh) check the alert rules, the history format,
-                      the live polling order, the fault-code descriptions, the VIN read and the units
-                      on the computer
+                      vin_check, units_check and adapter_check (each run.sh) check the alert rules, the
+                      history format, the live polling order, the fault-code descriptions, the VIN read,
+                      the units and Wi-Fi addresses, auto-connect and the ELM327 connection on the computer
 ```
 
 ---
@@ -357,8 +362,10 @@ the first successful connection. The connection works either way.
 
 **Auto-connect:** the last adapter that connected successfully is remembered on the phone. When
 the app opens (first screen of the process only, not on a theme change), the controller connects
-to it by itself if `ObdController.autoConnect` is on (default), Bluetooth is on and permitted, and
-the adapter is still paired. You'll see the usual CONNECTING → CONNECTED callbacks. If that
+to it by itself if `ObdController.autoConnect` is on (default) and, for a Bluetooth adapter,
+Bluetooth is on and permitted and the adapter is still paired, or for a Wi-Fi adapter, the phone is
+on a Wi-Fi without internet whose addresses include the adapter's, like an adapter's own (so not
+on home Wi-Fi, and not on the emulator, whose Wi-Fi has internet). You'll see the usual CONNECTING → CONNECTED callbacks. If that
 attempt fails (for example, the phone is away from the car), there is **no** `onConnectFailed`:
 the state goes back to OFFLINE with a `detail` starting "Couldn't connect automatically:" plus
 the reason. The UI should show that detail, since nothing else tells the user. Away from the car,
@@ -367,6 +374,17 @@ adapter or the demo), so offer a Cancel while CONNECTING. `lastAdapterName()` (n
 and `forgetAdapter()` are for a settings row; these and `autoConnect` throw if used before
 `attach()`. The detail text after the colon is technical (Android's own message), not user copy.
 The demo car is never remembered.
+
+**Wi-Fi adapters:** `ObdController.connectWifi(address: WifiAddress)`. The user first joins the
+adapter's Wi-Fi in Android's settings (the app doesn't switch networks). Most adapters are at
+`WifiAddress.DEFAULT` (192.168.0.10:35000); for a typed address use `WifiAddress.parse(text)`
+(null = not a usable address; IPv4 only, no names; no port means 35000), and `toString()` to show
+one. Connecting while another adapter is open closes that one first: the UI briefly gets
+`onStateChanged(OFFLINE, "Switching adapter")` before CONNECTING, which isn't an error. After that it's
+the same as Bluetooth: CONNECTING → CONNECTED, `onConnectFailed(reason)` (it says to check the
+phone is on the adapter's Wi-Fi), automatic reconnect, auto-connect on launch, and
+`lastAdapterName()` reads "Wi-Fi adapter 192.168.0.10:35000". No Bluetooth permission is needed
+for it. The developer menu has "Connect to a Wi-Fi adapter…" until the picker offers it.
 
 **Driving alerts:** `Session.alerts: List<Alert>`, active right now, newest first (empty = none;
 cleared on disconnect) → `onAlertsChanged()` whenever one starts, changes or ends. `Alert` has
