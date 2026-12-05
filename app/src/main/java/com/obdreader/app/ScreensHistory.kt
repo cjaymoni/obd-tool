@@ -107,7 +107,34 @@ class HistoryScreen(a: MainActivity) : Screen(a) {
                     .apply { gravity = android.view.Gravity.CENTER })
             }
             if (CarStatus.scanned) add(button("Share today's report", Ui.Btn.SECONDARY, R.drawable.ic_share) { a.share(reportText(a), "Share report") })
+            add(backupCard(hasChecks = all.isNotEmpty()))
             if (all.isNotEmpty()) add(button("Delete all history", Ui.Btn.DANGER_TEXT, R.drawable.ic_trash) { confirmDeleteAll() })
+        }
+    }
+
+    /** Move the history to a new phone: share a backup file, or load one. */
+    private fun Ui.backupCard(hasChecks: Boolean): View = card {
+        add(vbox(2) {
+            add(text("Keep your history", 15f, weight = Ui.Weight.MEDIUM))
+            add(note("Back it up to move it to a new phone. You also get a spreadsheet copy to read."))
+        })
+        add(hbox(10) {
+            if (hasChecks) add(button("Back up", Ui.Btn.QUIET, R.drawable.ic_share, height = 48) { confirmBackup() }, weight = 1f)
+            add(button("Restore", Ui.Btn.QUIET, R.drawable.ic_refresh, height = 48) { a.importHistory() }, weight = 1f)
+        })
+    }
+
+    /** The backup holds the car's VIN and the time of every check, so say so before it's sent anywhere. */
+    private fun confirmBackup() = a.sheet { dismiss ->
+        vbox(14) {
+            add(title("Back up your history", 22f))
+            add(body("You'll get two files to save or send: a backup to restore on another phone, and a spreadsheet you can read.", R.color.text_secondary))
+            add(notice("Both include your car's chassis number (VIN) and when each check was made. Only send them to people you trust.",
+                R.color.amber_text, R.color.amber_bg, R.drawable.ic_info))
+            add(hbox(12) {
+                add(button("Cancel", Ui.Btn.QUIET) { dismiss() }, weight = 1f)
+                add(button("Back up") { dismiss(); a.exportHistory() }, weight = 1f)
+            })
         }
     }
 

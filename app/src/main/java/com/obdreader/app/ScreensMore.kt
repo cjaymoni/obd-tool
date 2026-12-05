@@ -231,6 +231,8 @@ class ProfileScreen(a: MainActivity) : Screen(a) {
                 })
             })
 
+            add(connectionSettings())
+
             add(listCard(listOf(
                 row("For mechanics and enthusiasts", leading = icon(R.drawable.ic_wrench, R.color.text, 20), titleWeight = Ui.Weight.REGULAR) { a.push(AdvancedScreen(a)) },
                 row("Units", trailing = UnitsScreen.shortLabel(a.ctl.units), leading = icon(R.drawable.ic_gauge, R.color.text, 20), titleWeight = Ui.Weight.REGULAR) { a.push(UnitsScreen(a)) },
@@ -239,6 +241,32 @@ class ProfileScreen(a: MainActivity) : Screen(a) {
                 row("About", trailing = "Version " + versionName(), leading = icon(R.drawable.ic_info, R.color.text, 20), titleWeight = Ui.Weight.REGULAR, chevron = false) {},
             )))
         }
+    }
+
+    /** Auto-connect on/off, and forgetting the remembered adapter. */
+    private fun Ui.connectionSettings(): View {
+        val saved = a.ctl.lastAdapterName()
+        val toggle = android.widget.Switch(c).apply {
+            isChecked = a.ctl.autoConnect
+            contentDescription = "Connect automatically"
+            setOnCheckedChangeListener { _, on -> a.ctl.autoConnect = on }
+        }
+        val rows = mutableListOf<View>(hbox(12) {
+            setPadding(0, dp(12), 0, dp(12))
+            add(icon(R.drawable.ic_refresh, R.color.text, 20))
+            add(vbox(2) {
+                add(text("Connect automatically", 15f))
+                add(text(saved?.let { "Reconnects to $it when you open the app" }
+                    ?: "Reconnects to your adapter when you open the app, after the first time", 13f, R.color.muted, spacing = 1.3f))
+            }, weight = 1f)
+            add(toggle)
+            isClickable = true; setOnClickListener { toggle.toggle() }
+        })
+        if (saved != null) rows += row("Forget this adapter", saved, leading = icon(R.drawable.ic_trash, R.color.text, 20),
+            titleWeight = Ui.Weight.REGULAR, chevron = false) {
+            a.ctl.forgetAdapter(); a.toast("Forgot $saved"); a.rerender()
+        }
+        return listCard(rows)
     }
 
     private fun versionName(): String = try {

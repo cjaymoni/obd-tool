@@ -326,6 +326,21 @@ class MainActivity : Activity(), ObdView {
 
     fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_LONG).show()
 
+    /** Back up the check history: a .json to import on another phone plus a .csv to read. */
+    fun exportHistory() {
+        // null = the files couldn't be written; onMessage has already said why
+        ctl.exportHistoryIntent()?.let { startActivity(Intent.createChooser(it, "Share check history")) }
+    }
+
+    /** Pick a backup file; the result goes to importHistory, which reports back through onMessage. */
+    fun importHistory() = startActivityForResult(ctl.importHistoryIntent(), REQ_IMPORT)
+
+    @Deprecated("Framework Activity result API; fine for one picker")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQ_IMPORT && resultCode == RESULT_OK) data?.data?.let { ctl.importHistory(it) }
+    }
+
     /** A bottom sheet with a title, content and two buttons (used for confirmations). */
     fun sheet(build: Ui.(dismiss: () -> Unit) -> View) {
         val d = Dialog(this)
@@ -384,8 +399,14 @@ class MainActivity : Activity(), ObdView {
 
     // ================================================================ ObdView callbacks (from the controller)
 
+    /** Set when the automatic connect on launch failed (shown on Home until the next attempt). */
+    var autoConnectFailed = false
+        private set
+
     override fun onStateChanged(state: State, detail: String?) {
         keepScreenOn(state == State.CONNECTED)
+        // the text after the colon is Android's own message, so Home shows its own words instead
+        autoConnectFailed = state == State.OFFLINE && detail?.startsWith("Couldn't connect automatically") == true
         if (state == State.CONNECTED && awaitingConnect) {
             awaitingConnect = false
             openTab(0)
@@ -466,6 +487,7 @@ class MainActivity : Activity(), ObdView {
         private const val REQ_BT = 42
         private const val REQ_NOTIF = 43
         private const val REQ_BLE = 44
+        private const val REQ_IMPORT = 45
         private const val PREFS = "settings"
         private const val KEY_THEME = "theme"
         private const val KEY_CAR = "car_name"

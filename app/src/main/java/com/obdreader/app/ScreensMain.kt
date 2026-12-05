@@ -160,7 +160,8 @@ class HomeScreen(a: MainActivity) : Screen(a) {
                 })
                 setOnLongClickListener { a.openDevMenu(); true }
             })
-            alertBanners(a)?.let { add(it) }
+            alertBanners(a)?.let { add(it) } // driving alerts first: they can need action now
+            autoConnectNotice()?.let { add(it) }
 
             // hero
             add(card(dark = true, gap = 18) {
@@ -264,6 +265,26 @@ class HomeScreen(a: MainActivity) : Screen(a) {
     }
 
     override fun refreshesOn(e: Ev) = e in setOf(Ev.STATE, Ev.MIL, Ev.CODES, Ev.SCAN, Ev.CLEARED, Ev.VEHICLE, Ev.BRIDGE, Ev.LIVE_PIDS, Ev.ALERTS)
+
+    /**
+     * The app connects to the last adapter by itself when it opens. Away from the car that can take
+     * 20–40 s, so offer Cancel; and if it fails, say so, since nothing else would.
+     */
+    private fun Ui.autoConnectNotice(): View? = when {
+        a.ctl.state == State.CONNECTING && !Session.isDemo -> hbox(10) {
+            background = shape(color(R.color.blue_bg), 14f)
+            setPadding(dp(14), dp(4), dp(6), dp(4))
+            add(text("Connecting to ${a.ctl.lastAdapterName() ?: "your adapter"}…", 13.5f, R.color.blue_text, spacing = 1.3f), weight = 1f)
+            add(link("Cancel", R.color.blue_text) { a.ctl.disconnect() }.apply { setPadding(dp(8), 0, dp(8), 0) })
+        }
+        a.autoConnectFailed && a.ctl.state == State.OFFLINE -> hbox(10) {
+            background = shape(color(R.color.amber_bg), 14f)
+            setPadding(dp(14), dp(4), dp(6), dp(4))
+            add(text("Couldn't reach ${a.ctl.lastAdapterName() ?: "your adapter"}. Is it plugged in, with the key ON?", 13.5f, R.color.amber_text, spacing = 1.3f), weight = 1f)
+            add(link("Try again", R.color.amber_text) { a.push(ConnectScreen(a)) }.apply { setPadding(dp(8), 0, dp(8), 0) })
+        }
+        else -> null
+    }
 
     /** Coloured dot plus a word or two: the adapter's state, shown next to the car name. */
     private fun Ui.connectionStatus(): View {
