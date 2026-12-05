@@ -28,8 +28,9 @@ class Ui(val c: Context) {
     fun dp(v: Number): Int = (v.toFloat() * density).roundToInt()
     fun color(res: Int): Int = c.getColor(res)
 
-    val regular: Typeface = Typeface.create("sans-serif", Typeface.NORMAL)
-    val medium: Typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+    // Inter, bundled in res/font (licence: assets/licenses/Inter-OFL.txt). Android caches loaded fonts.
+    val regular: Typeface = c.resources.getFont(R.font.inter_regular)
+    val medium: Typeface = c.resources.getFont(R.font.inter_medium)
     val mono: Typeface = Typeface.create("monospace", Typeface.NORMAL)
 
     enum class Weight { REGULAR, MEDIUM }
