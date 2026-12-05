@@ -82,15 +82,26 @@ object ObdParser {
      * take the answer given most often.
      */
     fun bestData(raw: String, prefix: String, minBytes: Int = 1): IntArray? {
-        val answers = cleanLines(raw)
-            .filter { it.startsWith(prefix) && it.all(::isHex) }
-            .map { hexToBytes(it.substring(prefix.length)) }
-            .filter { it.size >= minBytes }
+        val answers = answers(raw, prefix, minBytes)
         if (answers.isEmpty()) return null
         val real = answers.filter { a -> !a.all { it == 0xFF } }
         val pool = real.ifEmpty { answers }
         return pool.groupBy { it.toList() }.maxByOrNull { it.value.size }!!.value.first()
     }
+
+    /**
+     * Every computer's own answer to a request (data bytes after [prefix]), without "not available"
+     * filler (all FF): for values each computer reports for itself, which are combined, not chosen.
+     */
+    fun allData(raw: String, prefix: String, minBytes: Int = 1): List<IntArray> =
+        answers(raw, prefix, minBytes).filter { a -> !a.all { it == 0xFF } }
+
+    /** Every answer's data bytes after [prefix], filler included, at least [minBytes] long. */
+    private fun answers(raw: String, prefix: String, minBytes: Int): List<IntArray> =
+        cleanLines(raw)
+            .filter { it.startsWith(prefix) && it.all(::isHex) }
+            .map { hexToBytes(it.substring(prefix.length)) }
+            .filter { it.size >= minBytes }
 
     /** Mode 01 data bytes for [pid] (after "41 PID"). */
     fun mode01Data(raw: String, pid: Int, minBytes: Int = 1): IntArray? =
@@ -219,9 +230,22 @@ class Pid(
     val unit: String,
     val decimals: Int,
     val bytes: Int,
+    /** Range for dials and bars; also what an all-FF answer must fall within to count ([valueOf]). */
     val min: Double,
     val max: Double,
     val decode: (IntArray) -> Double,
     /** optional second line, e.g. an O2 sensor's fuel trim */
     val extra: ((IntArray) -> String?)? = null
-)
+) {
+    /**
+     * The reading in [data], or null when it's only the "not available" filler some computers send
+     * (every byte FF) and reads as something this value can't be: coolant 215 °C, 16 384 rpm. That's
+     * what's left when the computer that has the value missed a request and only the filler arrived.
+     * An all-FF answer within range is kept: FF is a real 100 % throttle or engine load.
+     */
+    fun valueOf(data: IntArray): Double? {
+        val v = decode(data)
+        val filler = data.size >= bytes && (0 until bytes).all { data[it] == 0xFF }
+        return if (filler && (v < min || v > max)) null else v
+    }
+}

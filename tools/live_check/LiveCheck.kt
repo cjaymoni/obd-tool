@@ -181,8 +181,113 @@ fun main() {
 
         check("light reading: unreadable reply", CodeCheck.milFrom("NO DATA") == null)
         check("light reading: off, 0 codes", CodeCheck.milFrom("41 01 00 07 65 00") == Pair(false, 0))
+        // the gearbox answers first with its light off: the engine's light still counts
+        check("light reading: on if any computer says so, codes add up",
+            CodeCheck.milFrom("41 01 00 04 00 00\r41 01 82 07 E5 00") == Pair(true, 2) &&
+            CodeCheck.milFrom("41 01 81 04 00 00\r41 01 82 07 E5 00") == Pair(true, 3))
+        check("light reading: filler alone isn't 'on, 127 codes'", CodeCheck.milFrom("41 01 FF FF FF FF") == null)
     }
+
+    fillerChecks()
+    readinessChecks()
 
     println(if (failures == 0) "ALL PASSED" else "$failures FAILED")
     if (failures > 0) kotlin.system.exitProcess(1)
+}
+
+private fun pid(n: Int) = Pids.LIVE.first { it.pid == n }
+
+/** Filler (every byte FF) from a computer that doesn't have the value isn't a reading. */
+private fun fillerChecks() {
+    check("filler: coolant FF isn't 215 °C", pid(COOLANT).valueOf(intArrayOf(0xFF)) == null)
+    check("filler: a real coolant reading is kept", pid(COOLANT).valueOf(intArrayOf(0x7B)) == 83.0)
+    check("filler: RPM FFFF isn't 16 384 rpm", pid(Pids.RPM).valueOf(intArrayOf(0xFF, 0xFF)) == null)
+    check("filler: speed FF isn't 255 km/h", pid(Pids.SPEED).valueOf(intArrayOf(0xFF)) == null)
+    check("filler: full throttle (FF = 100 %) is real", pid(THROTTLE).valueOf(intArrayOf(0xFF)) == 100.0)
+    check("filler: RPM with one FF byte is a reading", pid(Pids.RPM).valueOf(intArrayOf(0x0F, 0xFF)) == 1023.75)
+}
+
+/**
+ * A link where the engine (7E8) and the gearbox (7E9) both answer 0101, the gearbox first, unless the
+ * adapter is told to listen to the engine only. [engineOnlyWorks] = false: an adapter that ignores it.
+ */
+private class TwoComputers(
+    private val engine: String?, private val gearbox: String?, private val engineOnlyWorks: Boolean = true,
+    override val isCan: Boolean = true,
+) : ObdLink {
+    var listening: String? = null
+    val sent = mutableListOf<String>()
+    override val isConnected = true
+    override val protocol = "6"
+    override val elmVersion = "fake"
+    override fun send(cmd: String, timeoutMs: Long): String {
+        sent += cmd
+        when {
+            cmd == "ATAR" -> { listening = null; return "OK" }
+            cmd.startsWith("ATCRA") -> { if (engineOnlyWorks) listening = cmd.substring(5); return if (engineOnlyWorks) "OK" else "?" }
+            cmd.startsWith("AT") -> return "OK"
+        }
+        val replies = listOfNotNull(gearbox?.let { "7E9" to it }, engine?.let { "7E8" to it })
+            .filter { listening == null || it.first == listening }.map { it.second }
+        return replies.joinToString("\r").ifEmpty { "NO DATA" }
+    }
+    override fun <T> engineOnly(block: () -> T): T {
+        if (!isCan) return block()
+        send("ATSH7E0"); send("ATCRA7E8")
+        try { return block() } finally { send("ATAR"); send("ATSH7DF") }
+    }
+    override fun close() {}
+}
+
+private const val ENGINE_READY = "41010007E565"   // misfire, fuel, components + 5 more, all complete
+private const val GEARBOX_READY = "410100040000"  // components only
+
+private fun readinessChecks() {
+    val both = Readiness.read(TwoComputers(ENGINE_READY, GEARBOX_READY))
+    val engineAlone = Readiness.decode(intArrayOf(0x00, 0x07, 0xE5, 0x65))
+    check("readiness: the engine's, even when the gearbox answers first", both == engineAlone &&
+        both.second.count { it.state != Readiness.State.NOT_SUPPORTED } > 1)
+    // an adapter that can't listen to the engine alone: both answers, combined, not the first one
+    val ignoring = Readiness.read(TwoComputers(ENGINE_READY, GEARBOX_READY, engineOnlyWorks = false))
+    check("readiness: both answers are combined, not the first taken", ignoring == engineAlone)
+    val nonCan = TwoComputers(ENGINE_READY, GEARBOX_READY, isCan = false)
+    check("readiness: a non-CAN car combines too, asked once", Readiness.read(nonCan) == engineAlone &&
+        nonCan.sent.count { it == "0101" } == 1)
+    val noEngine = TwoComputers(null, GEARBOX_READY)
+    check("readiness: asked of everyone when the engine alone gives none", Readiness.read(noEngine) != null &&
+        noEngine.sent.count { it == "0101" } == 2)
+    check("readiness: none at all is null", Readiness.read(TwoComputers(null, null)) == null)
+    val none = TwoComputers(null, null, isCan = false)
+    check("readiness: a non-CAN car isn't asked twice", Readiness.read(none) == null && none.sent.count { it == "0101" } == 1)
+
+    // combining: supported if any supports it, complete only if every one that supports it is
+    val engineDone = intArrayOf(0x00, 0x07, 0x01, 0x00)          // misfire, fuel, components; catalyst; all complete
+    val gearboxBusy = intArrayOf(0x00, 0x44, 0x00, 0x00)         // components, incomplete
+    val m = Readiness.decode(Readiness.merge(listOf(engineDone, gearboxBusy))!!).second.associate { it.name to it.state }
+    check("readiness merge: a monitor incomplete on one computer is incomplete", m["Components"] == Readiness.State.INCOMPLETE &&
+        m["Misfire"] == Readiness.State.COMPLETE && m["Catalyst"] == Readiness.State.COMPLETE)
+    // an 'incomplete' bit for a monitor that computer doesn't support is ignored
+    val stray = intArrayOf(0x00, 0x74, 0x00, 0x01)               // components only, stray incomplete bits
+    val s2 = Readiness.decode(Readiness.merge(listOf(engineDone, stray))!!).second.associate { it.name to it.state }
+    check("readiness merge: stray bits from a computer that doesn't run a monitor are ignored",
+        s2["Misfire"] == Readiness.State.COMPLETE && s2["Catalyst"] == Readiness.State.COMPLETE)
+    check("readiness merge: light and codes", Readiness.merge(listOf(intArrayOf(0x81, 0, 0, 0), intArrayOf(0x02, 0, 0, 0)))!![0] == 0x83)
+    check("readiness merge: nothing is null", Readiness.merge(emptyList()) == null)
+
+    // values the alerts and the trip computer read must never take filler for a reading
+    // (and commanded λ, polled often: FFFF would read as λ 2.0)
+    val mustReject = listOf(Pids.RPM, Pids.SPEED, COOLANT, 0x5C, 0x42, 0x10, 0x5E, 0x44)
+    for (n in mustReject) pid(n).let { p ->
+        check("filler: %02X rejects FF".format(n), p.valueOf(IntArray(p.bytes) { 0xFF }) == null)
+    }
+    check("readiness merge: the code count stops at 127", Readiness.merge(listOf(intArrayOf(0x7F, 0, 0, 0), intArrayOf(0x05, 0, 0, 0)))!![0] == 0x7F)
+    check("readiness merge: a short answer is left out", Readiness.merge(listOf(intArrayOf(0x00, 0x07))) == null)
+    // a petrol engine (catalyst, evap, O2...) with a computer claiming diesel: the engine's meaning wins
+    val petrol = intArrayOf(0x00, 0x07, 0x65, 0x00)
+    val dieselish = intArrayOf(0x00, 0x0C, 0x01, 0x01)
+    val mixed = Readiness.decode(Readiness.merge(listOf(dieselish, petrol))!!)
+    check("readiness merge: the engine decides petrol or diesel", !mixed.first &&
+        mixed.second.first { it.name == "Catalyst" }.state == Readiness.State.COMPLETE &&
+        mixed.second.first { it.name == "Components" }.state == Readiness.State.COMPLETE)
+    check("readiness: a short answer next to a full one", Readiness.read(TwoComputers(ENGINE_READY, "410100", engineOnlyWorks = false)) == engineAlone)
 }

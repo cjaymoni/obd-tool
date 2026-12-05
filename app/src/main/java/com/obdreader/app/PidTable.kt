@@ -188,6 +188,54 @@ object Readiness {
     enum class State { COMPLETE, INCOMPLETE, NOT_SUPPORTED }
     data class Monitor(val name: String, val state: State)
 
+    /**
+     * The car's readiness (Mode 01 PID 01), asked of the engine computer first: other computers answer
+     * too with their own monitors (a gearbox reports one). If the engine alone gives none (an adapter
+     * that can't address it), every computer is asked and the answers are combined ([merge]). On a
+     * non-CAN car the first request already reaches every computer, so it's asked once. Null = no answer.
+     */
+    fun read(l: ObdLink): Pair<Boolean, List<Monitor>>? {
+        val engine = l.engineOnly { merged(l) }
+        // engine-only addressing exists on CAN only: elsewhere the first request already asked everyone
+        if (engine != null || !l.isCan) return engine?.let(::decode)
+        return merged(l)?.let(::decode)
+    }
+
+    private fun merged(l: ObdLink) = merge(ObdParser.allData(l.send(REQUEST), PREFIX, BYTES))
+
+    /**
+     * Several computers' readiness as one, the way SAE J1979 reads it: a monitor is supported if any
+     * computer supports it, and complete only if every computer that supports it says complete (a
+     * gearbox reports only "components"). Light on if any says so; stored codes add up. Null = none.
+     */
+    fun merge(answers: List<IntArray>): IntArray? {
+        val valid = answers.filter { it.size >= BYTES }
+        if (valid.isEmpty()) return null
+        // bytes C and D mean different monitors on a diesel (byte B bit 3): take the kind from the
+        // computer that reports the most of them (the engine), and only combine those that agree
+        val kind = valid.maxBy { Integer.bitCount(it[2]) }[1] and B_DIESEL
+        val out = IntArray(BYTES)
+        out[1] = kind
+        for (a in valid) {
+            out[0] = (out[0] and MIL_BIT) or (a[0] and MIL_BIT) or
+                minOf(COUNT_MASK, (out[0] and COUNT_MASK) + (a[0] and COUNT_MASK))
+            // byte B: bits 0-2 supported, 4-6 incomplete (only where this one supports it)
+            out[1] = out[1] or (a[1] and B_SUPPORTED) or (a[1] and ((a[1] and B_SUPPORTED) shl 4))
+            if (a[1] and B_DIESEL != kind) continue
+            out[2] = out[2] or a[2]               // byte C: supported
+            out[3] = out[3] or (a[3] and a[2])    // byte D: incomplete, only where this one supports it
+        }
+        return out
+    }
+
+    private const val REQUEST = "0101"
+    private const val PREFIX = "4101"
+    private const val BYTES = 4
+    private const val MIL_BIT = 0x80
+    private const val COUNT_MASK = 0x7F
+    private const val B_SUPPORTED = 0x07
+    private const val B_DIESEL = 0x08
+
     fun decode(d: IntArray): Pair<Boolean, List<Monitor>> {
         if (d.size < 4) return false to emptyList()
         val (b, c, dd) = Triple(d[1], d[2], d[3])

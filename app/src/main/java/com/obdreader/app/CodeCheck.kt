@@ -31,10 +31,15 @@ class CodeCheck(
         private const val CODES_TIMEOUT_MS = 6_000L
         private const val MIL_TIMEOUT_MS = 4_000L
 
-        /** A Mode 01 PID 01 reply → (check-engine light on?, stored code count), or null if unreadable. */
+        /**
+         * A Mode 01 PID 01 reply → (check-engine light on?, stored code count), or null if unreadable.
+         * Every computer answers for itself (a gearbox too): the light is on if any says so, and the
+         * counts add up. Filler (FF, "light on, 127 codes") isn't an answer.
+         */
         fun milFrom(reply: String): Pair<Boolean, Int>? {
-            val d = ObdParser.mode01Data(reply, 0x01)?.takeIf { it.isNotEmpty() } ?: return null
-            return Pair(d[0] and 0x80 != 0, d[0] and 0x7F)
+            val answers = ObdParser.allData(reply, "4101")
+            if (answers.isEmpty()) return null
+            return Pair(answers.any { it[0] and 0x80 != 0 }, answers.sumOf { it[0] and 0x7F })
         }
     }
 
