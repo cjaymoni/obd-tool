@@ -3,6 +3,8 @@ package com.obdreader.app
 import android.app.Activity
 import android.app.AlertDialog
 import android.app.Dialog
+import android.app.NotificationManager
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -11,6 +13,7 @@ import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -336,6 +339,30 @@ class MainActivity : Activity(), ObdView {
     fun openDevMenu() = DevActions.show(this)
 
     fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_LONG).show()
+
+    /** True if this app's notifications can show (driving alerts, the "connected" status). */
+    fun notificationsOn(): Boolean = getSystemService(NotificationManager::class.java)?.areNotificationsEnabled() == true
+
+    /**
+     * Turn notifications on: Android's own question while it can still be asked (Android 13+, never
+     * asked, or refused only once), otherwise the app's notification page in Android's settings.
+     * Coming back redraws the screen ([onResume]), so whatever shows the state updates by itself.
+     */
+    fun turnOnNotifications() {
+        val missing = ctl.notificationPermissions().filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
+        val canAsk = missing.isNotEmpty() &&
+            (!prefs.getBoolean(KEY_ASKED_NOTIF, false) || missing.any { shouldShowRequestPermissionRationale(it) })
+        if (canAsk) {
+            prefs.edit().putBoolean(KEY_ASKED_NOTIF, true).apply()
+            requestPermissions(missing.toTypedArray(), REQ_NOTIF)
+            return
+        }
+        try {
+            startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
+        } catch (e: ActivityNotFoundException) {
+            toast("Open your phone's Settings, then Apps, OBD Reader, Notifications")
+        }
+    }
 
     /** Back up the check history: a .json to import on another phone plus a .csv to read. */
     fun exportHistory() {
