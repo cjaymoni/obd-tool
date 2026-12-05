@@ -82,10 +82,7 @@ object ObdParser {
      * take the answer given most often.
      */
     fun bestData(raw: String, prefix: String, minBytes: Int = 1): IntArray? {
-        val answers = cleanLines(raw)
-            .filter { it.startsWith(prefix) && it.all(::isHex) }
-            .map { hexToBytes(it.substring(prefix.length)) }
-            .filter { it.size >= minBytes }
+        val answers = answers(raw, prefix, minBytes)
         if (answers.isEmpty()) return null
         val real = answers.filter { a -> !a.all { it == 0xFF } }
         val pool = real.ifEmpty { answers }
@@ -97,10 +94,14 @@ object ObdParser {
      * filler (all FF): for values each computer reports for itself, which are combined, not chosen.
      */
     fun allData(raw: String, prefix: String, minBytes: Int = 1): List<IntArray> =
+        answers(raw, prefix, minBytes).filter { a -> !a.all { it == 0xFF } }
+
+    /** Every answer's data bytes after [prefix], filler included, at least [minBytes] long. */
+    private fun answers(raw: String, prefix: String, minBytes: Int): List<IntArray> =
         cleanLines(raw)
             .filter { it.startsWith(prefix) && it.all(::isHex) }
             .map { hexToBytes(it.substring(prefix.length)) }
-            .filter { a -> a.size >= minBytes && !a.all { it == 0xFF } }
+            .filter { it.size >= minBytes }
 
     /** Mode 01 data bytes for [pid] (after "41 PID"). */
     fun mode01Data(raw: String, pid: Int, minBytes: Int = 1): IntArray? =

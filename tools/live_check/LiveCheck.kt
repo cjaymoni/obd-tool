@@ -275,8 +275,19 @@ private fun readinessChecks() {
     check("readiness merge: nothing is null", Readiness.merge(emptyList()) == null)
 
     // values the alerts and the trip computer read must never take filler for a reading
-    val mustReject = listOf(Pids.RPM, Pids.SPEED, COOLANT, 0x5C, 0x42, 0x10, 0x5E)
-    for (n in mustReject) Pids.LIVE.firstOrNull { it.pid == n }?.let { p ->
+    // (and commanded λ, polled often: FFFF would read as λ 2.0)
+    val mustReject = listOf(Pids.RPM, Pids.SPEED, COOLANT, 0x5C, 0x42, 0x10, 0x5E, 0x44)
+    for (n in mustReject) pid(n).let { p ->
         check("filler: %02X rejects FF".format(n), p.valueOf(IntArray(p.bytes) { 0xFF }) == null)
     }
+    check("readiness merge: the code count stops at 127", Readiness.merge(listOf(intArrayOf(0x7F, 0, 0, 0), intArrayOf(0x05, 0, 0, 0)))!![0] == 0x7F)
+    check("readiness merge: a short answer is left out", Readiness.merge(listOf(intArrayOf(0x00, 0x07))) == null)
+    // a petrol engine (catalyst, evap, O2...) with a computer claiming diesel: the engine's meaning wins
+    val petrol = intArrayOf(0x00, 0x07, 0x65, 0x00)
+    val dieselish = intArrayOf(0x00, 0x0C, 0x01, 0x01)
+    val mixed = Readiness.decode(Readiness.merge(listOf(dieselish, petrol))!!)
+    check("readiness merge: the engine decides petrol or diesel", !mixed.first &&
+        mixed.second.first { it.name == "Catalyst" }.state == Readiness.State.COMPLETE &&
+        mixed.second.first { it.name == "Components" }.state == Readiness.State.COMPLETE)
+    check("readiness: a short answer next to a full one", Readiness.read(TwoComputers(ENGINE_READY, "410100", engineOnlyWorks = false)) == engineAlone)
 }
