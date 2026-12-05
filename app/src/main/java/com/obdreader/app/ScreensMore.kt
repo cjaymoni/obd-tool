@@ -35,7 +35,7 @@ class ConnectScreen(a: MainActivity) : Screen(a) {
                     background = shape(color(R.color.hero_bg), 26f)
                     setPadding(dp(18), dp(18), dp(18), dp(18))
                     add(text("The plug socket (OBD port)", 14f, R.color.hero_text, Ui.Weight.MEDIUM))
-                    add(text("Under the dashboard, near the driver's knees. It has 16 pins and fits the adapter one way.", 13f, R.color.hero_muted, spacing = 1.4f))
+                    add(text("Under the dashboard, near the driver's knees. It has 16 pins and fits the adapter one way.", 13f, R.color.hero_muted, spacing = Ui.PARAGRAPH))
                 })
                 add(listCard(listOf(
                     step(1, "Turn the key to ON.", "No need to start the engine."),
@@ -177,7 +177,7 @@ class ConnectScreen(a: MainActivity) : Screen(a) {
         add(text(n.toString(), 12.5f, R.color.on_ink, Ui.Weight.MEDIUM, center = true).apply { background = shape(color(R.color.ink), 13f) }, width = 26, height = 26)
         add(vbox(2) {
             add(text(title, 14.5f, weight = Ui.Weight.MEDIUM))
-            add(text(sub, 13.5f, R.color.muted, spacing = 1.35f))
+            add(text(sub, 13.5f, R.color.muted, spacing = Ui.PARAGRAPH))
         }, weight = 1f)
     }
 
@@ -257,7 +257,7 @@ class ProfileScreen(a: MainActivity) : Screen(a) {
             add(vbox(2) {
                 add(text("Connect automatically", 15f))
                 add(text(saved?.let { "Reconnects to $it when you open the app" }
-                    ?: "Reconnects to your adapter when you open the app, after the first time", 13f, R.color.muted, spacing = 1.3f))
+                    ?: "Reconnects to your adapter when you open the app, after the first time", 13f, R.color.muted, spacing = Ui.PARAGRAPH))
             }, weight = 1f)
             add(toggle)
             isClickable = true; setOnClickListener { toggle.toggle() }
@@ -310,7 +310,7 @@ class AdvancedScreen(a: MainActivity) : Screen(a) {
             add(page {
                 add(vbox(6) {
                     add(title("For mechanics and enthusiasts", 28f))
-                    add(text("Extra detail from your car. You don't need any of this for everyday checks.", 14.5f, R.color.muted, spacing = 1.4f))
+                    add(text("Extra detail from your car. You don't need any of this for everyday checks.", 14.5f, R.color.muted, spacing = Ui.PARAGRAPH))
                 })
                 add(listCard(listOf(
                     row("All warning codes", "Every code, including permanent ones, by computer") { a.push(CodesScreen(a)) },
@@ -374,7 +374,7 @@ class TestsScreen(a: MainActivity) : Screen(a) {
                 if (!a.testsReading) a.ctl.readTests()
             } else null))
             add(page {
-                add(text("Detailed checks your car ran on itself, with the limits it allows. Only cars from about 2008 onward report these.", 14f, R.color.muted, spacing = 1.4f).apply { setPadding(dp(4), 0, dp(4), 0) })
+                add(text("Detailed checks your car ran on itself, with the limits it allows. Only cars from about 2008 onward report these.", 14f, R.color.muted, spacing = Ui.PARAGRAPH).apply { setPadding(dp(4), 0, dp(4), 0) })
                 when {
                     a.testsReading -> add(notice("Reading self-test results…", R.color.blue_text, R.color.blue_bg, R.drawable.ic_refresh))
                     tests == null -> add(button("Read self-test results", iconRes = R.drawable.ic_refresh) {
@@ -423,8 +423,8 @@ class TestsScreen(a: MainActivity) : Screen(a) {
                 }, weight = 1f)
             }
         })
-        add(text(m.reason, 13.5f, R.color.hero_text, spacing = 1.4f))
-        add(text("A rough guide, not a diagnosis. A few misfires now and then are normal, especially on a cold engine.", 12.5f, R.color.hero_muted, spacing = 1.4f))
+        add(text(m.reason, 13.5f, R.color.hero_text, spacing = Ui.PARAGRAPH))
+        add(text("A rough guide, not a diagnosis. A few misfires now and then are normal, especially on a cold engine.", 12.5f, R.color.hero_muted, spacing = Ui.PARAGRAPH))
     }
 
     private fun Ui.testRow(t: TestResult): View = vbox(8) {
@@ -603,11 +603,11 @@ class BridgeScreen(a: MainActivity) : Screen(a) {
         vbox(12) {
             add(header("Share with a laptop", { a.back() }))
             add(page {
-                add(text("Lets diagnostic software on a laptop use your adapter through this phone, over Wi-Fi.", 14.5f, R.color.muted, spacing = 1.4f).apply { setPadding(dp(4), 0, dp(4), 0) })
+                add(text("Lets diagnostic software on a laptop use your adapter through this phone, over Wi-Fi.", 14.5f, R.color.muted, spacing = Ui.PARAGRAPH).apply { setPadding(dp(4), 0, dp(4), 0) })
                 if (running) {
                     add(card(dark = true, gap = 14) {
                         add(hbox(8) { add(dot(color(R.color.hero_green))); add(text("Sharing is on", 13f, R.color.hero_green, Ui.Weight.MEDIUM)) })
-                        if (addrs.isEmpty()) add(text("This phone isn't on a network. Join Wi-Fi, or turn on the phone's hotspot and connect the laptop to it.", 13.5f, R.color.hero_amber, spacing = 1.4f))
+                        if (addrs.isEmpty()) add(text("This phone isn't on a network. Join Wi-Fi, or turn on the phone's hotspot and connect the laptop to it.", 13.5f, R.color.hero_amber, spacing = Ui.PARAGRAPH))
                         addrs.forEach { (label, ip) ->
                             add(vbox(4) {
                                 add(text("Type this into the laptop software · $label", 13f, R.color.hero_muted))
@@ -648,7 +648,7 @@ class BridgeScreen(a: MainActivity) : Screen(a) {
     private fun Ui.numbered(n: Int, s: String): View = hbox(14) {
         setPadding(0, dp(12), 0, dp(12))
         add(text(n.toString(), 12.5f, R.color.on_ink, Ui.Weight.MEDIUM, center = true).apply { background = shape(color(R.color.ink), 13f) }, width = 26, height = 26)
-        add(text(s, 14f, spacing = 1.35f), weight = 1f)
+        add(text(s, 14f, spacing = Ui.PARAGRAPH), weight = 1f)
     }
 
     override fun refreshesOn(e: Ev) = e in setOf(Ev.STATE, Ev.BRIDGE)
@@ -681,7 +681,7 @@ class LogScreen(a: MainActivity) : Screen(a) {
             add(header("Adapter log", { a.back() }))
             add(vbox(12) {
                 setPadding(dp(16), 0, dp(16), 0)
-                add(text("What the phone and adapter said to each other. If something isn't working, share this with support.", 14f, R.color.muted, spacing = 1.4f).apply { setPadding(dp(4), 0, dp(4), 0) })
+                add(text("What the phone and adapter said to each other. If something isn't working, share this with support.", 14f, R.color.muted, spacing = Ui.PARAGRAPH).apply { setPadding(dp(4), 0, dp(4), 0) })
                 add(hbox(10) {
                     add(button("Pause", Ui.Btn.SECONDARY, height = 48) { setPaused(!paused) }
                         .also { pauseLabel = findLabel(it) }, weight = 1f)
