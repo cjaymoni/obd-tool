@@ -1,63 +1,39 @@
 # OBD Reader — guide for agents working on the UI
 
-Android app (Kotlin) that talks to an ELM327 OBD-II adapter over Bluetooth Classic and shows
+Android app (Kotlin) that talks to an ELM327 OBD-II adapter over Bluetooth (Classic or LE) or Wi-Fi and shows
 live engine data, fault codes, freeze frame, readiness monitors and vehicle info. It can also
 share the adapter with a laptop over Wi-Fi (the "bridge").
 
 ## What the app does
 
-**On screen now (5 tabs)**
-- **Live:** RPM and speed dials, plus a tile for every sensor the car supports (coolant, load,
-  throttle, air flow, fuel trims, O2 sensors, temperatures, pressures… about 75 are built in;
-  only the ones the car reports are shown).
-- **Codes:** check-engine light status; stored, pending and permanent fault codes with
-  plain-English descriptions; freeze frame (sensor snapshot from when a fault was set); clearing
-  codes, behind a safety warning.
-- **Bridge:** shares the adapter with a laptop over Wi-Fi (TCP 35000), so PC diagnostic software
-  or `tools/bridge_test.py` can use it.
-- **Vehicle:** VIN, battery voltage, fuel system status, OBD standard, fuel type, protocol,
-  emissions readiness monitors, engine computer IDs.
-- **Log:** raw adapter traffic, for troubleshooting.
+**On screen now (4 tabs: Home, Health, History, Profile)**
+- **Home:** overall status (issues count, car drawing with problem spots), "Check my car" (scans
+  codes), battery and engine-temperature tiles, driving alert banners, auto-connect notes.
+- **Health:** the car's areas (engine, battery and charging, engine temperature, engine
+  performance, emissions readiness), each opening a detail screen; warning codes with
+  plain-English meanings, freeze frame, and clearing codes behind the safety warning.
+- **Live view** (from Home or Health): RPM and speed dials, a 15-minute graph, and a tile for every
+  value the car reports (about 75 are built in; only the ones the car supports are shown).
+- **History:** every saved check, what changed since the last one, codes that came back after a
+  clear, and backup / restore of the history.
+- **Profile:** car name, adapter connection, auto-connect and forget adapter, units, appearance,
+  and "For mechanics and enthusiasts": all warning codes by computer, self-test results with the
+  misfire verdict, trip computer and drive recordings, the laptop bridge, the adapter log, and
+  vehicle info (VIN, computer IDs).
+- **Connect your adapter:** paired Bluetooth adapters, a Bluetooth LE scan, a Wi-Fi adapter
+  sheet, and the demo car.
 
 **Across the app**
 - Light, dark and system themes.
 - **Demo mode** with a simulated car, so every screen can be tested without a vehicle.
-- Automatic reconnect when a cheap adapter drops out.
+- Automatic reconnect when a cheap adapter drops out, and auto-connect on launch.
+- Units: metric, US, UK, or mixed by hand.
 - Handles cars where two computers answer at once, including one that sends "not available"
   filler values.
+- Short screen and press animations (`Motion.kt`), off when the phone's "Remove animations" is on.
 
-**Built, but no proper screens yet: UI to-do.** These are reachable only through the temporary
-developer menu (long-press the header, `DevActions.kt`). Their data and callbacks are described
-under "Data the UI can display" below.
-- **Modules:** which computers in the car answer (engine, transmission…), and fault codes per
-  computer.
-- **Self-test results (Mode 06):** misfire counts per cylinder, catalyst and oxygen-sensor tests,
-  each with pass/fail against its limits.
-- **Trip computer:** distance, fuel used, L/100 km now and on average, average and max speed,
-  idle time.
-- **Drive recording:** CSV files (1 row per second plus an events log), shareable from the phone.
-- **Value history:** the last 15 minutes of every live value, ready for graphs.
-- **Background connection:** stays connected with the screen off, with a status notification
-  (needs a notification-permission prompt on Android 13+).
-- **Wi-Fi adapters:** ELM327 adapters that make their own Wi-Fi network (usually 192.168.0.10,
-  port 35000). The device picker needs a "Wi-Fi adapter" choice; see "Wi-Fi adapters" below.
-- **Bluetooth LE adapters:** found by scanning (they aren't paired). The device picker needs a
-  scan list; see "Bluetooth LE adapters" below.
-
-**New data the UI doesn't use yet: UI to-do**
-- **Auto-connect on launch:** `ObdController.autoConnect`, `lastAdapterName()`, `forgetAdapter()`.
-  Works already (on by default); the UI still needs an on/off setting and a way to forget the adapter.
-- **Misfire verdict:** `Session.misfire`. The self-test screen should show this instead of
-  "all within limits": cars often report a misfire limit of 65535, so the raw `passed` flag
-  is meaningless for misfires.
-- **Check history:** `ObdController.checkHistory()`, `checkDiff()`, `comebacks()` for the History
-  tab (every scan is saved; clears are remembered).
-- **History backup:** `ObdController.exportHistoryIntent()`, `importHistoryIntent()`,
-  `importHistory(uri)`. Export/import buttons for the History tab (export already works from the
-  developer menu).
-- **Driving alerts:** `Session.alerts` + `onAlertsChanged()`, `ObdController.dismissAlert(kind)`.
-  Overheating, battery not charging / overcharging, check-engine light on, new fault code. They
-  already show as phone notifications; the app screens don't show them yet (a banner on Home/Live).
+Every feature on the functionality side now has a screen. The developer menu (long-press the Home
+greeting or the Profile title, `DevActions.kt`) remains for testing and owner-only tools.
 
 ---
 
@@ -98,7 +74,7 @@ in, and the battery stops charging from 6 to 9 minutes in (the alert shows at ab
 This repeats every 15 minutes.
 
 Check every UI change in:
-- **Light and dark** (header theme button → Light / Dark / System default). Switching themes
+- **Light and dark** (Profile → Appearance → Light / Dark / Match phone). Switching themes
   recreates the Activity while connected; the connection and data must survive.
 - **Offline, Connecting, Connected (real) and Demo** states.
 - A small phone screen (about 360 dp wide) with large system font size.
@@ -112,7 +88,7 @@ The app is portrait-only (`screenOrientation="portrait"` in the manifest).
 
 ### UI-owned (change freely)
 ```
-app/src/main/res/layout/activity_main.xml       whole screen: header, tabs, 5 pages
+app/src/main/res/layout/activity_main.xml       root, screen host and floating nav bar host
 app/src/main/res/values/colors.xml              LIGHT theme colour tokens
 app/src/main/res/values-night/colors.xml        DARK theme colour tokens (same names)
 app/src/main/res/values/themes.xml              light theme (+ values-v27 for nav bar icons)
@@ -120,8 +96,17 @@ app/src/main/res/values-night/themes.xml        dark theme
 app/src/main/res/values/styles.xml              Btn.*, Tab, Card, Label text/button styles
 app/src/main/res/values/strings.xml
 app/src/main/res/drawable/*                     backgrounds, icons, launcher icon
-app/src/main/java/com/obdreader/app/GaugeView.kt     GaugeView (dial) and BarView (tile bar)
-app/src/main/java/com/obdreader/app/MainActivity.kt  the screen: views, rendering, dialogs, theme
+app/src/main/res/font/inter_*.ttf               the app font (Inter Regular, Medium, SemiBold)
+app/src/main/assets/licenses/Inter-OFL.txt      Inter's licence (SIL OFL); must ship with the font
+app/src/main/java/com/obdreader/app/MainActivity.kt   screen host: navigation stack, nav bar, sheets, theme, ObdView callbacks
+app/src/main/java/com/obdreader/app/Ui.kt             view-building toolkit (boxes, cards, rows, buttons, text, shadows)
+app/src/main/java/com/obdreader/app/Widgets.kt        DialView, TickBar, SparkView, RangeBar, CarView and other custom views
+app/src/main/java/com/obdreader/app/GaugeView.kt      GaugeView (dial) and BarView (tile bar)
+app/src/main/java/com/obdreader/app/Motion.kt         animations (screen transitions, stagger, count-up, pulse, press)
+app/src/main/java/com/obdreader/app/CarStatus.kt      plain-language status from Session (levels, areas, notes)
+app/src/main/java/com/obdreader/app/ScreensMain.kt    Home, Health, Live, Battery, Readiness, Codes, Fault screens
+app/src/main/java/com/obdreader/app/ScreensMore.kt    Connect, Profile, Units, Advanced, Tests, Trip, Recordings, Bridge, Log
+app/src/main/java/com/obdreader/app/ScreensHistory.kt History and saved-check screens
 ```
 
 ### Shared contract: `ObdView.kt` (agree before changing)
@@ -441,26 +426,7 @@ which module answered…), ask the owner for it instead of computing it from raw
 
 ## Known UI issues (to fix)
 
-**Adapter log screen jumps and can't be read while live data is on** (`LogScreen` in
-`ScreensMore.kt`). Seen on the S22 with live data running:
-- The text slides under your finger. Snapshots under a second apart, with no touch input,
-  showed completely different lines. Scrolling barely works, and selecting text is
-  impossible.
-- Cause: `refreshesOn(Ev.LOG)` rebuilds the whole screen for *every* log line, which happens
-  several times a second while polling. `render(keepScroll = true)` keeps the pixel offset,
-  but `Session` keeps only the last 200 lines. Old lines drop off the top each time, so the
-  same offset shows different text.
-- The Copy and Share buttons sit below the whole 200-line log, so you have to scroll through
-  all of it to reach them.
-
-Suggested fix (UI-only, no contract change):
-- Build the screen once. On `Ev.LOG`, update only the log `TextView`'s text, without calling
-  `render()`, and throttle updates to about 2 per second.
-- Follow new lines when the user is at the bottom. If they have scrolled up, freeze the view
-  and show a "New lines ↓" / "Resume" chip. Freeze it while text is selected, too.
-- Alternatively, show newest-first, or add a Pause button.
-- Keep Copy and Share pinned (header actions or a fixed bottom bar), not after the log.
-- Test in demo mode with live data on, since that's when the log is busiest.
+None open. (The adapter log screen that jumped while live data ran was fixed in PR #11.)
 
 ---
 
