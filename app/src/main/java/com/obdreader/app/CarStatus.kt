@@ -31,9 +31,13 @@ object CarStatus {
 
     fun rpm(): Double? = History.latest(Pids.RPM, 10_000)
 
-    /** Battery volts: the adapter's own reading, else the car's module voltage. */
+    /**
+     * Battery volts: the car's live module voltage (last 2 minutes), else the adapter's own reading.
+     * Live first, because the adapter's reading is taken once at connect and goes stale: a battery
+     * that stops charging mid-drive must show here the same as in the driving alert.
+     */
     fun batteryVolts(): Double? =
-        Session.battery.filter { it.isDigit() || it == '.' }.toDoubleOrNull() ?: History.latest(MODULE_VOLTAGE, 120_000)
+        History.latest(MODULE_VOLTAGE, 120_000) ?: Session.battery.filter { it.isDigit() || it == '.' }.toDoubleOrNull()
 
     private val engineRunning: Boolean get() = (rpm() ?: 0.0) > 400
 

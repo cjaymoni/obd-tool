@@ -43,6 +43,16 @@ abstract class Screen(protected val a: MainActivity) {
     var entering: Motion.Enter = Motion.Enter.NONE
     /** True only when the screen is being opened, so intro animations never replay on a refresh. */
     protected val intro: Boolean get() = entering != Motion.Enter.NONE && Motion.enabled
+    /** When this screen was last built (set by the host). */
+    var builtAt = 0L
+    /**
+     * For screens drawn from live readings (battery, temperature): redraw at most every [everyMs]
+     * as new values arrive, so they never freeze on what they showed when opened. True = it redrew.
+     */
+    protected fun redrawNowAndThen(everyMs: Long = 5_000): Boolean {
+        if (android.os.SystemClock.uptimeMillis() - builtAt <= everyMs) return false
+        a.rerender(); return true
+    }
 }
 
 /**
@@ -203,6 +213,7 @@ class MainActivity : Activity(), ObdView {
         if (s !== shown) { shown?.onLeave(); shown = s }
         val y = if (keepScroll) scroll?.scrollY ?: 0 else 0
         s.entering = enter
+        s.builtAt = android.os.SystemClock.uptimeMillis()
         val content = s.build()
         s.entering = Motion.Enter.NONE
         if (enter != Motion.Enter.NONE) {
