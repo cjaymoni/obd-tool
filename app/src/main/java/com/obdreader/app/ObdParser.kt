@@ -92,6 +92,16 @@ object ObdParser {
         return pool.groupBy { it.toList() }.maxByOrNull { it.value.size }!!.value.first()
     }
 
+    /**
+     * Every computer's own answer to a request (data bytes after [prefix]), without "not available"
+     * filler (all FF): for values each computer reports for itself, which are combined, not chosen.
+     */
+    fun allData(raw: String, prefix: String, minBytes: Int = 1): List<IntArray> =
+        cleanLines(raw)
+            .filter { it.startsWith(prefix) && it.all(::isHex) }
+            .map { hexToBytes(it.substring(prefix.length)) }
+            .filter { a -> a.size >= minBytes && !a.all { it == 0xFF } }
+
     /** Mode 01 data bytes for [pid] (after "41 PID"). */
     fun mode01Data(raw: String, pid: Int, minBytes: Int = 1): IntArray? =
         bestData(raw, "41" + "%02X".format(pid), minBytes)
@@ -219,6 +229,7 @@ class Pid(
     val unit: String,
     val decimals: Int,
     val bytes: Int,
+    /** Range for dials and bars; also what an all-FF answer must fall within to count ([valueOf]). */
     val min: Double,
     val max: Double,
     val decode: (IntArray) -> Double,

@@ -684,8 +684,9 @@ object ObdController {
         timing.request(p.pid, started, System.currentTimeMillis())
         timing.logIfDue()
         // filler only (the computer with the value missed this one) counts as no answer
-        val data = ObdParser.mode01Data(raw, p.pid, p.bytes)?.takeIf { p.valueOf(it) != null }
-        val v = data?.let { p.valueOf(it) }
+        val answer = ObdParser.mode01Data(raw, p.pid, p.bytes)
+        val v = answer?.let(p::valueOf)
+        val data = answer?.takeIf { v != null }
         val extra = data?.let { d -> p.extra?.invoke(d) }
         val tracker = if (p.pid in ALERT_PIDS) alertPidMisses else misses
         if (data == null) {
