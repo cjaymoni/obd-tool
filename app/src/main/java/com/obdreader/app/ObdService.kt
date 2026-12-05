@@ -37,6 +37,17 @@ class ObdService : Service() {
         /** Below this the trip distance is left out of the notification (it reads "0.0"). */
         private const val MIN_DISTANCE_KM = 0.1
 
+        /**
+         * True if driving alerts can show as phone notifications: the app's notifications are on, and
+         * neither alert channel was switched off on its own (a channel exists only after its first alert).
+         */
+        fun alertsCanShow(ctx: Context): Boolean {
+            val nm = ctx.getSystemService(NotificationManager::class.java) ?: return false
+            if (!nm.areNotificationsEnabled()) return false
+            return listOf(ALERT_CHANNEL_URGENT, ALERT_CHANNEL_WARNING)
+                .none { nm.getNotificationChannel(it)?.importance == NotificationManager.IMPORTANCE_NONE }
+        }
+
         fun start(ctx: Context) {
             try {
                 ctx.startForegroundService(Intent(ctx, ObdService::class.java))

@@ -235,12 +235,23 @@ class ProfileScreen(a: MainActivity) : Screen(a) {
 
             add(listCard(listOf(
                 row("For mechanics and enthusiasts", leading = icon(R.drawable.ic_wrench, R.color.text, 20), titleWeight = Ui.Weight.REGULAR) { a.push(AdvancedScreen(a)) },
+                notificationsRow(),
                 row("Units", trailing = UnitsScreen.shortLabel(a.ctl.units), leading = icon(R.drawable.ic_gauge, R.color.text, 20), titleWeight = Ui.Weight.REGULAR) { a.push(UnitsScreen(a)) },
                 row("Appearance", trailing = a.themeLabel(), leading = icon(R.drawable.ic_sun, R.color.text, 20), titleWeight = Ui.Weight.REGULAR) { a.chooseTheme() },
                 row("Help and support", leading = icon(R.drawable.ic_question, R.color.text, 20), titleWeight = Ui.Weight.REGULAR) { showHelp() },
                 row("About", trailing = "Version " + versionName(), leading = icon(R.drawable.ic_info, R.color.text, 20), titleWeight = Ui.Weight.REGULAR, chevron = false) {},
             )))
         }
+    }
+
+    /** Whether driving alerts can show as phone notifications; tapping turns them on (or opens their settings). */
+    private fun Ui.notificationsRow(): View {
+        val on = a.ctl.alertNotificationsOn()
+        return row("Notifications",
+            sub = if (on) null else "Driving alerts won't show as phone notifications",
+            trailing = if (on) "On" else "Off", trailingColorRes = if (on) R.color.green_text else R.color.amber_text,
+            leading = icon(R.drawable.ic_bell, R.color.text, 20), titleWeight = Ui.Weight.REGULAR) { a.turnOnNotifications() }
+            .apply { contentDescription = if (on) "Notifications, on. Opens notification settings" else "Notifications, off. Turn them on" }
     }
 
     /** Auto-connect on/off, and forgetting the remembered adapter. */
