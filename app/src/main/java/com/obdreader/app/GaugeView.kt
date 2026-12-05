@@ -6,7 +6,6 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
-import android.graphics.Typeface
 import android.util.AttributeSet
 import android.view.View
 import android.view.animation.DecelerateInterpolator
@@ -63,15 +62,15 @@ class GaugeView @JvmOverloads constructor(
     }
     private val valuePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = context.getColor(R.color.text); textAlign = Paint.Align.CENTER
-        typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
+        typeface = context.resources.getFont(R.font.inter_semibold)
     }
     private val unitPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = context.getColor(R.color.muted); textAlign = Paint.Align.CENTER
-        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        typeface = context.resources.getFont(R.font.inter_medium)
     }
     private val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = context.getColor(R.color.muted); textAlign = Paint.Align.CENTER; letterSpacing = 0.12f
-        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        typeface = context.resources.getFont(R.font.inter_medium)
     }
 
     private val hot = context.getColor(R.color.red)

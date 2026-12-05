@@ -14,9 +14,12 @@ import java.util.Locale
 
 // Shared bits ------------------------------------------------------------------------------------
 
+/** Tag on a page's section list, so the host can stagger its sections in when the screen opens. */
+const val PAGE_TAG = "page"
+
 /** Standard page: 16dp sides, 12dp between sections. */
 fun Ui.page(gap: Int = 12, block: LinearLayout.() -> Unit): LinearLayout =
-    vbox(gap, block).apply { setPadding(dp(16), dp(12), dp(16), 0) }
+    vbox(gap, block).apply { setPadding(dp(16), dp(12), dp(16), 0); tag = PAGE_TAG }
 
 /** Blueprint panel: grid backdrop with the car drawing centred. */
 fun Ui.blueprint(car: CarView, heightDp: Int, dark: Boolean): FrameLayout = FrameLayout(c).apply {
@@ -95,6 +98,41 @@ fun MainActivity.confirmClear() = sheet { dismiss ->
     }
 }
 
+/**
+ * Driving alerts in force right now (overheating, battery, check-engine light, new codes), newest
+ * first, or null when there are none. Shown on Home and Live; they also arrive as phone notifications.
+ */
+fun Ui.alertBanners(a: MainActivity): View? {
+    val alerts = Session.alerts
+    if (alerts.isEmpty()) return null
+    return vbox(8) {
+        alerts.forEach { add(alertBanner(a, it)) }
+        accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+    }
+}
+
+private fun Ui.alertBanner(a: MainActivity, alert: Alert): View {
+    val (fg, bg) = if (alert.critical) R.color.red_text to R.color.red_bg else R.color.amber_text to R.color.amber_bg
+    val aboutCodes = alert.kind == AlertKind.NEW_CODE || alert.kind == AlertKind.CHECK_ENGINE
+    return hbox(12, center = false) {
+        setPadding(dp(14), dp(12), dp(2), dp(12))
+        add(icon(if (alert.critical) R.drawable.ic_octagon else R.drawable.ic_warning, fg, 20))
+        add(vbox(3) {
+            add(text(alert.title, 15f, fg, Ui.Weight.MEDIUM))
+            add(text(alert.message, 13.5f, R.color.text, spacing = 1.35f))
+            if (aboutCodes) add(text("See what it means", 13.5f, fg, Ui.Weight.MEDIUM).apply { setPadding(0, dp(4), 0, 0) })
+        }, weight = 1f)
+        add(FrameLayout(c).apply {
+            addView(icon(R.drawable.ic_close, fg, 18), FrameLayout.LayoutParams(dp(18), dp(18), Gravity.CENTER))
+            background = pressable(shape(0, 22f))
+            contentDescription = "Dismiss: ${alert.title}"
+            isClickable = true; setOnClickListener { a.ctl.dismissAlert(alert.kind) }
+        }, width = 44, height = 44)
+        background = if (aboutCodes) pressable(shape(color(bg), 18f)) else shape(color(bg), 18f)
+        if (aboutCodes) { isClickable = true; setOnClickListener { a.push(CodesScreen(a)) } }
+    }
+}
+
 // Home -------------------------------------------------------------------------------------------
 
 class HomeScreen(a: MainActivity) : Screen(a) {
@@ -122,6 +160,7 @@ class HomeScreen(a: MainActivity) : Screen(a) {
                 })
                 setOnLongClickListener { a.openDevMenu(); true }
             })
+            alertBanners(a)?.let { add(it) } // driving alerts first: they can need action now
             autoConnectNotice()?.let { add(it) }
 
             // hero
@@ -138,7 +177,10 @@ class HomeScreen(a: MainActivity) : Screen(a) {
                 })
                 add(hbox(16) {
                     add(vbox {
-                        add(text(bigNumber(level, count), 88f, R.color.hero_text, Ui.Weight.MEDIUM, spacing = 1f).apply { letterSpacing = -0.05f })
+                        add(text(bigNumber(level, count), 88f, R.color.hero_text, Ui.Weight.MEDIUM, spacing = 1f).apply {
+                            letterSpacing = -0.05f
+                            if (intro) Motion.countUp(this)
+                        })
                         add(space(10))
                         add(text(caption(level, count), 20f, R.color.hero_text, Ui.Weight.MEDIUM))
                         add(space(8))
@@ -156,8 +198,9 @@ class HomeScreen(a: MainActivity) : Screen(a) {
                 })
                 val areas = CarStatus.areas()
                 add(vbox(8) {
-                    add(hbox(4) { areas.forEach { a -> add(View(c).apply {
+                    add(hbox(4) { areas.forEachIndexed { i, a -> add(View(c).apply {
                         background = shape(if (a.level == Level.UNKNOWN) color(R.color.hero_track) else color(CarStatus.hero(a.level)), 3f)
+                        if (intro) Motion.growIn(this, delay = 200L + i * 60L)
                     }, weight = 1f, height = 6) } })
                     add(text(areasLine(areas), 13f, R.color.hero_muted))
                 })
@@ -199,7 +242,9 @@ class HomeScreen(a: MainActivity) : Screen(a) {
             background = pressable(shape(color(R.color.surface), 24f))
             isClickable = true; setOnClickListener { onClick() }
             contentDescription = "$label ${valueTv.text} $unit, $note"
+            Motion.pressable(this)
         }
+        if (intro) bar.fillIn(delay = 260)
         return tile to Triple(valueTv, bar, noteTv)
     }
 
@@ -217,7 +262,7 @@ class HomeScreen(a: MainActivity) : Screen(a) {
         views.third.setTextColor(ui.color(CarStatus.textColor(level)))
     }
 
-    override fun refreshesOn(e: Ev) = e in setOf(Ev.STATE, Ev.MIL, Ev.CODES, Ev.SCAN, Ev.CLEARED, Ev.VEHICLE, Ev.BRIDGE, Ev.LIVE_PIDS)
+    override fun refreshesOn(e: Ev) = e in setOf(Ev.STATE, Ev.MIL, Ev.CODES, Ev.SCAN, Ev.CLEARED, Ev.VEHICLE, Ev.BRIDGE, Ev.LIVE_PIDS, Ev.ALERTS)
 
     /**
      * The app connects to the last adapter by itself when it opens. Away from the car that can take
@@ -392,6 +437,7 @@ class LiveScreen(a: MainActivity) : Screen(a) {
                     add(button("Connect adapter", iconRes = R.drawable.ic_bluetooth) { a.push(ConnectScreen(a)) })
                     return@page
                 }
+                alertBanners(a)?.let { add(it) }
                 if (Session.bridgeBusy) add(notice("A laptop is using the adapter. Live readings are paused until it disconnects.", R.color.blue_text, R.color.blue_bg, R.drawable.ic_laptop))
 
                 // dials
@@ -503,7 +549,7 @@ class LiveScreen(a: MainActivity) : Screen(a) {
         if (pid.pid == selected) { graphValue?.text = fmt(pid, value); updateSpark(pid) }
     }
 
-    override fun refreshesOn(e: Ev) = e in setOf(Ev.STATE, Ev.LIVE_PIDS, Ev.LIVE_RUNNING, Ev.BRIDGE)
+    override fun refreshesOn(e: Ev) = e in setOf(Ev.STATE, Ev.LIVE_PIDS, Ev.LIVE_RUNNING, Ev.BRIDGE, Ev.ALERTS)
 }
 
 // Battery ----------------------------------------------------------------------------------------
