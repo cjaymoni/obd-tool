@@ -141,7 +141,6 @@ class HomeScreen(a: MainActivity) : Screen(a) {
     private var batteryViews: Triple<TextView, TickBar, TextView>? = null
 
     override fun build(): View = with(ui) {
-        builtAt = System.currentTimeMillis()
         val level = CarStatus.overall()
         val count = CarStatus.issueCount
         val connected = a.ctl.state == State.CONNECTED
@@ -250,11 +249,10 @@ class HomeScreen(a: MainActivity) : Screen(a) {
         return tile to Triple(valueTv, bar, noteTv)
     }
 
-    private var builtAt = 0L
 
     override fun onLiveValue(pid: Pid, value: Double?, extra: String?) {
         // health areas depend on live readings (temperature, fuel mix): redraw now and then
-        if (System.currentTimeMillis() - builtAt > 5_000) { a.rerender(); return }
+        if (redrawNowAndThen()) return
         val views = when (pid.pid) { 0x05 -> coolantViews; else -> null } ?: return
         val v = value ?: return
         val level = CarStatus.coolantLevel(v)
@@ -403,6 +401,9 @@ class HealthScreen(a: MainActivity) : Screen(a) {
     }
 
     override fun refreshesOn(e: Ev) = e in setOf(Ev.STATE, Ev.MIL, Ev.CODES, Ev.CLEARED, Ev.VEHICLE, Ev.LIVE_PIDS)
+
+    // battery, temperature and fuel mix rows come from live readings
+    override fun onLiveValue(pid: Pid, value: Double?, extra: String?) { redrawNowAndThen() }
 }
 
 // Live view --------------------------------------------------------------------------------------
@@ -603,6 +604,8 @@ class BatteryScreen(a: MainActivity) : Screen(a) {
     }
 
     override fun refreshesOn(e: Ev) = e in setOf(Ev.STATE, Ev.VEHICLE)
+
+    override fun onLiveValue(pid: Pid, value: Double?, extra: String?) { redrawNowAndThen() }
 }
 
 // Emissions readiness ----------------------------------------------------------------------------
