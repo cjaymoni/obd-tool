@@ -58,7 +58,7 @@ fun reportText(a: MainActivity): String {
     }
     lines += ""; lines += "Readings at the time:"
     CarStatus.batteryVolts()?.let { lines += "• Battery: %.1f V".format(it) }
-    CarStatus.coolant()?.let { lines += "• Engine temperature: %.0f °C".format(it) }
+    CarStatus.coolant()?.let { lines += "• Engine temperature: ${Units.temperature(it).text}" }
     Session.readiness?.second?.let { m ->
         val tested = m.filter { it.state != Readiness.State.NOT_SUPPORTED }
         lines += "• Emissions self-checks: ${tested.count { it.state == Readiness.State.COMPLETE }} of ${tested.size} done"
@@ -210,10 +210,10 @@ class HomeScreen(a: MainActivity) : Screen(a) {
 
             // key readings
             add(hbox(12, center = false) {
-                add(readingTile("Battery", R.drawable.ic_battery, CarStatus.batteryVolts(), "V", 1, 11.0, 15.5,
+                add(readingTile("Battery", R.drawable.ic_battery, CarStatus.batteryVolts(), { Units.of(it, "V", 1) }, 11.0, 15.5,
                     CarStatus.batteryLevel(), CarStatus.batteryNote()) { a.push(BatteryScreen(a)) }
                     .also { batteryViews = it.second }.first, weight = 1f)
-                add(readingTile("Engine temp", R.drawable.ic_thermo, CarStatus.coolant(), "°C", 0, 40.0, 120.0,
+                add(readingTile("Engine temp", R.drawable.ic_thermo, CarStatus.coolant(), { Units.temperature(it) }, 40.0, 120.0,
                     CarStatus.coolantLevel(), CarStatus.coolantNote()) { a.push(LiveScreen(a)) }
                     .also { coolantViews = it.second }.first, weight = 1f)
             })
@@ -227,10 +227,12 @@ class HomeScreen(a: MainActivity) : Screen(a) {
     }
 
     private fun Ui.readingTile(
-        label: String, iconRes: Int, value: Double?, unit: String, decimals: Int, lo: Double, hi: Double,
+        label: String, iconRes: Int, value: Double?, show: (Double?) -> Units.Reading, lo: Double, hi: Double,
         level: Level, note: String, onClick: () -> Unit,
     ): Pair<View, Triple<TextView, TickBar, TextView>> {
-        val valueTv = text(value?.let { "%.${decimals}f".format(it) } ?: "—", 32f, weight = Ui.Weight.MEDIUM).apply { letterSpacing = -0.03f }
+        val reading = show(value)
+        val unit = reading.unit
+        val valueTv = text(reading.number, 32f, weight = Ui.Weight.MEDIUM).apply { letterSpacing = -0.03f }
         val bar = TickBar(c).apply { set(value?.let { ((it - lo) / (hi - lo)).toFloat() } ?: 0f, color(CarStatus.fill(level))) }
         val noteTv = text(note, 13f, CarStatus.textColor(level), Ui.Weight.MEDIUM)
         val tile = card(gap = 10) {
@@ -255,7 +257,7 @@ class HomeScreen(a: MainActivity) : Screen(a) {
         val views = when (pid.pid) { 0x05 -> coolantViews; else -> null } ?: return
         val v = value ?: return
         val level = CarStatus.coolantLevel(v)
-        views.first.text = "%.0f".format(v)
+        views.first.text = Units.temperature(v).number
         views.second.set(((v - 40) / 80).toFloat(), ui.color(CarStatus.fill(level)))
         views.third.text = CarStatus.coolantNote(v)
         views.third.setTextColor(ui.color(CarStatus.textColor(level)))
@@ -423,7 +425,8 @@ class LiveScreen(a: MainActivity) : Screen(a) {
                 add(card(dark = true, pad = 12) {
                     add(hbox(4, center = false) {
                         rpmDial = DialView(c).apply { maxValue = 8000f; redFrom = 6500f; unit = "rpm"; maxLabel = "8k"; value = History.latest(Pids.RPM)?.toFloat() }
-                        speedDial = DialView(c).apply { maxValue = 240f; unit = "km/h"; maxLabel = "240"; value = History.latest(Pids.SPEED)?.toFloat() }
+                        val top = speedTop()
+                        speedDial = DialView(c).apply { maxValue = top.toFloat(); unit = Units.speed(null).unit; maxLabel = Units.number(top); value = shownSpeed(History.latest(Pids.SPEED)) }
                         listOf(rpmDial!! to "Engine speed", speedDial!! to "Speed").forEach { (dial, label) ->
                             add(vbox(4) {
                                 gravity = Gravity.CENTER_HORIZONTAL
@@ -477,7 +480,7 @@ class LiveScreen(a: MainActivity) : Screen(a) {
 
     private fun Ui.liveTile(p: Pid): View {
         val v = History.latest(p.pid)
-        val value = text(v?.let { "%.${p.decimals}f".format(it) } ?: "—", 22f, weight = Ui.Weight.MEDIUM).apply { letterSpacing = -0.02f }
+        val value = text(Units.live(p, v).number, 22f, weight = Ui.Weight.MEDIUM).apply { letterSpacing = -0.02f }
         val bar = BarView(c).apply { color = tileColor(p, v); setFraction(frac(p, v)) }
         val extra = text("", 12f, R.color.muted).apply { visibility = View.GONE }
         tiles[p.pid] = TileViews(value, bar, extra)
@@ -485,7 +488,7 @@ class LiveScreen(a: MainActivity) : Screen(a) {
             background = shape(color(R.color.surface), 20f); lift()
             setPadding(dp(16), dp(14), dp(16), dp(14))
             add(text(p.label, 12.5f, R.color.muted, maxLines = 1))
-            add(hbox(4, center = false) { gravity = Gravity.BOTTOM; add(value); add(text(p.unit, 13f, R.color.muted, Ui.Weight.MEDIUM).apply { setPadding(0, 0, 0, dp(2)) }) })
+            add(hbox(4, center = false) { gravity = Gravity.BOTTOM; add(value); add(text(Units.liveUnit(p), 13f, R.color.muted, Ui.Weight.MEDIUM).apply { setPadding(0, 0, 0, dp(2)) }) })
             add(extra)
             add(bar, height = 4)
         }
@@ -493,7 +496,12 @@ class LiveScreen(a: MainActivity) : Screen(a) {
 
     private fun frac(p: Pid, v: Double?) = if (v == null) 0f else ((v - p.min) / (p.max - p.min)).toFloat()
 
-    private fun fmt(p: Pid, v: Double?) = (v?.let { "%.${p.decimals}f".format(it) } ?: "—") + " " + p.unit
+    private fun fmt(p: Pid, v: Double?) = Units.live(p, v).text
+
+    /** Top of the speed dial: 240 km/h, or the same in mph rounded up to a tidy 10 (150). */
+    private fun speedTop(): Double = kotlin.math.ceil((Units.speed(240.0).value ?: 240.0) / 10) * 10
+
+    private fun shownSpeed(kmh: Double?) = Units.speed(kmh).value?.toFloat()
 
     private fun shortLabel(p: Pid) = when (p.pid) { 0x05 -> "Engine temp"; 0x42 -> "Battery"; Pids.SPEED -> "Speed"; Pids.RPM -> "Engine speed"; 0x06 -> "Fuel mix"; 0x04 -> "Load"; 0x11 -> "Accelerator"; else -> p.label }
 
@@ -518,10 +526,10 @@ class LiveScreen(a: MainActivity) : Screen(a) {
     override fun onLiveValue(pid: Pid, value: Double?, extra: String?) {
         when (pid.pid) {
             Pids.RPM -> rpmDial?.value = value?.toFloat()
-            Pids.SPEED -> speedDial?.value = value?.toFloat()
+            Pids.SPEED -> speedDial?.value = shownSpeed(value)
         }
         tiles[pid.pid]?.let { t ->
-            t.value.text = value?.let { "%.${pid.decimals}f".format(it) } ?: "—"
+            t.value.text = Units.live(pid, value).number
             t.bar.color = tileColor(pid, value); t.bar.setFraction(frac(pid, value))
             t.extra.text = extra.orEmpty(); t.extra.visibility = if (extra.isNullOrEmpty()) View.GONE else View.VISIBLE
         }
