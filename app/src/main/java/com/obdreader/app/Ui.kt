@@ -28,8 +28,9 @@ class Ui(val c: Context) {
     fun dp(v: Number): Int = (v.toFloat() * density).roundToInt()
     fun color(res: Int): Int = c.getColor(res)
 
-    val regular: Typeface = Typeface.create("sans-serif", Typeface.NORMAL)
-    val medium: Typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+    // Inter, bundled in res/font (licence: assets/licenses/Inter-OFL.txt). Android caches loaded fonts.
+    val regular: Typeface = c.resources.getFont(R.font.inter_regular)
+    val medium: Typeface = c.resources.getFont(R.font.inter_medium)
     val mono: Typeface = Typeface.create("monospace", Typeface.NORMAL)
 
     enum class Weight { REGULAR, MEDIUM }
@@ -214,6 +215,7 @@ class Ui(val c: Context) {
             isClickable = true; isFocusable = true
             contentDescription = s
             setOnClickListener { onClick() }
+            Motion.pressable(this)
         }
     }
 
@@ -228,6 +230,7 @@ class Ui(val c: Context) {
         add(text(s, 13.5f, weight = Weight.MEDIUM))
         isClickable = true; contentDescription = s
         setOnClickListener { onClick() }
+        Motion.pressable(this)
     }
 
     fun link(s: String, colorRes: Int = R.color.blue_text, onClick: () -> Unit): TextView =
@@ -244,6 +247,7 @@ class Ui(val c: Context) {
         contentDescription = description
         isClickable = true; setOnClickListener { onClick() }
         layoutParams = LinearLayout.LayoutParams(dp(44), dp(44))
+        Motion.pressable(this)
     }
 
     /** One row of a list card: optional leading view, title + sub, trailing text, chevron. */
