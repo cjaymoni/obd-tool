@@ -37,6 +37,8 @@ abstract class Screen(protected val a: MainActivity) {
     open fun onLogChanged() {}
     /** False = the screen fills the window and handles its own scrolling (e.g. the log). */
     open val scrolls: Boolean = true
+    /** Called when the screen stops being the one on top (another opened over it, or it was closed). */
+    open fun onLeave() {}
     /** How this build arrives on screen; NONE on data refreshes (set by the host before [build]). */
     var entering: Motion.Enter = Motion.Enter.NONE
     /** True only when the screen is being opened, so intro animations never replay on a refresh. */
@@ -155,6 +157,7 @@ class MainActivity : Activity(), ObdView {
 
     override fun onDestroy() {
         super.onDestroy()
+        shown?.onLeave()
         ctl.detach(this)
         // Only when the user really closes the app (not a theme change, and not Android tidying up
         // a backgrounded screen: the connection keeps running in ObdService then).
@@ -191,8 +194,13 @@ class MainActivity : Activity(), ObdView {
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() = back()
 
+    private var shown: Screen? = null
+
+    fun isShowing(s: Screen) = stack.lastOrNull() === s
+
     private fun render(keepScroll: Boolean = false, enter: Motion.Enter = Motion.Enter.NONE) {
         val s = stack.lastOrNull() ?: return
+        if (s !== shown) { shown?.onLeave(); shown = s }
         val y = if (keepScroll) scroll?.scrollY ?: 0 else 0
         s.entering = enter
         val content = s.build()
@@ -286,6 +294,20 @@ class MainActivity : Activity(), ObdView {
 
     fun connectDevice(device: android.bluetooth.BluetoothDevice) { awaitingConnect = true; ctl.connectBluetooth(device) }
 
+    fun connectWifi(address: WifiAddress) { awaitingConnect = true; ctl.connectWifi(address) }
+
+    fun connectBle(found: ObdController.BleFound) { awaitingConnect = true; ctl.connectBle(found.device, found.name) }
+
+    private var afterBleScanPermission: (() -> Unit)? = null
+
+    /** Asks for what a Bluetooth LE scan needs, then runs [then] if it was granted. */
+    fun requestBleScanPermission(then: () -> Unit) {
+        afterBleScanPermission = then
+        requestPermissions(ctl.bleScanPermissions(), REQ_BLE)
+    }
+
+    fun openWifiSettings() = startActivity(Intent(android.provider.Settings.ACTION_WIFI_SETTINGS))
+
     fun requestBluetoothPermission() = requestPermissions(ctl.bluetoothPermissions(), REQ_BT)
 
     fun openBluetoothSettings() = startActivity(Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS))
@@ -334,6 +356,11 @@ class MainActivity : Activity(), ObdView {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == REQ_BT && grantResults.any { it != PackageManager.PERMISSION_GRANTED })
             toast("We need \"Nearby devices\" to talk to the adapter over Bluetooth")
+        if (requestCode == REQ_BLE) {
+            val then = afterBleScanPermission; afterBleScanPermission = null
+            if (grantResults.isNotEmpty() && grantResults.all { it == PackageManager.PERMISSION_GRANTED }) then?.invoke()
+            else toast("We need this permission to look for Bluetooth adapters nearby")
+        }
         render(keepScroll = true)
     }
 
@@ -438,6 +465,7 @@ class MainActivity : Activity(), ObdView {
     companion object {
         private const val REQ_BT = 42
         private const val REQ_NOTIF = 43
+        private const val REQ_BLE = 44
         private const val PREFS = "settings"
         private const val KEY_THEME = "theme"
         private const val KEY_CAR = "car_name"

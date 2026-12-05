@@ -19,6 +19,12 @@ import java.util.Locale
 // Connect adapter (setup) ------------------------------------------------------------------------
 
 class ConnectScreen(a: MainActivity) : Screen(a) {
+    // Bluetooth LE scan: these adapters don't pair in the phone's settings, so we look for them
+    private var found: List<ObdController.BleFound> = emptyList()
+    private var bleScanning = false
+    private var bleScanned = false
+    private var bleProblem: ObdController.BleScanProblem? = null
+
     override fun build(): View = with(ui) {
         val connecting = a.ctl.state == State.CONNECTING
         vbox(12) {
@@ -34,15 +40,16 @@ class ConnectScreen(a: MainActivity) : Screen(a) {
                 add(listCard(listOf(
                     step(1, "Turn the key to ON.", "No need to start the engine."),
                     step(2, "Plug the adapter into the socket.", "A small light on it should come on."),
-                    step(3, "Connect it in your phone's Bluetooth settings.", "Look for a name like \"OBDII\". If it asks for a code, try 1234."),
+                    step(3, "Choose it below.", "Most adapters use Bluetooth: pair it in your phone's settings first (if it asks for a code, try 1234). Some make their own Wi-Fi network instead."),
                 )))
 
                 if (connecting) {
-                    add(notice("Connecting to the adapter… this can take up to 20 seconds.", R.color.blue_text, R.color.blue_bg, R.drawable.ic_bluetooth))
+                    add(notice("Connecting to the adapter… this can take up to 20 seconds.", R.color.blue_text, R.color.blue_bg, R.drawable.ic_info))
+                    add(button("Cancel", Ui.Btn.QUIET) { a.ctl.disconnect() })
                     return@page
                 }
 
-                add(text("Choose your adapter", 15f, weight = Ui.Weight.MEDIUM).apply { setPadding(dp(4), dp(6), 0, 0) })
+                add(text("Bluetooth", 15f, weight = Ui.Weight.MEDIUM).apply { setPadding(dp(4), dp(6), 0, 0) })
                 if (!a.ctl.hasBluetoothPermissions(a)) {
                     add(card {
                         add(text("Let us find your adapter", 16f, weight = Ui.Weight.MEDIUM))
@@ -50,7 +57,7 @@ class ConnectScreen(a: MainActivity) : Screen(a) {
                         add(button("Continue") { a.requestBluetoothPermission() })
                     })
                 } else when (val paired = a.ctl.pairedAdapters(a)) {
-                    is ObdController.Paired.NoBluetooth -> add(notice("This phone has no Bluetooth. You can still try the demo car.", R.color.amber_text, R.color.amber_bg, R.drawable.ic_warning))
+                    is ObdController.Paired.NoBluetooth -> add(notice("This phone has no Bluetooth. Try a Wi-Fi adapter or the demo car.", R.color.amber_text, R.color.amber_bg, R.drawable.ic_warning))
                     is ObdController.Paired.BluetoothOff -> add(card {
                         add(text("Bluetooth is off", 16f, weight = Ui.Weight.MEDIUM))
                         add(note("Turn Bluetooth on so your phone can reach the adapter."))
@@ -64,21 +71,103 @@ class ConnectScreen(a: MainActivity) : Screen(a) {
                         }) else {
                             add(listCard(paired.list.map { dev ->
                                 val name = a.ctl.deviceName(dev)
-                                val likely = name.uppercase().let { "OBD" in it || "ELM" in it || "LINK" in it || "SCAN" in it }
-                                row(name, if (likely) "Looks like a car adapter" else "Probably not an adapter",
-                                    leading = iconTile(R.drawable.ic_bluetooth, if (likely) R.color.on_ink else R.color.text,
-                                        color(if (likely) R.color.ink else R.color.surface2))) { a.connectDevice(dev) }
+                                adapterRow(name, likely = name.uppercase().let { "OBD" in it || "ELM" in it || "LINK" in it || "SCAN" in it }) { a.connectDevice(dev) }
                             }))
                             add(link("Can't see it? Open Bluetooth settings") { a.openBluetoothSettings() })
                         }
+                        add(bleScan())
                     }
                 }
+
+                add(text("Wi-Fi", 15f, weight = Ui.Weight.MEDIUM).apply { setPadding(dp(4), dp(6), 0, 0) })
+                add(listCard(listOf(row("Wi-Fi adapter", "For adapters that make their own Wi-Fi network",
+                    leading = iconTile(R.drawable.ic_wifi, R.color.text, color(R.color.surface2))) { wifiSheet() })))
+
                 add(hbox {
                     gravity = Gravity.CENTER
                     add(text("No adapter? ", 14.5f, R.color.text_secondary))
                     add(link("Use the demo car", R.color.text) { a.connectDemo() })
                 })
                 add(note("Works with most petrol cars from 2001 and diesel cars from 2004. Cars from the US: 1996 or newer.").apply { setPadding(dp(8), 0, dp(8), 0) })
+            })
+        }
+    }
+
+    private fun Ui.adapterRow(name: String, likely: Boolean, onClick: () -> Unit): View =
+        row(name, if (likely) "Looks like a car adapter" else "Probably not an adapter",
+            leading = iconTile(R.drawable.ic_bluetooth, if (likely) R.color.on_ink else R.color.text,
+                color(if (likely) R.color.ink else R.color.surface2)), onClick = onClick)
+
+    /** "Scan for nearby adapters" plus what the scan found (Bluetooth LE adapters aren't paired). */
+    private fun Ui.bleScan(): View {
+        val status = when {
+            bleScanning -> "Looking for adapters nearby…"
+            bleProblem != null -> problemText(bleProblem!!)
+            bleScanned && found.isEmpty() -> "Nothing found. Is the adapter plugged in, with the key ON?"
+            else -> "For adapters that don't show up in Bluetooth settings"
+        }
+        val rows = mutableListOf(row(if (bleScanned) "Scan again" else "Scan for nearby adapters", status,
+            trailingColorRes = R.color.muted, chevron = !bleScanning,
+            leading = iconTile(R.drawable.ic_refresh, R.color.text, color(R.color.surface2)),
+            onClick = if (bleScanning) null else ({ startScan() })))
+        found.forEach { f -> rows += adapterRow(f.name, f.likelyAdapter) { a.ctl.stopBleScan(); bleScanning = false; a.connectBle(f) } }
+        return listCard(rows)
+    }
+
+    private fun problemText(p: ObdController.BleScanProblem) = when (p) {
+        ObdController.BleScanProblem.NO_BLUETOOTH -> "This phone has no Bluetooth."
+        ObdController.BleScanProblem.BLUETOOTH_OFF -> "Bluetooth is off. Turn it on and try again."
+        ObdController.BleScanProblem.NO_PERMISSION -> "Allow \"Nearby devices\" so the phone can look for adapters."
+        ObdController.BleScanProblem.LOCATION_OFF -> "Turn on Location. Older phones need it to find Bluetooth adapters."
+        ObdController.BleScanProblem.TOO_SOON -> "Android only allows a few scans at a time. Wait a moment and try again."
+    }
+
+    private fun startScan() {
+        if (!a.ctl.hasBleScanPermissions(a)) { a.requestBleScanPermission { startScan() }; return }
+        found = emptyList()
+        bleProblem = a.ctl.startBleScan(
+            onFound = { found = it; redraw() },
+            onDone = { bleScanning = false; bleScanned = true; redraw() },
+        )
+        bleScanning = bleProblem == null
+        redraw()
+    }
+
+    private fun redraw() { if (a.isShowing(this)) a.rerender() }
+
+    override fun onLeave() {
+        if (bleScanning) { a.ctl.stopBleScan(); bleScanning = false }
+    }
+
+    /** Wi-Fi adapters: join their network in Android's settings first, then connect to their address. */
+    private fun wifiSheet() = a.sheet { dismiss ->
+        val input = EditText(a).apply {
+            setText(WifiAddress.DEFAULT.toString())
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+            setSingleLine(); textSize = 16f
+            setTextColor(color(R.color.text))
+            background = shape(color(R.color.surface2), 14f)
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            contentDescription = "Adapter address"
+        }
+        val error = note("", R.color.red_text).apply { visibility = View.GONE }
+        vbox(16) {
+            add(iconTile(R.drawable.ic_wifi, R.color.text, color(R.color.surface2), 48, 22, 24f))
+            add(title("Connect over Wi-Fi", 24f))
+            add(body("First join the adapter's Wi-Fi network in your phone's settings. It's often called \"WiFi_OBDII\" or similar. It has no internet, so your phone may warn you; stay connected anyway. Then come back here.", R.color.text_secondary))
+            add(button("Open Wi-Fi settings", Ui.Btn.QUIET, R.drawable.ic_wifi) { a.openWifiSettings() })
+            add(vbox(6) {
+                add(label("Adapter address"))
+                add(input)
+                add(error)
+                add(note("Most adapters use ${WifiAddress.DEFAULT}. Only change it if your adapter's manual gives a different one."))
+            })
+            add(button("Connect") {
+                val address = WifiAddress.parse(input.text.toString())
+                if (address == null) {
+                    error.text = "That isn't an address. Use four numbers with dots, like ${WifiAddress.DEFAULT_HOST}. You can add a port after a colon, like :${WifiAddress.DEFAULT_PORT}."
+                    error.visibility = View.VISIBLE
+                } else { dismiss(); a.connectWifi(address) }
             })
         }
     }
