@@ -214,6 +214,7 @@ class Ui(val c: Context) {
             isClickable = true; isFocusable = true
             contentDescription = s
             setOnClickListener { onClick() }
+            Motion.pressable(this)
         }
     }
 
@@ -228,6 +229,7 @@ class Ui(val c: Context) {
         add(text(s, 13.5f, weight = Weight.MEDIUM))
         isClickable = true; contentDescription = s
         setOnClickListener { onClick() }
+        Motion.pressable(this)
     }
 
     fun link(s: String, colorRes: Int = R.color.blue_text, onClick: () -> Unit): TextView =
@@ -244,6 +246,7 @@ class Ui(val c: Context) {
         contentDescription = description
         isClickable = true; setOnClickListener { onClick() }
         layoutParams = LinearLayout.LayoutParams(dp(44), dp(44))
+        Motion.pressable(this)
     }
 
     /** One row of a list card: optional leading view, title + sub, trailing text, chevron. */

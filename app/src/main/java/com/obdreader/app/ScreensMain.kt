@@ -14,9 +14,12 @@ import java.util.Locale
 
 // Shared bits ------------------------------------------------------------------------------------
 
+/** Tag on a page's section list, so the host can stagger its sections in when the screen opens. */
+const val PAGE_TAG = "page"
+
 /** Standard page: 16dp sides, 12dp between sections. */
 fun Ui.page(gap: Int = 12, block: LinearLayout.() -> Unit): LinearLayout =
-    vbox(gap, block).apply { setPadding(dp(16), dp(12), dp(16), 0) }
+    vbox(gap, block).apply { setPadding(dp(16), dp(12), dp(16), 0); tag = PAGE_TAG }
 
 /** Blueprint panel: grid backdrop with the car drawing centred. */
 fun Ui.blueprint(car: CarView, heightDp: Int, dark: Boolean): FrameLayout = FrameLayout(c).apply {
@@ -137,7 +140,10 @@ class HomeScreen(a: MainActivity) : Screen(a) {
                 })
                 add(hbox(16) {
                     add(vbox {
-                        add(text(bigNumber(level, count), 88f, R.color.hero_text, Ui.Weight.MEDIUM, spacing = 1f).apply { letterSpacing = -0.05f })
+                        add(text(bigNumber(level, count), 88f, R.color.hero_text, Ui.Weight.MEDIUM, spacing = 1f).apply {
+                            letterSpacing = -0.05f
+                            if (intro) Motion.countUp(this)
+                        })
                         add(space(10))
                         add(text(caption(level, count), 20f, R.color.hero_text, Ui.Weight.MEDIUM))
                         add(space(8))
@@ -155,8 +161,9 @@ class HomeScreen(a: MainActivity) : Screen(a) {
                 })
                 val areas = CarStatus.areas()
                 add(vbox(8) {
-                    add(hbox(4) { areas.forEach { a -> add(View(c).apply {
+                    add(hbox(4) { areas.forEachIndexed { i, a -> add(View(c).apply {
                         background = shape(if (a.level == Level.UNKNOWN) color(R.color.hero_track) else color(CarStatus.hero(a.level)), 3f)
+                        if (intro) Motion.growIn(this, delay = 200L + i * 60L)
                     }, weight = 1f, height = 6) } })
                     add(text(areasLine(areas), 13f, R.color.hero_muted))
                 })
@@ -198,7 +205,9 @@ class HomeScreen(a: MainActivity) : Screen(a) {
             background = pressable(shape(color(R.color.surface), 24f))
             isClickable = true; setOnClickListener { onClick() }
             contentDescription = "$label ${valueTv.text} $unit, $note"
+            Motion.pressable(this)
         }
+        if (intro) bar.fillIn(delay = 260)
         return tile to Triple(valueTv, bar, noteTv)
     }
 

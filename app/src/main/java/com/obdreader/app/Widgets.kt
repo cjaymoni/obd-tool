@@ -127,7 +127,25 @@ class TickBar(context: Context, private val count: Int = 16, heightDp: Int = 16)
 
     init { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }
 
-    fun set(fraction: Float, color: Int) { this.fraction = fraction.coerceIn(0f, 1f); onColor = color; invalidate() }
+    private var fill: android.animation.ValueAnimator? = null
+
+    fun set(fraction: Float, color: Int) {
+        fill?.cancel() // a live reading wins over the opening animation
+        this.fraction = fraction.coerceIn(0f, 1f); onColor = color; invalidate()
+    }
+
+    /** Fills the ticks from empty up to the current value, once, when the screen opens. */
+    fun fillIn(delay: Long) {
+        val target = fraction
+        if (!Motion.enabled || target <= 0f) return
+        fraction = 0f
+        fill = android.animation.ValueAnimator.ofFloat(0f, target).apply {
+            duration = 520; startDelay = delay
+            interpolator = android.view.animation.DecelerateInterpolator()
+            addUpdateListener { fraction = it.animatedValue as Float; invalidate() }
+            start()
+        }
+    }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) =
         setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), h)
@@ -266,17 +284,24 @@ class CarView(context: Context, top: Boolean, tint: Int, private val wDp: Int, p
                 setColor((color and 0x00FFFFFF) or 0x3A000000)
             }
         }
-        addView(halo, LayoutParams(s, s).apply {
-            leftMargin = (fx * wDp * d - s / 2).toInt(); topMargin = (fy * hDp * d - s / 2).toInt()
-        })
+        val at = { size: Int -> LayoutParams(size, size).apply {
+            leftMargin = (fx * wDp * d - size / 2).toInt(); topMargin = (fy * hDp * d - size / 2).toInt()
+        } }
+        addView(halo, at(s))
+        // a ring that keeps spreading out from the spot, so a problem reads at a glance
+        if (Motion.enabled) addView(View(context).apply {
+            background = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.OVAL
+                setStroke((1.5f * d).toInt(), color); setColor((color and 0x00FFFFFF) or 0x40000000)
+            }
+            Motion.pulse(this)
+        }, at(s))
         val core = View(context).apply {
             background = android.graphics.drawable.GradientDrawable().apply {
                 shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(color)
             }
         }
         val cs = (s * 0.42f).toInt()
-        addView(core, LayoutParams(cs, cs).apply {
-            leftMargin = (fx * wDp * d - cs / 2).toInt(); topMargin = (fy * hDp * d - cs / 2).toInt()
-        })
+        addView(core, at(cs))
     }
 }
