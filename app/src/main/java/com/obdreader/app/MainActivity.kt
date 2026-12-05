@@ -3,7 +3,6 @@ package com.obdreader.app
 import android.app.Activity
 import android.app.AlertDialog
 import android.app.Dialog
-import android.app.NotificationManager
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -340,9 +339,6 @@ class MainActivity : Activity(), ObdView {
 
     fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_LONG).show()
 
-    /** True if this app's notifications can show (driving alerts, the "connected" status). */
-    fun notificationsOn(): Boolean = getSystemService(NotificationManager::class.java)?.areNotificationsEnabled() == true
-
     /**
      * Turn notifications on: Android's own question while it can still be asked (Android 13+, never
      * asked, or refused only once), otherwise the app's notification page in Android's settings.
@@ -360,7 +356,7 @@ class MainActivity : Activity(), ObdView {
         try {
             startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
         } catch (e: ActivityNotFoundException) {
-            toast("Open your phone's Settings, then Apps, OBD Reader, Notifications")
+            toast("Open your phone's Settings, then Apps, ${getString(R.string.app_name)}, Notifications")
         }
     }
 
@@ -419,17 +415,23 @@ class MainActivity : Activity(), ObdView {
 
     /** Ask once, after the first real connection, so the background notification can show (Android 13+). */
     private fun askNotificationsOnce() {
-        if (Build.VERSION.SDK_INT < 33 || Session.isDemo || prefs.getBoolean(KEY_ASKED_NOTIF, false)) return
+        if (Build.VERSION.SDK_INT < 33 || Session.isDemo) return
+        if (prefs.getBoolean(KEY_OFFERED_NOTIF, false) || prefs.getBoolean(KEY_ASKED_NOTIF, false)) return
         val perms = ctl.notificationPermissions()
         if (perms.isEmpty() || perms.all { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }) return
-        prefs.edit().putBoolean(KEY_ASKED_NOTIF, true).apply()
+        // offered, not asked: after "Not now" the Notifications row can still show Android's own question
+        prefs.edit().putBoolean(KEY_OFFERED_NOTIF, true).apply()
         sheet { dismiss ->
             vbox(14) {
                 add(title("Stay connected with the screen off?", 22f))
                 add(body("We'll show a small notification while the adapter is connected, so the app keeps working in your pocket.", R.color.text_secondary))
                 add(hbox(12) {
                     add(button("Not now", Ui.Btn.QUIET) { dismiss() }, weight = 1f)
-                    add(button("Allow") { dismiss(); requestPermissions(perms, REQ_NOTIF) }, weight = 1f)
+                    add(button("Allow") {
+                        dismiss()
+                        prefs.edit().putBoolean(KEY_ASKED_NOTIF, true).apply()
+                        requestPermissions(perms, REQ_NOTIF)
+                    }, weight = 1f)
                 })
             }
         }
@@ -529,7 +531,10 @@ class MainActivity : Activity(), ObdView {
         private const val PREFS = "settings"
         private const val KEY_THEME = "theme"
         private const val KEY_CAR = "car_name"
+        /** Android's notification question was shown (Allow on the sheet, or the Notifications row). */
         private const val KEY_ASKED_NOTIF = "asked_notifications"
+        /** The one-time "Stay connected with the screen off?" sheet was shown. */
+        private const val KEY_OFFERED_NOTIF = "offered_notifications"
         const val THEME_SYSTEM = 0
         const val THEME_LIGHT = 1
         const val THEME_DARK = 2

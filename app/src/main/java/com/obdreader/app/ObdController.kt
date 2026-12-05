@@ -415,6 +415,12 @@ object ObdController {
     /** Forget the remembered adapter (auto-connect then waits for the next successful connection). */
     fun forgetAdapter() = AutoConnect.forget(requireContext("forgetAdapter"))
 
+    /**
+     * True if driving alerts can show as phone notifications: notifications are on for the app and
+     * neither alert category was switched off in Android's settings. Read-only; throws before [attach].
+     */
+    fun alertNotificationsOn(): Boolean = ObdService.alertsCanShow(requireContext("alertNotificationsOn"))
+
     private fun requireContext(op: String): Context =
         checkNotNull(appContext) { "ObdController.$op called before attach()" }
 

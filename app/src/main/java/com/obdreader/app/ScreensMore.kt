@@ -244,13 +244,14 @@ class ProfileScreen(a: MainActivity) : Screen(a) {
         }
     }
 
-    /** Whether driving alerts can pop up; tapping turns notifications on (or opens their settings). */
+    /** Whether driving alerts can show as phone notifications; tapping turns them on (or opens their settings). */
     private fun Ui.notificationsRow(): View {
-        val on = a.notificationsOn()
+        val on = a.ctl.alertNotificationsOn()
         return row("Notifications",
-            sub = if (on) null else "Driving alerts won't pop up while the app is in the background",
+            sub = if (on) null else "Driving alerts won't show as phone notifications",
             trailing = if (on) "On" else "Off", trailingColorRes = if (on) R.color.green_text else R.color.amber_text,
             leading = icon(R.drawable.ic_bell, R.color.text, 20), titleWeight = Ui.Weight.REGULAR) { a.turnOnNotifications() }
+            .apply { contentDescription = if (on) "Notifications, on. Opens notification settings" else "Notifications, off. Turn them on" }
     }
 
     /** Auto-connect on/off, and forgetting the remembered adapter. */
