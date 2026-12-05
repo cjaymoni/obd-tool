@@ -224,4 +224,16 @@ class Pid(
     val decode: (IntArray) -> Double,
     /** optional second line, e.g. an O2 sensor's fuel trim */
     val extra: ((IntArray) -> String?)? = null
-)
+) {
+    /**
+     * The reading in [data], or null when it's only the "not available" filler some computers send
+     * (every byte FF) and reads as something this value can't be: coolant 215 °C, 16 384 rpm. That's
+     * what's left when the computer that has the value missed a request and only the filler arrived.
+     * An all-FF answer within range is kept: FF is a real 100 % throttle or engine load.
+     */
+    fun valueOf(data: IntArray): Double? {
+        val v = decode(data)
+        val filler = data.size >= bytes && (0 until bytes).all { data[it] == 0xFF }
+        return if (filler && (v < min || v > max)) null else v
+    }
+}

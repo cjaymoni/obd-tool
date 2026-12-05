@@ -188,6 +188,19 @@ object Readiness {
     enum class State { COMPLETE, INCOMPLETE, NOT_SUPPORTED }
     data class Monitor(val name: String, val state: State)
 
+    /**
+     * The engine's readiness (Mode 01 PID 01), asked of the engine computer only: other computers
+     * answer too with their own monitors (a gearbox reports one), and the first answer to arrive
+     * would win. Any answer if the engine alone gives none (an adapter that can't address it).
+     * Null = no answer at all.
+     */
+    fun read(l: ObdLink): Pair<Boolean, List<Monitor>>? {
+        val engine = l.engineOnly { ObdParser.mode01Data(l.send(REQUEST), 0x01, 4) }
+        return (engine ?: ObdParser.mode01Data(l.send(REQUEST), 0x01, 4))?.let(::decode)
+    }
+
+    private const val REQUEST = "0101"
+
     fun decode(d: IntArray): Pair<Boolean, List<Monitor>> {
         if (d.size < 4) return false to emptyList()
         val (b, c, dd) = Triple(d[1], d[2], d[3])

@@ -683,8 +683,9 @@ object ObdController {
         val raw = l.send("01%02X".format(p.pid), 2000)
         timing.request(p.pid, started, System.currentTimeMillis())
         timing.logIfDue()
-        val data = ObdParser.mode01Data(raw, p.pid, p.bytes)
-        val v = data?.let { p.decode(it) }
+        // filler only (the computer with the value missed this one) counts as no answer
+        val data = ObdParser.mode01Data(raw, p.pid, p.bytes)?.takeIf { p.valueOf(it) != null }
+        val v = data?.let { p.valueOf(it) }
         val extra = data?.let { d -> p.extra?.invoke(d) }
         val tracker = if (p.pid in ALERT_PIDS) alertPidMisses else misses
         if (data == null) {
@@ -800,7 +801,7 @@ object ObdController {
         for (p in Pids.LIVE) {
             if (p.pid !in sup) continue
             val d = ObdParser.freezeData(l.send("02%02X00".format(p.pid)), p.pid, p.bytes) ?: continue
-            values += p to p.decode(d)
+            values += p to (p.valueOf(d) ?: continue)
         }
         return FreezeFrame(dtc, values)
     }
@@ -830,7 +831,7 @@ object ObdController {
             if (ip.pid == 0x51) Session.fuelType = d[0]
         }
         Session.info = info
-        ObdParser.mode01Data(l.send("0101"), 0x01, 4)?.let { Session.readiness = Readiness.decode(it) }
+        Readiness.read(l)?.let { Session.readiness = it }
     }
 
     /**

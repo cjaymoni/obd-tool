@@ -183,6 +183,68 @@ fun main() {
         check("light reading: off, 0 codes", CodeCheck.milFrom("41 01 00 07 65 00") == Pair(false, 0))
     }
 
+    fillerChecks()
+    readinessChecks()
+
     println(if (failures == 0) "ALL PASSED" else "$failures FAILED")
     if (failures > 0) kotlin.system.exitProcess(1)
+}
+
+private fun pid(n: Int) = Pids.LIVE.first { it.pid == n }
+
+/** Filler (every byte FF) from a computer that doesn't have the value isn't a reading. */
+private fun fillerChecks() {
+    check("filler: coolant FF isn't 215 °C", pid(COOLANT).valueOf(intArrayOf(0xFF)) == null)
+    check("filler: a real coolant reading is kept", pid(COOLANT).valueOf(intArrayOf(0x7B)) == 83.0)
+    check("filler: RPM FFFF isn't 16 384 rpm", pid(Pids.RPM).valueOf(intArrayOf(0xFF, 0xFF)) == null)
+    check("filler: speed FF isn't 255 km/h", pid(Pids.SPEED).valueOf(intArrayOf(0xFF)) == null)
+    check("filler: full throttle (FF = 100 %) is real", pid(THROTTLE).valueOf(intArrayOf(0xFF)) == 100.0)
+    check("filler: RPM with one FF byte is a reading", pid(Pids.RPM).valueOf(intArrayOf(0x0F, 0xFF)) == 1023.75)
+}
+
+/**
+ * A link where the engine (7E8) and the gearbox (7E9) both answer 0101, the gearbox first, unless the
+ * adapter is told to listen to the engine only. [engineOnlyWorks] = false: an adapter that ignores it.
+ */
+private class TwoComputers(
+    private val engine: String?, private val gearbox: String?, private val engineOnlyWorks: Boolean = true,
+) : ObdLink {
+    var listening: String? = null
+    val sent = mutableListOf<String>()
+    override val isConnected = true
+    override val isCan = true
+    override val protocol = "6"
+    override val elmVersion = "fake"
+    override fun send(cmd: String, timeoutMs: Long): String {
+        sent += cmd
+        when {
+            cmd == "ATAR" -> { listening = null; return "OK" }
+            cmd.startsWith("ATCRA") -> { if (engineOnlyWorks) listening = cmd.substring(5); return if (engineOnlyWorks) "OK" else "?" }
+            cmd.startsWith("AT") -> return "OK"
+        }
+        val replies = listOfNotNull(gearbox?.let { "7E9" to it }, engine?.let { "7E8" to it })
+            .filter { listening == null || it.first == listening }.map { it.second }
+        return replies.joinToString("\r").ifEmpty { "NO DATA" }
+    }
+    override fun <T> engineOnly(block: () -> T): T {
+        send("ATSH7E0"); send("ATCRA7E8")
+        try { return block() } finally { send("ATAR"); send("ATSH7DF") }
+    }
+    override fun close() {}
+}
+
+private const val ENGINE_READY = "41010007E565"   // misfire, fuel, components + 5 more, all complete
+private const val GEARBOX_READY = "410100040000"  // components only
+
+private fun readinessChecks() {
+    val both = Readiness.read(TwoComputers(ENGINE_READY, GEARBOX_READY))
+    val engineAlone = Readiness.decode(intArrayOf(0x00, 0x07, 0xE5, 0x65))
+    check("readiness: the engine's, even when the gearbox answers first", both == engineAlone &&
+        both.second.count { it.state != Readiness.State.NOT_SUPPORTED } > 1)
+    val ignoring = Readiness.read(TwoComputers(ENGINE_READY, GEARBOX_READY, engineOnlyWorks = false))
+    check("readiness: an adapter that can't address the engine still gets an answer", ignoring != null)
+    val noEngine = TwoComputers(null, GEARBOX_READY)
+    check("readiness: any answer when the engine alone gives none", Readiness.read(noEngine) != null &&
+        noEngine.sent.count { it == "0101" } == 2)
+    check("readiness: none at all is null", Readiness.read(TwoComputers(null, null)) == null)
 }
