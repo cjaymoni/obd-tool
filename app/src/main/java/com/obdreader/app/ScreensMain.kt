@@ -80,15 +80,15 @@ fun MainActivity.confirmClear() = sheet { dismiss ->
             setPadding(dp(16), dp(14), dp(16), dp(14))
             add(hbox(12, center = false) {
                 add(icon(R.drawable.ic_camera, R.color.red_text, 18))
-                add(text("It erases the snapshot of what your car was doing when the problem started (freeze frame). Your mechanic may want to see it first.", 14f, spacing = 1.4f), weight = 1f)
+                add(text("It erases the snapshot of what your car was doing when the problem started (freeze frame). Your mechanic may want to see it first.", 14f, spacing = Ui.PARAGRAPH), weight = 1f)
             })
             add(hbox(12, center = false) {
                 add(icon(R.drawable.ic_cloud, R.color.red_text, 18))
-                add(text("It resets your car's emissions self-checks. Your car may fail an emissions test until it has been driven enough to finish them again.", 14f, spacing = 1.4f), weight = 1f)
+                add(text("It resets your car's emissions self-checks. Your car may fail an emissions test until it has been driven enough to finish them again.", 14f, spacing = Ui.PARAGRAPH), weight = 1f)
             })
             add(hbox(12, center = false) {
                 add(icon(R.drawable.ic_info, R.color.text, 18))
-                add(text("Key ON, engine OFF. Only clear warnings with the key turned on and the engine not running.", 14f, weight = Ui.Weight.MEDIUM, spacing = 1.4f), weight = 1f)
+                add(text("Key ON, engine OFF. Only clear warnings with the key turned on and the engine not running.", 14f, weight = Ui.Weight.MEDIUM, spacing = Ui.PARAGRAPH), weight = 1f)
             })
         })
         add(hbox(12) {
@@ -119,7 +119,7 @@ private fun Ui.alertBanner(a: MainActivity, alert: Alert): View {
         add(icon(if (alert.critical) R.drawable.ic_octagon else R.drawable.ic_warning, fg, 20))
         add(vbox(3) {
             add(text(alert.title, 15f, fg, Ui.Weight.MEDIUM))
-            add(text(alert.message, 13.5f, R.color.text, spacing = 1.35f))
+            add(text(alert.message, 13.5f, R.color.text, spacing = Ui.PARAGRAPH))
             if (aboutCodes) add(text("See what it means", 13.5f, fg, Ui.Weight.MEDIUM).apply { setPadding(0, dp(4), 0, 0) })
         }, weight = 1f)
         add(FrameLayout(c).apply {
@@ -184,7 +184,7 @@ class HomeScreen(a: MainActivity) : Screen(a) {
                         add(space(10))
                         add(text(caption(level, count), 20f, R.color.hero_text, Ui.Weight.MEDIUM))
                         add(space(8))
-                        add(text(bodyText(level, connected), 14f, R.color.hero_muted, spacing = 1.4f))
+                        add(text(bodyText(level, connected), 14f, R.color.hero_muted, spacing = Ui.PARAGRAPH))
                     }, weight = 1f)
                     val car = CarView(c, top = true, tint = color(R.color.hero_text), wDp = 96, hDp = 202).apply {
                         alpha = 0.95f
@@ -274,13 +274,13 @@ class HomeScreen(a: MainActivity) : Screen(a) {
         a.ctl.state == State.CONNECTING && !Session.isDemo -> hbox(10) {
             background = shape(color(R.color.blue_bg), 14f)
             setPadding(dp(14), dp(4), dp(6), dp(4))
-            add(text("Connecting to ${a.ctl.lastAdapterName() ?: "your adapter"}…", 13.5f, R.color.blue_text, spacing = 1.3f), weight = 1f)
+            add(text("Connecting to ${a.ctl.lastAdapterName() ?: "your adapter"}…", 13.5f, R.color.blue_text, spacing = Ui.PARAGRAPH), weight = 1f)
             add(link("Cancel", R.color.blue_text) { a.ctl.disconnect() }.apply { setPadding(dp(8), 0, dp(8), 0) })
         }
         a.autoConnectFailed && a.ctl.state == State.OFFLINE -> hbox(10) {
             background = shape(color(R.color.amber_bg), 14f)
             setPadding(dp(14), dp(4), dp(6), dp(4))
-            add(text("Couldn't reach ${a.ctl.lastAdapterName() ?: "your adapter"}. Is it plugged in, with the key ON?", 13.5f, R.color.amber_text, spacing = 1.3f), weight = 1f)
+            add(text("Couldn't reach ${a.ctl.lastAdapterName() ?: "your adapter"}. Is it plugged in, with the key ON?", 13.5f, R.color.amber_text, spacing = Ui.PARAGRAPH), weight = 1f)
             add(link("Try again", R.color.amber_text) { a.push(ConnectScreen(a)) }.apply { setPadding(dp(8), 0, dp(8), 0) })
         }
         else -> null
@@ -501,17 +501,32 @@ class LiveScreen(a: MainActivity) : Screen(a) {
 
     private fun Ui.liveTile(p: Pid): View {
         val v = History.latest(p.pid)
-        val value = text(Units.live(p, v).number, 22f, weight = Ui.Weight.MEDIUM).apply { letterSpacing = -0.02f }
+        // number and unit in one line that shrinks to fit: "-2.008 inH2O" is wider than a tile on a small phone
+        val value = text(tileText(p, v), 22f, weight = Ui.Weight.MEDIUM, maxLines = 1).apply {
+            letterSpacing = -0.02f
+            setAutoSizeTextTypeUniformWithConfiguration(12, 22, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
+        }
         val bar = BarView(c).apply { color = tileColor(p, v); setFraction(frac(p, v)) }
         val extra = text("", 12f, R.color.muted).apply { visibility = View.GONE }
         tiles[p.pid] = TileViews(value, bar, extra)
         return vbox(8) {
             background = shape(color(R.color.surface), 20f); lift()
             setPadding(dp(16), dp(14), dp(16), dp(14))
-            add(text(p.label, 12.5f, R.color.muted, maxLines = 1))
-            add(hbox(4, center = false) { gravity = Gravity.BOTTOM; add(value); add(text(Units.liveUnit(p), 13f, R.color.muted, Ui.Weight.MEDIUM).apply { setPadding(0, 0, 0, dp(2)) }) })
+            add(text(p.label, 12.5f, R.color.muted, maxLines = 2))   // "Distance sinc…" and "Distance with…" looked the same
+            add(value)
             add(extra)
             add(bar, height = 4)
+        }
+    }
+
+    /** "82 °C" with the unit smaller and muted, as before when they were two views. */
+    private fun tileText(p: Pid, v: Double?): CharSequence {
+        val number = Units.live(p, v).number
+        val unit = Units.liveUnit(p)
+        if (unit.isEmpty()) return number
+        return android.text.SpannableString("$number $unit").apply {
+            setSpan(android.text.style.RelativeSizeSpan(13f / 22f), number.length, length, 0)
+            setSpan(android.text.style.ForegroundColorSpan(ui.color(R.color.muted)), number.length, length, 0)
         }
     }
 
@@ -550,7 +565,7 @@ class LiveScreen(a: MainActivity) : Screen(a) {
             Pids.SPEED -> speedDial?.value = shownSpeed(value)
         }
         tiles[pid.pid]?.let { t ->
-            t.value.text = Units.live(pid, value).number
+            t.value.text = tileText(pid, value)
             t.bar.color = tileColor(pid, value); t.bar.setFraction(frac(pid, value))
             t.extra.text = extra.orEmpty(); t.extra.visibility = if (extra.isNullOrEmpty()) View.GONE else View.VISIBLE
         }
@@ -749,7 +764,7 @@ class FaultScreen(a: MainActivity, private val code: String, private val kind: D
                         // a fallback ("… this code isn't in the app's list") is long and less certain: show it smaller
                         val info = DtcDescriptions.info(code, currentVin())
                         add(text(info.description.replaceFirstChar { it.uppercase() }, if (info.known) 26f else 20f,
-                            if (info.known) R.color.hero_text else R.color.hero_muted, Ui.Weight.MEDIUM, spacing = 1.15f))
+                            if (info.known) R.color.hero_text else R.color.hero_muted, Ui.Weight.MEDIUM, spacing = Ui.PARAGRAPH))
                         add(text(when (kind) { Dtc.Kind.STORED -> "Confirmed by your car"; Dtc.Kind.PENDING -> "Seen once, not confirmed yet"; else -> "Stays until your car confirms the fix" } +
                             " · show the code to your mechanic", 13f, R.color.hero_muted))
                     })

@@ -63,6 +63,19 @@ class DialView(context: Context) : View(context) {
 
     private fun format(v: Float) = if (maxValue >= 1000) "%,d".format(v.toInt()) else v.toInt().toString()
 
+    /**
+     * The dial is a fixed size but the number follows the phone's text size, so with large text
+     * "4,182" would run into the ticks. Shrink it to fit inside them, sized for the widest reading
+     * (digits are equal width) so it doesn't change size as the value changes.
+     */
+    private fun fitNumber() {
+        big.textSize = 30 * sp
+        val widest = big.measureText(format(maxValue))
+        val room = 76 * d                       // inside the long ticks (42 dp radius), with a little air
+        if (widest > room) big.textSize *= room / widest
+        small.textSize = minOf(12 * sp, 15 * d)   // unit and end labels: stop growing past 1.25× text
+    }
+
     override fun onDraw(canvas: Canvas) {
         val cx = width / 2f; val cy = 72 * d; val r = 60 * d
         val start = 135f; val sweep = 270f
@@ -104,8 +117,9 @@ class DialView(context: Context) : View(context) {
             fill.color = text
             canvas.drawCircle(tx, ty, 4.5f * d, fill)
         }
+        fitNumber()
         canvas.drawText(v?.let { format(it) } ?: "—", cx, cy + 6 * d, big)
-        canvas.drawText(unit, cx, cy + 24 * d, small)
+        canvas.drawText(unit, cx, cy + 12 * d - small.ascent(), small)   // just under the number, whatever the text size
         val a0 = Math.toRadians(start.toDouble()); val a1 = Math.toRadians((start + sweep).toDouble())
         canvas.drawText("0", cx + r * cos(a0).toFloat(), 132 * d, small)
         canvas.drawText(maxLabel, cx + r * cos(a1).toFloat(), 132 * d, small)

@@ -34,6 +34,14 @@ class Ui(val c: Context) {
     val mono: Typeface = Typeface.create("monospace", Typeface.NORMAL)
 
     enum class Weight { REGULAR, MEDIUM }
+
+    companion object {
+        /**
+         * Line spacing for paragraphs. It multiplies Inter's own line height (about 1.2× its size),
+         * so 1.15 gives the design's 1.4× lines. 1.4 here made paragraphs a fifth taller than designed.
+         */
+        const val PARAGRAPH = 1.15f
+    }
     enum class Btn { PRIMARY, SECONDARY, ON_DARK, DANGER, DANGER_TEXT, QUIET }
 
     // ------------------------------------------------------------------ layout
@@ -76,7 +84,8 @@ class Ui(val c: Context) {
     fun grid2(items: List<View>, gap: Int = 10): LinearLayout = vbox(gap) {
         items.chunked(2).forEach { pair ->
             add(hbox(gap, center = false) {
-                pair.forEach { add(it, weight = 1f) }
+                // same height side by side, even when one wraps to more lines (large text, an extra line)
+                pair.forEach { add(it, weight = 1f, height = ViewGroup.LayoutParams.MATCH_PARENT) }
                 if (pair.size == 1) add(View(c), weight = 1f)
             })
         }
@@ -139,8 +148,8 @@ class Ui(val c: Context) {
 
     fun title(s: String, size: Float = 28f) = text(s, size, weight = Weight.MEDIUM).apply { letterSpacing = -0.02f }
     fun label(s: String, colorRes: Int = R.color.muted) = text(s, 13f, colorRes, Weight.MEDIUM)
-    fun body(s: String, colorRes: Int = R.color.text) = text(s, 15f, colorRes, spacing = 1.4f)
-    fun note(s: String, colorRes: Int = R.color.muted) = text(s, 13f, colorRes, spacing = 1.4f)
+    fun body(s: String, colorRes: Int = R.color.text) = text(s, 15f, colorRes, spacing = PARAGRAPH)
+    fun note(s: String, colorRes: Int = R.color.muted) = text(s, 13f, colorRes, spacing = PARAGRAPH)
 
     /** Big number with a small unit after it. */
     fun bigValue(value: String, unit: String, size: Float = 32f, colorRes: Int = R.color.text, unitColorRes: Int = R.color.muted) =
@@ -257,12 +266,17 @@ class Ui(val c: Context) {
     ): View = hbox(12) {
         minimumHeight = dp(if (sub == null) 56 else 64)
         setPadding(0, dp(8), 0, dp(8))
+        // With very large text there's no room for both side by side: the title would break a letter per line.
+        val stackTrailing = c.resources.configuration.fontScale >= 1.5f
         if (leading != null) add(leading)
         add(vbox(2) {
             add(text(title, 15f, weight = titleWeight))
             if (sub != null) add(text(sub, 13f, R.color.muted))
+            if (trailing != null && stackTrailing) add(text(trailing, 13f, trailingColorRes, Weight.MEDIUM))
         }, weight = 1f)
-        if (trailing != null) add(text(trailing, 13f, trailingColorRes, Weight.MEDIUM, maxLines = 1))
+        if (trailing != null && !stackTrailing) add(text(trailing, 13f, trailingColorRes, Weight.MEDIUM, maxLines = 1).apply {
+            maxWidth = (c.resources.displayMetrics.widthPixels * 0.45f).toInt()   // never squeeze the title out
+        })
         if (chevron && onClick != null) add(icon(R.drawable.ic_chevron, R.color.muted, 16))
         if (onClick != null) {
             background = pressable(shape(Color.TRANSPARENT, 12f))
@@ -301,6 +315,6 @@ class Ui(val c: Context) {
         background = shape(color(bgRes), 14f)
         setPadding(dp(14), dp(12), dp(14), dp(12))
         if (iconRes != null) add(icon(iconRes, fgRes, 18))
-        add(text(s, 13.5f, fgRes, spacing = 1.4f), weight = 1f)
+        add(text(s, 13.5f, fgRes, spacing = PARAGRAPH), weight = 1f)
     }
 }
