@@ -100,7 +100,7 @@ object CarStatus {
         val battery = Area("Battery and charging", batteryLevel(v), v?.let { "%.1f V".format(it) } ?: "Not checked",
             R.drawable.ic_battery, Target.BATTERY)
         val c = coolant()
-        val temp = Area("Engine temperature", coolantLevel(c), c?.let { "%.0f °C".format(it) } ?: "Not checked",
+        val temp = Area("Engine temperature", coolantLevel(c), c?.let { Units.temperature(it).text } ?: "Not checked",
             R.drawable.ic_thermo, Target.LIVE)
         val perf = when {
             History.latest(SHORT_TRIM, 60_000) == null -> Area("Engine performance", Level.UNKNOWN, "Not checked", R.drawable.ic_gauge, Target.LIVE)

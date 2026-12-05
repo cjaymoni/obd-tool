@@ -251,7 +251,7 @@ class CheckDetailScreen(a: MainActivity, private val r: CheckRecord) : Screen(a)
     private fun Ui.readingsCard(): View? {
         val rows = buildList {
             r.batteryV?.let { add(kv("Battery", "%.1f V".format(it))) }
-            r.coolantC?.let { c -> add(kv("Engine temperature", "%.0f °C".format(c), levelText(CarStatus.coolantLevel(c)))) }
+            r.coolantC?.let { c -> add(kv("Engine temperature", Units.temperature(c).text, levelText(CarStatus.coolantLevel(c)))) }
             if (r.readinessComplete != null && r.readinessTotal != null) {
                 if (r.readinessTotal == 0) add(kv("Emissions self-checks", "Not reported"))
                 else {

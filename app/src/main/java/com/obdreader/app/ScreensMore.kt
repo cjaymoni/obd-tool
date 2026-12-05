@@ -19,6 +19,12 @@ import java.util.Locale
 // Connect adapter (setup) ------------------------------------------------------------------------
 
 class ConnectScreen(a: MainActivity) : Screen(a) {
+    // Bluetooth LE scan: these adapters don't pair in the phone's settings, so we look for them
+    private var found: List<ObdController.BleFound> = emptyList()
+    private var bleScanning = false
+    private var bleScanned = false
+    private var bleProblem: ObdController.BleScanProblem? = null
+
     override fun build(): View = with(ui) {
         val connecting = a.ctl.state == State.CONNECTING
         vbox(12) {
@@ -34,15 +40,16 @@ class ConnectScreen(a: MainActivity) : Screen(a) {
                 add(listCard(listOf(
                     step(1, "Turn the key to ON.", "No need to start the engine."),
                     step(2, "Plug the adapter into the socket.", "A small light on it should come on."),
-                    step(3, "Connect it in your phone's Bluetooth settings.", "Look for a name like \"OBDII\". If it asks for a code, try 1234."),
+                    step(3, "Choose it below.", "Most adapters use Bluetooth: pair it in your phone's settings first (if it asks for a code, try 1234). Some make their own Wi-Fi network instead."),
                 )))
 
                 if (connecting) {
-                    add(notice("Connecting to the adapter… this can take up to 20 seconds.", R.color.blue_text, R.color.blue_bg, R.drawable.ic_bluetooth))
+                    add(notice("Connecting to the adapter… this can take up to 20 seconds.", R.color.blue_text, R.color.blue_bg, R.drawable.ic_info))
+                    add(button("Cancel", Ui.Btn.QUIET) { a.ctl.disconnect() })
                     return@page
                 }
 
-                add(text("Choose your adapter", 15f, weight = Ui.Weight.MEDIUM).apply { setPadding(dp(4), dp(6), 0, 0) })
+                add(text("Bluetooth", 15f, weight = Ui.Weight.MEDIUM).apply { setPadding(dp(4), dp(6), 0, 0) })
                 if (!a.ctl.hasBluetoothPermissions(a)) {
                     add(card {
                         add(text("Let us find your adapter", 16f, weight = Ui.Weight.MEDIUM))
@@ -50,7 +57,7 @@ class ConnectScreen(a: MainActivity) : Screen(a) {
                         add(button("Continue") { a.requestBluetoothPermission() })
                     })
                 } else when (val paired = a.ctl.pairedAdapters(a)) {
-                    is ObdController.Paired.NoBluetooth -> add(notice("This phone has no Bluetooth. You can still try the demo car.", R.color.amber_text, R.color.amber_bg, R.drawable.ic_warning))
+                    is ObdController.Paired.NoBluetooth -> add(notice("This phone has no Bluetooth. Try a Wi-Fi adapter or the demo car.", R.color.amber_text, R.color.amber_bg, R.drawable.ic_warning))
                     is ObdController.Paired.BluetoothOff -> add(card {
                         add(text("Bluetooth is off", 16f, weight = Ui.Weight.MEDIUM))
                         add(note("Turn Bluetooth on so your phone can reach the adapter."))
@@ -64,21 +71,103 @@ class ConnectScreen(a: MainActivity) : Screen(a) {
                         }) else {
                             add(listCard(paired.list.map { dev ->
                                 val name = a.ctl.deviceName(dev)
-                                val likely = name.uppercase().let { "OBD" in it || "ELM" in it || "LINK" in it || "SCAN" in it }
-                                row(name, if (likely) "Looks like a car adapter" else "Probably not an adapter",
-                                    leading = iconTile(R.drawable.ic_bluetooth, if (likely) R.color.on_ink else R.color.text,
-                                        color(if (likely) R.color.ink else R.color.surface2))) { a.connectDevice(dev) }
+                                adapterRow(name, likely = name.uppercase().let { "OBD" in it || "ELM" in it || "LINK" in it || "SCAN" in it }) { a.connectDevice(dev) }
                             }))
                             add(link("Can't see it? Open Bluetooth settings") { a.openBluetoothSettings() })
                         }
+                        add(bleScan())
                     }
                 }
+
+                add(text("Wi-Fi", 15f, weight = Ui.Weight.MEDIUM).apply { setPadding(dp(4), dp(6), 0, 0) })
+                add(listCard(listOf(row("Wi-Fi adapter", "For adapters that make their own Wi-Fi network",
+                    leading = iconTile(R.drawable.ic_wifi, R.color.text, color(R.color.surface2))) { wifiSheet() })))
+
                 add(hbox {
                     gravity = Gravity.CENTER
                     add(text("No adapter? ", 14.5f, R.color.text_secondary))
                     add(link("Use the demo car", R.color.text) { a.connectDemo() })
                 })
                 add(note("Works with most petrol cars from 2001 and diesel cars from 2004. Cars from the US: 1996 or newer.").apply { setPadding(dp(8), 0, dp(8), 0) })
+            })
+        }
+    }
+
+    private fun Ui.adapterRow(name: String, likely: Boolean, onClick: () -> Unit): View =
+        row(name, if (likely) "Looks like a car adapter" else "Probably not an adapter",
+            leading = iconTile(R.drawable.ic_bluetooth, if (likely) R.color.on_ink else R.color.text,
+                color(if (likely) R.color.ink else R.color.surface2)), onClick = onClick)
+
+    /** "Scan for nearby adapters" plus what the scan found (Bluetooth LE adapters aren't paired). */
+    private fun Ui.bleScan(): View {
+        val status = when {
+            bleScanning -> "Looking for adapters nearby…"
+            bleProblem != null -> problemText(bleProblem!!)
+            bleScanned && found.isEmpty() -> "Nothing found. Is the adapter plugged in, with the key ON?"
+            else -> "For adapters that don't show up in Bluetooth settings"
+        }
+        val rows = mutableListOf(row(if (bleScanned) "Scan again" else "Scan for nearby adapters", status,
+            trailingColorRes = R.color.muted, chevron = !bleScanning,
+            leading = iconTile(R.drawable.ic_refresh, R.color.text, color(R.color.surface2)),
+            onClick = if (bleScanning) null else ({ startScan() })))
+        found.forEach { f -> rows += adapterRow(f.name, f.likelyAdapter) { a.ctl.stopBleScan(); bleScanning = false; a.connectBle(f) } }
+        return listCard(rows)
+    }
+
+    private fun problemText(p: ObdController.BleScanProblem) = when (p) {
+        ObdController.BleScanProblem.NO_BLUETOOTH -> "This phone has no Bluetooth."
+        ObdController.BleScanProblem.BLUETOOTH_OFF -> "Bluetooth is off. Turn it on and try again."
+        ObdController.BleScanProblem.NO_PERMISSION -> "Allow \"Nearby devices\" so the phone can look for adapters."
+        ObdController.BleScanProblem.LOCATION_OFF -> "Turn on Location. Older phones need it to find Bluetooth adapters."
+        ObdController.BleScanProblem.TOO_SOON -> "Android only allows a few scans at a time. Wait a moment and try again."
+    }
+
+    private fun startScan() {
+        if (!a.ctl.hasBleScanPermissions(a)) { a.requestBleScanPermission { startScan() }; return }
+        found = emptyList()
+        bleProblem = a.ctl.startBleScan(
+            onFound = { found = it; redraw() },
+            onDone = { bleScanning = false; bleScanned = true; redraw() },
+        )
+        bleScanning = bleProblem == null
+        redraw()
+    }
+
+    private fun redraw() { if (a.isShowing(this)) a.rerender() }
+
+    override fun onLeave() {
+        if (bleScanning) { a.ctl.stopBleScan(); bleScanning = false }
+    }
+
+    /** Wi-Fi adapters: join their network in Android's settings first, then connect to their address. */
+    private fun wifiSheet() = a.sheet { dismiss ->
+        val input = EditText(a).apply {
+            setText(WifiAddress.DEFAULT.toString())
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+            setSingleLine(); textSize = 16f
+            setTextColor(color(R.color.text))
+            background = shape(color(R.color.surface2), 14f)
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            contentDescription = "Adapter address"
+        }
+        val error = note("", R.color.red_text).apply { visibility = View.GONE }
+        vbox(16) {
+            add(iconTile(R.drawable.ic_wifi, R.color.text, color(R.color.surface2), 48, 22, 24f))
+            add(title("Connect over Wi-Fi", 24f))
+            add(body("First join the adapter's Wi-Fi network in your phone's settings. It's often called \"WiFi_OBDII\" or similar. It has no internet, so your phone may warn you; stay connected anyway. Then come back here.", R.color.text_secondary))
+            add(button("Open Wi-Fi settings", Ui.Btn.QUIET, R.drawable.ic_wifi) { a.openWifiSettings() })
+            add(vbox(6) {
+                add(label("Adapter address"))
+                add(input)
+                add(error)
+                add(note("Most adapters use ${WifiAddress.DEFAULT}. Only change it if your adapter's manual gives a different one."))
+            })
+            add(button("Connect") {
+                val address = WifiAddress.parse(input.text.toString())
+                if (address == null) {
+                    error.text = "That isn't an address. Use four numbers with dots, like ${WifiAddress.DEFAULT_HOST}. You can add a port after a colon, like :${WifiAddress.DEFAULT_PORT}."
+                    error.visibility = View.VISIBLE
+                } else { dismiss(); a.connectWifi(address) }
             })
         }
     }
@@ -146,6 +235,7 @@ class ProfileScreen(a: MainActivity) : Screen(a) {
 
             add(listCard(listOf(
                 row("For mechanics and enthusiasts", leading = icon(R.drawable.ic_wrench, R.color.text, 20), titleWeight = Ui.Weight.REGULAR) { a.push(AdvancedScreen(a)) },
+                row("Units", trailing = UnitsScreen.shortLabel(a.ctl.units), leading = icon(R.drawable.ic_gauge, R.color.text, 20), titleWeight = Ui.Weight.REGULAR) { a.push(UnitsScreen(a)) },
                 row("Appearance", trailing = a.themeLabel(), leading = icon(R.drawable.ic_sun, R.color.text, 20), titleWeight = Ui.Weight.REGULAR) { a.chooseTheme() },
                 row("Help and support", leading = icon(R.drawable.ic_question, R.color.text, 20), titleWeight = Ui.Weight.REGULAR) { showHelp() },
                 row("About", trailing = "Version " + versionName(), leading = icon(R.drawable.ic_info, R.color.text, 20), titleWeight = Ui.Weight.REGULAR, chevron = false) {},
@@ -347,11 +437,13 @@ class TestsScreen(a: MainActivity) : Screen(a) {
             add(chip(if (t.passed) "Passed" else "Failed", if (t.passed) R.color.green_text else R.color.red_text, if (t.passed) R.color.green_bg else R.color.red_bg))
         })
         add(RangeBar(c, t.value, t.min, t.max))
-        add(text("Result ${num(t.value)}${t.unit} · allowed ${num(t.min)}–${num(t.max)}${t.unit}", 12f, R.color.muted))
-        contentDescription = "${t.monitor}: ${num(t.value)}${t.unit}, allowed ${num(t.min)} to ${num(t.max)}, ${if (t.passed) "passed" else "failed"}"
+        val value = Units.of(t.value, t.unit, t.decimals)
+        val lo = Units.of(t.min, t.unit, t.decimals).number
+        val hi = Units.of(t.max, t.unit, t.decimals).text
+        add(text("Result ${value.text} · allowed $lo–$hi", 12f, R.color.muted))
+        contentDescription = "${t.monitor}: ${value.text}, allowed $lo to $hi, ${if (t.passed) "passed" else "failed"}"
     }
 
-    private fun num(v: Double) = if (kotlin.math.abs(v) >= 100 || v == Math.floor(v)) "%.0f".format(v) else "%.2f".format(v)
 
     override fun refreshesOn(e: Ev) = e in setOf(Ev.STATE, Ev.TESTS)
 }
@@ -370,7 +462,8 @@ class TripScreen(a: MainActivity) : Screen(a) {
                         gravity = Gravity.BOTTOM
                         add(vbox(2) {
                             add(text("Distance", 13f, R.color.hero_muted))
-                            add(bigValue("%.1f".format(t.distanceKm), "km", 56f, R.color.hero_text, R.color.hero_muted))
+                            val distance = Units.distance(t.distanceKm)
+                            add(bigValue(distance.number, distance.unit, 56f, R.color.hero_text, R.color.hero_muted))
                         }, weight = 1f)
                         add(vbox(2) {
                             gravity = Gravity.END
@@ -379,16 +472,16 @@ class TripScreen(a: MainActivity) : Screen(a) {
                         })
                     })
                     add(hbox(10) {
-                        add(heroStat("Fuel used", t.fuelUsedL?.let { "%.1f L".format(it) } ?: "Not available"), weight = 1f)
-                        add(heroStat("Average use", t.avgLPer100km?.let { "%.1f L/100 km".format(it) } ?: "Not available"), weight = 1f)
+                        add(heroStat("Fuel used", t.fuelUsedL?.let { Units.volume(it, decimals = 1).text } ?: "Not available"), weight = 1f)
+                        add(heroStat("Average use", t.avgLPer100km?.let { Units.economy(it).text } ?: "Not available"), weight = 1f)
                     })
                     add(text(if (t.fuelSource != null) "Fuel figures are estimates from your car's sensors." else "Your car doesn't report what's needed to estimate fuel use.", 12f, R.color.hero_muted))
                 })
                 add(grid2(listOf(
-                    stat("Right now", t.instantLPer100km?.let { "%.1f".format(it) } ?: "—", if (t.instantLPer100km != null) "L/100 km" else ""),
-                    stat("Average speed", "%.0f".format(t.avgSpeedKmh), "km/h"),
-                    stat("Top speed", "%.0f".format(t.maxSpeedKmh), "km/h"),
-                    stat("Highest rpm", "%,d".format(t.maxRpm.toInt()), ""),
+                    Units.economy(t.instantLPer100km).let { stat("Right now", it.number, if (it.number == "—") "" else it.unit) },
+                    Units.speed(t.avgSpeedKmh).let { stat("Average speed", it.number, it.unit) },
+                    Units.speed(t.maxSpeedKmh).let { stat("Top speed", it.number, it.unit) },
+                    stat("Highest rpm", Units.number(t.maxRpm), ""),
                     stat("Moving", duration(t.movingS), ""),
                     stat("Standing still", duration(t.idleS), ""),
                 )))
@@ -674,5 +767,70 @@ class LogScreen(a: MainActivity) : Screen(a) {
         newLines.visibility = View.GONE
         logText.text = Session.logText().ifEmpty { "Adapter messages will appear here once you connect." }
         scrollToEnd()
+    }
+}
+
+// Units ------------------------------------------------------------------------------------------
+
+/** Metric, US or UK in one tap, or each measurement on its own. Everything on screen follows it. */
+class UnitsScreen(a: MainActivity) : Screen(a) {
+    override fun build(): View = with(ui) {
+        val now = a.ctl.units
+        val preset = Units.Preset.of(now)
+        vbox(12) {
+            add(header("Units", { a.back() }))
+            add(page {
+                add(listCard(Units.Preset.entries.map { p ->
+                    row(shortLabel(p.settings), p.label.substringAfter("(").removeSuffix(")"),
+                        leading = check(p == preset), chevron = false) { set(p.settings) }
+                }))
+                add(text("Or choose each one", 15f, weight = Ui.Weight.MEDIUM).apply { setPadding(dp(4), dp(6), 0, 0) })
+                add(listCard(listOf(
+                    choice("Temperature", Units.Temperature.entries, now.temperature, { it.unit }) { set(now.copy(temperature = it)) },
+                    choice("Speed and distance", Units.Distance.entries, now.distance, { "${it.speedUnit}, ${it.distanceUnit}" }) { set(now.copy(distance = it)) },
+                    choice("Pressure", Units.Pressure.entries, now.pressure, { it.unit }) { set(now.copy(pressure = it)) },
+                    choice("Fuel economy", Units.Economy.entries, now.economy, ::economyName) { set(now.copy(economy = it)) },
+                    choice("Fuel amount", Units.Volume.entries, now.volume, ::volumeName) { set(now.copy(volume = it)) },
+                )))
+                add(note("Saved checks and drive recordings stay in metric, so a file means the same on any phone.")
+                    .apply { setPadding(dp(8), 0, dp(8), 0) })
+            })
+        }
+    }
+
+    private fun Ui.check(on: Boolean): View =
+        if (on) iconTile(R.drawable.ic_check, R.color.on_ink, color(R.color.ink), 28, 16, 14f)
+        else View(c).apply { background = shape(0, 14f, color(R.color.stroke), 1.5f) }.also { it.layoutParams = android.widget.LinearLayout.LayoutParams(dp(28), dp(28)) }
+
+    private fun <T> Ui.choice(title: String, options: List<T>, current: T, name: (T) -> String, pick: (T) -> Unit): View =
+        row(title, trailing = name(current), titleWeight = Ui.Weight.REGULAR) {
+            android.app.AlertDialog.Builder(a)
+                .setTitle(title)
+                .setSingleChoiceItems(options.map(name).toTypedArray(), options.indexOf(current)) { d, i -> d.dismiss(); pick(options[i]) }
+                .show()
+        }
+
+    private fun set(s: Units.Settings) { a.ctl.units = s; a.rerender() }
+
+    private fun economyName(e: Units.Economy) = when (e) {
+        Units.Economy.MPG_US -> "mpg (US gallon)"
+        Units.Economy.MPG_UK -> "mpg (UK gallon)"
+        else -> e.unit
+    }
+
+    private fun volumeName(v: Units.Volume) = when (v) {
+        Units.Volume.LITRES -> "Litres"
+        Units.Volume.US_GALLONS -> "US gallons"
+        Units.Volume.UK_GALLONS -> "UK gallons"
+    }
+
+    companion object {
+        /** "Metric", "US", "UK", or "Custom" when mixed by hand. */
+        fun shortLabel(s: Units.Settings) = when (Units.Preset.of(s)) {
+            Units.Preset.METRIC -> "Metric"
+            Units.Preset.US -> "US"
+            Units.Preset.UK -> "UK"
+            null -> "Custom"
+        }
     }
 }
