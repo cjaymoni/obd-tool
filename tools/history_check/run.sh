@@ -1,7 +1,8 @@
 #!/bin/bash
-# Checks for the check-history backup format (export, import, merge, CSV).
+# Checks for the check-history backup format (export, import, merge, CSV) and saved cars.
 # Needs JAVA_HOME (JDK 17+), the Android SDK (android-35, compile only) and the app built once.
 here="$(cd "$(dirname "$0")" && pwd)"
 app="$here/../../app/src/main/java/com/obdreader/app"
 exec "$here/../kotlin_check.sh" HistoryCheckKt \
-  "$app/HistoryBackup.kt" "$app/CheckHistory.kt" "$app/Diagnostics.kt" "$app/Units.kt" "$app/ObdParser.kt" "$here/SessionStub.kt" "$here/HistoryCheck.kt"
+  "$app/HistoryBackup.kt" "$app/CheckHistory.kt" "$app/Cars.kt" "$app/Diagnostics.kt" "$app/Units.kt" "$app/ObdParser.kt" \
+  "$here/SessionStub.kt" "$here/CarsCheck.kt" "$here/HistoryCheck.kt"

@@ -14,7 +14,7 @@ import java.util.Locale
  * Developer menu (long-press the app header). Owned by the functionality side.
  *
  * Plain dialogs that expose features before the UI has proper screens for them:
- * modules, codes per module, Mode 06 tests, trip computer, recording/sharing.
+ * modules, codes per module, Mode 06 tests, trip computer, recording/sharing, saved cars.
  * The UI may replace these with real screens and then remove the long-press hook.
  */
 object DevActions {
@@ -34,6 +34,7 @@ object DevActions {
             "Show test results" to { info(a, "Test results", tests()) },
             "Misfire verdict" to { info(a, "Misfire", misfire()) },
             "Check history" to { info(a, "Check history", history()) },
+            "Saved cars…" to { cars(a) },
             "Export check history" to {
                 ctl.exportHistoryIntent()?.let { a.startActivity(Intent.createChooser(it, "Share check history")) }
             },
@@ -103,6 +104,7 @@ object DevActions {
         if (all.isEmpty()) return "No checks saved yet. Each \"Scan for codes\" saves one."
         val fmt = SimpleDateFormat("d MMM HH:mm", Locale.getDefault())
         val back = ctl.comebacks()
+        val carNames = ctl.cars().associate { it.id to it.name }
         return buildString {
             if (back.isNotEmpty()) {
                 appendLine("Cleared but came back:")
@@ -111,7 +113,7 @@ object DevActions {
             }
             all.take(15).forEach { r ->
                 val d = ctl.checkDiff(r)
-                append(fmt.format(Date(r.timeMs)) + (if (r.demo) " (demo)" else "") + ": ")
+                append(fmt.format(Date(r.timeMs)) + (if (r.demo) " (demo)" else "") + (r.carId?.let { " · ${carNames[it]}" } ?: "") + ": ")
                 append(if (r.codes.isEmpty()) "no codes" else r.codes.joinToString())
                 r.batteryV?.let { append(" · %.1f V".format(it)) }
                 r.misfire?.let { append(" · misfire ${it.name.lowercase()}") }
@@ -183,6 +185,55 @@ object DevActions {
                 val address = WifiAddress.parse(field.text.toString())
                 if (address == null) info(a, "Wi-Fi adapter", "That isn't an address like 192.168.0.10:35000.")
                 else ctl.connectWifi(address)
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    /** Saved cars until the UI has My cars (#52): list, save, choose, rename, delete. */
+    private fun cars(a: Activity) {
+        val cars = ctl.cars()
+        val current = ctl.currentCar?.id
+        val status = when {
+            ctl.unsavedCarConnected -> "Connected car isn't saved" + (ctl.likelyCar?.let { " (maybe ${it.name})" } ?: "")
+            current != null -> "Current: ${ctl.currentCar?.name}"
+            else -> "No current car"
+        }
+        val items = cars.map { c ->
+            (if (c.id == current) "✓ " else "") + c.name + (c.vin?.let { "\n$it" } ?: "\nno VIN") to { car(a, c) }
+        } + listOf(
+            "Save the connected car…" to { carName(a, "Save the connected car", ctl.connectedCarMake().orEmpty()) { d -> ctl.addCar(d, true) } },
+            "Save a car (not connected)…" to { carName(a, "Save a car", "") { d -> ctl.addCar(d, false) } },
+        )
+        AlertDialog.Builder(a)
+            .setTitle("Saved cars · $status")
+            .setItems(items.map { it.first }.toTypedArray()) { _, i -> items[i].second() }
+            .show()
+    }
+
+    private fun car(a: Activity, c: Car) {
+        val checks = ctl.checkHistory().count { it.carId == c.id }
+        val items = listOf(
+            (if (ctl.state == ObdController.State.CONNECTED) "This is the connected car" else "Make current") to { ctl.selectCar(c.id) },
+            "Rename…" to { carName(a, "Rename", c.name) { d -> ctl.updateCar(c.id, d.copy(make = c.make, model = c.model, year = c.year)) } },
+            "Delete, keep its $checks checks" to { ctl.deleteCar(c.id, deleteChecks = false) },
+            "Delete with its $checks checks" to { ctl.deleteCar(c.id, deleteChecks = true) },
+        )
+        AlertDialog.Builder(a)
+            .setTitle(c.name)
+            .setItems(items.map { it.first }.toTypedArray()) { _, i -> items[i].second() }
+            .show()
+    }
+
+    /** Ask for a name ([prefill]); [save] gets it as details. A refused name shows its reason. */
+    private fun carName(a: Activity, title: String, prefill: String, save: (CarDetails) -> Unit) {
+        val field = EditText(a).apply { setText(prefill); setSingleLine() }
+        AlertDialog.Builder(a)
+            .setTitle(title)
+            .setMessage("Name:")
+            .setView(field)
+            .setPositiveButton("Save") { _, _ ->
+                try { save(CarDetails(field.text.toString())) } catch (e: IllegalArgumentException) { info(a, title, e.message.orEmpty()) }
             }
             .setNegativeButton("Cancel", null)
             .show()

@@ -127,11 +127,14 @@ MainActivity (UI)  ──calls──▶  ObdController (functionality)  ──fi
   `resetTrip()`, `startRecording()`, `stopRecording()`, `recordings()`, `shareIntent(file)`,
   `deleteRecording(file)`, `checkHistory()`, `checkDiff(record)`, `comebacks()`,
   `deleteCheck(id)`, `clearHistory()`, `exportHistoryIntent()`, `importHistoryIntent()`, `importHistory(uri)`,
-  `lastAdapterName()`, `forgetAdapter()`, `dismissAlert(kind)`,
+  `lastAdapterName()`, `forgetAdapter()`, `dismissAlert(kind)`, `cars()`, `addCar(details, isConnectedCar)`,
+  `updateCar(id, details)`, `selectCar(id)`, `deleteCar(id, deleteChecks)`, `assignCheck(checkId, carId)`,
+  `connectedCarMake()`,
   plus helpers for the device picker: `bluetoothPermissions()`, `hasBluetoothPermissions(ctx)`,
   `pairedAdapters(ctx)` (→ `Paired.NoBluetooth` / `BluetoothOff` / `Devices(list)`),
   `deviceName(device)`, and `notificationPermissions()` (see Background below).
-  Read `ObdController.state`, `isLive`, `isRecording`, `currentRecording`, `trip`; read and set
+  Read `ObdController.state`, `isLive`, `isRecording`, `currentRecording`, `trip`, `currentCar`,
+  `unsavedCarConnected`, `likelyCar`; read and set
   `ObdController.autoConnect` and `ObdController.units`.
 - The screen implements **`ObdView`** and calls `ObdController.attach(this)` in `onCreate`
   (the controller takes its application context from the attached Activity),
@@ -157,7 +160,10 @@ ObdController.kt      connect/disconnect, auto-reconnect, live polling, codes, f
                       calls ObdView callbacks
 Diagnostics.kt        modules, codes per module, Mode 06 decoding (Module, Dtc, TestResult),
                       misfire verdict (Misfire, MisfireSummary)
-CheckHistory.kt       saved checks and clears on the phone (CheckRecord, CheckDiff, Comeback)
+CheckHistory.kt       saved checks, clears and cars on the phone (CheckRecord, CheckDiff, Comeback),
+                      HistoryRules (diff, comebacks, moving checks between cars)
+Cars.kt               saved cars (Car, CarDetails) and their rules: which saved car is connected, which
+                      checks a car takes
 Trip.kt               History (value history for graphs), Trip / TripStats (trip computer)
 Recorder.kt           drive recording to CSV + RecordingsProvider (sharing files)
 ObdService.kt         foreground service + notification: stays connected in the background
@@ -186,7 +192,7 @@ PollScheduler.kt      which live value to ask for next (RPM ~every 200 ms, speed
 CodeCheck.kt          the driving-alert code check, one request per polling tick
 tools/                laptop-side scripts; tools/alerts_check, history_check, live_check, dtc_check,
                       vin_check, units_check, adapter_check and maker_check (each run.sh) check the alert rules, the
-                      history format, the live polling order, the fault-code descriptions, the VIN read,
+                      history format and saved cars, the live polling order, the fault-code descriptions, the VIN read,
                       the units and Wi-Fi addresses, Bluetooth LE, auto-connect, the ELM327 connection and the
                       extra-data probe on the computer
 ```
@@ -316,6 +322,38 @@ backup."). Show that text as is. Only the `.json` file can be imported; the `.cs
 Both files contain the car's VIN and the time of every check (demo checks included): say so where
 the user exports, since they may send the file to someone. The developer menu has Export and
 "Re-import last export" for testing.
+
+**Saved cars:** the user can save cars, and every check and code clear is tied to one
+(`CheckRecord.carId`, null = not under a car). `ObdController.cars(): List<Car>` (most recently used
+first; `id`, `name`, `vin?`, `make?`, `model?`, `year?`). `currentCar: Car?` is the car checks are
+saved under and the one History should show first: while connected, the saved car that is connected
+(null for the demo car and for a car that isn't saved); offline, the last one connected or chosen
+(null = none yet); while a new connection is being made it's still the last one. After connecting the
+app finds the car by itself: by VIN, or for a car that reports none, the car last used with that
+adapter. Until the VIN is read (about 2 s, or never when the adapter skips the automatic read) the car
+last used with the adapter is a first guess, so with one adapter shared by two cars it may assume the
+wrong one: show which car it assumed and let the user switch with `selectCar`. `unsavedCarConnected` is
+true while a real car is connected that matches no saved car: offer to save it
+(`addCar(details, isConnectedCar = true)`, which takes its VIN and adapter and puts this drive's checks
+under it) or to say which saved car it is (`selectCar(id)`, refused with an `onMessage` when the car's
+VIN says otherwise). Offer `likelyCar` first when it's set: a saved car with no VIN yet, last used with
+this adapter, so probably this car saved before its VIN was read ("Is this Mum's Corolla?"); the app
+doesn't take it by itself because the adapter may be in another car. Offline,
+`selectCar(id)` just changes the current car. `addCar(details, isConnectedCar = false)` saves a car by
+hand. `CarDetails(name, make?, model?, year?)`: `addCar` and `updateCar` throw
+`IllegalArgumentException` with a sentence to show when it can't be used (blank or over 40 characters,
+year outside 1900–2100). `connectedCarMake()` suggests a make from the VIN ("Toyota/Lexus", null =
+unknown). `deleteCar(id, deleteChecks)`: say what happens to its checks (deleted, or kept without a
+car). `assignCheck(checkId, carId)` moves one check by hand (e.g. old checks from before cars, which
+are only matched by VIN; a check with a saved car's VIN goes back under that car when it's next found,
+so moving one of those to "none" doesn't last). Changes arrive via `onCarsChanged()` (also sent after connecting, once the VIN
+is read and on disconnecting) and `onHistoryChanged()`. Filter History with `CheckRecord.carId`;
+`comebacks(demo, carId)` gives one car's. At most 50 cars; the demo car is never saved. These read
+the history file: fine on the main thread, and they throw if used before `attach()` (`cars()` returns
+empty instead). Backups carry the cars (format version 2; version-1 backups still import, their
+checks matched to cars by VIN). The CSV has a `car` column. Backups now also hold car names and
+the adapter each car was used with (a Bluetooth adapter's address): include the car names in the
+export notice next to the VIN and check times. The developer menu has "Saved cars…" until My cars exists.
 
 **Trip computer:** `ObdController.trip: TripStats` (`durationS`, `movingS`, `idleS`,
 `distanceKm`, `avgSpeedKmh`, `maxSpeedKmh`, `maxRpm`, `fuelUsedL?`, `avgLPer100km?`,

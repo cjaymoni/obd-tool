@@ -8,11 +8,11 @@ import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 
-/** A code clear: when, and the codes that were showing just before it. */
-data class CodeClear(val timeMs: Long, val codes: List<String>, val demo: Boolean)
+/** A code clear: when, the codes that were showing just before it, and the saved car it was on ([Car.id], null = none). */
+data class CodeClear(val timeMs: Long, val codes: List<String>, val demo: Boolean, val carId: String? = null)
 
-/** The saved history: every check and every code clear. */
-data class HistoryData(val checks: List<CheckRecord>, val clears: List<CodeClear>)
+/** The saved history: every check, every code clear and the saved cars they belong to. */
+data class HistoryData(val checks: List<CheckRecord>, val clears: List<CodeClear>, val cars: List<Car> = emptyList())
 
 /** A file that isn't a usable history backup. [message] is a plain sentence for the user. */
 class BackupFormatException(message: String) : Exception(message)
@@ -29,6 +29,8 @@ data class ImportResult(
     val droppedOldest: Int,
     /** Code clears that weren't on this phone yet (they feed "came back after clearing"). */
     val clearsAdded: Int = 0,
+    /** Saved cars that weren't on this phone yet. */
+    val carsAdded: Int = 0,
 ) {
     /** One or two plain sentences for the user. */
     fun summary(): String {
@@ -38,6 +40,7 @@ data class ImportResult(
         if (skipped > 0) parts += if (skipped == 1) "1 entry was left out (damaged, or dated in the future)."
             else "$skipped entries were left out (damaged, or dated in the future)."
         if (clearsAdded > 0) parts += if (clearsAdded == 1) "Added 1 code clear." else "Added $clearsAdded code clears."
+        if (carsAdded > 0) parts += if (carsAdded == 1) "Added 1 car." else "Added $carsAdded cars."
         if (droppedOldest > 0) parts += "The oldest $droppedOldest were removed to stay within ${HistoryBackup.MAX_CHECKS}."
         return parts.joinToString(" ")
     }
@@ -48,6 +51,8 @@ data class ImportResult(
  * shared to another phone. Pure (org.json only, no Android), so it can be checked on a computer.
  *
  * The format is versioned. A file from a newer app version is refused rather than half-read.
+ * Version 2 added saved cars ("cars", and "car" on checks and clears); version 1 files still read,
+ * with no cars.
  * Every entry is checked when reading. Imports get the strict rules, because a shared file can
  * contain anything; the app's own file only has to be well formed, so a wrong phone clock or an
  * unusual VIN never makes the app throw away its own history.
@@ -57,7 +62,7 @@ data class ImportResult(
  */
 object HistoryBackup {
     const val FORMAT = "obd-reader-history"
-    const val VERSION = 1
+    const val VERSION = 2
     /** The history keeps at most this many checks (and clears), newest first. */
     const val MAX_CHECKS = 500
     /** Several times any real backup (500 checks is about 300 KB); refuse anything larger. */
@@ -70,9 +75,12 @@ object HistoryBackup {
     /** Imports: 17 letters/digits, as the app's own VIN reader accepts. Anything else becomes "not read". */
     private val VIN = Regex("[A-Z0-9]{17}")
     private const val MAX_TEXT = 100
+    /** Car ids are UUIDs (36); anything much longer isn't one of ours. */
+    private const val MAX_ID = 64
     private const val MAX_CODES_PER_ENTRY = 200
     /** More entries than the history could ever hold: refused as a whole, before reading them. */
     private const val MAX_ENTRIES = 2 * MAX_CHECKS
+    private const val MAX_CAR_ENTRIES = 2 * Cars.MAX_CARS
     /** A history file is 5 levels deep; anything much deeper is refused before parsing (no parser recursion). */
     private const val MAX_DEPTH = 16
     /** Imports: checks dated more than a day ahead of this phone's clock are treated as damaged. */
@@ -92,22 +100,27 @@ object HistoryBackup {
         root.put("version", VERSION)
         root.put("checks", JSONArray().apply { h.checks.forEach { put(checkToJson(it)) } })
         root.put("clears", JSONArray().apply {
-            h.clears.forEach { c -> put(JSONObject().put("time", c.timeMs).put("demo", c.demo).put("codes", JSONArray(c.codes))) }
+            h.clears.forEach { c ->
+                put(JSONObject().put("time", c.timeMs).put("demo", c.demo).put("codes", JSONArray(c.codes)).apply { c.carId?.let { put("car", it) } })
+            }
         })
+        root.put("cars", JSONArray().apply { h.cars.forEach { put(carToJson(it)) } })
         return root.toString()
     }
 
     /**
      * A spreadsheet-friendly copy: one row per check, oldest first. For reading only; import uses
-     * the JSON backup. Times are written with their offset from UTC, in [zone].
+     * the JSON backup. Times are written with their offset from UTC, in [zone]. The last column is
+     * the saved car's name (from [cars]; empty when the check isn't under a car).
      */
-    fun csv(checks: List<CheckRecord>, zone: TimeZone = TimeZone.getDefault()): String {
+    fun csv(checks: List<CheckRecord>, zone: TimeZone = TimeZone.getDefault(), cars: List<Car> = emptyList()): String {
+        val carNames = cars.associate { it.id to it.name }
         val time = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX", Locale.US).apply { timeZone = zone }
         fun num(v: Double?, decimals: Int) = v?.let { String.format(Locale.US, "%.${decimals}f", it) } ?: ""
         fun codes(r: CheckRecord, k: Dtc.Kind) = r.dtcs.filter { it.kind == k }.map { it.code }.distinct().joinToString(" ")
         val rows = mutableListOf(listOf("time", "demo", "vin", "check_engine_light", "stored_codes", "pending_codes",
             "permanent_codes", "readiness_complete", "readiness_total", "battery_v", "coolant_c", "misfire",
-            "misfire_cylinder", "self_tests_failed"))
+            "misfire_cylinder", "self_tests_failed", "car"))
         for (r in checks.sortedBy { it.timeMs }) {
             rows += listOf(
                 time.format(Date(r.timeMs)), if (r.demo) "yes" else "no", r.vin.orEmpty(),
@@ -116,6 +129,7 @@ object HistoryBackup {
                 r.readinessComplete?.toString().orEmpty(), r.readinessTotal?.toString().orEmpty(),
                 num(r.batteryV, 1), num(r.coolantC, 0), r.misfire?.name?.lowercase().orEmpty(),
                 r.misfireCylinder?.toString().orEmpty(), r.testsFailed?.toString().orEmpty(),
+                r.carId?.let { carNames[it] }.orEmpty(),
             )
         }
         return rows.joinToString("") { row -> row.joinToString(",") { csvCell(it) } + "\r\n" }
@@ -149,7 +163,8 @@ object HistoryBackup {
         if (format.isNotEmpty() && format != FORMAT || format.isEmpty() && !root.has("checks")) {
             throw BackupFormatException(notBackup)
         }
-        if ((root.optJSONArray("checks")?.length() ?: 0) > MAX_ENTRIES || (root.optJSONArray("clears")?.length() ?: 0) > MAX_ENTRIES) {
+        if ((root.optJSONArray("checks")?.length() ?: 0) > MAX_ENTRIES || (root.optJSONArray("clears")?.length() ?: 0) > MAX_ENTRIES ||
+            (root.optJSONArray("cars")?.length() ?: 0) > MAX_CAR_ENTRIES) {
             throw BackupFormatException("This file has more entries than a history backup can hold.")
         }
         val strict = source == Source.IMPORT
@@ -158,6 +173,13 @@ object HistoryBackup {
             throw BackupFormatException("This backup was made by a newer version of the app. Update the app, then import it again.")
         }
         var skipped = 0
+        val cars = mutableListOf<Car>()
+        root.optJSONArray("cars")?.let { a ->
+            for (i in 0 until a.length()) {
+                val c = a.optJSONObject(i)?.let { carFromJson(it, nowMs, strict) }
+                if (c == null) skipped++ else cars += c
+            }
+        }
         val checks = mutableListOf<CheckRecord>()
         root.optJSONArray("checks")?.let { a ->
             for (i in 0 until a.length()) {
@@ -172,34 +194,91 @@ object HistoryBackup {
                 if (c == null) skipped++ else clears += c
             }
         }
-        return Decoded(HistoryData(checks, clears), skipped)
+        return Decoded(withKnownCars(HistoryData(checks, clears, uniqueCars(cars))), skipped)
+    }
+
+    /** One car per id and per VIN (the first wins; a later car with the same VIN keeps its checks but loses the VIN). */
+    private fun uniqueCars(cars: List<Car>): List<Car> {
+        val vins = HashSet<String>()
+        return cars.distinctBy { it.id }.map { c -> if (c.vin == null || vins.add(c.vin)) c else c.copy(vin = null) }
+    }
+
+    /** Checks and clears pointing at a car that isn't in [h] are left unassigned. */
+    private fun withKnownCars(h: HistoryData): HistoryData {
+        val ids = h.cars.mapTo(HashSet()) { it.id }
+        return h.copy(
+            checks = h.checks.map { if (it.carId == null || it.carId in ids) it else it.copy(carId = null) },
+            clears = h.clears.map { if (it.carId == null || it.carId in ids) it else it.copy(carId = null) },
+        )
     }
 
     // ------------------------------------------------------------------ merging
 
     /** Result of [merge]: the new history to save, and what happened (with [Decoded.skipped] from the caller). */
-    data class Merged(val history: HistoryData, val added: Int, val alreadyThere: Int, val droppedOldest: Int, val clearsAdded: Int)
+    data class Merged(val history: HistoryData, val added: Int, val alreadyThere: Int, val droppedOldest: Int, val clearsAdded: Int,
+        val carsAdded: Int = 0)
 
     /**
-     * Add [incoming] to [current]. A check is the same check when its id matches; the one on this
+     * Add [fromFile] to [current]. A check is the same check when its id matches; the one on this
      * phone is kept. The result is oldest first and trimmed to the newest [max] checks and clears.
+     *
+     * Cars: one with the same id, or the same VIN, as a car on this phone is that car (the phone's
+     * copy is kept, and the incoming checks follow it). Others are added up to [Cars.MAX_CARS]; the
+     * checks of any beyond that are left unassigned. Finally, unassigned checks with a saved car's VIN
+     * go under that car (so a version-1 backup, which has no cars, is sorted by VIN).
      */
-    fun merge(current: HistoryData, incoming: HistoryData, max: Int = MAX_CHECKS): Merged {
+    fun merge(current: HistoryData, fromFile: HistoryData, max: Int = MAX_CHECKS): Merged {
+        val carMerge = mergeCars(current.cars, fromFile.cars)
+        val cars = carMerge.cars
+        // the file's checks and clears, pointing at this phone's copy of each car
+        val incoming = fromFile.copy(
+            checks = fromFile.checks.map { it.copy(carId = it.carId?.let(carMerge::idOnThisPhone)) },
+            clears = fromFile.clears.map { it.copy(carId = it.carId?.let(carMerge::idOnThisPhone)) },
+        )
         val ids = current.checks.mapTo(HashSet()) { it.id }
         val fresh = incoming.checks.distinctBy { it.id }.filter { it.id !in ids }
-        val all = (current.checks + fresh).sortedBy { it.timeMs }
+        val all = assignByVin((current.checks + fresh).sortedBy { it.timeMs }, cars)
         val kept = all.takeLast(max)
         val clearKeys = current.clears.mapTo(HashSet()) { it.timeMs to it.demo }
         val freshClears = incoming.clears.filter { (it.timeMs to it.demo) !in clearKeys }.distinctBy { it.timeMs to it.demo }
         val clears = (current.clears + freshClears).sortedBy { it.timeMs }.takeLast(max)
         val keptIds = kept.mapTo(HashSet()) { it.id }
         return Merged(
-            HistoryData(kept, clears),
+            HistoryData(kept, clears, cars),
             added = fresh.count { it.id in keptIds },
             alreadyThere = incoming.checks.distinctBy { it.id }.size - fresh.size,
             droppedOldest = all.size - kept.size,
             clearsAdded = freshClears.count { it in clears },
+            carsAdded = cars.size - current.cars.size,
         )
+    }
+
+    /** The merged car list, and what each car id from the file becomes on this phone. */
+    private class CarMerge(val cars: List<Car>, private val idFor: Map<String, String?>) {
+        /** The car on this phone a file's car id stands for; null = not kept (over the limit) or unknown. */
+        fun idOnThisPhone(fileId: String): String? = if (fileId in idFor) idFor[fileId] else fileId.takeIf { id -> cars.any { it.id == id } }
+    }
+
+    private fun mergeCars(current: List<Car>, incoming: List<Car>): CarMerge {
+        val cars = current.toMutableList()
+        val idFor = HashMap<String, String?>()
+        for (c in incoming) {
+            if (c.id in idFor) continue
+            val same = cars.firstOrNull { it.id == c.id } ?: c.vin?.let { v -> cars.firstOrNull { it.vin == v } }
+            idFor[c.id] = when {
+                same != null -> same.id
+                cars.size < Cars.MAX_CARS -> { cars += c; c.id }
+                else -> null
+            }
+        }
+        return CarMerge(cars, idFor)
+    }
+
+    /** Unassigned real checks whose VIN belongs to a saved car go under that car. */
+    internal fun assignByVin(checks: List<CheckRecord>, cars: List<Car>): List<CheckRecord> {
+        val byVin = cars.filter { it.vin != null }.associateBy { it.vin }
+        if (byVin.isEmpty()) return checks
+        return checks.map { r -> if (r.carId == null && !r.demo && r.vin != null) byVin[r.vin]?.let { r.copy(carId = it.id) } ?: r else r }
     }
 
     // ------------------------------------------------------------------ JSON for one entry
@@ -213,6 +292,36 @@ object HistoryBackup {
         r.batteryV?.let { put("battery", it) }; r.coolantC?.let { put("coolant", it) }
         r.misfire?.let { put("misfire", it.name) }; r.misfireCylinder?.let { put("misfireCyl", it) }
         r.testsFailed?.let { put("testsFailed", it) }
+        r.carId?.let { put("car", it) }
+    }
+
+    private fun carToJson(c: Car) = JSONObject().apply {
+        put("id", c.id); put("name", c.name)
+        c.vin?.let { put("vin", it) }; c.make?.let { put("make", it) }; c.model?.let { put("model", it) }
+        c.year?.let { put("year", it) }; c.adapterKey?.let { put("adapter", it) }
+        put("lastUsed", c.lastUsedMs)
+        if (c.reportsNoVin) put("noVin", true)
+    }
+
+    /**
+     * One car, or null if it's damaged (no id or name). [strict] (imports) also drops an implausible
+     * VIN or year, and treats a last use in the future as now (it would always win the adapter match).
+     */
+    private fun carFromJson(o: JSONObject, nowMs: Long, strict: Boolean): Car? {
+        val id = optText(o, "id")?.takeIf { it.isNotBlank() && it.length <= MAX_ID } ?: return null
+        val name = optText(o, "name")?.trim()?.takeIf { it.isNotEmpty() }?.take(Cars.MAX_TEXT) ?: return null
+        val vin = optText(o, "vin")
+        val year = try { optInt(o, "year") } catch (e: JSONException) { null }
+        return Car(
+            id = id, name = name,
+            vin = if (strict) vin?.takeIf { VIN.matches(it) } else vin?.ifEmpty { null },
+            make = optText(o, "make")?.trim()?.ifEmpty { null }?.take(Cars.MAX_TEXT),
+            model = optText(o, "model")?.trim()?.ifEmpty { null }?.take(Cars.MAX_TEXT),
+            year = year?.takeIf { !strict || it in Cars.YEARS },
+            adapterKey = optText(o, "adapter")?.ifEmpty { null }?.take(MAX_TEXT),
+            lastUsedMs = o.optLong("lastUsed", 0L).coerceAtLeast(0L).let { if (strict) it.coerceAtMost(nowMs) else it },
+            reportsNoVin = o.optBoolean("noVin"),
+        )
     }
 
     /**
@@ -250,6 +359,7 @@ object HistoryBackup {
             misfire = optText(o, "misfire")?.ifEmpty { null }?.let { MisfireSummary.Verdict.valueOf(it) },
             misfireCylinder = optInt(o, "misfireCyl").within(CYLINDER_RANGE),
             testsFailed = optInt(o, "testsFailed").within(TESTS_FAILED_RANGE),
+            carId = carRef(o),
         )
     } catch (e: JSONException) {
         null
@@ -265,12 +375,16 @@ object HistoryBackup {
         require(a.length() <= MAX_CODES_PER_ENTRY)
         val codes = List(a.length()) { a.getString(it) }
         require(codes.all { CODE.matches(it) })
-        CodeClear(time, codes, o.optBoolean("demo"))
+        CodeClear(time, codes, o.optBoolean("demo"), carRef(o))
     } catch (e: JSONException) {
         null
     } catch (e: IllegalArgumentException) {
         null
     }
+
+    /** The saved car an entry is under; never for a demo entry (the demo car is never saved). */
+    private fun carRef(o: JSONObject): String? =
+        if (o.optBoolean("demo")) null else optText(o, "car")?.takeIf { it.isNotEmpty() && it.length <= MAX_ID }
 
     // Explicit null handling: desktop and Android org.json disagree on optString for JSON null.
     // A non-text value counts as missing; Android's getString would turn a number into text, desktop's throws.
