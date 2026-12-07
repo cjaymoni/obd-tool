@@ -139,8 +139,9 @@ object Cars {
      * [before] = the car new checks went under until now; a different answer moves this drive's checks.
      * A car found again is marked used with this adapter. [beforeSure]: [before] was known for sure, so
      * finding it again without a VIN (a reconnect after a dropout) keeps it sure. Without a VIN, the
-     * adapter's car is also sure when it's the only saved car used with this adapter: the adapter isn't
-     * shared, so the guess can only be wrong for a car that isn't saved.
+     * adapter's car is also sure when it's the only saved car (and was used last with this adapter): there's
+     * no other saved car it could be; an unsaved car on this adapter would still count as it. With two or
+     * more saved cars it isn't, since a car only remembers the adapter it used last.
      */
     fun matched(
         cars: List<Car>, vin: ConnectedVin, adapterKey: String?, before: String?, nowMs: Long, beforeSure: Boolean = false,
@@ -161,9 +162,9 @@ object Cars {
     fun confirmed(car: Car, vin: ConnectedVin, adapterKey: String?, before: String?, nowMs: Long): Outcome =
         Outcome(connected(car, vin, adapterKey, nowMs), before?.takeIf { it != car.id }, car.id, unsaved = false, sure = true)
 
-    /** Exactly one saved car was used last with [adapterKey]. */
+    /** The only saved car, and it was used last with [adapterKey]: no other saved car can be connected. */
     private fun onlyCarWith(cars: List<Car>, adapterKey: String?): Boolean =
-        adapterKey != null && cars.count { it.adapterKey == adapterKey } == 1
+        adapterKey != null && cars.singleOrNull()?.adapterKey == adapterKey
 
     private fun lastUsedWith(cars: List<Car>, adapterKey: String?): Car? =
         adapterKey?.let { key -> cars.filter { it.adapterKey == key }.maxByOrNull { it.lastUsedMs } }
