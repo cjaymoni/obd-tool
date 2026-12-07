@@ -607,7 +607,7 @@ class DashboardScreen(a: MainActivity) : Screen(a), FullBleed {
             speedFrac = kmh?.let { ((speedNow.value ?: 0.0) / speedTop).toFloat().coerceIn(0f, 1f) },
             speedScale = (0..4).map { Units.number(speedTop * it / 4) },
             rpm = rpm?.toFloat(),
-            rpmMax = if (diesel) 6000f else 8000f, rpmRed = if (diesel) 4500f else 6500f,
+            rpmMax = if (diesel) 6000f else 8000f, rpmAmber = if (diesel) 3500f else 5000f, rpmRed = if (diesel) 4500f else 6500f,
             tempText = Units.temperature(coolant).text,
             tempFrac = coolant?.let { ((it - 40) / 90).toFloat().coerceIn(0f, 1f) },
             tempHot = tempLevel == Level.CRITICAL,
