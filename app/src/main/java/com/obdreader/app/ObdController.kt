@@ -732,7 +732,7 @@ object ObdController {
             val now = System.currentTimeMillis()
             if (now - lastTripEmit >= 1000) {
                 lastTripEmit = now
-                appContext?.let { FuelRange.track(it, fuelUseKey(), Trip.snapshot()) }
+                appContext?.let { FuelRange.track(it, FuelRange.learningKey(Session.isDemo, CheckHistory.carForNewChecks, carIsSure), Trip.snapshot()) }
                 emit { it.onTripChanged() }
             }
         }
@@ -1303,7 +1303,7 @@ object ObdController {
                 FuelRange.use(ctx, fuelUseKey(), Trip.snapshot()))
         }
 
-    /** The car whose fuel use is learned: the demo car, the saved car connected, or none. */
+    /** The car whose learned fuel use the range uses: the demo car, the saved car connected (a first guess too), or none. */
     private fun fuelUseKey(): String? = if (Session.isDemo) FuelRange.DEMO_KEY else CheckHistory.carForNewChecks
 
     fun resetTrip() {
@@ -1408,6 +1408,11 @@ object ObdController {
     private var likelyCarId: String? = null
     /** When this drive's connection started (a reconnect after a dropout keeps it): its checks follow the car. */
     private var connectedSinceMs = 0L
+    /**
+     * The connected saved car is known for sure: by its VIN, by its adapter when the car reports no VIN, or
+     * because the user said which it is. A first guess by adapter isn't; fuel use is only learned once sure.
+     */
+    private var carIsSure = false
     private const val CAR_PREFS = "obd_cars"
     private const val KEY_CURRENT_CAR = "current_car"
 
@@ -1464,7 +1469,7 @@ object ObdController {
         if (isConnectedCar) {
             val vin = ConnectedVin.of(Session.vin)
             Cars.refusalToConnect(car, cars, vin)?.let { message(it); return null }
-            apply(ctx, Cars.confirmed(car, vin, Session.lastAdapter?.key, CheckHistory.carForNewChecks, System.currentTimeMillis()))
+            apply(ctx, Cars.confirmed(car, vin, Session.lastAdapter?.key, CheckHistory.carForNewChecks, System.currentTimeMillis()), isSure = true)
             return CheckHistory.cars(ctx).firstOrNull { it.id == car.id }
         }
         reportSave(CheckHistory.saveCar(ctx, car), "the car")
@@ -1503,7 +1508,7 @@ object ObdController {
         }
         val vin = ConnectedVin.of(Session.vin)
         Cars.refusalToConnect(car, cars, vin)?.let { message(it); return }
-        apply(ctx, Cars.confirmed(car, vin, Session.lastAdapter?.key, CheckHistory.carForNewChecks, System.currentTimeMillis()))
+        apply(ctx, Cars.confirmed(car, vin, Session.lastAdapter?.key, CheckHistory.carForNewChecks, System.currentTimeMillis()), isSure = true)
     }
 
     /**
@@ -1549,13 +1554,17 @@ object ObdController {
         val outcome = if (!connectedToRealCar()) Cars.Outcome.NONE
             else Cars.matched(CheckHistory.cars(ctx), ConnectedVin.of(Session.vin), Session.lastAdapter?.key,
                 CheckHistory.carForNewChecks, System.currentTimeMillis())
-        apply(ctx, outcome)
+        apply(ctx, outcome, isSure = ConnectedVin.of(Session.vin) != ConnectedVin.NotYet)
     }
 
-    /** Carry out a decision about the connected car: history, current car, unsaved state, callbacks. Main thread. */
-    private fun apply(ctx: Context, o: Cars.Outcome) {
+    /**
+     * Carry out a decision about the connected car: history, current car, unsaved state, callbacks.
+     * [isSure]: the car is known by its VIN or by the user, not only guessed (see [carIsSure]). Main thread.
+     */
+    private fun apply(ctx: Context, o: Cars.Outcome, isSure: Boolean = false) {
         val before = CheckHistory.carForNewChecks
         reportSave(CheckHistory.apply(ctx, o, connectedSinceMs), "the car")
+        carIsSure = isSure && o.checkCarId != null
         unsavedConnected = o.unsaved
         likelyCarId = o.likely?.id
         o.checkCarId?.let { choose(ctx, it) }

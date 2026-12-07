@@ -44,6 +44,18 @@ object FuelRange {
         }
     }
 
+    /**
+     * The car whose driving teaches fuel use, or null to learn nothing: the demo car, or the saved car
+     * [carId] once [carIsSure] (found by its VIN, a car that reports none, or picked by the user). A first
+     * guess by adapter alone isn't enough: with one adapter moved between cars it may be the other car, and
+     * an adapter that skips the VIN read would keep that guess for the whole drive.
+     */
+    fun learningKey(isDemo: Boolean, carId: String?, carIsSure: Boolean): String? = when {
+        isDemo -> DEMO_KEY
+        carIsSure -> carId
+        else -> null
+    }
+
     /** Whether [more] driving or idling since the last save is enough to save: [SAVE_KM] or [SAVE_L]. */
     fun dueToSave(more: Use) = more.km >= SAVE_KM || more.litres >= SAVE_L
 
