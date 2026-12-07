@@ -392,8 +392,8 @@ export notice next to the VIN and check times. The developer menu has "Saved car
 `onTripChanged()` about once a second. Fuel values are `null` when the car reports neither fuel
 rate nor air flow, or is not petrol (MAF estimate). Say "not available" rather than 0.
 `ObdController.rangeKm: Double?` is how far the fuel left goes, in km (show with `Units.distance`): the
-fuel level of the current car's tank size, at its fuel use learned over its last 500 km of driving
-(kept on the phone, so it's there from the start of a drive). Null when offline, when the car has no
+fuel level of the current car's tank size, at its fuel use learned over its last 500 km of driving,
+idling included (kept on the phone, so it's there from the start of a drive). Null when offline, when the car has no
 tank size, reports no fuel level (in the last 2 minutes) or no fuel use, or has fewer than 3 km learned.
 The demo car has a 50 L tank. Read it with the trip, about once a second; it's an estimate.
 

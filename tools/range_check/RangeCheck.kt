@@ -33,6 +33,15 @@ fun main() {
     check("no fuel use yet, no range", FuelRange.rangeKm(50.0, 50.0, null) == null &&
         FuelRange.rangeKm(50.0, 50.0, Use(1.0, 0.1)) == null)
 
+    // idling
+    check("idling burns fuel without distance, so the range drops",
+        FuelRange.rangeKm(50.0, 50.0, Use(100.0, 10.0) + Use(0.0, 1.0))!! < FuelRange.rangeKm(50.0, 50.0, Use(100.0, 10.0))!!)
+    check("a car that idles a lot gets a shorter range than one that doesn't",
+        near(FuelRange.rangeKm(50.0, 50.0, Use(100.0, 8.0) + Use(0.0, 2.0)), 250.0))
+    check("a few minutes' idling is saved without any driving", FuelRange.dueToSave(Use(0.0, FuelRange.SAVE_L)))
+    check("a short crawl with little fuel waits", !FuelRange.dueToSave(Use(0.5, 0.05)))
+    check("a kilometre of driving is saved", FuelRange.dueToSave(Use(FuelRange.SAVE_KM, 0.05)))
+
     println(if (failures == 0) "All range checks passed." else "$failures range check(s) FAILED.")
     if (failures > 0) kotlin.system.exitProcess(1)
 }

@@ -9,6 +9,11 @@ import android.content.Context
  * [WINDOW_KM] of driving and kept on the phone, so the range is steady from the start of a drive. A car
  * with nothing learned yet uses this drive's once it has gone [MIN_KM].
  *
+ * Idling counts: the trip computer adds fuel whenever the engine runs, so time spent stopped with the engine
+ * on (traffic, waiting with the air conditioning on) adds litres without distance and shortens the range in
+ * proportion to how much this car usually idles. Idling fuel is saved every [SAVE_L] as well as every
+ * [SAVE_KM], so a drive that ends with a long idle still counts it.
+ *
  * Cars that report neither fuel rate nor air flow (see [Trip.fuelRate]) have no fuel use, so no range.
  * The rules ([Use], [rangeKm]) are pure, so they can be checked on a computer (tools/range_check).
  */
@@ -21,8 +26,10 @@ object FuelRange {
     const val WINDOW_KM = 500.0
     /** Less driving than this says too little about fuel use. */
     const val MIN_KM = 3.0
-    /** The learned figure is saved after each this much driving. */
+    /** The learned figure is saved after each this much driving… */
     const val SAVE_KM = 1.0
+    /** …or this much fuel, which idling burns without any distance (about 6–10 minutes of it). */
+    const val SAVE_L = 0.1
 
     /** Fuel use: [litres] over [km] of driving (idling included, since it burns fuel too). */
     data class Use(val km: Double, val litres: Double) {
@@ -36,6 +43,9 @@ object FuelRange {
             return if (k <= WINDOW_KM) Use(k, l) else Use(WINDOW_KM, l * WINDOW_KM / k)
         }
     }
+
+    /** Whether [more] driving or idling since the last save is enough to save: [SAVE_KM] or [SAVE_L]. */
+    fun dueToSave(more: Use) = more.km >= SAVE_KM || more.litres >= SAVE_L
 
     /** How far [fuelPct] % of a [tankL] litre tank goes at [use], in km; null when any of them is unknown. */
     fun rangeKm(fuelPct: Double?, tankL: Double?, use: Use?): Double? {
@@ -55,8 +65,8 @@ object FuelRange {
     /**
      * With the trip computer, about once a second while live data runs. [carKey] = the car being driven
      * ([Car.id], [DEMO_KEY]; null = a car that isn't saved, so nothing is learned). Adds the driving since
-     * the last save to the car's figure every [SAVE_KM]. A new car, or a trip that starts again, counts
-     * from there.
+     * the last save to the car's figure every [SAVE_KM] or [SAVE_L] (see [dueToSave]). A new car, or a trip
+     * that starts again, counts from there.
      */
     @Synchronized
     fun track(ctx: Context, carKey: String?, trip: TripStats) {
@@ -67,7 +77,7 @@ object FuelRange {
             return
         }
         val more = Use(trip.distanceKm - countedKm, fuel - countedL)
-        if (more.km < SAVE_KM) return
+        if (!dueToSave(more)) return
         save(ctx, carKey, load(ctx, carKey)?.plus(more) ?: more)
         countedKm = trip.distanceKm; countedL = fuel
     }
@@ -99,7 +109,8 @@ object FuelRange {
     private fun load(ctx: Context, carKey: String): Use? {
         val p = prefs(ctx)
         val km = p.getFloat("$carKey.km", 0f).toDouble()
-        return if (km > 0) Use(km, p.getFloat("$carKey.l", 0f).toDouble()) else null
+        val litres = p.getFloat("$carKey.l", 0f).toDouble()
+        return if (km > 0 || litres > 0) Use(km, litres) else null   // idling before any driving is fuel too
     }
 
     private fun save(ctx: Context, carKey: String, use: Use) {
