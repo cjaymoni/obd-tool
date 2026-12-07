@@ -465,7 +465,7 @@ object MakerProbe {
                 // the first line that isn't the command itself (an adapter with echo on repeats it)
                 reply = timed(SETTLE).lines().map { it.trim() }.firstOrNull { it.isNotEmpty() && !it.equals(SETTLE, true) }.orEmpty()
                 if (unsettledAdapter) { wasSlow = true; continue }
-                if (reply.length >= MIN_NAME && NOT_A_NAME.none { reply.contains(it, ignoreCase = true) }) { name = reply; return }
+                if (AdapterChip.isNameLike(reply)) { name = reply; return }
                 // after a slow try this may be what was left of it ("?", "STOPPED"): ask again. On the first
                 // try it's the adapter's real answer, and asking again won't change that
                 if (attempt == 0) break
@@ -494,7 +494,7 @@ object MakerProbe {
             }
             // the last computer's filter would drop this one's replies: clear it (ATAR is the oldest way, v1.2)
             if (filterSet) {
-                if (CLEAR_FILTERS.none { confirmed(it) }) throw Stopped(NO_ADDRESS)
+                if (AdapterChip.CLEAR_FILTERS.none { confirmed(it) }) throw Stopped(NO_ADDRESS)
                 filterSet = false
             }
         }
@@ -584,13 +584,7 @@ object MakerProbe {
     private const val NANOS_PER_MS = 1_000_000L
     /** What to recognise when the adapter's own ATI answer couldn't be learned. */
     private const val ADAPTER_NAME = "ELM"
-    /** Shorter than this isn't taken as the adapter's name (e.g. a stray "OK"). */
-    private const val MIN_NAME = 3
-    /** In a reply that isn't the adapter's name (an interrupted or refused command). */
-    private val NOT_A_NAME = listOf("?", "STOPPED", "NO DATA", "ERROR", "OK")
     private const val SETTLE_PAUSE_MS = 300L
-    /** Ways to drop a reply filter: automatic receive (ELM327 v1.2), then bare ATCRA (v1.4b). */
-    private val CLEAR_FILTERS = listOf("ATAR", "ATCRA")
     internal const val STOPPED_SUFFIX = " Probe stopped."
     const val LINK_LOST = "The connection to the adapter was lost."
     const val QUIET = "The car stopped answering (ignition off, or the adapter lost the car). Probe stopped."
