@@ -77,7 +77,7 @@ internal fun carChecks(check: (String, Boolean) -> Unit) {
     run {
         val same = Cars.matched(cars, ConnectedVin.Known(VIN_A), ADAPTER, before = "a", nowMs = NOW)
         check("decide: the same car again (reconnect after a dropout): nothing saved or moved",
-            same == Cars.Outcome(null, null, "a", unsaved = false) && !same.movesChecks)
+            same == Cars.Outcome(null, null, "a", unsaved = false, sure = true) && !same.movesChecks)
         val found = Cars.matched(cars, ConnectedVin.Known(VIN_A), "other", before = null, nowMs = NOW)
         check("decide: found by VIN: saved as used with this adapter, new checks under it",
             found.save == a.copy(adapterKey = "other", lastUsedMs = NOW) && found.checkCarId == "a" && found.moveFrom == null)
@@ -96,6 +96,31 @@ internal fun carChecks(check: (String, Boolean) -> Unit) {
         check("decide: confirming the car already chosen moves nothing",
             Cars.confirmed(a, ConnectedVin.Known(VIN_A), ADAPTER, before = "a", nowMs = NOW).moveFrom == null)
         check("decide: not connected: no car for new checks", Cars.Outcome.NONE.checkCarId == null && !Cars.Outcome.NONE.movesChecks)
+
+        // sure: the car is known (its fuel use is learned), not just guessed by adapter
+        val guess = Cars.matched(cars, ConnectedVin.NotYet, ADAPTER, before = null, nowMs = NOW)
+        check("sure: a first guess by adapter isn't", guess.checkCarId != null && !guess.sure)
+        check("sure: a car found by its VIN is", found.sure && overturned.sure && same.sure)
+        check("sure: a car that reports no VIN, found by adapter, is",
+            Cars.matched(cars, ConnectedVin.NotReported, ADAPTER, before = null, nowMs = NOW).let { it.checkCarId != null && it.sure })
+        check("sure: a car the user picked is", confirmed.sure &&
+            Cars.confirmed(newCar, ConnectedVin.NotYet, ADAPTER, before = "n2", nowMs = NOW).sure)
+        check("sure: a picked car found again without a VIN (reconnect after a dropout) stays sure",
+            Cars.matched(cars, ConnectedVin.NotYet, ADAPTER, before = guess.checkCarId, nowMs = NOW, beforeSure = true).sure)
+        check("sure: a guess found again without a VIN stays a guess",
+            !Cars.matched(cars, ConnectedVin.NotYet, ADAPTER, before = guess.checkCarId, nowMs = NOW, beforeSure = false).sure)
+        check("sure: another car's sureness doesn't carry over",
+            !Cars.matched(cars, ConnectedVin.NotYet, ADAPTER, before = "someone-else", nowMs = NOW, beforeSure = true).sure)
+        check("sure: an unsaved car or no car isn't", !gone.sure && !Cars.Outcome.NONE.sure)
+        val alone = car("solo", adapter = "solo-adapter", used = 1)
+        check("sure: the only saved car is, before the VIN is read",
+            Cars.matched(listOf(alone), ConnectedVin.NotYet, "solo-adapter", before = null, nowMs = NOW).let { it.checkCarId == "solo" && it.sure })
+        val movedAway = car("b", adapter = "other-adapter", used = 2)
+        check("sure: not with two saved cars, even when only one was used last with this adapter (the other may have used it before)",
+            Cars.matched(listOf(alone, movedAway), ConnectedVin.NotYet, "solo-adapter", before = null, nowMs = NOW)
+                .let { it.checkCarId == "solo" && !it.sure })
+        check("sure: a shared adapter's guess isn't, even for the car used last with it",
+            Cars.matched(cars + alone, ConnectedVin.NotYet, ADAPTER, before = null, nowMs = NOW).let { it.checkCarId == "n2" && !it.sure })
     }
 
     // ---- which checks a car takes

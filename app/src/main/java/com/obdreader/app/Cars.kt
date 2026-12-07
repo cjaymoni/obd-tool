@@ -102,6 +102,11 @@ object Cars {
         val checkCarId: String?,
         val unsaved: Boolean,
         val likely: Car? = null,
+        /**
+         * [checkCarId] is known for sure: by the car's VIN, by the adapter when the car reports no VIN,
+         * or because the user said so. A first guess by adapter while the VIN is being read isn't.
+         */
+        val sure: Boolean = false,
     ) {
         /** True when checks already saved change car. */
         val movesChecks: Boolean get() = save != null || moveFrom != null
@@ -132,13 +137,21 @@ object Cars {
     /**
      * After connecting, once the VIN is read, or after a reconnect: which saved car is connected.
      * [before] = the car new checks went under until now; a different answer moves this drive's checks.
-     * A car found again is marked used with this adapter.
+     * A car found again is marked used with this adapter. [beforeSure]: [before] was known for sure, so
+     * finding it again without a VIN (a reconnect after a dropout) keeps it sure. Without a VIN, the
+     * adapter's car is also sure when it's the only saved car (and was used last with this adapter): there's
+     * no other saved car it could be; an unsaved car on this adapter would still count as it. With two or
+     * more saved cars it isn't, since a car only remembers the adapter it used last.
      */
-    fun matched(cars: List<Car>, vin: ConnectedVin, adapterKey: String?, before: String?, nowMs: Long): Outcome =
+    fun matched(
+        cars: List<Car>, vin: ConnectedVin, adapterKey: String?, before: String?, nowMs: Long, beforeSure: Boolean = false,
+    ): Outcome =
         when (val m = match(cars, vin, adapterKey)) {
-            is Match.Saved ->
-                if (m.car.id == before) Outcome(null, null, before, unsaved = false)
-                else Outcome(connected(m.car, vin, adapterKey, nowMs), before, m.car.id, unsaved = false)
+            is Match.Saved -> {
+                val sure = vin != ConnectedVin.NotYet || (m.car.id == before && beforeSure) || onlyCarWith(cars, adapterKey)
+                if (m.car.id == before) Outcome(null, null, before, unsaved = false, sure = sure)
+                else Outcome(connected(m.car, vin, adapterKey, nowMs), before, m.car.id, unsaved = false, sure = sure)
+            }
             is Match.Unsaved -> Outcome(null, before, null, unsaved = true, likely = m.likely)
         }
 
@@ -147,7 +160,11 @@ object Cars {
      * It takes the VIN and adapter, and this drive's checks go under it, wherever they were.
      */
     fun confirmed(car: Car, vin: ConnectedVin, adapterKey: String?, before: String?, nowMs: Long): Outcome =
-        Outcome(connected(car, vin, adapterKey, nowMs), before?.takeIf { it != car.id }, car.id, unsaved = false)
+        Outcome(connected(car, vin, adapterKey, nowMs), before?.takeIf { it != car.id }, car.id, unsaved = false, sure = true)
+
+    /** The only saved car, and it was used last with [adapterKey]: no other saved car can be connected. */
+    private fun onlyCarWith(cars: List<Car>, adapterKey: String?): Boolean =
+        adapterKey != null && cars.singleOrNull()?.adapterKey == adapterKey
 
     private fun lastUsedWith(cars: List<Car>, adapterKey: String?): Car? =
         adapterKey?.let { key -> cars.filter { it.adapterKey == key }.maxByOrNull { it.lastUsedMs } }

@@ -732,7 +732,7 @@ object ObdController {
             val now = System.currentTimeMillis()
             if (now - lastTripEmit >= 1000) {
                 lastTripEmit = now
-                appContext?.let { FuelRange.track(it, fuelUseKey(), Trip.snapshot()) }
+                appContext?.let { FuelRange.track(it, if (Session.isDemo) FuelRange.DEMO_KEY else learningCarId, Trip.snapshot()) }
                 emit { it.onTripChanged() }
             }
         }
@@ -1303,7 +1303,7 @@ object ObdController {
                 FuelRange.use(ctx, fuelUseKey(), Trip.snapshot()))
         }
 
-    /** The car whose fuel use is learned: the demo car, the saved car connected, or none. */
+    /** The car whose learned fuel use the range uses: the demo car, the saved car connected (a first guess too), or none. */
     private fun fuelUseKey(): String? = if (Session.isDemo) FuelRange.DEMO_KEY else CheckHistory.carForNewChecks
 
     fun resetTrip() {
@@ -1408,6 +1408,11 @@ object ObdController {
     private var likelyCarId: String? = null
     /** When this drive's connection started (a reconnect after a dropout keeps it): its checks follow the car. */
     private var connectedSinceMs = 0L
+    /**
+     * The connected saved car once it's known for sure ([Cars.Outcome.sure]), null otherwise: its fuel use is
+     * learned ([FuelRange.track]); a first guess by adapter teaches nothing. Set on main, read by the worker.
+     */
+    @Volatile private var learningCarId: String? = null
     private const val CAR_PREFS = "obd_cars"
     private const val KEY_CURRENT_CAR = "current_car"
 
@@ -1514,6 +1519,7 @@ object ObdController {
     fun deleteCar(id: String, deleteChecks: Boolean) {
         val ctx = requireContext("deleteCar")
         val wasConnectedCar = CheckHistory.carForNewChecks == id
+        if (wasConnectedCar) learningCarId = null // nothing more is learned for a car being deleted
         reportSave(CheckHistory.deleteCar(ctx, id, deleteChecks), "the change")
         FuelRange.forget(ctx, id)
         if (chosenCarId == id) choose(ctx, null)
@@ -1547,8 +1553,11 @@ object ObdController {
     private fun matchCar() {
         val ctx = appContext ?: return
         val outcome = if (!connectedToRealCar()) Cars.Outcome.NONE
-            else Cars.matched(CheckHistory.cars(ctx), ConnectedVin.of(Session.vin), Session.lastAdapter?.key,
-                CheckHistory.carForNewChecks, System.currentTimeMillis())
+            else {
+                val before = CheckHistory.carForNewChecks
+                Cars.matched(CheckHistory.cars(ctx), ConnectedVin.of(Session.vin), Session.lastAdapter?.key,
+                    before, System.currentTimeMillis(), beforeSure = before != null && before == learningCarId)
+            }
         apply(ctx, outcome)
     }
 
@@ -1556,6 +1565,7 @@ object ObdController {
     private fun apply(ctx: Context, o: Cars.Outcome) {
         val before = CheckHistory.carForNewChecks
         reportSave(CheckHistory.apply(ctx, o, connectedSinceMs), "the car")
+        learningCarId = o.checkCarId?.takeIf { o.sure }
         unsavedConnected = o.unsaved
         likelyCarId = o.likely?.id
         o.checkCarId?.let { choose(ctx, it) }
