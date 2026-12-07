@@ -228,7 +228,8 @@ fun Ui.warningCard(a: MainActivity, d: Dtc, whenText: String?, showModule: Boole
         add(vbox(6) {
             gravity = Gravity.END
             add(dot(color(u.dot), 6))
-            if (whenText != null) add(text(whenText, 12f, R.color.muted, maxLines = 1))
+            // wrap, not full width: full width in this column would be the dot's 6 dp and cut the date to "…"
+            if (whenText != null) add(text(whenText, 12f, R.color.muted, maxLines = 1), width = ViewGroup.LayoutParams.WRAP_CONTENT)
         })
         contentDescription = "${describeCode(d.code)}. $sub" + (whenText?.let { ". First seen $it" } ?: "")
         isClickable = true; setOnClickListener { a.push(FaultScreen(a, d.code, d.kind)) }
