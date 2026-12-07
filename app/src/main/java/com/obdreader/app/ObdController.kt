@@ -1519,11 +1519,12 @@ object ObdController {
     fun deleteCar(id: String, deleteChecks: Boolean) {
         val ctx = requireContext("deleteCar")
         val wasConnectedCar = CheckHistory.carForNewChecks == id
+        if (wasConnectedCar) learningCarId = null // nothing more is learned for a car being deleted
         reportSave(CheckHistory.deleteCar(ctx, id, deleteChecks), "the change")
         FuelRange.forget(ctx, id)
         if (chosenCarId == id) choose(ctx, null)
         if (likelyCarId == id) likelyCarId = null
-        if (wasConnectedCar) { unsavedConnected = connectedToRealCar(); learningCarId = null }
+        if (wasConnectedCar) unsavedConnected = connectedToRealCar()
         emit { it.onCarsChanged(); it.onHistoryChanged() }
     }
 

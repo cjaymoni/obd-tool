@@ -396,7 +396,8 @@ fuel level of the current car's tank size, at its fuel use learned over its last
 idling included (kept on the phone, so it's there from the start of a drive). A car's fuel use is only learned
 once the app is sure which car it is (by the VIN, or the user picked it): a first guess by adapter shows the
 range from what was learned before but teaches it nothing, so a guessed car with nothing learned yet shows no
-range at all, however far it's driven. Asking "Is this <car>?" and calling `selectCar` makes it sure. Null when offline, when the car has no
+range at all, however far it's driven. Calling `selectCar` with the current car (for example a "Yes, this is <car>" on the car row) makes it
+sure; the controller doesn't yet say whether the current car is sure. Null when offline, when the car has no
 tank size, reports no fuel level (in the last 2 minutes) or no fuel use, or has fewer than 3 km learned.
 The demo car has a 50 L tank. Read it with the trip, about once a second; it's an estimate.
 
