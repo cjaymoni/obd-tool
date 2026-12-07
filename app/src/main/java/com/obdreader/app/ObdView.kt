@@ -81,8 +81,10 @@ interface ObdView {
     fun onAlertsChanged() {}
 
     /**
-     * Saved cars changed: the list ([ObdController.cars]), which one is current
-     * ([ObdController.currentCar]) or whether the connected car is unsaved ([ObdController.unsavedCarConnected]).
+     * The saved-car list or the current car changed: [ObdController.cars], [ObdController.currentCar],
+     * or whether the connected car is one that isn't saved ([ObdController.unsavedCarConnected]).
+     * Also sent after connecting, once the VIN is read and on disconnecting, so the UI needs no other
+     * callback to follow which car is current.
      */
     fun onCarsChanged() {}
 }
