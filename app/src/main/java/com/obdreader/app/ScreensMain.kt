@@ -361,7 +361,9 @@ class HomeScreen(a: MainActivity) : Screen(a) {
                     }, weight = 1f)
                     add(statusDot(levelChip(level), if (level == Level.UNKNOWN) R.color.muted else CarStatus.fill(level), CarStatus.textColor(level)))
                 })
-                add(hbox(8, center = false) {
+                // not checked: a plain headline, since a lone dash in the big-number slot floats above the caption
+                if (level == Level.UNKNOWN) add(title("No check yet"))
+                else add(hbox(8, center = false) {
                     gravity = Gravity.BOTTOM
                     add(text(bigNumber(level, count), 56f, spacing = 1f).apply {
                         letterSpacing = -0.04f
@@ -590,7 +592,7 @@ class HomeScreen(a: MainActivity) : Screen(a) {
         else -> checks.firstOrNull()?.let { "last check ${dayLabel(it.timeMs).lowercase()}" } ?: "Never"
     }
 
-    private fun bigNumber(l: Level, n: Int) = when (l) { Level.UNKNOWN -> "–"; Level.CRITICAL -> maxOf(n, 1).toString(); else -> n.toString() }
+    private fun bigNumber(l: Level, n: Int) = if (l == Level.CRITICAL) maxOf(n, 1).toString() else n.toString()
 
     private fun caption(l: Level, n: Int) = when {
         l == Level.ATTENTION && CarStatus.lightOnUnread -> if (n == 1) "warning to read" else "warnings to read"
@@ -598,7 +600,7 @@ class HomeScreen(a: MainActivity) : Screen(a) {
             Level.GOOD -> "warnings"
             Level.ATTENTION -> if (n == 1) "warning to look at" else "warnings to look at"
             Level.CRITICAL -> if (n <= 1) "serious warning" else "warnings, one serious"
-            Level.UNKNOWN -> "no check yet"
+            Level.UNKNOWN -> "" // not shown: the card uses a headline instead
         }
     }
 
