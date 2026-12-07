@@ -239,6 +239,7 @@ class ProfileScreen(a: MainActivity) : Screen(a) {
                 row("Units", trailing = UnitsScreen.shortLabel(a.ctl.units), leading = icon(R.drawable.ic_gauge, R.color.text, 20), titleWeight = Ui.Weight.REGULAR) { a.push(UnitsScreen(a)) },
                 row("Appearance", trailing = a.themeLabel(), leading = icon(R.drawable.ic_sun, R.color.text, 20), titleWeight = Ui.Weight.REGULAR) { a.chooseTheme() },
                 row("Help and support", leading = icon(R.drawable.ic_question, R.color.text, 20), titleWeight = Ui.Weight.REGULAR) { showHelp() },
+                row("Developer tools", sub = "Testing tools. Some pause live readings and warnings.", leading = icon(R.drawable.ic_laptop, R.color.text, 20), titleWeight = Ui.Weight.REGULAR) { a.openDevMenu() },
                 row("About", trailing = "Version " + versionName(), leading = icon(R.drawable.ic_info, R.color.text, 20), titleWeight = Ui.Weight.REGULAR, chevron = false) {},
             )))
         }
