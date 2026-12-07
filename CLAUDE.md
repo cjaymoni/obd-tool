@@ -284,8 +284,9 @@ needle trail the engine.
 `Session.link?.elmVersion`, `Session.link?.protocol` (→ `protocolName()`),
 `Session.liveOn`, `Session.bridgeBusy` (a laptop is using the adapter, so live data is paused).
 
-**Adapter type** (for an "Adapter" row, #54): `Session.link?.adapterInfo: AdapterInfo?`, worked out while
-connecting, so it's there by CONNECTED (null for the demo car, while connecting and when offline). `kind`
+**Adapter type** (for an "Adapter" row, #54): `Session.link?.adapterInfo: AdapterInfo?`. It's null for the
+demo car and when offline, set partway through connecting (so it may already be there while CONNECTING), and
+complete by CONNECTED: redraw it at `onStateChanged(CONNECTED)`. `kind`
 (`AdapterKind`): STN (an OBDLink, or another adapter on an STN chip), ELM327 (says it's an ELM327 and showed no
 sign of being a copy; a good copy can't be told apart, so don't call it "genuine"), CLONE (a copy: it claims a
 version Elm Electronics never made, such as the common "v1.5", or lacks commands its version has). `name` is a
@@ -294,9 +295,9 @@ For a details view: `claimedVersion` ("1.5", null = it names none), `chip` (STN 
 v5.6.19"), `device` (STN device name with its hardware revision), `cloneSigns` (plain sentences saying why it's
 taken for a clone, e.g. "it claims v1.5, which Elm Electronics never released"; empty = none), `refused` (commands
 it answered "?" to, which the app works around), `fastTiming` (faster reply timing in use, OBDLink only) and
-`summary` (the one line the adapter log shows). Most of it is found while connecting, but `refused` can grow,
-and a CLONE verdict can appear, at the first engine-only read (the VIN, about 2 s after connecting): read it when
-drawing rather than keeping a copy. A clone is no fault of the user's and works with the app; word it calmly
+`summary` (the one line the adapter log shows). After CONNECTED the verdict (`kind`, `name`, `cloneSigns`)
+doesn't change; only `refused` can grow, at an engine-only read (the VIN, about 2 s after connecting), and no
+callback says so: read it when drawing rather than keeping a copy. A clone is no fault of the user's and works with the app; word it calmly
 ("a copy of the ELM327: it works, but may be slower or drop out more"), not as an error. `elmVersion` is
 unchanged: still what the adapter says it is.
 

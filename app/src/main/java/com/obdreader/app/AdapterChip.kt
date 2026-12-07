@@ -11,8 +11,8 @@ enum class AdapterKind {
 }
 
 /**
- * What the adapter turned out to be, for the UI and the log. Read-only; [Elm327Link] replaces it when it
- * learns more (a command refused later, e.g. the first engine-only read after connecting).
+ * What the adapter turned out to be, for the UI and the log. Read-only. [Elm327Link] works it out while
+ * connecting; after that only [refused] can grow (a command refused at an engine-only read), never the verdict.
  */
 data class AdapterInfo(
     val kind: AdapterKind,
@@ -26,7 +26,7 @@ data class AdapterInfo(
     val device: String?,
     /** Plain sentences saying why it's taken for a clone; empty when there's no sign of one. */
     val cloneSigns: List<String>,
-    /** Commands the adapter answered "?" to, in the order found, so the app worked around them. */
+    /** Commands the adapter answered "?" to (checked twice), in the order found; the app works around them. */
     val refused: List<String>,
     /** True when the faster adaptive timing (ATAT2) is in use. */
     val fastTiming: Boolean,
@@ -45,15 +45,15 @@ data class AdapterInfo(
 }
 
 /**
- * Pure rules for telling OBDLink/STN chips, genuine ELM327s and clones apart, and for the commands the
- * app falls back from. [Elm327Link] does the talking; everything here is checked on a computer
- * (tools/adapter_check).
+ * Pure rules for telling OBDLink/STN chips, genuine ELM327s and clones apart, for reading the adapter's
+ * answers to settings, and for the commands the app falls back from. [Elm327Link] does the talking;
+ * everything here is checked on a computer (tools/adapter_check).
  *
  * Sources:
- * - ELM327 version history (Elm Electronics' datasheet, summarised on Wikipedia's "ELM327" page): adaptive
- *   timing (AT0/1/2) came in v1.2, CAN receive address (CRA) and space control (S0/S1) in v1.3, the
- *   activity monitor (AMC) in v2.0; v1.4a and v1.5 were never released. Clones mostly run copied v1.4
- *   firmware and may claim any version.
+ * - Elm Electronics, "ELM327 AT Commands" summary sheet (2013), which marks the version each command first
+ *   appeared in: E0, L0, H0, SH xx yy zz, DPN, I 1.0; AR and AT0/1/2 1.2; S0/S1 and CRA hhh 1.3; CRA (reset)
+ *   1.4b; AMC 2.0. Wikipedia's "ELM327" page (version history from the datasheet): v1.4a and v1.5 were never
+ *   released; clones mostly run copied v1.4 firmware and may claim any version.
  * - FORScan forum, "Known problems with china clones of ELM327" (2015): a "v1.5" clone answered "?" to
  *   ATPPS, ATR1, ATST32, ATS0, ATAT1, ATCF700 and ATCMF00, while ATE0, ATL0 and ATH0 worked; a "v2.1"
  *   clone refused ATPP and ATR1.
@@ -63,7 +63,7 @@ data class AdapterInfo(
  */
 object AdapterChip {
 
-    /** How the adapter answered an AT or ST command. */
+    /** How the adapter answered: refused ("?"), accepted ("OK" or the text expected), or neither / unclear. */
     enum class Answer { ACCEPTED, REFUSED, NO_ANSWER }
 
     /** Commands the app sends while connecting. Only [ECHO_OFF] is required: echoed requests would be misread. */
@@ -74,32 +74,44 @@ object AdapterChip {
     const val TIMING_NORMAL = "ATAT1"
     /** More aggressive adaptive timing: shorter waits after the last reply, so faster polling. */
     const val TIMING_FAST = "ATAT2"
+    /** The adapter's name: harmless, never reaches the car; used to learn the name and to get back in step. */
+    const val IDENTIFY = "ATI"
     const val FIRMWARE_ID = "STI"
     const val DEVICE_ID = "STDI"
     /** Activity monitor count: read-only, prints a hex byte; only ELM327 v2.0 and later have it. */
     const val ACTIVITY_COUNT = "ATAMC"
-    /** Back to receiving every address after [EngineTarget.filter]. */
+    /** Back to receiving every address after [EngineTarget.filter] (v1.2). */
     const val ALL_ADDRESSES = "ATAR"
     /** Clears the receive filter too (v1.4b): tried when [ALL_ADDRESSES] doesn't take. */
     const val FILTER_RESET = "ATCRA"
+    /** Ways to drop a receive filter, oldest first. */
+    val CLEAR_FILTERS = listOf(ALL_ADDRESSES, FILTER_RESET)
 
     private const val REFUSED_REPLY = "?"
     private const val OK_REPLY = "OK"
-    /** What Elm327Link.send adds when no prompt came in time. */
-    private const val TIMED_OUT = "NO DATA"
+    /** Shorter than this isn't taken as the adapter's name (e.g. a stray "OK"). */
+    private const val MIN_NAME = 3
+    /**
+     * In a reply, these mean the command didn't run as asked or the reply belongs to another command: the
+     * adapter's own error words ("STOPPED" when a command interrupted the last one, "CAN ERROR", "BUS
+     * BUSY", "DATA ERROR", "FB ERROR"…, all containing ERROR) and the "NO DATA" [Elm327Link.send] adds
+     * when no prompt came in time.
+     */
+    private val ERROR_WORDS = listOf("STOPPED", "ERROR", "BUFFER FULL", "BUS BUSY", "NO DATA", "UNABLE TO CONNECT", "LV RESET", "SEARCHING")
+    /** In a reply that isn't the adapter's name: a refused, interrupted or failed command, or a bare OK. */
+    private val NOT_A_NAME = ERROR_WORDS + listOf(REFUSED_REPLY, OK_REPLY)
     /** The first version that has the activity monitor ([ACTIVITY_COUNT]). */
     private val ACTIVITY_MONITOR_SINCE = Version(2, 0)
 
     /**
-     * The ELM327 version each command first appeared in (see the sources above). A clone that refuses a
-     * command older than the version it claims gives itself away; one that claims an old version may
-     * honestly lack it. Commands not listed are left out of the judgement.
+     * The ELM327 version each command first appeared in (Elm's command sheet, above). A clone that refuses a
+     * command older than the version it claims gives itself away; one that claims an old version may honestly
+     * lack it. Only refusals while connecting are judged; commands not listed aren't.
      */
     private val SINCE = listOf(
-        Regex("ATE[01]|ATL[01]|ATH[01]") to Version(1, 0),
-        Regex("ATAT[012]") to Version(1, 2),
-        Regex("ATS[01]") to Version(1, 3),
-        Regex("ATCRA[0-9A-FX]+") to Version(1, 3),
+        Regex("ATE[01]|ATL[01]|ATH[01]|ATI|ATSH[0-9A-F]{3}|ATSH[0-9A-F]{6}") to Version(1, 0),
+        Regex("ATAT[012]|ATAR") to Version(1, 2),
+        Regex("ATS[01]|ATCRA[0-9A-F]+") to Version(1, 3),
         Regex(FILTER_RESET) to Version(1, 4, 'b'),
         Regex(ACTIVITY_COUNT) to ACTIVITY_MONITOR_SINCE,
     )
@@ -109,8 +121,11 @@ object AdapterChip {
 
     private val ELM_VERSION = Regex("""ELM327\s*v?(\d{1,2})\.(\d{1,2})([a-z]?)""", RegexOption.IGNORE_CASE)
     private val STN_ID = Regex("""^STN\d{4}\b.*""", RegexOption.IGNORE_CASE)
+    private val HEX_COUNT = Regex("^[0-9A-F]{1,2}$", RegexOption.IGNORE_CASE)
     /** "OBDLink MX+ r1.2" → "OBDLink MX+": the hardware revision isn't part of the name. */
     private val HARDWARE_REVISION = Regex("""\s+r\d+(\.\d+)*$""", RegexOption.IGNORE_CASE)
+    /** A reply to 0100 from one computer: "41 00" and its 4 bytes. */
+    private val PIDS_SUPPORTED_REPLY = Regex("^4100[0-9A-F]{8}")
 
     /** An ELM327 version: 1.4b = (1, 4, 'b'). */
     data class Version(val major: Int, val minor: Int, val letter: Char? = null) : Comparable<Version> {
@@ -120,29 +135,67 @@ object AdapterChip {
     }
 
     /**
-     * Everything the adapter said while connecting, plus what it refused later. [reset] is its reply to
-     * ATZ; [firmware], [device] and [activityCount] are its replies to STI, STDI and ATAMC (null = not asked).
+     * Everything the adapter said while connecting, and what it refused. [reset] is its reply to ATZ;
+     * [firmware] and [device] its replies to STI and STDI (null = not asked). [refusedAtStart] were refused
+     * while connecting and count towards the verdict; [refusedLater] (engine-only commands) are only worked
+     * around, since a reply muddled by a busy moment mustn't turn a good adapter into a clone mid-drive.
      */
     data class Findings(
         val reset: String,
         val firmware: String? = null,
         val device: String? = null,
-        val activityCount: String? = null,
-        val refused: List<String> = emptyList(),
+        val refusedAtStart: List<String> = emptyList(),
+        val refusedLater: List<String> = emptyList(),
         val fastTiming: Boolean = false,
     )
 
-    /** How [reply] answers an AT/ST command: "?" is refused, "OK" (or any other text) accepted. */
-    fun answer(reply: String): Answer {
-        val lines = reply.lines().map { it.trim() }.filter { it.isNotEmpty() }
-        return when {
-            lines.any { it == REFUSED_REPLY } -> Answer.REFUSED
-            lines.any { it == OK_REPLY } -> Answer.ACCEPTED
-            // Elm327Link.send marks a command that got no prompt in time with a final "NO DATA"
-            lines.isEmpty() || lines.last() == TIMED_OUT -> Answer.NO_ANSWER
-            else -> Answer.ACCEPTED
-        }
+    /** The reply's lines, trimmed, without blank ones or the echo of [cmd]. */
+    private fun replyLines(reply: String, cmd: String) =
+        reply.lines().map { it.trim() }.filter { it.isNotEmpty() && !it.equals(cmd, ignoreCase = true) }
+
+    private fun hasErrorWord(lines: List<String>) = lines.any { line -> ERROR_WORDS.any { line.contains(it, ignoreCase = true) } }
+
+    /**
+     * How [reply] answers the setting [cmd]: exactly "OK" is accepted, exactly "?" refused. Anything else
+     * (nothing, a timeout, STOPPED or another error word, or a mix such as a leftover "?" and an "OK") is
+     * NO_ANSWER: it may belong to another command, so it proves nothing either way.
+     */
+    fun answer(reply: String, cmd: String): Answer = classify(replyLines(reply, cmd)) { it == listOf(OK_REPLY) }
+
+    /** How [reply] answers ATAMC: a hex count is accepted (a genuine v2.x), "?" refused, anything else unclear. */
+    fun activityAnswer(reply: String): Answer =
+        classify(replyLines(reply, ACTIVITY_COUNT)) { it.size == 1 && HEX_COUNT.matches(it[0]) }
+
+    private fun classify(lines: List<String>, accepted: (List<String>) -> Boolean): Answer = when {
+        lines.isEmpty() || hasErrorWord(lines) -> Answer.NO_ANSWER
+        lines == listOf(REFUSED_REPLY) -> Answer.REFUSED
+        accepted(lines) -> Answer.ACCEPTED
+        else -> Answer.NO_ANSWER
     }
+
+    /**
+     * The adapter's name in a reply to ATI ("ELM327 v1.5", or a clone's own), null when the reply isn't one
+     * (too short, "?", "OK", an error word or a timeout). The echo of ATI is skipped.
+     */
+    fun adapterName(reply: String): String? =
+        replyLines(reply, IDENTIFY).firstOrNull()?.takeIf { isNameLike(it) }
+
+    /** True if [line] could be an adapter's name rather than a refused, failed or bare-OK reply. */
+    fun isNameLike(line: String): Boolean = line.length >= MIN_NAME && NOT_A_NAME.none { line.contains(it, ignoreCase = true) }
+
+    /**
+     * True if [reply] to ATI shows the adapter is back in step: it carries the adapter's [name], or, for an
+     * adapter whose name isn't known (one that answers "OK" to ATI), it's a clean reply with no "?" or error.
+     */
+    fun isSettled(reply: String, name: String?): Boolean {
+        val lines = replyLines(reply, IDENTIFY)
+        if (lines.isEmpty() || hasErrorWord(lines) || REFUSED_REPLY in lines) return false
+        return name == null || lines.any { it.contains(name, ignoreCase = true) }
+    }
+
+    /** How many computers answered a 0100 sent with headers off: one "4100…" line each. */
+    fun answeringComputers(reply: String): Int =
+        reply.lines().count { PIDS_SUPPORTED_REPLY.containsMatchIn(it.replace(" ", "").replace("SEARCHING...", "").trim().uppercase()) }
 
     /** The ELM327 version claimed in a reply to ATZ or ATI ("ELM327 v1.5"), null when none. */
     fun claimedVersion(reply: String): Version? =
@@ -152,11 +205,17 @@ object AdapterChip {
 
     /** The STN chip and firmware from a reply to STI ("STN1110 v4.2.0"), null when it isn't an STN chip. */
     fun stnFirmware(reply: String?): String? =
-        reply?.lines()?.map { it.trim() }?.firstOrNull { STN_ID.matches(it) }
+        reply?.let { replyLines(it, FIRMWARE_ID) }?.firstOrNull { STN_ID.matches(it) }
 
-    /** The device name from a reply to STDI, null when it gave none ("?", "OK" or nothing). */
+    /** The device name from a reply to STDI, null when it gave none ("?", "OK", an error or nothing). */
     fun stnDevice(reply: String?): String? =
-        reply?.lines()?.map { it.trim() }?.firstOrNull { it.isNotEmpty() && it != REFUSED_REPLY && it != OK_REPLY && it != TIMED_OUT }
+        reply?.let { replyLines(it, DEVICE_ID) }?.firstOrNull { isNameLike(it) }
+
+    /** True if the reply to STI is a plain answer ("?", "OK" or an STN id); otherwise replies may be out of step. */
+    fun isClearFirmwareReply(reply: String): Boolean {
+        val lines = replyLines(reply, FIRMWARE_ID)
+        return lines == listOf(REFUSED_REPLY) || lines == listOf(OK_REPLY) || stnFirmware(reply) != null
+    }
 
     /** True when the adapter should be asked ATAMC to check a claimed v2.x: not for STN chips. */
     fun shouldCheckActivityMonitor(reset: String, firmware: String?): Boolean =
@@ -172,10 +231,11 @@ object AdapterChip {
     fun identify(findings: Findings): AdapterInfo {
         val version = claimedVersion(findings.reset)
         val stn = stnFirmware(findings.firmware)
+        val refused = findings.refusedAtStart + findings.refusedLater
         if (stn != null) {
             val device = stnDevice(findings.device)
             return AdapterInfo(AdapterKind.STN, device?.replace(HARDWARE_REVISION, "") ?: stn.substringBefore(' '),
-                version?.toString(), stn, device, emptyList(), findings.refused, findings.fastTiming)
+                version?.toString(), stn, device, emptyList(), refused, findings.fastTiming)
         }
         val signs = cloneSigns(version, findings)
         val kind = if (signs.isEmpty()) AdapterKind.ELM327 else AdapterKind.CLONE
@@ -184,16 +244,17 @@ object AdapterChip {
             version != null -> "ELM327 v$version (clone)"
             else -> "ELM327 clone"
         }
-        return AdapterInfo(kind, name, version?.toString(), null, null, signs, findings.refused, findings.fastTiming)
+        return AdapterInfo(kind, name, version?.toString(), null, null, signs, refused, findings.fastTiming)
     }
 
     private fun cloneSigns(version: Version?, findings: Findings): List<String> {
         val signs = mutableListOf<String>()
         if (version != null && version in NEVER_RELEASED) signs += "it claims v$version, which Elm Electronics never released"
         // a genuine ELM327 answers "?" to any command it doesn't have, ST commands included
-        if (findings.firmware?.lines()?.any { it.trim() == OK_REPLY } == true)
+        if (findings.firmware?.let { replyLines(it, FIRMWARE_ID) } == listOf(OK_REPLY)) {
             signs += "it answered OK to STI, an OBDLink-only command, so it seems to accept anything"
-        if (version != null) for (cmd in findings.refused) {
+        }
+        if (version != null) for (cmd in findings.refusedAtStart) {
             val since = SINCE.firstOrNull { it.first.matches(cmd) }?.second ?: continue
             if (since <= version) signs += "it refused $cmd, which every ELM327 since v$since has"
         }

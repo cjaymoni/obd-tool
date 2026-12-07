@@ -29,9 +29,13 @@ private fun check(name: String, ok: Boolean) {
 }
 
 /**
- * How a fake adapter's chip behaves: what it says after a reset ([reset]), to STI/STDI/ATAMC (null = what
- * a chip without them says: "?", or "OK" with [okToAll]), the commands it answers "?" to ([refuses]), its
- * protocol, and whether the car stops answering once ATAT2 is on ([carSlowForFastTiming]).
+ * How a fake adapter's chip behaves: what it says after a reset and to ATI ([reset]), to STI/STDI/ATAMC
+ * (null = what a chip without them says: "?", or "OK" with [okToAll]), the commands it answers "?" to
+ * ([refuses]), its protocol, and whether the car stops answering once ATAT2 is on ([carSlowForFastTiming]).
+ * Trouble on the line: commands it never answers ([silentTo]); commands that, the first time, arrive while
+ * it's still busy ([stoppedOnce]): it prints STOPPED, doesn't run them, and its "?" for the rest of the
+ * command lands on the next one; and a command after which it never answers again ([deafAfter]).
+ * [secondComputer]: a second computer answers 0100 too, too late for ATAT2 if [secondLateWithFastTiming].
  */
 class FakeChip(
     val reset: String = "ELM327 v1.5",
@@ -42,6 +46,11 @@ class FakeChip(
     val okToAll: Boolean = false,
     val protocol: String = "A6",
     val carSlowForFastTiming: Boolean = false,
+    val silentTo: Set<String> = emptySet(),
+    val stoppedOnce: Set<String> = emptySet(),
+    val deafAfter: String? = null,
+    val secondComputer: Boolean = false,
+    val secondLateWithFastTiming: Boolean = false,
 )
 
 /**
@@ -64,6 +73,12 @@ class FakeAdapter(
     @Volatile var header = "7DF"
     @Volatile var filter: String? = null
     @Volatile private var fastTiming = false
+    /** Echo is on after power-up and ATZ, like a real ELM327, until ATE0. */
+    @Volatile private var echo = true
+    @Volatile private var deaf = false
+    /** What an interrupted command left to print, sent before the next reply. */
+    private var leftover = ""
+    private val stoppedAlready = mutableSetOf<String>()
 
     /** The commands received so far, copied. */
     fun sent(): List<String> = synchronized(commands) { commands.toList() }
@@ -89,7 +104,17 @@ class FakeAdapter(
             if (c.toChar() != '\r') { line.append(c.toChar()); continue }
             val cmd = line.toString(); line.clear()
             synchronized(commands) { commands += cmd }
-            out.write("${reply(cmd)}\r\r>".toByteArray()); out.flush()
+            if (deaf || cmd in chip.silentTo) continue
+            if (cmd == chip.deafAfter) { deaf = true; continue }
+            val echoed = if (echo) "$cmd\r" else ""
+            if (cmd in chip.stoppedOnce && stoppedAlready.add(cmd)) {
+                // the first character stopped what it was doing; the rest of the command is read as "?"
+                out.write("${echoed}STOPPED\r\r>".toByteArray()); out.flush()
+                leftover = "?\r\r>"
+                continue
+            }
+            out.write("$leftover$echoed${reply(cmd)}\r\r>".toByteArray()); out.flush()
+            leftover = ""
         }
     }
 
@@ -97,11 +122,19 @@ class FakeAdapter(
         val unknown = if (chip.okToAll) "OK" else "?"
         if (cmd in chip.refuses) return "?"
         return when {
-            cmd == "ATZ" -> "\r\r${chip.reset}".also { header = "7DF"; filter = null; fastTiming = false }
+            cmd == "ATZ" -> "\r\r${chip.reset}".also { header = "7DF"; filter = null; fastTiming = false; echo = true }
+            cmd == "ATE0" -> "OK".also { echo = false }
+            cmd == "ATE1" -> "OK".also { echo = true }
+            cmd == "ATI" -> chip.reset
             cmd == "STI" -> chip.firmware ?: unknown
             cmd == "STDI" -> chip.device ?: unknown
             cmd == "ATAMC" -> chip.activityCount ?: unknown
-            cmd == "0100" -> if (fastTiming && chip.carSlowForFastTiming) "NO DATA" else carAnswer
+            cmd == "0100" -> when {
+                fastTiming && chip.carSlowForFastTiming -> "NO DATA"
+                // the gearbox answers after the engine; ATAT2 stops listening before it does
+                chip.secondComputer && !(fastTiming && chip.secondLateWithFastTiming) -> "$carAnswer\r4100${SECOND_COMPUTER_PIDS}"
+                else -> carAnswer
+            }
             cmd == "ATDPN" -> chip.protocol
             cmd == "010C" -> "410C1AF8"
             cmd.startsWith("ATSH") -> "OK".also { header = cmd.removePrefix("ATSH") }
@@ -116,6 +149,10 @@ class FakeAdapter(
     }
 
     override fun close() = server.close()
+
+    private companion object {
+        const val SECOND_COMPUTER_PIDS = "98180001"
+    }
 }
 
 private fun wifiChecks() {
@@ -347,7 +384,7 @@ private fun connectionChecks() {
         val link = WifiElm327Connection(log)
         link.connect(WifiAddress("127.0.0.1", fake.port))
         check("connects and sets the adapter up", link.isConnected && link.protocol == "6" && link.isCan && link.elmVersion == "ELM327 v1.5")
-        check("set-up commands in order", synchronized(fake.commands) { fake.commands.take(3) } == listOf("ATZ", "ATE0", "ATL0"))
+        check("set-up starts with a reset and echo off", fake.sent().take(2) == listOf("ATZ", "ATE0"))
         check("a request gets its reply", link.send("010C") == "410C1AF8")
         link.close()
         check("closed", !link.isConnected && link.protocol == "?")
@@ -356,11 +393,14 @@ private fun connectionChecks() {
 
     FakeAdapter(carAnswer = "NO DATA").use { fake ->
         val link = WifiElm327Connection(log)
+        val started = System.currentTimeMillis()
         val error = try { link.connect(WifiAddress("127.0.0.1", fake.port)); null } catch (e: IOException) { e.message }
         check("car not answering: clear error", error?.contains("car did not answer") == true)
-        if (error?.contains("car did not answer") != true)
-            println("      got: $error; sent ${synchronized(fake.commands) { fake.commands.toList() }}; protocol ${link.protocol}, ${link.elmVersion}")
-        check("car not answering: socket released", !link.isConnected && fake.clientGone.await(2, TimeUnit.SECONDS))
+        val released = !link.isConnected && fake.clientGone.await(5, TimeUnit.SECONDS)
+        check("car not answering: socket released", released)
+        if (error?.contains("car did not answer") != true || !released)
+            println("      got: $error after ${System.currentTimeMillis() - started} ms; connected ${link.isConnected}; " +
+                "sent ${fake.sent()}; protocol ${link.protocol}, ${link.elmVersion}")
     }
 
     FakeAdapter(silent = true).use { fake ->
