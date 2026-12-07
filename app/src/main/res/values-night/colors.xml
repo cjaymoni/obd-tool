@@ -64,7 +64,7 @@
     <color name="terminal_bg">#0B0B0C</color>
     <color name="terminal_text">#D9D9DC</color>
 
-    <!-- dashboard mode: always dark, the same in both themes -->
+    <!-- dashboard mode: instrument colours (tracks, warning zones, dim lights) that read on its background -->
     <color name="dash_bg">#0B0B0C</color>
     <color name="dash_card">#19191B</color>
     <color name="dash_track">#232326</color>

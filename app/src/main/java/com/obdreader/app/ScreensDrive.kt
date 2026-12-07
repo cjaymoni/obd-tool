@@ -287,7 +287,7 @@ class DashboardScreen(a: MainActivity) : Screen(a), FullBleed {
         a.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR
         a.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         wide = shapeWide ?: (a.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE)
-        (bars ?: SystemBars(a).also { bars = it }).dark(immersive = wide)
+        (bars ?: SystemBars(a).also { bars = it }).dashboard(immersive = wide)
         ring = null; temp = null; fuel = null; fuelCard = null; fuelLabel = null; capsule = null; tripTiles = emptyList()
         val m = readDash()
         lit = litKey(m)
@@ -330,7 +330,7 @@ class DashboardScreen(a: MainActivity) : Screen(a), FullBleed {
     /**
      * Root that notices when the phone is turned: a sideways shape while built upright (or the other
      * way round) redraws the screen in the other layout. It also keeps clear of the system bars and
-     * the camera cutout itself, and paints the host behind it dark.
+     * the camera cutout itself, and paints the host behind it in the dashboard's background.
      */
     private inner class DashRoot(content: View) : FrameLayout(a) {
         init {
@@ -449,7 +449,7 @@ class DashboardScreen(a: MainActivity) : Screen(a), FullBleed {
     }
 
     private fun Ui.dashButton(iconRes: Int, description: String, onClick: () -> Unit): View = FrameLayout(c).apply {
-        background = pressable(shape(color(R.color.dash_card), 22f), onDark = true)
+        background = pressable(shape(color(R.color.dash_card), 22f))
         addView(icon(iconRes, sizeDp = 18, colorInt = color(R.color.dash_text)), FrameLayout.LayoutParams(dp(18), dp(18), Gravity.CENTER))
         contentDescription = description
         isClickable = true; setOnClickListener { onClick() }
@@ -468,7 +468,7 @@ class DashboardScreen(a: MainActivity) : Screen(a), FullBleed {
             gravity = Gravity.CENTER
             minimumHeight = dp(44)
             setPadding(dp(16), 0, dp(16), 0)
-            background = pressable(shape(color(R.color.dash_card), 22f), onDark = true)
+            background = pressable(shape(color(R.color.dash_card), 22f))
             add(icon(top.iconRes, sizeDp = 18, colorInt = top.color))
             add(text(label, 12f, if (serious) R.color.dash_red_text else R.color.dash_amber_text, Ui.Weight.MEDIUM, maxLines = 1))
             contentDescription = "Warning lights on: ${on.joinToString { it.name }}"
@@ -555,7 +555,7 @@ class DashboardScreen(a: MainActivity) : Screen(a), FullBleed {
         if (on.isNotEmpty()) {
             val top = on.firstOrNull { it.color == color(R.color.red) } ?: on.first()
             addView(FrameLayout(c).apply {
-                background = pressable(shape(color(R.color.dash_card), 22f), onDark = true)
+                background = pressable(shape(color(R.color.dash_card), 22f))
                 addView(icon(top.iconRes, sizeDp = 22, colorInt = top.color), FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER))
                 addView(text("${on.size}", 12f, R.color.dash_bg, Ui.Weight.MEDIUM, center = true).apply {
                     background = shape(top.color!!, 9f)
@@ -658,7 +658,8 @@ class DashboardScreen(a: MainActivity) : Screen(a), FullBleed {
 }
 
 /**
- * Dark system bars while the dashboard is open (light icons on black), hidden when sideways.
+ * System bars in the dashboard's background while it's open (dark icons in the light theme, light in the dark),
+ * hidden when sideways.
  * Remembers how they were and puts them back when the dashboard closes.
  */
 private class SystemBars(private val a: MainActivity) {
@@ -669,17 +670,20 @@ private class SystemBars(private val a: MainActivity) {
     private val appearance = if (Build.VERSION.SDK_INT >= 30) window.insetsController?.systemBarsAppearance ?: 0 else 0
 
     @Suppress("DEPRECATION")
-    fun dark(immersive: Boolean) {
-        val black = a.getColor(R.color.dash_bg)
-        window.statusBarColor = black; window.navigationBarColor = black
+    fun dashboard(immersive: Boolean) {
+        val bg = a.getColor(R.color.dash_bg)
+        window.statusBarColor = bg; window.navigationBarColor = bg
+        val light = (a.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) != Configuration.UI_MODE_NIGHT_YES
         if (Build.VERSION.SDK_INT >= 30) {
             val c = window.insetsController ?: return
-            c.setSystemBarsAppearance(0, android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
-                android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS)
+            val mask = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
+                android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+            c.setSystemBarsAppearance(if (light) mask else 0, mask)
             c.systemBarsBehavior = android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             if (immersive) c.hide(WindowInsets.Type.systemBars()) else c.show(WindowInsets.Type.systemBars())
         } else {
-            var f = uiFlags and (View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR).inv()
+            val lightFlags = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+            var f = (uiFlags and lightFlags.inv()) or (if (light) lightFlags else 0)
             if (immersive) f = f or View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
             window.decorView.systemUiVisibility = f
         }

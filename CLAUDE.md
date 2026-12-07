@@ -238,7 +238,7 @@ tools/                laptop-side scripts; tools/alerts_check, history_check, li
    status `green amber red blue`, each with `_text` and `_bg`; `danger`; dark cards
    `hero_*`; the nav bar `nav_*`; `tick_off blueprint_grid accent tabs_bg tab_selected gauge_track
    gauge_red gauge_tick btn_outline_stroke danger_bg danger_stroke terminal_bg terminal_text`; and
-   the Dashboard, which is dark in both themes, `dash_*`.
+   the Dashboard's own (light and dark like the rest), `dash_*`.
 3. **Status colour meanings are fixed:** red = fault / check-engine on / stored code / overheat;
    amber = warning / pending code / readiness not complete; green = OK / complete / healthy
    battery; blue = informational (permanent codes, temperatures, demo). Keep these meanings even
