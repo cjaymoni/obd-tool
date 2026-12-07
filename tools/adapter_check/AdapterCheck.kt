@@ -8,6 +8,7 @@ import com.obdreader.app.AutoConnect.Decision
 import com.obdreader.app.AutoConnect.Skip
 import com.obdreader.app.WifiAddress
 import com.obdreader.app.UsbAdapter
+import com.obdreader.app.BaudProbe
 import com.obdreader.app.BleUart
 import com.obdreader.app.WifiElm327Connection
 import com.obdreader.app.WifiNetworks
@@ -186,6 +187,99 @@ private fun usbChecks() {
         UsbAdapter.BAUD_RATES.distinct() == UsbAdapter.BAUD_RATES && 115_200 in UsbAdapter.BAUD_RATES)
 }
 
+/**
+ * A USB cable's adapter for [BaudProbe], on a pretend clock. At its own [rate] it answers like an ELM327:
+ * "ATI" gets its name, a bare CR repeats [lastCommand] (a cable keeps it between sessions), anything else
+ * "?". At another speed what it receives is junk left in its line, and what it sends is garbage.
+ */
+private class SimCable(
+    val rate: Int,
+    var lastCommand: String = "",
+    val silent: Boolean = false,
+    val chatty: Boolean = false,
+    val name: String = "ELM327 v1.5",
+) : BaudProbe.Port {
+    var clockNs = 0L
+    var current = 0
+    val sentAt = mutableListOf<Int>()
+    private val out = ArrayDeque<Byte>()
+    private val line = StringBuilder()
+
+    override fun setRate(rate: Int) { current = rate }
+    override fun write(bytes: ByteArray) {
+        sentAt += current
+        if (silent) return
+        if (current != rate) {
+            line.append("\u00ff") // what it heard was junk, and it stays in its line
+            "\u00f8\u00e0\u0000~".forEach { out.addLast(it.code.toByte()) }
+            return
+        }
+        for (b in bytes) {
+            val c = b.toInt().toChar()
+            if (c != '\r') { line.append(c); continue }
+            val cmd = line.toString().ifEmpty { lastCommand }
+            line.clear()
+            val reply = when {
+                cmd == "ATI" -> name
+                cmd.isEmpty() -> "?"
+                cmd == lastCommand && cmd.startsWith("01") -> "410C1AF8"
+                else -> "?"
+            }
+            if (cmd.isNotEmpty()) lastCommand = cmd
+            "$reply\r\r>".forEach { out.addLast(it.code.toByte()) }
+        }
+    }
+    override fun read(buf: ByteArray, timeoutMs: Int): Int {
+        if (chatty && current == rate) "410C1AF8\r".forEach { out.addLast(it.code.toByte()) }
+        if (out.isEmpty()) { clockNs += timeoutMs * 1_000_000L; return 0 }
+        var n = 0
+        while (n < buf.size && out.isNotEmpty()) buf[n++] = out.removeFirst()
+        clockNs += 1_000_000L
+        return n
+    }
+}
+
+private fun probeChecks() {
+    fun probe(cable: SimCable, aborted: () -> Boolean = { false }) = BaudProbe(cable, aborted, {}, { cable.clockNs })
+    SimCable(38_400).let { c ->
+        check("USB speed: found at the ELM327 default", probe(c).find() == 38_400 && c.sentAt == listOf(38_400))
+    }
+    SimCable(115_200).let { c ->
+        val found = probe(c).find()
+        check("USB speed: an OBDLink cable is found at 115200 after garbage at 38400", found == 115_200)
+        check("USB speed: garbage isn't asked twice", c.sentAt.count { it == 38_400 } == 1)
+    }
+    SimCable(38_400, lastCommand = "010C").let { c ->
+        check("USB speed: a cable used before (it repeats its last command on a bare CR) is still found",
+            probe(c).find() == 38_400)
+    }
+    SimCable(9_600).let { c ->
+        check("USB speed: leftovers from wrong speeds get a second ATI", probe(c).find() == 9_600)
+    }
+    SimCable(115_200, name = "STN1110 r4.2.0").let { c ->
+        check("USB speed: an STN chip counts", probe(c).find() == 115_200)
+    }
+    SimCable(38_400, silent = true).let { c ->
+        check("USB speed: a silent device gives none, every speed tried once",
+            probe(c).find() == null && c.sentAt == UsbAdapter.BAUD_RATES)
+        check("USB speed: giving up on a silent device takes under 6 s", c.clockNs < 6_000_000_000L)
+    }
+    SimCable(38_400, chatty = true).let { c ->
+        val start = c.clockNs
+        probe(c).find()
+        check("USB speed: an adapter that never stops sending can't hold the probe up", c.clockNs - start < 10_000_000_000L)
+    }
+    SimCable(115_200).let { c ->
+        var calls = 0
+        val error = try { probe(c) { ++calls > 3 }.find(); null } catch (e: java.io.IOException) { e.message }
+        check("USB speed: an abort part-way stops it", error == "Connection cancelled" && 500_000 !in c.sentAt)
+    }
+    check("USB reply: complete once the name and a prompt after it have come",
+        BaudProbe.isComplete("ELM327 v1.5\r\r>") && !BaudProbe.isComplete(">ELM327 v1.5") && !BaudProbe.isComplete("?\r\r>"))
+    check("USB reply: readable means plain text with a prompt",
+        BaudProbe.isReadable("?\r\r>") && !BaudProbe.isReadable("\u00f8\u00e0>") && !BaudProbe.isReadable(""))
+}
+
 private fun connectionChecks() {
     val log = { _: String -> }
     FakeAdapter().use { fake ->
@@ -248,6 +342,7 @@ fun main() {
     networkChecks()
     autoConnectChecks()
     usbChecks()
+    probeChecks()
     connectionChecks()
     bleChecks(::check)
     println(if (failures == 0) "ALL PASSED" else "$failures FAILED")

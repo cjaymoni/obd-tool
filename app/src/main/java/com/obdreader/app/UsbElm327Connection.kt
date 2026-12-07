@@ -37,16 +37,25 @@ class UsbElm327Connection(private val manager: UsbManager, log: (String) -> Unit
             throw IOException("Couldn't open the USB adapter (${e.message}). Unplug it and plug it in again.", e)
         }
         port = p
-        if (aborted) { close(); throw IOException(CANCELLED) }
-        log("USB adapter: ${UsbAdapter.chipName(driver.javaClass.simpleName)} chip, " +
-            "vendor %04X product %04X".format(device.vendorId, device.productId))
-        setControlLines(p)
-        val baud = findBaudRate(p) ?: run {
+        // from here on the port is open: anything that goes wrong closes it, or the cable stays claimed
+        try {
+            if (aborted) throw IOException(CANCELLED)
+            log("USB adapter: ${UsbAdapter.chipName(driver.javaClass.simpleName)} chip, " +
+                "vendor %04X product %04X".format(device.vendorId, device.productId))
+            setControlLines(p)
+            val baud = BaudProbe(ProbePort(p), { aborted }, log).find() ?: throw IOException(
+                "The USB device didn't answer like an OBD adapter at any speed. Is it an OBD cable, and is it plugged into the car?")
+            log("USB adapter answers at $baud baud")
+            startReading(p)
+        } catch (e: Exception) {
             close()
-            throw IOException("The USB device didn't answer like an OBD adapter at any speed. Is it an OBD cable, " +
-                "and is it plugged into the car?")
+            throw e
         }
-        log("USB adapter answers at $baud baud")
+        start(replies ?: throw IOException(CANCELLED), PortOutputStream(p))
+    }
+
+    /** Replies from now on arrive on the library's thread and are queued for [Elm327Link.send]. */
+    private fun startReading(p: UsbSerialPort) {
         val queue = ByteQueueInputStream()
         replies = queue
         val reader = SerialInputOutputManager(p, object : SerialInputOutputManager.Listener {
@@ -56,10 +65,11 @@ class UsbElm327Connection(private val manager: UsbManager, log: (String) -> Unit
                 queue.close() // the next request then fails at once, so the connection is reported lost
             }
         })
-        io = reader
+        synchronized(this) {
+            if (aborted) throw IOException(CANCELLED)
+            io = reader
+        }
         reader.start()
-        if (aborted) { close(); throw IOException(CANCELLED) }
-        start(queue, PortOutputStream(p))
     }
 
     /** Some cables only talk once DTR and RTS are on; chips that don't have them just log it. */
@@ -72,50 +82,18 @@ class UsbElm327Connection(private val manager: UsbManager, log: (String) -> Unit
         }
     }
 
-    /** The speed the adapter answers "ATI" at, or null. Reads the port directly: the reply thread isn't running yet. */
-    private fun findBaudRate(p: UsbSerialPort): Int? {
-        for (rate in UsbAdapter.BAUD_RATES) {
-            if (aborted) throw IOException(CANCELLED)
-            p.setParameters(rate, DATA_BITS, UsbSerialPort.STOPBITS_1, UsbSerialPort.PARITY_NONE)
-            drain(p)
-            // the first CR ends any half-command the adapter saw at the last speed
-            p.write("\rATI\r".toByteArray(Charsets.US_ASCII), WRITE_TIMEOUT_MS)
-            val reply = readUntilPrompt(p)
-            log("USB adapter at $rate baud: ${reply.trim().replace("\r", " | ").take(LOG_REPLY_CHARS)}")
-            if (UsbAdapter.answersAsAdapter(reply)) return rate
-        }
-        return null
-    }
-
-    private fun drain(p: UsbSerialPort) {
-        try {
-            p.purgeHwBuffers(true, true)
-        } catch (e: UnsupportedOperationException) {
-            // not every chip can: read what's waiting instead
-        }
-        val buf = ByteArray(READ_BUFFER)
-        while (p.read(buf, DRAIN_READ_MS) > 0) Unit
-    }
-
-    private fun readUntilPrompt(p: UsbSerialPort): String {
-        val sb = StringBuilder()
-        val buf = ByteArray(READ_BUFFER)
-        val deadline = System.nanoTime() + PROBE_TIMEOUT_MS * NANOS_PER_MS
-        while (System.nanoTime() - deadline < 0) {
-            val n = p.read(buf, PROBE_READ_MS)
-            for (i in 0 until n) sb.append((buf[i].toInt() and BYTE_MASK).toChar())
-            if (sb.contains('>')) break
-        }
-        return sb.toString()
-    }
-
     /**
      * Cancel from another thread: a connect in progress fails with an IOException, and an open
-     * connection is closed. An aborted instance can't be reused.
+     * connection is closed. While the speed is still being found, the connecting thread is in a blocking
+     * read on the port, which mustn't be closed under it: it sees [aborted] within 50 ms and closes it
+     * itself. An aborted instance can't be reused.
      */
     fun abort() {
-        aborted = true
-        closeTransport()
+        val reading = synchronized(this) {
+            aborted = true
+            io != null
+        }
+        if (reading) closeTransport()
     }
 
     override fun closeTransport() {
@@ -127,6 +105,20 @@ class UsbElm327Connection(private val manager: UsbManager, log: (String) -> Unit
             try { it.close() } catch (e: IOException) { log("Closing the USB adapter failed: ${e.message}") }
         }
         port = null
+    }
+
+    /** The port as [BaudProbe] uses it. */
+    private class ProbePort(private val port: UsbSerialPort) : BaudProbe.Port {
+        override fun setRate(rate: Int) = port.setParameters(rate, DATA_BITS, UsbSerialPort.STOPBITS_1, UsbSerialPort.PARITY_NONE)
+        override fun write(bytes: ByteArray) = port.write(bytes, WRITE_TIMEOUT_MS)
+        override fun read(buf: ByteArray, timeoutMs: Int): Int = port.read(buf, timeoutMs)
+        override fun purge() {
+            try {
+                port.purgeHwBuffers(true, true)
+            } catch (e: UnsupportedOperationException) {
+                // not every chip can: the probe reads what's waiting instead
+            }
+        }
     }
 
     /** Writes go straight to the port; [Elm327Link] writes one command at a time. */
@@ -142,12 +134,5 @@ class UsbElm327Connection(private val manager: UsbManager, log: (String) -> Unit
         private const val CANCELLED = "Connection cancelled"
         private const val DATA_BITS = 8
         private const val WRITE_TIMEOUT_MS = 2_000
-        private const val PROBE_TIMEOUT_MS = 1_200L
-        private const val PROBE_READ_MS = 100
-        private const val DRAIN_READ_MS = 50
-        private const val READ_BUFFER = 256
-        private const val LOG_REPLY_CHARS = 60
-        private const val BYTE_MASK = 0xFF
-        private const val NANOS_PER_MS = 1_000_000L
     }
 }

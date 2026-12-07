@@ -102,9 +102,10 @@ object ObdController {
     private val ALERT_PIDS = setOf(AlertMonitor.PID_COOLANT, AlertMonitor.PID_OIL, AlertMonitor.PID_MODULE_VOLTAGE)
     /** The driving-alert code check: three requests on separate ticks so live values keep flowing. */
     private val codeCheck = CodeCheck(onStale = { Session.log("Code check started over: too long between its requests") })
-    /** A value the car never answers is hidden after this many misses in a row over at least this long. */
     /** The broadcast Android answers a USB permission request with (only this app receives it). */
     private const val ACTION_USB_PERMISSION = "com.obdreader.app.USB_PERMISSION"
+    private const val USB_UNPLUGGED = "USB adapter unplugged"
+    /** A value the car never answers is hidden after this many misses in a row over at least this long. */
     private const val MAX_MISSES = 3
     private const val MISS_HIDE_MS = 20_000L
     /** Alert-watched values get longer: hiding one switches its warning off for the drive. */
@@ -368,6 +369,9 @@ object ObdController {
         when {
             manager == null -> failConnect("This phone can't use USB adapters.", quiet, keepIds)
             driver == null -> failConnect(UsbElm327Connection.NOT_SERIAL, quiet, keepIds)
+            // a reconnect after a dropout: Android drops the permission when a cable is pulled out, so
+            // asking again would be for a cable that's gone
+            !manager.hasPermission(device) && keepIds -> failConnect(UsbElm327Connection.NO_PERMISSION, quiet, keepIds)
             !manager.hasPermission(device) -> askUsbPermission(ctx, manager, device) { granted ->
                 if (granted) connectUsb(device, quiet, keepIds) else failConnect(UsbElm327Connection.NO_PERMISSION, quiet, keepIds)
             }
@@ -380,15 +384,25 @@ object ObdController {
         }
     }
 
-    /** A connection that can't start: reported like any failed connect (with [quiet] and [keepIds] respected). */
-    private fun failConnect(reason: String, quiet: Boolean, keepIds: Boolean) =
+    /**
+     * A connection that can't start: reported like any failed connect (with [quiet] and [keepIds] respected).
+     * An adapter that's already connected stays connected: a refused cable is no reason to drop it.
+     */
+    private fun failConnect(reason: String, quiet: Boolean, keepIds: Boolean) {
+        if (!keepIds && Session.link != null) {
+            Session.log("Couldn't connect to the USB adapter: $reason")
+            if (!quiet) emit { it.onConnectFailed(reason) }
+            return
+        }
         runConnect(keepIds = keepIds, quiet = quiet) { throw IOException(reason) }
+    }
 
-    /** The USB permission request waiting for Android's answer: the device's name and what to do with the answer. Main thread. */
-    private var usbPermissionWait: Pair<String, (Boolean) -> Unit>? = null
+    /** A USB permission request waiting for Android's answer. Main thread; [cancelConnect] drops it. */
+    private class UsbPermissionWait(val deviceName: String, val gen: Int, val then: (Boolean) -> Unit)
+    private var usbPermissionWait: UsbPermissionWait? = null
 
     private fun askUsbPermission(ctx: Context, manager: UsbManager, device: UsbDevice, then: (Boolean) -> Unit) {
-        usbPermissionWait = device.deviceName to then
+        usbPermissionWait = UsbPermissionWait(device.deviceName, connectGen, then)
         Session.log("Asking to use the USB adapter ${device.deviceName}")
         // Android fills in the answer, so the intent must be mutable (Android 12+); the package makes it explicit
         val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
@@ -402,9 +416,10 @@ object ObdController {
             val device = usbDeviceOf(intent) ?: return
             when (intent.action) {
                 ACTION_USB_PERMISSION -> {
-                    val wait = usbPermissionWait?.takeIf { it.first == device.deviceName } ?: return
+                    // an answer after a disconnect or another connect (connectGen moved on) is ignored
+                    val wait = usbPermissionWait?.takeIf { it.deviceName == device.deviceName && it.gen == connectGen } ?: return
                     usbPermissionWait = null
-                    wait.second(intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false))
+                    wait.then(intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false))
                 }
                 UsbManager.ACTION_USB_DEVICE_ATTACHED -> onUsbPlugged(c, device)
                 UsbManager.ACTION_USB_DEVICE_DETACHED -> onUsbUnplugged(device)
@@ -427,19 +442,33 @@ object ObdController {
         else ctx.registerReceiver(usbReceiver, filter)
     }
 
-    /** The remembered USB adapter was plugged in while the app runs: auto-connect, by the usual rules. */
+    /**
+     * The remembered USB adapter was plugged in while the app is open: auto-connect, by the usual rules.
+     * Not once the app was closed (no screen), though the process may live on for a while.
+     */
     private fun onUsbPlugged(ctx: Context, device: UsbDevice) {
+        if (view == null) return
         val saved = AutoConnect.saved(ctx) ?: return
         if (saved.address != UsbAdapter.keyFor(device.vendorId, device.productId)) return
         Session.log("USB adapter plugged in")
         connectLastAdapter(ctx)
     }
 
-    /** The USB adapter in use was pulled out: there's nothing to reconnect to, so the drive ends. */
+    /**
+     * The USB adapter in use was pulled out: there's nothing to reconnect to, so the drive ends. Usually the
+     * link has already failed and a reconnect is waiting ([reconnectPending]); ending the drive cancels it.
+     */
     private fun onUsbUnplugged(device: UsbDevice) {
         val target = Session.lastAdapter as? AdapterTarget.Usb ?: return
-        if (state == State.OFFLINE || Session.isDemo || target.device.deviceName != device.deviceName) return
-        disconnect("USB adapter unplugged")
+        if (Session.isDemo || target.device.deviceName != device.deviceName) return
+        if (state == State.OFFLINE && !reconnectPending) return
+        disconnect(USB_UNPLUGGED)
+    }
+
+    /** True while the USB cable [target] is no longer plugged in. */
+    private fun isUnplugged(target: AdapterTarget.Usb): Boolean {
+        val manager = appContext?.getSystemService(UsbManager::class.java) ?: return false
+        return manager.deviceList.values.none { it.deviceName == target.device.deviceName }
     }
 
     // ================================================================ connecting
@@ -522,6 +551,7 @@ object ObdController {
     /** Make any connect in progress give up; its socket is closed off the main thread. */
     private fun cancelConnect() {
         connectGen++
+        usbPermissionWait = null // a USB permission answer that comes later belongs to no connection
         val cancel = cancelPending ?: return
         cancelPending = null
         Thread(cancel, "obd-connect-cancel").start()
@@ -719,6 +749,9 @@ object ObdController {
             it.onAlertsChanged() }
     }
 
+    /** An automatic reconnect after a dropout is waiting to start (the drive isn't over). Main thread. */
+    private var reconnectPending = false
+
     /** Called from the worker thread when the adapter link breaks. */
     private fun onLinkLost(e: Exception) {
         noteVinReadLoss()
@@ -728,6 +761,8 @@ object ObdController {
         main.post {
             if (state != State.CONNECTED) return@post
             val target = Session.lastAdapter
+            // a USB cable that was pulled out: nothing to reconnect to (the unplug broadcast often comes later)
+            if (target is AdapterTarget.Usb && isUnplugged(target)) { disconnect(USB_UNPLUGGED, false); return@post }
             val canRetry = !Session.isDemo && target != null &&
                 System.currentTimeMillis() - Session.lastAutoReconnect > 20_000
             if (target == null || !canRetry) { disconnect("Connection lost. Tap Connect to retry.", false); return@post }
@@ -737,7 +772,9 @@ object ObdController {
             Session.log("Reconnecting automatically…")
             // a user Disconnect, another connect or closing the app in the meantime bumps the generation
             val genAtDrop = connectGen
+            reconnectPending = true
             main.postDelayed({
+                reconnectPending = false
                 if (connectGen == genAtDrop) connectTo(target, quiet = false, keepIds = true)
             }, 2500)
         }
