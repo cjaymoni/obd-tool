@@ -29,16 +29,44 @@ private fun check(name: String, ok: Boolean) {
 }
 
 /**
- * A fake ELM327 on a free local port: answers like a real one, or with [carAnswer] to 0100, or
- * never answers at all ([silent]). [clientGone] opens when the app's side closes the connection.
+ * How a fake adapter's chip behaves: what it says after a reset ([reset]), to STI/STDI/ATAMC (null = what
+ * a chip without them says: "?", or "OK" with [okToAll]), the commands it answers "?" to ([refuses]), its
+ * protocol, and whether the car stops answering once ATAT2 is on ([carSlowForFastTiming]).
  */
-private class FakeAdapter(private val carAnswer: String = "4100BE3EB813", private val silent: Boolean = false) : AutoCloseable {
+class FakeChip(
+    val reset: String = "ELM327 v1.5",
+    val firmware: String? = null,
+    val device: String? = null,
+    val activityCount: String? = null,
+    val refuses: Set<String> = emptySet(),
+    val okToAll: Boolean = false,
+    val protocol: String = "A6",
+    val carSlowForFastTiming: Boolean = false,
+)
+
+/**
+ * A fake ELM327 on a free local port: answers like a real one (or like [chip]), or with [carAnswer] to
+ * 0100, or never answers at all ([silent]). [clientGone] opens when the app's side closes the connection.
+ * It keeps the request header and receive filter it was given, to check none is left switched.
+ */
+class FakeAdapter(
+    private val carAnswer: String = "4100BE3EB813",
+    private val silent: Boolean = false,
+    private val chip: FakeChip = FakeChip(),
+) : AutoCloseable {
     private val server = ServerSocket(0)
     val port: Int get() = server.localPort
     val commands = mutableListOf<String>()
     val clientGone = CountDownLatch(1)
     /** The app's socket reached the adapter (counted when accepted). */
     val clientCame = CountDownLatch(1)
+    /** Where requests go (the last ATSH taken; "7DF" = every computer), and the ATCRA filter (null = none). */
+    @Volatile var header = "7DF"
+    @Volatile var filter: String? = null
+    @Volatile private var fastTiming = false
+
+    /** The commands received so far, copied. */
+    fun sent(): List<String> = synchronized(commands) { commands.toList() }
 
     init {
         thread(isDaemon = true) {
@@ -61,14 +89,29 @@ private class FakeAdapter(private val carAnswer: String = "4100BE3EB813", privat
             if (c.toChar() != '\r') { line.append(c.toChar()); continue }
             val cmd = line.toString(); line.clear()
             synchronized(commands) { commands += cmd }
-            val reply = when (cmd) {
-                "ATZ" -> "\r\rELM327 v1.5"
-                "0100" -> carAnswer
-                "ATDPN" -> "A6"
-                "010C" -> "410C1AF8"
-                else -> "OK"
-            }
-            out.write("$reply\r\r>".toByteArray()); out.flush()
+            out.write("${reply(cmd)}\r\r>".toByteArray()); out.flush()
+        }
+    }
+
+    private fun reply(cmd: String): String {
+        val unknown = if (chip.okToAll) "OK" else "?"
+        if (cmd in chip.refuses) return "?"
+        return when {
+            cmd == "ATZ" -> "\r\r${chip.reset}".also { header = "7DF"; filter = null; fastTiming = false }
+            cmd == "STI" -> chip.firmware ?: unknown
+            cmd == "STDI" -> chip.device ?: unknown
+            cmd == "ATAMC" -> chip.activityCount ?: unknown
+            cmd == "0100" -> if (fastTiming && chip.carSlowForFastTiming) "NO DATA" else carAnswer
+            cmd == "ATDPN" -> chip.protocol
+            cmd == "010C" -> "410C1AF8"
+            cmd.startsWith("ATSH") -> "OK".also { header = cmd.removePrefix("ATSH") }
+            cmd == "ATAR" || cmd == "ATCRA" -> "OK".also { filter = null }
+            cmd.startsWith("ATCRA") -> "OK".also { filter = cmd.removePrefix("ATCRA") }
+            cmd == "ATAT2" -> "OK".also { fastTiming = true }
+            cmd.startsWith("ATAT") -> "OK".also { fastTiming = false }
+            cmd.startsWith("AT") -> "OK"
+            cmd.startsWith("ST") -> unknown
+            else -> "NO DATA"
         }
     }
 
@@ -363,6 +406,8 @@ fun main() {
     probeChecks()
     connectionChecks()
     bleChecks(::check)
+    chipRuleChecks(::check)
+    chipConnectionChecks(::check)
     println(if (failures == 0) "ALL PASSED" else "$failures FAILED")
     if (failures > 0) kotlin.system.exitProcess(1)
 }

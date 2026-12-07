@@ -1,5 +1,6 @@
 package com.obdreader.app
 
+import com.obdreader.app.AdapterChip.Answer
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
@@ -24,6 +25,13 @@ abstract class Elm327Link(protected val log: (String) -> Unit) : ObdLink {
     final override var elmVersion: String = ""
         private set
 
+    /** What the adapter turned out to be (see [AdapterChip]); null until the start-up commands have run. */
+    @Volatile final override var adapterInfo: AdapterInfo? = null
+        private set
+    /** What the adapter said and refused, behind [adapterInfo]. */
+    @Volatile private var findings: AdapterChip.Findings? = null
+    private val findingsLock = Any()
+
     /** Close the underlying connection (socket); must not throw. */
     protected abstract fun closeTransport()
 
@@ -43,13 +51,34 @@ abstract class Elm327Link(protected val log: (String) -> Unit) : ObdLink {
         }
     }
 
+    /**
+     * Reset, identify the chip ([adapterInfo]) and set the adapter up. Settings a clone refuses are worked
+     * around and logged; only echo off is required.
+     * @throws IOException when echo can't be turned off or the car doesn't answer.
+     */
     private fun initialise() {
-        elmVersion = send("ATZ", RESET_TIMEOUT_MS).lines().firstOrNull { it.contains("ELM", true) }?.trim() ?: "ELM327"
-        send("ATE0")   // echo off
-        send("ATL0")   // linefeeds off
-        send("ATS0")   // spaces off
-        send("ATH0")   // headers off
-        send("ATAT1")  // adaptive timing
+        val reset = send("ATZ", RESET_TIMEOUT_MS)
+        elmVersion = reset.lines().firstOrNull { it.contains("ELM", true) }?.trim() ?: "ELM327"
+        // echoed requests would be read as replies, so this is the one setting the app can't do without
+        if (AdapterChip.answer(send(AdapterChip.ECHO_OFF)) == Answer.REFUSED) {
+            throw IOException("The adapter refused to turn echo off (${AdapterChip.ECHO_OFF}), so its replies can't be read. " +
+                "It may not be an OBD adapter.")
+        }
+        update { AdapterChip.Findings(reset) }
+        trySetting(AdapterChip.LINEFEEDS_OFF, "replies keep their line feeds, which the app skips")
+        // OBDLink/STN chips name themselves; anything else should answer "?" (echo is off, so nothing to skip)
+        val firmware = send(AdapterChip.FIRMWARE_ID)
+        val device = if (AdapterChip.stnFirmware(firmware) != null) send(AdapterChip.DEVICE_ID) else null
+        update { it.copy(firmware = firmware, device = device) }
+        trySetting(AdapterChip.SPACES_OFF, "replies keep their spaces, which the app removes")
+        trySetting(AdapterChip.HEADERS_OFF, "headers stay as they are (off after a reset)")
+        trySetting(AdapterChip.TIMING_NORMAL, "the adapter keeps its own reply timing")
+        if (AdapterChip.shouldCheckActivityMonitor(reset, firmware)) {
+            // read-only: a genuine v2.x prints a count, a clone of the v1.4 firmware answers "?"
+            val count = send(AdapterChip.ACTIVITY_COUNT)
+            update { it.copy(activityCount = count) }
+            if (AdapterChip.answer(count) == Answer.REFUSED) noteRefused(AdapterChip.ACTIVITY_COUNT)
+        }
         send("ATSP0")  // automatic protocol detection
         // First real request makes the adapter search for the car's protocol (can take ~10 s)
         val r = send("0100", SEARCH_TIMEOUT_MS)
@@ -58,33 +87,103 @@ abstract class Elm327Link(protected val log: (String) -> Unit) : ObdLink {
                 "Is the ignition ON? Reply was: ${r.trim()}")
         }
         protocol = send("ATDPN").trim().removePrefix("A").ifEmpty { "?" }
+        if (AdapterChip.timingFor(firmware) == AdapterChip.TIMING_FAST) useFastTiming()
+        adapterInfo?.let { log(it.summary) }
         log("Protocol: $protocol (${if (isCan) "CAN" else "legacy"})")
+    }
+
+    /**
+     * ATAT2 on chips whose manual lists it (STN): shorter waits after the last reply. Set only once the
+     * car has answered with ATAT1, then checked with one more request: if the car stops answering,
+     * ATAT1 goes back.
+     */
+    private fun useFastTiming() {
+        if (trySetting(AdapterChip.TIMING_FAST, "staying on ${AdapterChip.TIMING_NORMAL}") != Answer.ACCEPTED) return
+        if (ObdParser.isError(send("0100"))) {
+            send(AdapterChip.TIMING_NORMAL)
+            log("The car didn't answer with ${AdapterChip.TIMING_FAST}: back to ${AdapterChip.TIMING_NORMAL}")
+            return
+        }
+        update { it.copy(fastTiming = true) }
     }
 
     override fun <T> engineOnly(block: () -> T): T {
         if (!isCan) return block()
-        // physical request to the engine ECU, and listen only to its reply address
-        send(if (is29bit) "ATSHDA10F1" else "ATSH7E0")
-        send(if (is29bit) "ATCRA18DAF110" else "ATCRA7E8")
+        val target = AdapterChip.engineTarget(is29bit)
+        // a physical request to the engine computer: on its own this already means only the engine answers
+        val header = trySetting(target.header, "asking every computer instead (long replies may overflow a cheap adapter)")
+        // and listen only to its reply address, so other computers' frames can't fill the adapter
+        val filter = if (header == Answer.ACCEPTED) trySetting(target.filter, "asking the engine only, without a reply filter") else null
         try {
             return block()
         } finally {
-            // back to broadcast (functional) requests and all reply addresses
-            try {
-                send("ATAR")
-                send(if (is29bit) "ATSHDB33F1" else "ATSH7DF")
-            } catch (e: Exception) {
-                // the adapter stays engine-only: other modules' codes won't be seen until it reconnects
-                log("Couldn't switch back to all modules: ${e.message}")
+            // back to broadcast requests and all reply addresses. Each step on its own, so one failing
+            // doesn't skip the other; a setting that got no answer may have taken, so it's undone too.
+            if (filter != null && filter != Answer.REFUSED) {
+                restore(listOf(AdapterChip.ALL_ADDRESSES, AdapterChip.FILTER_RESET), "other computers' replies stay filtered out")
             }
+            if (header != null && header != Answer.REFUSED) restore(listOf(target.broadcast), "requests still go to the engine only")
         }
     }
 
-    /** After a laptop used the bridge: echo, linefeeds, spaces and headers back off. */
+    /** After a laptop used the bridge: echo, linefeeds, spaces, headers and timing back to the app's. */
     override fun restoreFormat() {
-        send("ATE0"); send("ATL0"); send("ATS0"); send("ATH0")
+        send(AdapterChip.ECHO_OFF)
+        val timing = if (adapterInfo?.fastTiming == true) AdapterChip.TIMING_FAST else AdapterChip.TIMING_NORMAL
+        for (cmd in listOf(AdapterChip.LINEFEEDS_OFF, AdapterChip.SPACES_OFF, AdapterChip.HEADERS_OFF, timing)) {
+            if (!isRefused(cmd)) send(cmd)
+        }
         val p = send("ATDPN").trim().removePrefix("A")
         if (p.isNotEmpty() && p.length <= 2) protocol = p
+    }
+
+    /**
+     * Send the optional setting [cmd] unless the adapter refused it before. A refusal is remembered (see
+     * [adapterInfo]) and logged with [fallback], what happens instead.
+     * @return how the adapter answered, or null when it wasn't sent (refused before).
+     */
+    private fun trySetting(cmd: String, fallback: String): Answer? {
+        if (isRefused(cmd)) return null
+        val answer = AdapterChip.answer(send(cmd))
+        when (answer) {
+            Answer.REFUSED -> { noteRefused(cmd); log("Adapter refused $cmd: $fallback") }
+            Answer.NO_ANSWER -> log("Adapter didn't answer $cmd: $fallback")
+            Answer.ACCEPTED -> Unit
+        }
+        return answer
+    }
+
+    /**
+     * Undo an engine-only setting with the first of [commands] the adapter takes, each tried up to
+     * [RESTORE_ATTEMPTS] times. Never throws: a lost connection is logged, and the next request fails
+     * and reports it.
+     */
+    private fun restore(commands: List<String>, consequence: String) {
+        for (cmd in commands) {
+            for (attempt in 1..RESTORE_ATTEMPTS) {
+                if (isRefused(cmd)) break
+                val answer = try {
+                    AdapterChip.answer(send(cmd))
+                } catch (e: IOException) {
+                    log("Couldn't send $cmd: ${e.message}; $consequence until the adapter reconnects")
+                    return
+                }
+                if (answer == Answer.ACCEPTED) return
+                if (answer == Answer.REFUSED) noteRefused(cmd)
+            }
+        }
+        log("The adapter didn't take ${commands.joinToString(" or ")}: $consequence until it reconnects")
+    }
+
+    private fun isRefused(cmd: String) = findings?.refused?.contains(cmd) == true
+
+    private fun noteRefused(cmd: String) = update { if (cmd in it.refused) it else it.copy(refused = it.refused + cmd) }
+
+    /** Change what's known about the adapter and work [adapterInfo] out again. */
+    private fun update(change: (AdapterChip.Findings) -> AdapterChip.Findings) = synchronized(findingsLock) {
+        val now = change(findings ?: AdapterChip.Findings(reset = ""))
+        findings = now
+        adapterInfo = AdapterChip.identify(now)
     }
 
     /**
@@ -128,12 +227,15 @@ abstract class Elm327Link(protected val log: (String) -> Unit) : ObdLink {
         closeTransport()
         input = null; output = null
         protocol = "?"
+        synchronized(findingsLock) { findings = null; adapterInfo = null }
     }
 
     private companion object {
         const val RESET_TIMEOUT_MS = 3_000L
         const val SEARCH_TIMEOUT_MS = 15_000L
         const val POLL_SLEEP_MS = 5L
+        /** Tries per command when undoing engine-only addressing: a clone busy with leftover frames can miss one. */
+        const val RESTORE_ATTEMPTS = 2
         const val NANOS_PER_MS = 1_000_000L
     }
 }

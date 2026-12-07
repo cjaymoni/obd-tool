@@ -13,6 +13,8 @@ interface ObdLink {
     val isCan: Boolean
     val protocol: String
     val elmVersion: String
+    /** What chip the adapter turned out to be (OBDLink/STN, ELM327 or clone); null for the demo car. */
+    val adapterInfo: AdapterInfo? get() = null
     fun send(cmd: String, timeoutMs: Long = 4000): String
     /** Put echo/spaces/headers back to what the app's parser expects (after a laptop used the bridge). */
     fun restoreFormat() {}
