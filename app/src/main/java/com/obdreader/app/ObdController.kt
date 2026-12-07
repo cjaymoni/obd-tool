@@ -732,7 +732,7 @@ object ObdController {
             val now = System.currentTimeMillis()
             if (now - lastTripEmit >= 1000) {
                 lastTripEmit = now
-                appContext?.let { FuelRange.track(it, FuelRange.learningKey(Session.isDemo, CheckHistory.carForNewChecks, carIsSure), Trip.snapshot()) }
+                appContext?.let { FuelRange.track(it, if (Session.isDemo) FuelRange.DEMO_KEY else learningCarId, Trip.snapshot()) }
                 emit { it.onTripChanged() }
             }
         }
@@ -1409,10 +1409,10 @@ object ObdController {
     /** When this drive's connection started (a reconnect after a dropout keeps it): its checks follow the car. */
     private var connectedSinceMs = 0L
     /**
-     * The connected saved car is known for sure: by its VIN, by its adapter when the car reports no VIN, or
-     * because the user said which it is. A first guess by adapter isn't; fuel use is only learned once sure.
+     * The connected saved car once it's known for sure ([Cars.Outcome.sure]), null otherwise: its fuel use is
+     * learned ([FuelRange.track]); a first guess by adapter teaches nothing. Set on main, read by the worker.
      */
-    private var carIsSure = false
+    @Volatile private var learningCarId: String? = null
     private const val CAR_PREFS = "obd_cars"
     private const val KEY_CURRENT_CAR = "current_car"
 
@@ -1469,7 +1469,7 @@ object ObdController {
         if (isConnectedCar) {
             val vin = ConnectedVin.of(Session.vin)
             Cars.refusalToConnect(car, cars, vin)?.let { message(it); return null }
-            apply(ctx, Cars.confirmed(car, vin, Session.lastAdapter?.key, CheckHistory.carForNewChecks, System.currentTimeMillis()), isSure = true)
+            apply(ctx, Cars.confirmed(car, vin, Session.lastAdapter?.key, CheckHistory.carForNewChecks, System.currentTimeMillis()))
             return CheckHistory.cars(ctx).firstOrNull { it.id == car.id }
         }
         reportSave(CheckHistory.saveCar(ctx, car), "the car")
@@ -1508,7 +1508,7 @@ object ObdController {
         }
         val vin = ConnectedVin.of(Session.vin)
         Cars.refusalToConnect(car, cars, vin)?.let { message(it); return }
-        apply(ctx, Cars.confirmed(car, vin, Session.lastAdapter?.key, CheckHistory.carForNewChecks, System.currentTimeMillis()), isSure = true)
+        apply(ctx, Cars.confirmed(car, vin, Session.lastAdapter?.key, CheckHistory.carForNewChecks, System.currentTimeMillis()))
     }
 
     /**
@@ -1523,7 +1523,7 @@ object ObdController {
         FuelRange.forget(ctx, id)
         if (chosenCarId == id) choose(ctx, null)
         if (likelyCarId == id) likelyCarId = null
-        if (wasConnectedCar) unsavedConnected = connectedToRealCar()
+        if (wasConnectedCar) { unsavedConnected = connectedToRealCar(); learningCarId = null }
         emit { it.onCarsChanged(); it.onHistoryChanged() }
     }
 
@@ -1552,19 +1552,19 @@ object ObdController {
     private fun matchCar() {
         val ctx = appContext ?: return
         val outcome = if (!connectedToRealCar()) Cars.Outcome.NONE
-            else Cars.matched(CheckHistory.cars(ctx), ConnectedVin.of(Session.vin), Session.lastAdapter?.key,
-                CheckHistory.carForNewChecks, System.currentTimeMillis())
-        apply(ctx, outcome, isSure = ConnectedVin.of(Session.vin) != ConnectedVin.NotYet)
+            else {
+                val before = CheckHistory.carForNewChecks
+                Cars.matched(CheckHistory.cars(ctx), ConnectedVin.of(Session.vin), Session.lastAdapter?.key,
+                    before, System.currentTimeMillis(), beforeSure = before != null && before == learningCarId)
+            }
+        apply(ctx, outcome)
     }
 
-    /**
-     * Carry out a decision about the connected car: history, current car, unsaved state, callbacks.
-     * [isSure]: the car is known by its VIN or by the user, not only guessed (see [carIsSure]). Main thread.
-     */
-    private fun apply(ctx: Context, o: Cars.Outcome, isSure: Boolean = false) {
+    /** Carry out a decision about the connected car: history, current car, unsaved state, callbacks. Main thread. */
+    private fun apply(ctx: Context, o: Cars.Outcome) {
         val before = CheckHistory.carForNewChecks
         reportSave(CheckHistory.apply(ctx, o, connectedSinceMs), "the car")
-        carIsSure = isSure && o.checkCarId != null
+        learningCarId = o.checkCarId?.takeIf { o.sure }
         unsavedConnected = o.unsaved
         likelyCarId = o.likely?.id
         o.checkCarId?.let { choose(ctx, it) }

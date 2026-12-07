@@ -42,12 +42,6 @@ fun main() {
     check("a short crawl with little fuel waits", !FuelRange.dueToSave(Use(0.5, 0.05)))
     check("a kilometre of driving is saved", FuelRange.dueToSave(Use(FuelRange.SAVE_KM, 0.05)))
 
-    // which car learns
-    check("the demo car learns", FuelRange.learningKey(isDemo = true, carId = null, carIsSure = false) == FuelRange.DEMO_KEY)
-    check("a car known for sure learns", FuelRange.learningKey(isDemo = false, carId = "a", carIsSure = true) == "a")
-    check("a first guess by adapter learns nothing", FuelRange.learningKey(isDemo = false, carId = "a", carIsSure = false) == null)
-    check("a car that isn't saved learns nothing", FuelRange.learningKey(isDemo = false, carId = null, carIsSure = true) == null)
-
     println(if (failures == 0) "All range checks passed." else "$failures range check(s) FAILED.")
     if (failures > 0) kotlin.system.exitProcess(1)
 }
