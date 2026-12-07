@@ -354,8 +354,8 @@ class HotspotCarView(
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) =
         super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec((heightDp * d).toInt(), MeasureSpec.EXACTLY))
 
-    /** Adds a spot at ([fx], [fy]) of the picture, in [color], labelled by [tag] at the left or right edge. */
-    fun addSpot(fx: Float, fy: Float, color: Int, tag: View, left: Boolean) {
+    /** Adds a spot at [at] on the picture, in [color], labelled by [tag] at the left or right edge. */
+    fun addSpot(at: PicturePoint, color: Int, tag: View, left: Boolean) {
         val s = (24 * d).toInt()
         val dot = FrameLayout(context).apply {
             clipChildren = false
@@ -374,7 +374,7 @@ class HotspotCarView(
         addView(dot, LayoutParams(s, s))
         addView(tag, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT,
             android.view.Gravity.TOP or if (left) android.view.Gravity.START else android.view.Gravity.END))
-        spots += Spot(fx, fy, color, tag, left, dot)
+        spots += Spot(at.x, at.y, color, tag, left, dot)
     }
 
     private val picLeft get() = (width - picWDp * d) / 2f

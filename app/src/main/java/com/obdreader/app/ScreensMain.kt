@@ -471,7 +471,8 @@ class HomeScreen(a: MainActivity) : Screen(a) {
 
     /** The car picture with a tag and leader line for each problem area. */
     private fun Ui.carPicture(): View {
-        val view = HotspotCarView(c, Vehicles.current(c).picture)
+        val type = Vehicles.current(c)
+        val view = HotspotCarView(c, type.picture)
         val codes = (CarStatus.stored + CarStatus.pending).distinct()
         val engineCodes = codes.filter { !it.startsWith("P04") }
         val exhaustCodes = codes.filter { it.startsWith("P04") }
@@ -485,7 +486,7 @@ class HomeScreen(a: MainActivity) : Screen(a) {
                 else -> CarStatus.plural(engineCodes.size, "warning")
             }
             val (dotRes, fg) = if (serious) R.color.red to R.color.red_text else R.color.amber to R.color.amber_text
-            view.addSpot(0.23f, 0.49f, color(dotRes), spotTag("Engine", note, fg) {
+            view.addSpot(type.engine, color(dotRes), spotTag("Engine", note, fg) {
                 when {
                     engineCodes.isEmpty() -> a.push(LiveScreen(a))
                     engineCodes.size == 1 -> openWarning(engineCodes[0])
@@ -495,7 +496,7 @@ class HomeScreen(a: MainActivity) : Screen(a) {
             spoken += "engine"
         }
         if (CarStatus.exhaustIssue()) {
-            view.addSpot(0.97f, 0.55f, color(R.color.amber), spotTag("Exhaust", "Check soon", R.color.amber_text) {
+            view.addSpot(type.exhaust, color(R.color.amber), spotTag("Exhaust", "Check soon", R.color.amber_text) {
                 if (exhaustCodes.size == 1) openWarning(exhaustCodes[0]) else a.push(CodesScreen(a))
             }, left = false)
             spoken += "exhaust"
