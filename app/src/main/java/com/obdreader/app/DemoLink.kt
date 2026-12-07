@@ -30,13 +30,56 @@ interface ObdLink {
 /**
  * Simulated car, so the app (and the Wi-Fi bridge) can be tried without an adapter.
  * It answers with the same raw text a real ELM327 would — including echo, spaces and
- * CAN headers when a laptop program turns them on — so normal OBD software works with it.
+ * headers when a laptop program turns them on — so normal OBD software works with it.
+ *
+ * It's the same car on every [Bus] (same codes, VIN, calibration ID and readings); only the way the
+ * answers are framed and how fast they come differ. On an older bus it also has no ECU name, no
+ * permanent codes, no Mode 06 in the CAN layout and no manufacturer data, like a pre-2008 car.
+ *
+ * @param bus how the car talks: CAN (default) or an older protocol.
+ * @param clock milliseconds, for the drive loop and alert script (checks pass a fixed one).
+ * @param pause waits as long as a real car would take to answer (checks pass one that doesn't wait).
  */
-class DemoLink(private val log: (String) -> Unit) : ObdLink {
+class DemoLink(
+    val bus: Bus = Bus.CAN,
+    private val clock: () -> Long = System::currentTimeMillis,
+    private val pause: (Long) -> Unit = { Thread.sleep(it) },
+    private val log: (String) -> Unit,
+) : ObdLink {
+
+    /**
+     * The protocols the demo car can use: ATDPN number, ATDP text (ELM327 datasheet, protocol list),
+     * and its timing. Older buses run at 10.4 kbaud and a module waits 25–50 ms before answering
+     * (ISO 9141-2 P2), so a reply takes about 100 ms and each extra line of a multi-line reply more.
+     * ISO 9141-2 starts with a 5-baud wake-up of about 2–3 s on the first request; KWP fast init with
+     * a short wake-up pattern (ISO 14230-2): the ELM327 prints "BUS INIT: ...OK" for both.
+     */
+    enum class Bus(
+        val number: String,
+        val description: String,
+        val label: String,
+        val isCan: Boolean,
+        val replyMs: Long,
+        val extraLineMs: Long,
+        val wakeUpMs: Long,
+    ) {
+        CAN("6", "ISO 15765-4 (CAN 11/500)", "CAN (2008 and newer)", true, 30, 0, 0),
+        ISO_9141("3", "ISO 9141-2", "ISO 9141-2 (most older European and Asian cars)", false, 120, 50, 2_600),
+        J1850_VPW("2", "SAE J1850 VPW", "SAE J1850 VPW (older GM and Chrysler)", false, 60, 15, 0),
+        KWP_FAST("5", "ISO 14230-4 (KWP FAST)", "ISO 14230-4 KWP2000 (fast init)", false, 100, 40, 350),
+    }
+
+    /** The computers that answer: their CAN reply header and their older-bus source address (SAE J2178-1). */
+    private enum class Ecu(val canHeader: String, val legacyAddress: Int) {
+        ENGINE("7E8", 0x10),
+        GEARBOX("7E9", 0x18),
+    }
 
     private var open = true
     private var cleared = false
-    private val t0 = System.currentTimeMillis()
+    private val t0 = clock()
+    /** An older bus has been woken up (5-baud or fast init) since the adapter was reset. */
+    private var busAwake = false
 
     // ELM327 output settings (the app runs with all three off)
     private var echo = false
@@ -48,8 +91,8 @@ class DemoLink(private val log: (String) -> Unit) : ObdLink {
     private var requestTo = BROADCAST
 
     override val isConnected get() = open
-    override val isCan = true
-    override val protocol = "6"
+    override val isCan get() = bus.isCan
+    override val protocol get() = bus.number
     override val elmVersion = "ELM327 v1.5 (demo)"
 
     private val supported = setOf(
@@ -58,24 +101,39 @@ class DemoLink(private val log: (String) -> Unit) : ObdLink {
         0x60, 0x80, 0xA0, 0xA6
     )
     private val freezeSupported = setOf(0x02, 0x04, 0x05, 0x06, 0x07, 0x0B, 0x0C, 0x0D, 0x0F, 0x11)
-    private val mode9Supported = setOf(0x02, 0x04, 0x0A)
+    /**
+     * Mode 09 on CAN: VIN, calibration ID, ECU name. An older car has no ECU name (added for CAN cars)
+     * but lists the message counts (01 VIN, 03 calibration ID), which exist on older buses only.
+     */
+    private val mode9Supported = if (bus.isCan) setOf(0x02, 0x04, 0x0A) else setOf(0x01, 0x02, 0x03, 0x04)
     /** PIDs where a second module answers with FF filler, like the user's real car */
     private val fillerPids = setOf("010C", "0104", "0105")
 
     override fun send(cmd: String, timeoutMs: Long): String {
-        Thread.sleep(30) // feel like a real adapter
         val c = cmd.uppercase().replace(" ", "")
         log("> $cmd")
-        var reply = if (c.startsWith("AT")) atCommand(c) else obdCommand(c)
+        var reply = if (c.startsWith("AT")) { pause(AT_REPLY_MS); atCommand(c) } else obdCommandTimed(c)
         if (echo) reply = cmd + "\r" + reply
         log("< ${reply.replace("\r", " | ")}")
         return reply
     }
 
+    /** An OBD request, taking as long as the bus would; an older bus wakes up on the first one. */
+    private fun obdCommandTimed(c: String): String {
+        val reply = obdCommand(c)
+        val lines = reply.count { it == '\r' } + 1
+        pause(bus.replyMs + bus.extraLineMs * (lines - 1))
+        if (bus.wakeUpMs == 0L || busAwake) return reply
+        busAwake = true
+        pause(bus.wakeUpMs)
+        return "BUS INIT: ...OK\r$reply"
+    }
+
     override fun restoreFormat() { echo = false; spaces = false; headers = false; onlyEngine = false; requestTo = BROADCAST }
 
-    // demo supports the same engine-only addressing as the real adapter
+    // demo supports the same engine-only addressing as the real adapter (CAN only, like Elm327Link)
     override fun <T> engineOnly(block: () -> T): T {
+        if (!bus.isCan) return block()
         send("ATSH7E0"); send("ATCRA7E8")
         try { return block() } finally { send("ATAR"); send("ATSH7DF") }
     }
@@ -83,15 +141,15 @@ class DemoLink(private val log: (String) -> Unit) : ObdLink {
     // ------------------------------------------------------------------ AT commands
 
     private fun atCommand(c: String): String {
-        val t = (System.currentTimeMillis() - t0) / 1000.0
+        val t = (clock() - t0) / 1000.0
         return when {
-            c == "ATZ" || c == "ATWS" -> { echo = true; spaces = true; headers = false; "ELM327 v1.5" }
+            c == "ATZ" || c == "ATWS" -> { echo = true; spaces = true; headers = false; busAwake = false; "ELM327 v1.5" }
             c == "ATD" -> { spaces = true; headers = false; "OK" }
             c == "ATI" -> "ELM327 v1.5"
             c == "AT@1" -> "OBDII to RS232 Interpreter"
             c == "ATRV" -> "%.1fV".format(Locale.US, batteryAt(t))
-            c == "ATDP" -> "AUTO, ISO 15765-4 (CAN 11/500)"
-            c == "ATDPN" -> "A6"
+            c == "ATDP" -> "AUTO, ${bus.description}"
+            c == "ATDPN" -> "A${bus.number}"
             c.startsWith("ATE") -> { echo = c.endsWith("1"); "OK" }
             c.startsWith("ATS") && c.length == 4 && c[3] in "01" -> { spaces = c.endsWith("1"); "OK" }
             c.startsWith("ATH") -> { headers = c.endsWith("1"); "OK" }
@@ -108,9 +166,11 @@ class DemoLink(private val log: (String) -> Unit) : ObdLink {
         // some programs append a response count, e.g. "010C1"
         val req = if (c.length == 5 && c.startsWith("01")) c.substring(0, 4) else c
         if (req.startsWith("02") && req.length == 6) return freeze(req)
-        if (req.startsWith("06")) return mode06(req)
-        if (req.startsWith("21") || req.startsWith("22")) return maker(req)
-        val data = obdData(req) ?: return "NO DATA"
+        // an older car's Mode 06 has another layout (test IDs) the app doesn't read, and it has no
+        // manufacturer data the probe could map (the app asks neither of an older car)
+        if (req.startsWith("06")) return if (bus.isCan) mode06(req) else NO_DATA
+        if (req.startsWith("21") || req.startsWith("22")) return if (bus.isCan) maker(req) else NO_DATA
+        val data = obdData(req) ?: return NO_DATA
         val reply = format(data)
         if (onlyEngine) return reply
         // a second module (transmission, 7E9) also answers some requests, like the real car does:
@@ -121,7 +181,7 @@ class DemoLink(private val log: (String) -> Unit) : ObdLink {
             req == "03" || req == "07" || req == "0A" -> "4" + req.last() + "00"
             else -> null
         }
-        return if (second != null) reply + "\r" + format(second, "7E9") else reply
+        return if (second != null) reply + "\r" + format(second, Ecu.GEARBOX) else reply
     }
 
     /**
@@ -131,24 +191,24 @@ class DemoLink(private val log: (String) -> Unit) : ObdLink {
      * refuses the rest. Nothing answers a broadcast.
      */
     private fun maker(req: String): String {
-        val t = (System.currentTimeMillis() - t0) / 1000.0
+        val t = (clock() - t0) / 1000.0
         val service = req.substring(0, 2)
-        fun refuse(nrc: String, head: String) = format("7F${service}$nrc", head)
+        fun refuse(nrc: String, ecu: Ecu) = format("7F${service}$nrc", ecu)
         return when (requestTo) {
             "7E0" -> when {
-                service == "22" -> refuse("11", "7E8")
+                service == "22" -> refuse("11", Ecu.ENGINE)
                 req == "2101" -> format("6101" + "FFFFFFFF" + hex1((coolantAt(t) + 40).roundToInt()) + "00".repeat(9) +
-                    hex2((780 + 900 * (0.5 + 0.5 * sin(t / 4.0))).roundToInt()) + "0000", "7E8")
-                req == "2102" -> format("6102" + "1A2B3C", "7E8")
-                else -> refuse("12", "7E8")
+                    hex2((780 + 900 * (0.5 + 0.5 * sin(t / 4.0))).roundToInt()) + "0000", Ecu.ENGINE)
+                req == "2102" -> format("6102" + "1A2B3C", Ecu.ENGINE)
+                else -> refuse("12", Ecu.ENGINE)
             }
             "7E1" -> when (req) {
                 "2101" -> format("6101" + "00000000" + hex1((min(85.0, 25 + t * 0.6) + 40).roundToInt()) + "0000" +
-                    hex1(if (sin(t / 4.0) > -0.6) 0x0D else 0x00) + "00000000", "7E9")
-                "22F190" -> format("62F190" + ascii("1HGCM82633A004352"), "7E9")
-                else -> refuse("31", "7E9")
+                    hex1(if (sin(t / 4.0) > -0.6) 0x0D else 0x00) + "00000000", Ecu.GEARBOX)
+                "22F190" -> format("62F190" + ascii(VIN), Ecu.GEARBOX)
+                else -> refuse("31", Ecu.GEARBOX)
             }
-            else -> "NO DATA"
+            else -> NO_DATA
         }
     }
 
@@ -169,26 +229,26 @@ class DemoLink(private val log: (String) -> Unit) : ObdLink {
                 val cyl1 = mid == 0xA2 && !cleared
                 rec(0x0B, 0x24, if (cyl1) 12 else 0, 0, 65535) + rec(0x0C, 0x24, if (cyl1) 31 else 0, 0, 65535)
             }
-            else -> return "NO DATA"
+            else -> return NO_DATA
         }
         return format("46$body")
     }
 
     /** Mode 02: freeze frame 0, a fixed snapshot taken when P0171 was set. */
     private fun freeze(req: String): String {
-        if (cleared) return "NO DATA"
+        if (cleared) return NO_DATA
         val pid = req.substring(2, 4).toInt(16)
         return when (pid) {
             0x00 -> format("420000" + mask(0x00, freezeSupported))
             0x02 -> format("4202000171")
-            in freezeSupported -> obdData("01%02X".format(pid), 9.0)?.let { format("42%02X00".format(pid) + it.substring(4)) } ?: "NO DATA"
-            else -> "NO DATA"
+            in freezeSupported -> obdData("01%02X".format(pid), 9.0)?.let { format("42%02X00".format(pid) + it.substring(4)) } ?: NO_DATA
+            else -> NO_DATA
         }
     }
 
     /** The response message bytes (as hex, no spaces), or null for NO DATA. */
     private fun obdData(cmd: String, fixedT: Double? = null): String? {
-        val t = fixedT ?: ((System.currentTimeMillis() - t0) / 1000.0)
+        val t = fixedT ?: ((clock() - t0) / 1000.0)
         // a car pulling away, cruising and slowing in a loop
         val drive = 0.5 + 0.5 * sin(t / 4.0)
         val rpm = 780 + 3600 * drive + 120 * sin(t * 1.7)
@@ -235,22 +295,72 @@ class DemoLink(private val log: (String) -> Unit) : ObdLink {
             "011F" -> "411F" + hex2((600 + t).roundToInt())
             "03" -> if (cleared) "4300" else "430203010420"
             "07" -> pendingCodes(t)
-            "0A" -> "4A00"
+            "0A" -> if (bus.isCan) "4A00" else null // permanent codes came with CAN cars
             "04" -> { cleared = true; "44" }
             "0900" -> "4900" + mask(0x00, mode9Supported)
-            "0902" -> "490201" + ascii("1HGCM82633A004352")
+            // older bus only: how many lines the VIN (5) and the calibration ID (4) take
+            "0901" -> if (bus.isCan) null else "490105"
+            "0903" -> if (bus.isCan) null else "490304"
+            "0902" -> "490201" + ascii(VIN)
             "0904" -> "490401" + ascii("DEMO-CAL-0123456")
-            "090A" -> "490A01" + ascii("ECM\u0000-EngineControl".padEnd(20, '\u0000'))
+            "090A" -> if (bus.isCan) "490A01" + ascii("ECM\u0000-EngineControl".padEnd(20, '\u0000')) else null
             else -> null
         }
     }
 
+    /** Print one message from [ecu] the way an ELM327 does on this bus. [dataHex] is in the CAN layout. */
+    private fun format(dataHex: String, ecu: Ecu = Ecu.ENGINE): String =
+        if (bus.isCan) canFormat(dataHex, ecu.canHeader) else legacyFormat(dataHex, ecu.legacyAddress)
+
     /**
-     * Print one CAN message the way an ELM327 does.
-     * Headers off: plain bytes, or "len / 0: / 1: …" for multi-frame.
-     * Headers on: ISO-TP frames from ECU 7E8.
+     * An older bus: the message as its frames (see [legacyFrames]), one line each. Headers on adds the
+     * 3 header bytes and the check byte, as the ELM327 shows them: J1850 VPW and ISO 9141-2
+     * `48 6B <module>`, KWP2000 `8<length> F1 <module>`; the check byte is a CRC on J1850 and the sum
+     * of the bytes on ISO 9141-2 and 14230-4.
      */
-    private fun format(dataHex: String, head: String = "7E8"): String {
+    private fun legacyFormat(dataHex: String, address: Int): String {
+        val sep = if (spaces) " " else ""
+        return legacyFrames(hexBytes(dataHex)).joinToString("\r") { frame ->
+            val line = if (!headers) frame else {
+                val header = when (bus) {
+                    Bus.KWP_FAST -> listOf(KWP_PHYSICAL or frame.size, KWP_TESTER, address)
+                    else -> listOf(LEGACY_PRIORITY, LEGACY_TESTER, address)
+                }
+                val bytes = header + frame
+                bytes + if (bus == Bus.J1850_VPW) j1850Crc(bytes) else checksum(bytes)
+            }
+            line.joinToString(sep) { "%02X".format(it) }
+        }
+    }
+
+    /**
+     * A message in the CAN layout as an older car sends it (SAE J1979 non-CAN layouts), at most 7
+     * data bytes per frame:
+     * - codes (43 / 47 / 4A): no count byte, 3 codes per frame, the last filled with 0000; no codes
+     *   is one frame of zeros;
+     * - Mode 09 PID 00: a message count (01) before the bitmap;
+     * - Mode 09 VIN, calibration ID, ECU name: 4 bytes per frame numbered from 01 (49 02 01 …,
+     *   49 02 02 …), the VIN led by 3 bytes of 00 to fill 5 frames (ELM327 datasheet example);
+     * - anything else: one frame, as it is.
+     */
+    private fun legacyFrames(message: List<Int>): List<List<Int>> {
+        val mode = message[0]
+        if (mode in CODE_REPLIES) {
+            val codes = message.drop(2) // 2: mode and the CAN count byte
+            val padded = codes + List((LEGACY_CODE_BYTES - codes.size % LEGACY_CODE_BYTES) % LEGACY_CODE_BYTES) { 0 }
+            return padded.ifEmpty { List(LEGACY_CODE_BYTES) { 0 } }.chunked(LEGACY_CODE_BYTES).map { listOf(mode) + it }
+        }
+        if (mode != MODE09_REPLY || message.size < 2) return listOf(message)
+        val pid = message[1]
+        if (pid == 0x00) return listOf(listOf(mode, pid, 1) + message.drop(2))
+        if (pid !in NUMBERED_INFO) return listOf(message)
+        val payload = message.drop(3) // 3: mode, PID and the CAN count byte
+        val lead = List((LEGACY_INFO_BYTES - payload.size % LEGACY_INFO_BYTES) % LEGACY_INFO_BYTES) { 0 }
+        return (lead + payload).chunked(LEGACY_INFO_BYTES).mapIndexed { i, part -> listOf(mode, pid, i + 1) + part }
+    }
+
+    /** Print one CAN message the way an ELM327 does: headers off, plain bytes or "len / 0: / 1: …"; on, ISO-TP frames from [head]. */
+    private fun canFormat(dataHex: String, head: String): String {
         val bytes = dataHex.chunked(2)
         val sep = if (spaces) " " else ""
         fun join(b: List<String>) = b.joinToString(sep)
@@ -302,6 +412,8 @@ class DemoLink(private val log: (String) -> Unit) : ObdLink {
         return "47" + "%02X".format(codes.size) + codes.joinToString("")
     }
 
+    private fun hexBytes(hex: String): List<Int> = hex.chunked(2).map { it.toInt(16) }
+
     private fun ascii(text: String) = text.map { "%02X".format(it.code) }.joinToString("")
 
     private fun mask(base: Int, set: Set<Int> = supported): String {
@@ -318,11 +430,46 @@ class DemoLink(private val log: (String) -> Unit) : ObdLink {
 
     override fun close() { open = false }
 
-    private companion object {
-        const val BROADCAST = "7DF"
-        const val ALERT_CYCLE_S = 900.0
-        val OVERHEAT_S = 150.0..210.0
-        val NOT_CHARGING_S = 360.0..540.0 // 3 min: the alert needs 2 min below 12.3 V
+    internal companion object {
+        private const val BROADCAST = "7DF"
+        private const val NO_DATA = "NO DATA"
+        private const val AT_REPLY_MS = 30L
+        /** The demo car's VIN (a well-known example VIN). */
+        const val VIN = "1HGCM82633A004352"
+        // older buses' headers (ELM327 datasheet; SAE J1850, ISO 9141-2, ISO 14230-4)
+        private const val LEGACY_PRIORITY = 0x48
+        private const val LEGACY_TESTER = 0x6B
+        private const val KWP_PHYSICAL = 0x80
+        private const val KWP_TESTER = 0xF1
+        private val CODE_REPLIES = setOf(0x43, 0x47, 0x4A)
+        private const val MODE09_REPLY = 0x49
+        /** Mode 09 answers an older car sends as numbered frames: VIN, calibration ID, ECU name. */
+        private val NUMBERED_INFO = setOf(0x02, 0x04, 0x0A)
+        private const val LEGACY_CODE_BYTES = 6
+        private const val LEGACY_INFO_BYTES = 4
+        private const val BYTE_MASK = 0xFF
+
+        /** ISO 9141-2 / ISO 14230-2 check byte: the sum of the bytes, modulo 256. */
+        fun checksum(bytes: List<Int>): Int = bytes.sum() and BYTE_MASK
+
+        /**
+         * SAE J1850 check byte: CRC-8, polynomial x⁸+x⁴+x³+x²+1 (0x1D), starting at FF, result inverted
+         * (catalogued as CRC-8/SAE-J1850; "123456789" gives 4B).
+         */
+        fun j1850Crc(bytes: List<Int>): Int {
+            var crc = BYTE_MASK
+            for (b in bytes) {
+                crc = crc xor b
+                repeat(8) { crc = if (crc and 0x80 != 0) ((crc shl 1) xor J1850_POLY) and BYTE_MASK else (crc shl 1) and BYTE_MASK }
+            }
+            return crc xor BYTE_MASK
+        }
+        private const val J1850_POLY = 0x1D
+
+        private const val ALERT_CYCLE_S = 900.0
+        private val OVERHEAT_S = 150.0..210.0
+        private val NOT_CHARGING_S = 360.0..540.0 // 3 min: the alert needs 2 min below 12.3 V
+        /** When the new pending code P0302 shows up, in seconds after connecting. */
         const val NEW_CODE_AFTER_S = 90.0
     }
 }

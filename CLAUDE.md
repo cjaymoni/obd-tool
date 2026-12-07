@@ -86,6 +86,15 @@ connecting (and again about 20 s after clearing codes), the engine overheats aro
 in, and the battery stops charging from 6 to 9 minutes in (the alert shows at about 8 minutes).
 This repeats every 15 minutes.
 
+The demo car can also talk like an older (pre-2008, non-CAN) car: developer menu → "Demo car
+(older, non-CAN)…" → ISO 9141-2, SAE J1850 VPW or ISO 14230-4 KWP2000 (`connectDemo(bus)`). It's
+the same car (same codes, VIN, calibration ID, readings and alert script), but answers in that
+protocol's format and more slowly: about 100 ms a reply instead of 30, more for multi-line replies,
+and on ISO 9141-2 a 2½ s wake-up on the first request. Like a real older car it has no permanent
+codes, no computer name, and no self-test results (the app only reads those from CAN cars), and
+Vehicle info shows its connection type as the older protocol. Use it to check screens that show
+the protocol, the modules or the codes, and how they cope with slower live values.
+
 Check every UI change in:
 - **Light and dark** (Profile → Appearance → Light / Dark / Match phone). Switching themes
   recreates the Activity while connected; the connection and data must survive.
@@ -209,7 +218,7 @@ UsbElm327Connection.kt   USB cable (USB-OTG) through usb-serial-for-android: fin
 UsbAdapter.kt         USB adapters' keys, names, chip kinds and serial speeds
 ObdParser.kt          reply cleaning, data extraction (FF-filler handling), DTC/VIN/ASCII parsing
 PidTable.kt           Pids (all live values + formulas), InfoPids, Readiness decoding
-DemoLink.kt           ObdLink interface + simulated car
+DemoLink.kt           ObdLink interface + simulated car, on CAN or an older protocol (DemoLink.Bus)
 BridgeServer.kt       Wi-Fi bridge (TCP 35000)
 Session.kt            state that survives Activity recreation
 DtcDescriptions.kt    fault-code descriptions (generic codes, a few per make from the VIN, fallbacks)
@@ -221,10 +230,11 @@ PollScheduler.kt      which live value to ask for next (RPM ~every 200 ms, speed
                       LiveTiming (the "Live timing:" log line every 10 s)
 CodeCheck.kt          the driving-alert code check, one request per polling tick
 tools/                laptop-side scripts; tools/alerts_check, history_check, live_check, dtc_check,
-                      vin_check, units_check, adapter_check, maker_check and range_check (each run.sh) check the alert rules, the
-                      history format and saved cars, the live polling order, the fault-code descriptions, the VIN read,
-                      the units and Wi-Fi addresses, Bluetooth LE, auto-connect, the ELM327 connection and the
-                      extra-data probe and the fuel range on the computer
+                      vin_check, units_check, adapter_check, maker_check, range_check and legacy_check (each run.sh) check the
+                      alert rules, the history format and saved cars, the live polling order, the fault-code descriptions,
+                      the VIN read, the units and Wi-Fi addresses, Bluetooth LE, auto-connect, the ELM327 connection, the
+                      extra-data probe, the fuel range, and older (non-CAN) cars' replies and the demo car's non-CAN modes,
+                      on the computer
 ```
 
 ---
@@ -279,6 +289,13 @@ needle trail the engine.
 `ObdController.isLive`, `Session.isDemo`,
 `Session.link?.elmVersion`, `Session.link?.protocol` (→ `protocolName()`),
 `Session.liveOn`, `Session.bridgeBusy` (a laptop is using the adapter, so live data is paused).
+`Session.link?.isCan` is false on an older car (protocols 1–5: J1850, ISO 9141-2, KWP2000). Everything
+above works the same there except self-test results (`readTests()` says they're CAN-only) and the
+extra-data probe; permanent codes and the computer name are usually missing. Live values come more
+slowly (each reply takes about 100 ms, and the first can wait 2–3 s while the car's bus wakes up).
+`connectDemo(bus: DemoLink.Bus = DemoLink.Bus.CAN)`: `connectDemo()` is the usual demo car; pass
+`DemoLink.Bus.ISO_9141`, `J1850_VPW` or `KWP_FAST` for the same car on an older protocol
+(`Bus.label` is a name for a menu row).
 
 **Codes tab:** `Session.mil: Triple<Boolean?, Int, Int>` (check-engine light on? / stored count /
 pending count; `null` = unknown), `Session.codes: Pair<stored, pending>?` (`null` = not
