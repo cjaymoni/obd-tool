@@ -474,9 +474,14 @@ object ObdController {
 
     // ================================================================ connecting
 
-    fun connectDemo() {
+    /**
+     * Connect to the simulated car. [bus] picks how it talks: CAN like most 2008 and newer cars (the
+     * default), or an older car's protocol (ISO 9141-2, J1850 VPW, KWP2000) with that protocol's reply
+     * format and slower replies, for trying the app as an older car would show it.
+     */
+    fun connectDemo(bus: DemoLink.Bus = DemoLink.Bus.CAN) {
         Session.isDemo = true
-        runConnect { DemoLink { Session.log(it) } }
+        runConnect { DemoLink(bus) { Session.log(it) } }
     }
 
     fun connectBluetooth(device: BluetoothDevice) = connectBluetooth(device, quiet = false)
@@ -1142,15 +1147,7 @@ object ObdController {
 
     /** Which modules answer, and how many PIDs each supports. Worker thread. */
     private fun discoverModules(l: ObdLink): List<Module> = try {
-        val raw = withHeaders(l) { l.send("0100", 6000) }
-        Diagnostics.messages(raw, l.isCan, l.is29bit)
-            .filter { it.data.size >= 6 && it.data[0] == 0x41 && it.data[1] == 0x00 }
-            .map { m ->
-                val bits = (2 until 6).sumOf { Integer.bitCount(m.data[it]) }
-                Module(m.header, Diagnostics.moduleName(m.header, l.isCan, l.is29bit), bits)
-            }
-            .distinctBy { it.address }
-            .sortedBy { it.address }
+        Diagnostics.modulesFrom(withHeaders(l) { l.send("0100", 6000) }, l.isCan, l.is29bit)
     } catch (e: IOException) { throw e } catch (e: Exception) {
         Session.log("Module discovery failed: ${e.message}"); emptyList()
     }
@@ -1162,24 +1159,18 @@ object ObdController {
     private fun readDtcsByModule(l: ObdLink): List<Dtc> {
         val modes = listOf(Triple("03", 0x43, Dtc.Kind.STORED), Triple("07", 0x47, Dtc.Kind.PENDING),
             Triple("0A", 0x4A, Dtc.Kind.PERMANENT))
-        val out = mutableListOf<Dtc>()
         try {
             val raws = withHeaders(l) { modes.map { l.send(it.first, 6000) } }
-            var understood = false
-            modes.forEachIndexed { i, (_, modeByte, kind) ->
-                for (m in Diagnostics.messages(raws[i], l.isCan, l.is29bit)) {
-                    if (m.data.isEmpty() || m.data[0] != modeByte) continue
-                    understood = true
-                    val module = Diagnostics.moduleName(m.header, l.isCan, l.is29bit)
-                    Diagnostics.dtcsIn(m, modeByte, l.isCan).forEach { out += Dtc(it, kind, module) }
-                }
+            val perMode = modes.mapIndexed { i, (_, modeByte, kind) ->
+                Diagnostics.dtcsFrom(raws[i], modeByte, kind, l.isCan, l.is29bit)
             }
-            if (understood) return out.distinct()
+            // an older car with no permanent-code support refuses 0A: the other two still count
+            if (perMode.any { it != null }) return perMode.flatMap { it.orEmpty() }.distinct()
             Session.log("Tagged code replies not understood; using the plain reader")
         } catch (e: IOException) { throw e } catch (e: Exception) {
             Session.log("Tagged code read failed (${e.message}); using the plain reader")
         }
-        out.clear()
+        val out = mutableListOf<Dtc>()
         for ((cmd, modeByte, kind) in modes) {
             ObdParser.parseDtcs(l.send(cmd, 6000), "%02X".format(modeByte), l.isCan)
                 .forEach { out += Dtc(it, kind, "Unknown module") }

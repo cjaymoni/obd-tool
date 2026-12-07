@@ -121,7 +121,7 @@ object ObdParser {
         val result = mutableSetOf<Int>()
         for (line in cleanLines(raw)) {
             if (!line.startsWith(prefix) || !line.all(::isHex)) continue
-            val data = hexToBytes(line.substring(prefix.length))
+            val data = withoutMessageCount(hexToBytes(line.substring(prefix.length)), responsePrefix)
             if (data.size < 4) continue
             if (data.take(4).all { it == 0xFF }) continue // filler module claiming "everything"
             for (byteIdx in 0 until 4) for (bit in 0 until 8) {
@@ -132,28 +132,76 @@ object ObdParser {
     }
 
     /**
-     * Mode 09 text answers (calibration IDs, ECU name…): one string per module/answer.
-     * Reply layout: 49 PID count <ASCII…>, possibly split over CAN frames.
+     * A Mode 09 PID 00 answer from an older (non-CAN) car can carry a message-count byte (01) before
+     * its 4 bitmap bytes, the way non-CAN Mode 09 answers are numbered (SAE J1979, non-ISO 15765-4
+     * layout: 49 InfoType MessageCount data). A CAN answer never has 5 bytes here, so a 5-byte answer
+     * starting 01 is read without it; a 4-byte one is taken as it is, since cars differ.
+     */
+    private fun withoutMessageCount(data: IntArray, responsePrefix: String): IntArray =
+        if (responsePrefix == MODE09_REPLY && data.size == LEGACY_MODE09_00_BYTES && data[0] == 1) data.copyOfRange(1, data.size)
+        else data
+
+    /**
+     * Mode 09 text answers (calibration IDs, ECU name…): one string per item, per module.
+     * CAN: 49 PID count <items…>, possibly split over frames; one message per module.
+     * Older (non-CAN) cars: one line per 4 bytes, 49 PID n <4 bytes> with n counting from 01, every
+     * module answering (see [legacyPayloads]); a module with a part missing is left out.
+     * A module with several calibration IDs sends them back to back, 16 bytes each (ECU name: 20),
+     * so the payload is cut into items of that size (SAE J1979, InfoTypes 04 and 0A).
      */
     fun parseAscii(raw: String, pid: Int, isCan: Boolean): List<String> {
-        val prefix = "49" + "%02X".format(pid)
-        val messages = if (isCan) canMessages(raw) else cleanLines(raw)
-        val out = mutableListOf<String>()
-        if (isCan) {
-            for (m in messages) {
-                if (!m.startsWith(prefix)) continue
-                val text = hexToBytes(m.substring(prefix.length + 2))
-                    .map { it.toChar() }.filter { it in ' '..'~' }.joinToString("").trim()
-                if (text.isNotEmpty()) out += text
-            }
+        val prefix = MODE09_REPLY + "%02X".format(pid)
+        val payloads: List<IntArray> = if (isCan) {
+            canMessages(raw)
+                .filter { it.startsWith(prefix) && it.length > prefix.length + 2 } // + 2: the count byte
+                .map { hexToBytes(it.substring(prefix.length + 2)) }
         } else {
-            val sb = StringBuilder()
-            for (m in messages) if (m.startsWith(prefix)) sb.append(m.substring(prefix.length + 2))
-            val text = hexToBytes(sb.toString()).map { it.toChar() }.filter { it in ' '..'~' }.joinToString("").trim()
-            if (text.isNotEmpty()) out += text
+            legacyPayloads(cleanLines(raw), prefix, completeOnly = true)
         }
-        return out.distinct()
+        val itemBytes = ASCII_ITEM_BYTES[pid]
+        return payloads
+            .flatMap { p -> if (itemBytes == null) listOf(p.toList()) else p.toList().chunked(itemBytes) }
+            .map { bytes -> bytes.map { it.toChar() }.filter { it in ' '..'~' }.joinToString("").trim() }
+            .filter { it.isNotEmpty() }
+            .distinct()
     }
+
+    /**
+     * The payloads of a numbered multi-line answer from an older (non-CAN) car, one per module.
+     * Each line is [prefix] (e.g. "4902"), a sequence number counting from 01, then the data (4 bytes
+     * in Mode 09; SAE J1979 non-CAN Mode 09, and the 5-line VIN example in the ELM327 datasheet).
+     * With headers off nothing says which module sent a line, so:
+     * - if the numbers only ever go up except where they start again at 01, the modules answered one
+     *   after the other, and each run is a module (one that lost a line then reads as incomplete);
+     * - otherwise (interleaved, or out of order) the n-th line numbered k is the n-th module's part k.
+     * Each module's parts are joined in sequence order.
+     * @param completeOnly keep only modules whose parts run 1, 2, 3… without a gap.
+     */
+    internal fun legacyPayloads(lines: List<String>, prefix: String, completeOnly: Boolean): List<IntArray> {
+        val parts = lines
+            .filter { it.startsWith(prefix) && it.length >= prefix.length + 2 && it.all(::isHex) }
+            .map { it.substring(prefix.length, prefix.length + 2).toInt(16) to hexToBytes(it.substring(prefix.length + 2)) }
+        val runs = mutableListOf<MutableMap<Int, IntArray>>()
+        for ((seq, data) in parts) {
+            val last = runs.lastOrNull()
+            if (last == null || seq <= last.keys.max()) runs += mutableMapOf(seq to data) else last[seq] = data
+        }
+        val modules = if (runs.all { it.keys.min() == 1 }) runs else {
+            val byOccurrence = mutableListOf<MutableMap<Int, IntArray>>()
+            for ((seq, data) in parts) {
+                val module = byOccurrence.firstOrNull { seq !in it } ?: mutableMapOf<Int, IntArray>().also { byOccurrence += it }
+                module[seq] = data
+            }
+            byOccurrence
+        }
+        return modules
+            .filter { m -> !completeOnly || m.keys.sorted() == (1..m.size).toList() }
+            .map { m -> m.toSortedMap().values.flatMap { it.toList() }.toIntArray() }
+    }
+
+    /** True if [lines] are an older car's numbered answer to [prefix]: more than one line, each starting with it. */
+    private fun isLegacyNumbered(lines: List<String>, prefix: String): Boolean =
+        lines.size > 1 && lines.all { it.startsWith(prefix) }
 
     /** Convert two DTC bytes into a code like "P0301". Returns null for padding (0000). */
     fun decodeDtc(b0: Int, b1: Int): String? {
@@ -189,7 +237,8 @@ object ObdParser {
                 }
             }
         } else {
-            // Legacy protocols: every line is "43" + 3 codes (6 bytes), padded with 0000.
+            // Legacy protocols: every line is "43" + 3 codes (6 bytes), no count byte, the last one
+            // padded with 0000; a module with more codes sends more lines (SAE J1979, non-CAN Mode 03)
             for (line in lines) {
                 if (!line.startsWith(responseMode)) continue
                 val bytes = hexToBytes(line.substring(2))
@@ -206,6 +255,11 @@ object ObdParser {
     /** Parse VIN from a "0902" reply. Returns null if it can't be read. */
     fun parseVin(raw: String): String? {
         val lines = cleanLines(raw)
+        // older cars: 5 numbered lines (49 02 01 00 00 00 31 … 49 02 05 …), maybe from more than one
+        // module or out of order; the first module with a whole VIN counts
+        if (isLegacyNumbered(lines, VIN_REPLY)) {
+            return legacyPayloads(lines, VIN_REPLY, completeOnly = false).firstNotNullOfOrNull(::vinText)
+        }
         val sb = StringBuilder()
         for (line in lines) {
             var data = line
@@ -215,12 +269,25 @@ object ObdParser {
             }
             sb.append(data)
         }
-        val ascii = hexToBytes(sb.toString())
+        return vinText(hexToBytes(sb.toString()))
+    }
+
+    /** The VIN in [bytes] (padding dropped), or null if there aren't 17 VIN characters. */
+    private fun vinText(bytes: IntArray): String? {
+        val ascii = bytes
             .map { it.toChar() }
             .filter { it in '0'..'9' || it in 'A'..'Z' }
             .joinToString("")
-        return if (ascii.length >= 17) ascii.takeLast(17) else null
+        return if (ascii.length >= VIN_CHARS) ascii.takeLast(VIN_CHARS) else null
     }
+
+    private const val MODE09_REPLY = "49"
+    private const val VIN_REPLY = "4902"
+    private const val VIN_CHARS = 17
+    /** 49 00 answer on an older car: message count 01, then the 4 bitmap bytes. */
+    private const val LEGACY_MODE09_00_BYTES = 5
+    /** Bytes per item in Mode 09 text answers: calibration ID (04) 16, ECU name (0A) 20 (SAE J1979). */
+    private val ASCII_ITEM_BYTES = mapOf(0x04 to 16, 0x0A to 20)
 }
 
 /** A live-data parameter that can be polled with mode 01. */
