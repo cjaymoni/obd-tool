@@ -18,7 +18,8 @@ share the adapter with a laptop over Wi-Fi (the "bridge").
 - **Live view** (from Home or Health): speed and engine speed, a 15-minute graph, and a tile for every
   value the car reports (about 75 are built in; only the ones the car supports are shown).
 - **Dashboard** (from Home or Live view): a car-style instrument screen (speed, rev dial, engine
-  temperature, fuel, battery, trip, warning lights) that keeps the screen on. Upright it's a phone
+  temperature, fuel, battery, trip, warning lights) that keeps the screen on. The rev dial turns
+  amber at high revs and red past the red line (lower on a diesel). Upright it's a phone
   layout; turned sideways it's a wide cluster (the only screen that rotates).
 - **History:** every saved check, what changed since the last one, codes that came back after a
   clear, and backup / restore of the history.
@@ -111,7 +112,10 @@ app/src/main/res/values-night/themes.xml        dark theme
 app/src/main/res/values/styles.xml              Btn.*, Tab, Card, Label text/button styles
 app/src/main/res/values/strings.xml
 app/src/main/res/drawable/*                     backgrounds, icons, launcher icon, widget_* (widget shapes)
-app/src/main/res/drawable-nodpi/vehicle_*.png   the body-type pictures (sedan, SUV, motorbike…)
+app/src/main/res/drawable-nodpi/vehicle_*.png   the body-type pictures (sedan, SUV, motorbike…): 504 × 336 (3:2),
+                                                car facing left, transparent, all framed the same; the Home
+                                                warning spots are fractions of that frame, so a new picture
+                                                must keep it
 app/src/main/res/font/manrope_*.ttf             the app font (Manrope Regular and SemiBold)
 app/src/main/assets/licenses/Manrope-OFL.txt    Manrope's licence (SIL OFL); must ship with the font
 app/src/main/java/com/obdreader/app/MainActivity.kt   screen host: navigation stack, nav bar, sheets, theme, ObdView callbacks
@@ -488,12 +492,8 @@ which module answered…), ask the owner for it instead of computing it from raw
 
 ## Known UI issues (to fix)
 
-- **Vehicle pictures are blurry** on Home, Profile and the widget: the `vehicle_*.png` files are
-  168 × 112 px and get scaled up. They need re-exporting at about 840 × 560 (5×), same framing
-  (car facing left, transparent background), or the warning spots on the Home picture will
-  need moving.
-
-(The adapter log screen that jumped while live data ran was fixed in PR #11.)
+None open. (The adapter log screen that jumped while live data ran was fixed in PR #11; the
+blurry vehicle pictures in PR #80.)
 
 ---
 
