@@ -275,6 +275,8 @@ class DashboardScreen(a: MainActivity) : Screen(a), FullBleed {
     private var ring: RevRingView? = null
     private var temp: HalfDialView? = null
     private var fuel: HalfDialView? = null
+    private var fuelCard: View? = null
+    private var fuelLabel: TextView? = null
     private var capsule: CapsuleView? = null
     private var tripTiles: List<TextView> = emptyList()
     /** Which lights were lit when built: a change (fuel running low, engine heating up) redraws the screen. */
@@ -286,7 +288,7 @@ class DashboardScreen(a: MainActivity) : Screen(a), FullBleed {
         a.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         wide = shapeWide ?: (a.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE)
         (bars ?: SystemBars(a).also { bars = it }).dark(immersive = wide)
-        ring = null; temp = null; fuel = null; capsule = null; tripTiles = emptyList()
+        ring = null; temp = null; fuel = null; fuelCard = null; fuelLabel = null; capsule = null; tripTiles = emptyList()
         val m = readDash()
         lit = litKey(m)
         val content = if (wide) capsuleLayout(m) else uprightLayout(m)
@@ -315,6 +317,8 @@ class DashboardScreen(a: MainActivity) : Screen(a), FullBleed {
             ui.color(if (m.tempHot) R.color.red else R.color.blue), ui.color(if (m.tempHot) R.color.dash_red_text else R.color.dash_text))
         fuel?.set(m.fuelFrac, numberOf(m.fuelText ?: Units.NO_VALUE), "%",
             ui.color(if (m.fuelLow) R.color.amber else R.color.dash_text), ui.color(if (m.fuelLow) R.color.dash_amber_text else R.color.dash_text))
+        fuelLabel?.text = fuelLine(m)
+        fuelCard?.contentDescription = fuelDescription(m)
         listOf(m.battery, m.trip, m.average).zip(tripTiles).forEach { (s, tv) -> tv.text = valueWithUnit(s) }
     }
 
@@ -383,9 +387,9 @@ class DashboardScreen(a: MainActivity) : Screen(a), FullBleed {
                 fuel = HalfDialView(c, "E", "F", 0f, 0.15f, color(R.color.dash_amber_zone))
                 add(halfCard(temp!!, R.drawable.ic_tt_coolant, "Engine temp", if (m.tempHot) R.color.red else R.color.dash_muted,
                     "Engine temperature ${m.tempText}"), weight = 1f)
-                add(halfCard(fuel!!, R.drawable.ic_tt_fuel, if (m.fuelText == null) "Fuel: not reported" else "Fuel",
-                    if (m.fuelLow) R.color.amber else R.color.dash_muted,
-                    m.fuelText?.let { "Fuel $it" } ?: "Fuel level: this car doesn't report it"), weight = 1f)
+                fuelCard = halfCard(fuel!!, R.drawable.ic_tt_fuel, fuelLine(m), if (m.fuelLow) R.color.amber else R.color.dash_muted,
+                    fuelDescription(m)) { fuelLabel = it }
+                add(fuelCard!!, weight = 1f)
             }, top = if (m.banner != null) 12 else 24))
             val tiles = listOf(Triple(R.drawable.ic_tt_battery, "Battery", m.battery),
                 Triple(R.drawable.ic_tt_road, "Trip", m.trip), Triple(R.drawable.ic_tt_drop, "Average", m.average))
@@ -504,7 +508,20 @@ class DashboardScreen(a: MainActivity) : Screen(a), FullBleed {
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
     }
 
-    private fun Ui.halfCard(dial: HalfDialView, iconRes: Int, label: String, iconColor: Int, description: String): View = vbox(8) {
+    /** Under the fuel gauge: how far the fuel goes when that's known, e.g. "412 km left". */
+    private fun fuelLine(m: DashModel) = when {
+        m.fuelText == null -> "Fuel: not reported"
+        m.rangeText != null -> "${m.rangeText} left"
+        else -> "Fuel"
+    }
+
+    private fun fuelDescription(m: DashModel) = when (m.fuelText) {
+        null -> "Fuel level: this car doesn't report it"
+        else -> "Fuel ${m.fuelText}" + (m.rangeText?.let { ", about $it left" } ?: "")
+    }
+
+    private fun Ui.halfCard(dial: HalfDialView, iconRes: Int, label: String, iconColor: Int, description: String,
+                            labelView: (TextView) -> Unit = {}): View = vbox(8) {
         gravity = Gravity.CENTER_HORIZONTAL
         background = shape(color(R.color.dash_card), 24f)
         setPadding(dp(16), dp(16), dp(16), dp(16))
@@ -512,7 +529,7 @@ class DashboardScreen(a: MainActivity) : Screen(a), FullBleed {
         add(hbox(6) {
             gravity = Gravity.CENTER
             add(icon(iconRes, sizeDp = 16, colorInt = color(iconColor)))
-            add(text(label, 12f, R.color.dash_muted, maxLines = 1))
+            add(text(label, 12f, R.color.dash_muted, maxLines = 1).also(labelView))
         }, width = -2)
         contentDescription = description
     }
@@ -613,6 +630,7 @@ class DashboardScreen(a: MainActivity) : Screen(a), FullBleed {
             tempHot = tempLevel == Level.CRITICAL,
             fuelText = if (FUEL in supported) Units.number(fuelPct).let { if (fuelPct == null) it else "$it %" } else null,
             fuelFrac = fuelPct?.let { (it / 100).toFloat() }, fuelLow = fuelPct != null && fuelPct < 15,
+            rangeText = a.ctl.rangeKm?.takeIf { fuelPct != null }?.let { Units.distance(it, decimals = 0).text },
             battery = volts?.let { "%.1f V".format(it) } ?: Units.NO_VALUE,
             trip = Units.distance(trip.distanceKm).text,
             average = Units.economy(trip.avgLPer100km).text,

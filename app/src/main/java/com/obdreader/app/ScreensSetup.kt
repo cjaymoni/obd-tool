@@ -353,7 +353,11 @@ class AddCarScreen(
     private var model: String
     private var year: String
     private var name: String
+    /** In the user's fuel unit (litres or gallons), as typed; [tankAsShown] is how the saved size was shown. */
+    private var tank: String
+    private val tankAsShown: String
     private var error: String? = null
+    private val tankInLitres get() = a.ctl.units.volume == Units.Volume.LITRES
 
     init {
         val c = car
@@ -361,6 +365,8 @@ class AddCarScreen(
         model = c?.model.orEmpty()
         year = c?.year?.toString().orEmpty()
         name = c?.name.orEmpty()
+        tankAsShown = c?.tankLitres?.let { Units.volume(it, a.ctl.units, decimals = 1).number.removeSuffix(".0") }.orEmpty()
+        tank = tankAsShown
     }
 
     override fun refreshesOn(e: Ev) = false
@@ -402,8 +408,13 @@ class AddCarScreen(
                 add(divider())
                 add(field("Year", year, "e.g. 2014", numeric = true) { year = it })
                 add(divider())
+                add(field(if (tankInLitres) "Fuel tank size in litres (optional)" else "Fuel tank size in gallons (optional)",
+                    tank, if (tankInLitres) "e.g. 50" else "e.g. 13", decimal = true) { tank = it })
+                add(divider())
                 add(field("Name in the app (optional)", name, "e.g. Mum's car", last = true) { name = it })
             })
+            add(text("With the tank size, the dashboard shows how far you can go on the fuel left.", 12f, R.color.muted,
+                spacing = Ui.PARAGRAPH).apply { setPadding(dp(8), 0, dp(8), 0) })
             error?.let { add(text(it, 15f, R.color.red_text, spacing = Ui.PARAGRAPH).apply { setPadding(dp(8), 0, dp(8), 0) }) }
         }, actions = {
             add(button(if (editing) "Save" else "Continue") { save() })
@@ -415,7 +426,8 @@ class AddCarScreen(
         })
     }
 
-    private fun Ui.field(label: String, value: String, hint: String, numeric: Boolean = false, last: Boolean = false, onChange: (String) -> Unit): View = vbox(4) {
+    private fun Ui.field(label: String, value: String, hint: String, numeric: Boolean = false, decimal: Boolean = false,
+                         last: Boolean = false, onChange: (String) -> Unit): View = vbox(4) {
         gravity = Gravity.CENTER_VERTICAL
         minimumHeight = dp(72)
         setPadding(0, dp(12), 0, dp(12))
@@ -430,10 +442,13 @@ class AddCarScreen(
             background = null
             setPadding(0, 0, 0, 0)
             setSingleLine()
-            inputType = if (numeric) InputType.TYPE_CLASS_NUMBER
-                else InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS
+            inputType = when {
+                decimal -> InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+                numeric -> InputType.TYPE_CLASS_NUMBER
+                else -> InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS
+            }
             imeOptions = if (last) EditorInfo.IME_ACTION_DONE else EditorInfo.IME_ACTION_NEXT
-            filters = arrayOf(InputFilter.LengthFilter(if (numeric) 4 else Cars.MAX_TEXT))
+            filters = arrayOf(InputFilter.LengthFilter(when { decimal -> 5; numeric -> 4; else -> Cars.MAX_TEXT }))
             contentDescription = label
             addTextChangedListener(object : TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
@@ -446,8 +461,13 @@ class AddCarScreen(
     private fun save() {
         val y = year.trim()
         if (y.isNotEmpty() && y.toIntOrNull() == null) { showError("Type the year as a number, like 2014."); return }
+        val t = tank.trim().replace(',', '.')
+        val tankVolume = t.toDoubleOrNull()
+        if (t.isNotEmpty() && tankVolume == null) { showError("Type the tank size as a number, like ${if (tankInLitres) "50" else "13"}."); return }
         val shown = name.trim().ifEmpty { listOf(make, model).joinToString(" ") { it.trim() }.trim().ifEmpty { "My car" } }
-        val details = CarDetails(shown, make, model, y.toIntOrNull())
+        // untouched, the saved size stays exact (gallons shown rounded would drift it on every save)
+        val tankLitres = if (tank == tankAsShown) car?.tankLitres else tankVolume?.let { Units.litres(it, a.ctl.units) }
+        val details = CarDetails(shown, make, model, y.toIntOrNull(), tankLitres)
         try {
             if (mode == Mode.EDIT) {
                 val id = carId ?: return

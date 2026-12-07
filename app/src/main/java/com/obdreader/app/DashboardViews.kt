@@ -41,6 +41,8 @@ class DashModel(
     val tempText: String, val tempFrac: Float?, val tempHot: Boolean,
     /** Fuel: null text = the car doesn't report its fuel level. */
     val fuelText: String?, val fuelFrac: Float?, val fuelLow: Boolean,
+    /** How far the fuel left goes, e.g. "412 km"; null = unknown (no tank size, too little driving yet…). */
+    val rangeText: String?,
     val battery: String, val trip: String, val average: String, val outside: String,
     val lights: List<DashLight>, val banner: DashBanner?, val spot: Int?,
 ) {
@@ -362,7 +364,7 @@ class CapsuleView(context: Context) : View(context) {
         contentDescription = listOfNotNull(
             if (m.speedFrac == null) "Speed: no reading" else "Speed ${m.speedText} ${m.speedUnit}",
             m.rpm?.let { "engine speed ${it.roundToInt()} rpm" } ?: "engine speed: no reading",
-            "engine temperature ${m.tempText}", m.fuelText?.let { "fuel $it" },
+            "engine temperature ${m.tempText}", m.fuelText?.let { "fuel $it" }, m.rangeText?.let { "about $it left" },
             if (lit.isEmpty()) "no warning lights on" else "warning lights on: ${lit.joinToString(", ")}",
             m.banner?.text,
         ).joinToString(". ")
@@ -388,7 +390,8 @@ class CapsuleView(context: Context) : View(context) {
         drawTop(canvas, m)
         drawCar(canvas, m)
         drawReadouts(canvas, m)
-        drawStrip(canvas, 132f, R.drawable.ic_tt_fuel, m.fuelText ?: Units.NO_VALUE, if (m.fuelLow) amberText else white,
+        drawStrip(canvas, 132f, R.drawable.ic_tt_fuel, listOfNotNull(m.fuelText ?: Units.NO_VALUE, m.rangeText?.let { "$it left" }).joinToString(" · "),
+            if (m.fuelLow) amberText else white,
             m.fuelFrac, if (m.fuelLow) amber else white, { it < 0.15f }, c(R.color.dash_amber_zone), "E", "½", "F")
         drawStrip(canvas, 536f, R.drawable.ic_tt_coolant, m.tempText, if (m.tempHot) redText else white,
             m.tempFrac, if (m.tempHot) red else white, { it >= TEMP_HOT_FRAC }, c(R.color.dash_red_zone), "C", "", "H")
@@ -511,6 +514,8 @@ class CapsuleView(context: Context) : View(context) {
                           frac: Float?, fillColor: Int, inZone: (Float) -> Boolean, zoneColor: Int,
                           lo: String, mid: String, hi: String) {
         barText.color = textColor
+        barText.textSize = 15f
+        if (16 + 6 + barText.measureText(text) > 176f) barText.textSize = 15f * (176f - 22) / barText.measureText(text)  // "62 % · 1040 mi left" shrinks to the strip
         val w = 16 + 6 + barText.measureText(text)
         val x = left + 88 - w / 2
         icon(iconRes).apply { setTint(textColor); setBounds(x.toInt(), 292, (x + 16).toInt(), 308); draw(canvas) }
