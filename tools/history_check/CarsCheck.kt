@@ -41,16 +41,19 @@ internal fun carChecks(check: (String, Boolean) -> Unit) {
     val noVinNew = car("n2", adapter = ADAPTER, used = 20)
     val cars = listOf(a, noVinOld, noVinNew)
     check("match: by VIN, whatever the adapter", Cars.match(cars, ConnectedVin.Known(VIN_A), "other") == Cars.Match.Saved(a))
-    check("match: an unknown VIN is unsaved even on a known adapter", Cars.match(cars, ConnectedVin.Known(VIN_B), ADAPTER) == Cars.Match.Unsaved)
+    check("match: an unknown VIN is unsaved even on a known adapter, with the VIN-less car used last there as likely",
+        Cars.match(cars, ConnectedVin.Known(VIN_B), ADAPTER) == Cars.Match.Unsaved(likely = noVinNew))
+    check("match: a car that said it has no VIN isn't offered as likely for a VIN",
+        Cars.match(listOf(noVinNew.copy(reportsNoVin = true)), ConnectedVin.Known(VIN_B), ADAPTER) == Cars.Match.Unsaved(null))
     check("match: no VIN reported: the VIN-less car used last with this adapter",
         Cars.match(cars, ConnectedVin.NotReported, ADAPTER) == Cars.Match.Saved(noVinNew))
     check("match: no VIN reported never picks a car that has a VIN",
-        Cars.match(listOf(a), ConnectedVin.NotReported, ADAPTER) == Cars.Match.Unsaved)
+        Cars.match(listOf(a), ConnectedVin.NotReported, ADAPTER) == Cars.Match.Unsaved(null))
     check("match: VIN not read yet: the car used last with this adapter, VIN or not",
         Cars.match(listOf(a.copy(lastUsedMs = 30), noVinNew), ConnectedVin.NotYet, ADAPTER) == Cars.Match.Saved(a.copy(lastUsedMs = 30)))
-    check("match: unknown adapter is unsaved", Cars.match(cars, ConnectedVin.NotYet, null) == Cars.Match.Unsaved &&
-        Cars.match(cars, ConnectedVin.NotYet, "other") == Cars.Match.Unsaved)
-    check("match: no saved cars", Cars.match(emptyList(), ConnectedVin.Known(VIN_A), ADAPTER) == Cars.Match.Unsaved)
+    check("match: unknown adapter is unsaved", Cars.match(cars, ConnectedVin.NotYet, null) == Cars.Match.Unsaved(null) &&
+        Cars.match(cars, ConnectedVin.NotYet, "other") == Cars.Match.Unsaved(null))
+    check("match: no saved cars", Cars.match(emptyList(), ConnectedVin.Known(VIN_A), ADAPTER) == Cars.Match.Unsaved(null))
 
     // ---- what the user may say the connected car is
     check("connect: a car without a VIN can be the connected car", Cars.refusalToConnect(noVinOld, cars, ConnectedVin.Known(VIN_B)) == null)
@@ -63,6 +66,34 @@ internal fun carChecks(check: (String, Boolean) -> Unit) {
     check("connected: takes the VIN and adapter, marked used", took.vin == VIN_B && took.adapterKey == "new-adapter" && took.lastUsedMs == NOW)
     check("connected: keeps its own VIN and adapter when none is known", Cars.connected(a, ConnectedVin.NotYet, null, NOW).let {
         it.vin == VIN_A && it.adapterKey == ADAPTER })
+
+    check("connected: a car that reports no VIN is marked so",
+        Cars.connected(noVinOld, ConnectedVin.NotReported, ADAPTER, NOW).reportsNoVin && !took.reportsNoVin)
+
+    // ---- deciding the connected car (what the controller carries out)
+    run {
+        val same = Cars.matched(cars, ConnectedVin.Known(VIN_A), ADAPTER, before = "a", nowMs = NOW)
+        check("decide: the same car again (reconnect after a dropout): nothing saved or moved",
+            same == Cars.Outcome(null, null, "a", unsaved = false) && !same.movesChecks)
+        val found = Cars.matched(cars, ConnectedVin.Known(VIN_A), "other", before = null, nowMs = NOW)
+        check("decide: found by VIN: saved as used with this adapter, new checks under it",
+            found.save == a.copy(adapterKey = "other", lastUsedMs = NOW) && found.checkCarId == "a" && found.moveFrom == null)
+        val overturned = Cars.matched(cars, ConnectedVin.Known(VIN_A), ADAPTER, before = "n2", nowMs = NOW)
+        check("decide: the VIN overturns the adapter's guess: this drive's checks move to the right car",
+            overturned.moveFrom == "n2" && overturned.checkCarId == "a")
+        val gone = Cars.matched(cars, ConnectedVin.Known(VIN_B), ADAPTER, before = "a", nowMs = NOW)
+        check("decide: overturned to an unsaved car: checks move to none, likely car offered",
+            gone == Cars.Outcome(null, "a", null, unsaved = true, likely = noVinNew) && gone.movesChecks)
+        val confirmed = Cars.confirmed(noVinOld, ConnectedVin.Known(VIN_B), ADAPTER, before = "n2", nowMs = NOW)
+        check("decide: the user says which car it is: it takes the VIN, and the guess's checks move to it",
+            confirmed.save!!.vin == VIN_B && confirmed.moveFrom == "n2" && confirmed.checkCarId == "n1" && !confirmed.unsaved)
+        val newCar = car("new")
+        check("decide: a new car saved over the adapter's guess takes the guess's checks",
+            Cars.confirmed(newCar, ConnectedVin.NotYet, ADAPTER, before = "n2", nowMs = NOW).let { it.moveFrom == "n2" && it.checkCarId == "new" })
+        check("decide: confirming the car already chosen moves nothing",
+            Cars.confirmed(a, ConnectedVin.Known(VIN_A), ADAPTER, before = "a", nowMs = NOW).moveFrom == null)
+        check("decide: not connected: no car for new checks", Cars.Outcome.NONE.checkCarId == null && !Cars.Outcome.NONE.movesChecks)
+    }
 
     // ---- which checks a car takes
     check("claims: an unassigned check with its VIN, from any time", Cars.claims(a, check(1, VIN_A), sinceMs = null))
@@ -111,6 +142,27 @@ internal fun carChecks(check: (String, Boolean) -> Unit) {
     check("assign: refused for a missing check or car",
         refusal { HistoryRules.withCheckUnder(saved, 999, "a") } != null && refusal { HistoryRules.withCheckUnder(saved, 200, "nope") } != null)
 
+    // ---- carrying out a decision
+    run {
+        // the adapter guessed car n2; a check (NOW+1) and a clear (NOW+2) went under it; an older n2 check stays
+        val guess = HistoryData(
+            checks = listOf(check(100, carId = "n2"), check(NOW + 1, carId = "n2"), check(NOW + 3)),
+            clears = listOf(CodeClear(NOW + 2, listOf("P0301"), false, "n2")),
+            cars = listOf(noVinNew, a))
+        val toA = HistoryRules.applied(guess, Cars.matched(guess.cars, ConnectedVin.Known(VIN_A), ADAPTER, "n2", NOW), sinceMs = NOW)
+        check("apply: overturned: this drive's checks and clears move to the right car, older ones stay",
+            toA.checks.map { it.carId } == listOf("n2", "a", "a") && toA.clears.single().carId == "a")
+        val toNone = HistoryRules.applied(guess, Cars.matched(guess.cars, ConnectedVin.Known(VIN_B), ADAPTER, "n2", NOW), NOW)
+        check("apply: overturned to an unsaved car: this drive's checks go under none",
+            toNone.checks.map { it.carId } == listOf("n2", null, null) && toNone.cars == guess.cars)
+        val fresh = car("new")
+        val saved = HistoryRules.applied(guess, Cars.confirmed(fresh, ConnectedVin.Known(VIN_B), ADAPTER, "n2", NOW), NOW)
+        check("apply: a new car saved over the guess: added, and takes all of this drive's checks",
+            saved.cars.any { it.id == "new" && it.vin == VIN_B } && saved.checks.map { it.carId } == listOf("n2", "new", "new") &&
+                saved.clears.single().carId == "new")
+        check("apply: nothing to do changes nothing", HistoryRules.applied(guess, Cars.Outcome.NONE, NOW) == guess)
+    }
+
     // ---- diff and comebacks per car
     run {
         val checks = listOf(check(1_000, carId = "a", codes = arrayOf("P0301")), check(2_000, carId = "b", codes = arrayOf("P0420")),
@@ -128,6 +180,12 @@ internal fun carChecks(check: (String, Boolean) -> Unit) {
         check("comebacks: only the asked car's", HistoryRules.comebacks(checks, clears, false, "b").isEmpty())
         check("comebacks: clears from before cars still match any car",
             HistoryRules.comebacks(checks, listOf(CodeClear(1_500, listOf("P0420"), false)), false, null).single().code == "P0420")
+        val oldClear = listOf(CodeClear(500, listOf("P0301", "P0420"), false))
+        check("comebacks: per car, a clear from before cars counts when the code came back on that car",
+            HistoryRules.comebacks(checks, oldClear, false, "a").map { it.code } == listOf("P0301") &&
+                HistoryRules.comebacks(checks, oldClear, false, "b").map { it.code } == listOf("P0420"))
+        check("comebacks: per car, another car's clear doesn't count",
+            HistoryRules.comebacks(checks, listOf(CodeClear(500, listOf("P0420"), false, "a")), false, "b").isEmpty())
     }
 
     // ---- cars in backups
@@ -151,6 +209,13 @@ internal fun carChecks(check: (String, Boolean) -> Unit) {
             first.name == "A" && first.vin == null && first.year == null && first.make!!.length == Cars.MAX_TEXT)
         check("backup: a second car with the same VIN loses the VIN", d.history.cars[1].vin == VIN_A && d.history.cars[2].vin == null)
         check("backup: a check pointing at a missing car has none", d.history.checks.single().carId == null)
+        val demoLinked = HistoryBackup.decode("""{"format":"obd-reader-history","version":2,
+            "checks":[{"id":1,"time":1,"demo":true,"car":"c"}],"clears":[{"time":2,"codes":[],"demo":true,"car":"c"}],
+            "cars":[{"id":"c","name":"C","lastUsed":${NOW + 10L * 365 * 86_400_000L},"noVin":true}]}""", NOW).history
+        check("backup: demo entries are never under a car", demoLinked.checks.single().carId == null && demoLinked.clears.single().carId == null)
+        check("backup: import treats a last use in the future as now", demoLinked.cars.single().lastUsedMs == NOW)
+        check("backup: 'reports no VIN' round trips", demoLinked.cars.single().reportsNoVin &&
+            HistoryBackup.decode(HistoryBackup.encode(demoLinked), NOW).history.cars.single().reportsNoVin)
         check("backup: too many cars refused", try {
             HistoryBackup.decode("""{"format":"obd-reader-history","version":2,"checks":[],"cars":[${Array(101) { "{}" }.joinToString(",")}]}""", NOW); false
         } catch (e: BackupFormatException) { true })

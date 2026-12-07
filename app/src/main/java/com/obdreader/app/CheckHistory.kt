@@ -52,6 +52,14 @@ object CheckHistory {
     private val clears = mutableListOf<CodeClear>()
     private val cars = mutableListOf<Car>()
 
+    /**
+     * The saved car new checks and clears go under (null = none: offline, demo, or an unsaved car).
+     * Changed only under this object's lock together with the checks it moves ([apply], [deleteCar]),
+     * so a check saved meanwhile can't end up under the car it was just moved away from.
+     */
+    @Volatile var carForNewChecks: String? = null
+        private set
+
     // ------------------------------------------------------------------ public API
 
     /** All checks, newest first. */
@@ -60,17 +68,17 @@ object CheckHistory {
     // add / addClear / delete / clearAll return false when the change couldn't be written to storage
     // (it stays in memory and is written with the next successful save).
 
-    /** A check whose car was deleted meanwhile is saved without a car. */
+    /** Save a check. It goes under [carForNewChecks] (demo checks under none); [CheckRecord.carId] is ignored. */
     fun add(ctx: Context, r: CheckRecord): Boolean = synchronized(this) {
-        load(ctx); checks += if (r.carId == null || cars.any { it.id == r.carId }) r else r.copy(carId = null)
+        load(ctx); checks += r.copy(carId = if (r.demo) null else carForNewChecks)
         while (checks.size > MAX) checks.removeAt(0)
         save(ctx)
     }
 
-    /** Remember that codes were cleared (with the codes that were showing), on [carId] (null = no saved car). */
-    fun addClear(ctx: Context, codesBefore: List<String>, demo: Boolean, carId: String? = null): Boolean = synchronized(this) {
+    /** Remember that codes were cleared (with the codes that were showing), under [carForNewChecks] unless [demo]. */
+    fun addClear(ctx: Context, codesBefore: List<String>, demo: Boolean): Boolean = synchronized(this) {
         load(ctx)
-        clears += CodeClear(System.currentTimeMillis(), codesBefore, demo, carId?.takeIf { id -> cars.any { it.id == id } })
+        clears += CodeClear(System.currentTimeMillis(), codesBefore, demo, if (demo) null else carForNewChecks)
         while (clears.size > MAX) clears.removeAt(0)
         save(ctx)
     }
@@ -95,12 +103,26 @@ object CheckHistory {
      */
     fun saveCar(ctx: Context, car: Car, claimSinceMs: Long? = null): Boolean = change(ctx) { HistoryRules.withCar(it, car, claimSinceMs) }
 
-    /** See [HistoryRules.movedSince]. */
-    fun moveSince(ctx: Context, sinceMs: Long, from: String, to: String?): Boolean =
-        change(ctx) { HistoryRules.movedSince(it, sinceMs, from, to) }
+    /**
+     * Carry out a decision about the connected car ([Cars.matched], [Cars.confirmed], [Cars.Outcome.NONE]):
+     * save and move as it says ([HistoryRules.applied], for this drive since [sinceMs]) and make its car
+     * the one for new checks, in one step under the lock.
+     */
+    fun apply(ctx: Context, o: Cars.Outcome, sinceMs: Long): Boolean = synchronized(this) {
+        val saved = change(ctx) { HistoryRules.applied(it, o, sinceMs) }
+        carForNewChecks = o.checkCarId
+        saved
+    }
 
-    /** Delete a saved car. Its checks and clears are deleted too when [deleteChecks], or else kept without a car. */
-    fun deleteCar(ctx: Context, id: String, deleteChecks: Boolean): Boolean = change(ctx) { HistoryRules.withoutCar(it, id, deleteChecks) }
+    /**
+     * Delete a saved car. Its checks and clears are deleted too when [deleteChecks], or else kept without a car.
+     * If new checks were going under it, they go under none.
+     */
+    fun deleteCar(ctx: Context, id: String, deleteChecks: Boolean): Boolean = synchronized(this) {
+        val saved = change(ctx) { HistoryRules.withoutCar(it, id, deleteChecks) }
+        if (carForNewChecks == id) carForNewChecks = null
+        saved
+    }
 
     /**
      * Put a check under a saved car by hand ([carId] null = under none).
@@ -273,15 +295,17 @@ internal object HistoryRules {
 
     /**
      * Codes that were cleared and showed up again in a later check of the same car: "switched off but
-     * never fixed". Only [carId]'s when given. Newest first; one entry per code (its latest return).
-     * [checks] oldest first.
+     * never fixed". With [carId], only that car's: codes back in its checks after its clears, or after
+     * clears from before cars were saved (those have no car). Newest first; one entry per code (its
+     * latest return). [checks] oldest first.
      */
     fun comebacks(checks: List<CheckRecord>, clears: List<CodeClear>, demo: Boolean, carId: String?): List<Comeback> {
         val out = mutableMapOf<String, Comeback>()
-        for (clear in clears.filter { it.demo == demo && (carId == null || it.carId == carId) }) {
+        for (clear in clears.filter { it.demo == demo && (carId == null || it.carId == carId || it.carId == null) }) {
             for (code in clear.codes) {
                 val back = checks.firstOrNull { c ->
-                    c.demo == demo && c.timeMs > clear.timeMs && code in c.codes && sameCar(c.carId, clear.carId)
+                    c.demo == demo && c.timeMs > clear.timeMs && code in c.codes && sameCar(c.carId, clear.carId) &&
+                        (carId == null || c.carId == carId)
                 } ?: continue
                 val module = back.dtcs.firstOrNull { it.code == code }?.module ?: ""
                 val prev = out[code]
@@ -303,6 +327,16 @@ internal object HistoryRules {
             if (claimSinceMs != null && it.carId == null && !it.demo && it.timeMs >= claimSinceMs) it.copy(carId = car.id) else it
         },
     )
+
+    /**
+     * [h] after a decision about the connected car: this drive's checks and clears (since [sinceMs])
+     * under [Cars.Outcome.moveFrom] move to its car, then [Cars.Outcome.save] is stored and claims
+     * what has no car.
+     */
+    fun applied(h: HistoryData, o: Cars.Outcome, sinceMs: Long): HistoryData {
+        val moved = o.moveFrom?.takeIf { it != o.checkCarId }?.let { movedSince(h, sinceMs, it, o.checkCarId) } ?: h
+        return o.save?.let { withCar(moved, it, sinceMs) } ?: moved
+    }
 
     /**
      * The car connected since [sinceMs] turned out not to be [from] (its VIN was read, or the user

@@ -160,6 +160,7 @@ object ObdController {
         val l = Session.link; Session.link = null
         Session.resetVehicle()
         state = State.OFFLINE
+        appContext?.let { apply(it, Cars.Outcome.NONE) } // no car for new checks once the app is closed
         worker.execute { l?.close() }
     }
 
@@ -483,7 +484,10 @@ object ObdController {
         val gen = connectGen
         cancelPending = cancel
         Session.resetVehicle(keepIds)
-        if (!keepIds) connectedSinceMs = System.currentTimeMillis() // a reconnect after a dropout is the same drive
+        if (!keepIds) {
+            connectedSinceMs = System.currentTimeMillis() // a reconnect after a dropout is the same drive
+            appContext?.let { apply(it, Cars.Outcome.NONE) } // a new drive starts with no car until it's matched
+        }
         setState(State.CONNECTING)
         worker.execute {
             var opened: ObdLink? = null
@@ -557,6 +561,7 @@ object ObdController {
                         setState(State.OFFLINE)
                         emit { it.onConnectFailed(reason) }
                     }
+                    if (keepIds) matchCar() // the drive is over: no car for new checks
                 }
             }
         }
@@ -583,7 +588,7 @@ object ObdController {
         Session.resetVehicle(keepIds)
         worker.execute { l?.close() }
         setState(State.OFFLINE, message)
-        matchCar()
+        if (!keepIds) matchCar() // a reconnect after a dropout is the same drive, with the same car
         emit { it.onMilChanged(); it.onCodesChanged(); it.onFreezeChanged(); it.onVehicleChanged(); it.onModulesChanged()
             it.onAlertsChanged() }
     }
@@ -796,7 +801,7 @@ object ObdController {
                 }
                 Recorder.event("codes cleared", if (ok) "ok" else "refused: ${r.trim()}")
                 if (ok) appContext?.let {
-                    CheckHistory.addClear(it, codesBefore, Session.isDemo, checkCarId.takeUnless { Session.isDemo })
+                    CheckHistory.addClear(it, codesBefore, Session.isDemo) // under the connected car (CheckHistory.carForNewChecks)
                     emit { v -> v.onHistoryChanged() }
                 }
                 emit { it.onMilChanged(); it.onFreezeChanged(); it.onCodesCleared(ok, r.trim()) }
@@ -1337,7 +1342,7 @@ object ObdController {
             misfire = Session.misfire?.verdict,
             misfireCylinder = Session.misfire?.worstCylinder,
             testsFailed = tests?.count { !it.passed },
-            carId = checkCarId.takeUnless { Session.isDemo },
+            // carId: CheckHistory.add puts it under the connected car, under its own lock
         )
         try {
             if (CheckHistory.add(ctx, record)) Session.log("Check saved (${record.codes.size} code(s))")
@@ -1372,9 +1377,9 @@ object ObdController {
     private var chosenCarId: String? = null
     /** True while a real car that matches no saved car is connected. Main thread. */
     private var unsavedConnected = false
-    /** The saved car this connection's checks and clears go under (null = none). Written on the main thread, read on the worker. */
-    @Volatile private var checkCarId: String? = null
-    /** When this drive's connection started (a reconnect after a dropout keeps it): its checks may be claimed by a car saved later. */
+    /** With [unsavedConnected]: a saved car without a VIN used last with this adapter ([Cars.Match.Unsaved.likely]). */
+    private var likelyCarId: String? = null
+    /** When this drive's connection started (a reconnect after a dropout keeps it): its checks follow the car. */
     private var connectedSinceMs = 0L
     private const val CAR_PREFS = "obd_cars"
     private const val KEY_CURRENT_CAR = "current_car"
@@ -1383,9 +1388,10 @@ object ObdController {
     fun cars(): List<Car> = appContext?.let { CheckHistory.cars(it) } ?: emptyList()
 
     /**
-     * The car checks are saved under, and the one History shows first. While connected: the saved car
-     * that is connected, or null for the demo car and for a car that isn't saved. Offline: the car
-     * connected or chosen last (null = none yet).
+     * The car checks are saved under, and the one History shows first. While connected (or reconnecting
+     * after a dropout): the saved car that is connected, or null for the demo car and for a car that
+     * isn't saved. Offline, and while a new connection is being made: the car connected or chosen last
+     * (null = none yet).
      */
     val currentCar: Car?
         get() {
@@ -1396,18 +1402,26 @@ object ObdController {
 
     /**
      * True while a real car is connected that matches no saved car (by VIN, or by adapter when the
-     * car has no VIN): offer to save it ([addCar] with isConnectedCar) or to pick one it is ([selectCar]).
-     * Its checks are saved without a car meanwhile, and go under the car once it's saved or picked.
+     * car has no VIN): offer to save it ([addCar] with isConnectedCar) or to pick one it is ([selectCar]),
+     * [likelyCar] first. Its checks are saved without a car meanwhile, and go under the car once it's
+     * saved or picked.
      */
-    val unsavedCarConnected: Boolean get() = unsavedConnected
+    val unsavedCarConnected: Boolean get() = unsavedConnected && state != State.OFFLINE
+
+    /**
+     * With [unsavedCarConnected]: a saved car without a VIN that was last used with this adapter, so
+     * probably this car, saved before its VIN was read. Offer it first ("Is this Mum's Corolla?"); it
+     * isn't chosen by itself because the adapter may have moved to another car. Null otherwise.
+     */
+    val likelyCar: Car? get() = likelyCarId?.takeIf { unsavedConnected }?.let { id -> cars().firstOrNull { it.id == id } }
 
     /** The make the connected car's VIN points to (e.g. "Toyota/Lexus"), to suggest in a new car's details; null = unknown. */
     fun connectedCarMake(): String? = DtcDescriptions.Make.fromVin(Session.vin.takeIf { it.length == Cars.VIN_LENGTH })?.label
 
     /**
      * Save a car. With [isConnectedCar], it's the real car connected now: it takes that car's VIN and
-     * adapter, becomes the current car, and this drive's checks without a car (and older ones with its
-     * VIN) go under it. Otherwise it's saved on its own, and becomes the current car if nothing is connected.
+     * adapter, becomes the current car, and this drive's checks go under it. Otherwise it's saved on its
+     * own, and becomes the current car if nothing is connected.
      * Then [ObdView.onCarsChanged] and [ObdView.onHistoryChanged].
      * @return the car, or null when it wasn't saved; an [ObdView.onMessage] says why (too many cars,
      * nothing connected, its VIN already saved).
@@ -1419,19 +1433,16 @@ object ObdController {
         val cars = CheckHistory.cars(ctx)
         if (cars.size >= Cars.MAX_CARS) { message("You can save up to ${Cars.MAX_CARS} cars. Delete one first."); return null }
         if (isConnectedCar && !connectedToRealCar()) { message("Connect to the car first."); return null }
-        val now = System.currentTimeMillis()
-        val blank = Car(UUID.randomUUID().toString(), d.name, null, d.make, d.model, d.year, null, if (isConnectedCar) now else 0L)
-        val car = if (!isConnectedCar) blank else {
+        val car = Car(UUID.randomUUID().toString(), d.name, null, d.make, d.model, d.year, null, 0L)
+        if (isConnectedCar) {
             val vin = ConnectedVin.of(Session.vin)
-            Cars.refusalToConnect(blank, cars, vin)?.let { message(it); return null }
-            Cars.connected(blank, vin, Session.lastAdapter?.key, now)
+            Cars.refusalToConnect(car, cars, vin)?.let { message(it); return null }
+            apply(ctx, Cars.confirmed(car, vin, Session.lastAdapter?.key, CheckHistory.carForNewChecks, System.currentTimeMillis()))
+            return CheckHistory.cars(ctx).firstOrNull { it.id == car.id }
         }
-        reportSave(CheckHistory.saveCar(ctx, car, if (isConnectedCar) connectedSinceMs else null), "the car")
-        when {
-            isConnectedCar -> { unsavedConnected = false; checkCarId = car.id; choose(ctx, car.id) }
-            state == State.OFFLINE -> choose(ctx, car.id)
-        }
-        emit { it.onCarsChanged(); it.onHistoryChanged() }
+        reportSave(CheckHistory.saveCar(ctx, car), "the car")
+        if (state == State.OFFLINE) choose(ctx, car.id)
+        emit { it.onCarsChanged() }
         return car
     }
 
@@ -1458,19 +1469,14 @@ object ObdController {
         val cars = CheckHistory.cars(ctx)
         val car = cars.firstOrNull { it.id == id } ?: run { message("That car isn't saved any more."); return }
         if (state != State.OFFLINE && Session.isDemo) { message("The demo car is connected. Disconnect it to choose a saved car."); return }
-        if (connectedToRealCar()) {
-            val vin = ConnectedVin.of(Session.vin)
-            Cars.refusalToConnect(car, cars, vin)?.let { message(it); return }
-            val before = checkCarId
-            reportSave(CheckHistory.saveCar(ctx, Cars.connected(car, vin, Session.lastAdapter?.key, System.currentTimeMillis()),
-                connectedSinceMs), "the car")
-            // the adapter's guess was another car: this drive's checks are this one's
-            if (before != null && before != car.id) reportSave(CheckHistory.moveSince(ctx, connectedSinceMs, before, car.id), "the checks")
-            unsavedConnected = false
-            checkCarId = car.id
+        if (!connectedToRealCar()) {
+            choose(ctx, car.id)
+            emit { it.onCarsChanged() }
+            return
         }
-        choose(ctx, car.id)
-        emit { it.onCarsChanged(); it.onHistoryChanged() }
+        val vin = ConnectedVin.of(Session.vin)
+        Cars.refusalToConnect(car, cars, vin)?.let { message(it); return }
+        apply(ctx, Cars.confirmed(car, vin, Session.lastAdapter?.key, CheckHistory.carForNewChecks, System.currentTimeMillis()))
     }
 
     /**
@@ -1480,19 +1486,19 @@ object ObdController {
      */
     fun deleteCar(id: String, deleteChecks: Boolean) {
         val ctx = requireContext("deleteCar")
+        val wasConnectedCar = CheckHistory.carForNewChecks == id
         reportSave(CheckHistory.deleteCar(ctx, id, deleteChecks), "the change")
         if (chosenCarId == id) choose(ctx, null)
-        if (checkCarId == id) {
-            checkCarId = null
-            unsavedConnected = connectedToRealCar()
-        }
+        if (likelyCarId == id) likelyCarId = null
+        if (wasConnectedCar) unsavedConnected = connectedToRealCar()
         emit { it.onCarsChanged(); it.onHistoryChanged() }
     }
 
     /**
      * Put a saved check under a saved car by hand ([carId] null = under none), e.g. an old check from
-     * before cars were saved. Refused, with an [ObdView.onMessage], for a demo check or one whose VIN is
-     * another car's. Then [ObdView.onHistoryChanged].
+     * before cars were saved. A check with a saved car's VIN goes back under that car the next time the
+     * car is saved or found, so "none" only sticks for checks without that VIN. Refused, with an
+     * [ObdView.onMessage], for a demo check or one whose VIN is another car's. Then [ObdView.onHistoryChanged].
      */
     fun assignCheck(checkId: Long, carId: String?) {
         val ctx = requireContext("assignCheck")
@@ -1506,43 +1512,33 @@ object ObdController {
     }
 
     /**
-     * Work out which saved car is connected (after connecting, once the VIN is read, and on
-     * disconnecting). A first guess by adapter that the VIN overturns takes this drive's checks with it.
-     * Main thread.
+     * Work out which saved car is connected (after connecting, once the VIN is read, and when the
+     * drive ends). The rules are [Cars.matched]; a first guess by adapter that the VIN overturns takes
+     * this drive's checks with it. Main thread.
      */
     private fun matchCar() {
         val ctx = appContext ?: return
-        val before = checkCarId
-        if (!connectedToRealCar()) {
-            unsavedConnected = false
-            checkCarId = null
-        } else {
-            val vin = ConnectedVin.of(Session.vin)
-            when (val m = Cars.match(CheckHistory.cars(ctx), vin, Session.lastAdapter?.key)) {
-                is Cars.Match.Saved -> {
-                    if (m.car.id != before) {
-                        // remembered with this adapter (a car without a VIN is found by it next time)
-                        reportSave(CheckHistory.saveCar(ctx, Cars.connected(m.car, vin, Session.lastAdapter?.key,
-                            System.currentTimeMillis()), connectedSinceMs), "the car")
-                        if (before != null) reportSave(CheckHistory.moveSince(ctx, connectedSinceMs, before, m.car.id), "the checks")
-                        Session.log("Connected car: ${m.car.name}")
-                    }
-                    unsavedConnected = false
-                    checkCarId = m.car.id
-                    choose(ctx, m.car.id)
-                }
-                Cars.Match.Unsaved -> {
-                    if (before != null) {
-                        reportSave(CheckHistory.moveSince(ctx, connectedSinceMs, before, null), "the checks")
-                        Session.log("The VIN shows this isn't the car last used with this adapter")
-                    }
-                    unsavedConnected = true
-                    checkCarId = null
-                }
-            }
+        val outcome = if (!connectedToRealCar()) Cars.Outcome.NONE
+            else Cars.matched(CheckHistory.cars(ctx), ConnectedVin.of(Session.vin), Session.lastAdapter?.key,
+                CheckHistory.carForNewChecks, System.currentTimeMillis())
+        apply(ctx, outcome)
+    }
+
+    /** Carry out a decision about the connected car: history, current car, unsaved state, callbacks. Main thread. */
+    private fun apply(ctx: Context, o: Cars.Outcome) {
+        val before = CheckHistory.carForNewChecks
+        reportSave(CheckHistory.apply(ctx, o, connectedSinceMs), "the car")
+        unsavedConnected = o.unsaved
+        likelyCarId = o.likely?.id
+        o.checkCarId?.let { choose(ctx, it) }
+        if (o.checkCarId != before) {
+            Session.log(when {
+                o.checkCarId != null -> "Connected car: ${o.save?.name ?: o.checkCarId}"
+                o.unsaved -> "The connected car isn't one of the saved cars"
+                else -> "No saved car connected"
+            })
         }
-        val checksMoved = before != checkCarId
-        emit { it.onCarsChanged(); if (checksMoved) it.onHistoryChanged() }
+        emit { it.onCarsChanged(); if (o.movesChecks) it.onHistoryChanged() }
     }
 
     private fun connectedToRealCar() = state == State.CONNECTED && !Session.isDemo

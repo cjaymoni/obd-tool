@@ -195,7 +195,7 @@ object DevActions {
         val cars = ctl.cars()
         val current = ctl.currentCar?.id
         val status = when {
-            ctl.unsavedCarConnected -> "Connected car isn't saved"
+            ctl.unsavedCarConnected -> "Connected car isn't saved" + (ctl.likelyCar?.let { " (maybe ${it.name})" } ?: "")
             current != null -> "Current: ${ctl.currentCar?.name}"
             else -> "No current car"
         }

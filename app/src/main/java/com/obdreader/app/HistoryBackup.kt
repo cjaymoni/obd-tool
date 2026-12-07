@@ -176,7 +176,7 @@ object HistoryBackup {
         val cars = mutableListOf<Car>()
         root.optJSONArray("cars")?.let { a ->
             for (i in 0 until a.length()) {
-                val c = a.optJSONObject(i)?.let { carFromJson(it, strict) }
+                val c = a.optJSONObject(i)?.let { carFromJson(it, nowMs, strict) }
                 if (c == null) skipped++ else cars += c
             }
         }
@@ -228,11 +228,12 @@ object HistoryBackup {
      * go under that car (so a version-1 backup, which has no cars, is sorted by VIN).
      */
     fun merge(current: HistoryData, fromFile: HistoryData, max: Int = MAX_CHECKS): Merged {
-        val (cars, carIdFor) = mergeCars(current.cars, fromFile.cars)
+        val carMerge = mergeCars(current.cars, fromFile.cars)
+        val cars = carMerge.cars
         // the file's checks and clears, pointing at this phone's copy of each car
         val incoming = fromFile.copy(
-            checks = fromFile.checks.map { it.copy(carId = it.carId?.let(carIdFor)) },
-            clears = fromFile.clears.map { it.copy(carId = it.carId?.let(carIdFor)) },
+            checks = fromFile.checks.map { it.copy(carId = it.carId?.let(carMerge::idOnThisPhone)) },
+            clears = fromFile.clears.map { it.copy(carId = it.carId?.let(carMerge::idOnThisPhone)) },
         )
         val ids = current.checks.mapTo(HashSet()) { it.id }
         val fresh = incoming.checks.distinctBy { it.id }.filter { it.id !in ids }
@@ -252,8 +253,13 @@ object HistoryBackup {
         )
     }
 
-    /** The merged car list, and what each incoming car id becomes (null = not kept). */
-    private fun mergeCars(current: List<Car>, incoming: List<Car>): Pair<List<Car>, (String) -> String?> {
+    /** The merged car list, and what each car id from the file becomes on this phone. */
+    private class CarMerge(val cars: List<Car>, private val idFor: Map<String, String?>) {
+        /** The car on this phone a file's car id stands for; null = not kept (over the limit) or unknown. */
+        fun idOnThisPhone(fileId: String): String? = if (fileId in idFor) idFor[fileId] else fileId.takeIf { id -> cars.any { it.id == id } }
+    }
+
+    private fun mergeCars(current: List<Car>, incoming: List<Car>): CarMerge {
         val cars = current.toMutableList()
         val idFor = HashMap<String, String?>()
         for (c in incoming) {
@@ -265,7 +271,7 @@ object HistoryBackup {
                 else -> null
             }
         }
-        return cars to { id: String -> if (id in idFor) idFor[id] else id.takeIf { i -> cars.any { it.id == i } } }
+        return CarMerge(cars, idFor)
     }
 
     /** Unassigned real checks whose VIN belongs to a saved car go under that car. */
@@ -294,13 +300,14 @@ object HistoryBackup {
         c.vin?.let { put("vin", it) }; c.make?.let { put("make", it) }; c.model?.let { put("model", it) }
         c.year?.let { put("year", it) }; c.adapterKey?.let { put("adapter", it) }
         put("lastUsed", c.lastUsedMs)
+        if (c.reportsNoVin) put("noVin", true)
     }
 
     /**
      * One car, or null if it's damaged (no id or name). [strict] (imports) also drops an implausible
-     * VIN or year, and cuts long texts short.
+     * VIN or year, and treats a last use in the future as now (it would always win the adapter match).
      */
-    private fun carFromJson(o: JSONObject, strict: Boolean): Car? {
+    private fun carFromJson(o: JSONObject, nowMs: Long, strict: Boolean): Car? {
         val id = optText(o, "id")?.takeIf { it.isNotBlank() && it.length <= MAX_ID } ?: return null
         val name = optText(o, "name")?.trim()?.takeIf { it.isNotEmpty() }?.take(Cars.MAX_TEXT) ?: return null
         val vin = optText(o, "vin")
@@ -312,7 +319,8 @@ object HistoryBackup {
             model = optText(o, "model")?.trim()?.ifEmpty { null }?.take(Cars.MAX_TEXT),
             year = year?.takeIf { !strict || it in Cars.YEARS },
             adapterKey = optText(o, "adapter")?.ifEmpty { null }?.take(MAX_TEXT),
-            lastUsedMs = o.optLong("lastUsed", 0L).coerceAtLeast(0L),
+            lastUsedMs = o.optLong("lastUsed", 0L).coerceAtLeast(0L).let { if (strict) it.coerceAtMost(nowMs) else it },
+            reportsNoVin = o.optBoolean("noVin"),
         )
     }
 
@@ -351,7 +359,7 @@ object HistoryBackup {
             misfire = optText(o, "misfire")?.ifEmpty { null }?.let { MisfireSummary.Verdict.valueOf(it) },
             misfireCylinder = optInt(o, "misfireCyl").within(CYLINDER_RANGE),
             testsFailed = optInt(o, "testsFailed").within(TESTS_FAILED_RANGE),
-            carId = optText(o, "car")?.takeIf { it.isNotEmpty() && it.length <= MAX_ID },
+            carId = carRef(o),
         )
     } catch (e: JSONException) {
         null
@@ -367,12 +375,16 @@ object HistoryBackup {
         require(a.length() <= MAX_CODES_PER_ENTRY)
         val codes = List(a.length()) { a.getString(it) }
         require(codes.all { CODE.matches(it) })
-        CodeClear(time, codes, o.optBoolean("demo"), optText(o, "car")?.takeIf { it.isNotEmpty() && it.length <= MAX_ID })
+        CodeClear(time, codes, o.optBoolean("demo"), carRef(o))
     } catch (e: JSONException) {
         null
     } catch (e: IllegalArgumentException) {
         null
     }
+
+    /** The saved car an entry is under; never for a demo entry (the demo car is never saved). */
+    private fun carRef(o: JSONObject): String? =
+        if (o.optBoolean("demo")) null else optText(o, "car")?.takeIf { it.isNotEmpty() && it.length <= MAX_ID }
 
     // Explicit null handling: desktop and Android org.json disagree on optString for JSON null.
     // A non-text value counts as missing; Android's getString would turn a number into text, desktop's throws.

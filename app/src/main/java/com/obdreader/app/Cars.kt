@@ -18,6 +18,8 @@ data class Car(
     val adapterKey: String?,
     /** Last time it was connected or chosen (ms); 0 = never. */
     val lastUsedMs: Long,
+    /** The car said it has no VIN (so a VIN read with its adapter means another car). */
+    val reportsNoVin: Boolean = false,
 )
 
 /** What the user types for a car. [cleaned] checks it. */
@@ -72,8 +74,34 @@ object Cars {
     /** Which saved car is connected. */
     sealed class Match {
         data class Saved(val car: Car) : Match()
-        /** A real car that matches none of the saved ones: the UI offers to save it. */
-        object Unsaved : Match()
+        /**
+         * A real car that matches none of the saved ones: the UI offers to save it. [likely] = a saved
+         * car without a VIN used last with this adapter, probably this one saved before its VIN was read:
+         * offer it first. It isn't taken by itself, since the adapter may have moved to another car.
+         */
+        data class Unsaved(val likely: Car? = null) : Match()
+    }
+
+    /**
+     * What deciding the connected car comes to. Checks and clears made since the connection started
+     * that are under [moveFrom] go under [checkCarId] ([moveFrom] null = none to move); [save] (if any)
+     * is stored and takes this drive's checks that have no car.
+     */
+    data class Outcome(
+        val save: Car?,
+        val moveFrom: String?,
+        /** The car new checks and clears go under (null = none). */
+        val checkCarId: String?,
+        val unsaved: Boolean,
+        val likely: Car? = null,
+    ) {
+        /** True when checks already saved change car. */
+        val movesChecks: Boolean get() = save != null || moveFrom != null
+
+        companion object {
+            /** Not connected to a real car: no car for new checks, nothing to move. */
+            val NONE = Outcome(null, null, null, unsaved = false)
+        }
     }
 
     /**
@@ -88,8 +116,30 @@ object Cars {
             ConnectedVin.NotReported -> lastUsedWith(cars.filter { it.vin == null }, adapterKey)
             ConnectedVin.NotYet -> lastUsedWith(cars, adapterKey)
         }
-        return car?.let { Match.Saved(it) } ?: Match.Unsaved
+        if (car != null) return Match.Saved(car)
+        val likely = if (vin is ConnectedVin.Known) lastUsedWith(cars.filter { it.vin == null && !it.reportsNoVin }, adapterKey) else null
+        return Match.Unsaved(likely)
     }
+
+    /**
+     * After connecting, once the VIN is read, or after a reconnect: which saved car is connected.
+     * [before] = the car new checks went under until now; a different answer moves this drive's checks.
+     * A car found again is marked used with this adapter.
+     */
+    fun matched(cars: List<Car>, vin: ConnectedVin, adapterKey: String?, before: String?, nowMs: Long): Outcome =
+        when (val m = match(cars, vin, adapterKey)) {
+            is Match.Saved ->
+                if (m.car.id == before) Outcome(null, null, before, unsaved = false)
+                else Outcome(connected(m.car, vin, adapterKey, nowMs), before, m.car.id, unsaved = false)
+            is Match.Unsaved -> Outcome(null, before, null, unsaved = true, likely = m.likely)
+        }
+
+    /**
+     * The user said [car] (saved, or just made) is the connected car. Check [refusalToConnect] first.
+     * It takes the VIN and adapter, and this drive's checks go under it, wherever they were.
+     */
+    fun confirmed(car: Car, vin: ConnectedVin, adapterKey: String?, before: String?, nowMs: Long): Outcome =
+        Outcome(connected(car, vin, adapterKey, nowMs), before?.takeIf { it != car.id }, car.id, unsaved = false)
 
     private fun lastUsedWith(cars: List<Car>, adapterKey: String?): Car? =
         adapterKey?.let { key -> cars.filter { it.adapterKey == key }.maxByOrNull { it.lastUsedMs } }
@@ -116,6 +166,7 @@ object Cars {
         vin = car.vin ?: (vin as? ConnectedVin.Known)?.vin,
         adapterKey = adapterKey ?: car.adapterKey,
         lastUsedMs = nowMs,
+        reportsNoVin = car.reportsNoVin || vin == ConnectedVin.NotReported,
     )
 
     /**

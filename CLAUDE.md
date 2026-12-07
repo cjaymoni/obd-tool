@@ -134,7 +134,7 @@ MainActivity (UI)  ──calls──▶  ObdController (functionality)  ──fi
   `pairedAdapters(ctx)` (→ `Paired.NoBluetooth` / `BluetoothOff` / `Devices(list)`),
   `deviceName(device)`, and `notificationPermissions()` (see Background below).
   Read `ObdController.state`, `isLive`, `isRecording`, `currentRecording`, `trip`, `currentCar`,
-  `unsavedCarConnected`; read and set
+  `unsavedCarConnected`, `likelyCar`; read and set
   `ObdController.autoConnect` and `ObdController.units`.
 - The screen implements **`ObdView`** and calls `ObdController.attach(this)` in `onCreate`
   (the controller takes its application context from the attached Activity),
@@ -328,24 +328,32 @@ the user exports, since they may send the file to someone. The developer menu ha
 first; `id`, `name`, `vin?`, `make?`, `model?`, `year?`). `currentCar: Car?` is the car checks are
 saved under and the one History should show first: while connected, the saved car that is connected
 (null for the demo car and for a car that isn't saved); offline, the last one connected or chosen
-(null = none yet). After connecting the app finds the car by itself: by VIN, or for a car that reports
-none, the car last used with that adapter. `unsavedCarConnected` is true while a real car is connected
-that matches no saved car: offer to save it (`addCar(details, isConnectedCar = true)`, which takes its
-VIN and adapter and puts this drive's checks under it) or to say which saved car it is
-(`selectCar(id)`, refused with an `onMessage` when the car's VIN says otherwise). Offline,
+(null = none yet); while a new connection is being made it's still the last one. After connecting the
+app finds the car by itself: by VIN, or for a car that reports none, the car last used with that
+adapter. Until the VIN is read (about 2 s, or never when the adapter skips the automatic read) the car
+last used with the adapter is a first guess, so with one adapter shared by two cars it may assume the
+wrong one: show which car it assumed and let the user switch with `selectCar`. `unsavedCarConnected` is
+true while a real car is connected that matches no saved car: offer to save it
+(`addCar(details, isConnectedCar = true)`, which takes its VIN and adapter and puts this drive's checks
+under it) or to say which saved car it is (`selectCar(id)`, refused with an `onMessage` when the car's
+VIN says otherwise). Offer `likelyCar` first when it's set: a saved car with no VIN yet, last used with
+this adapter, so probably this car saved before its VIN was read ("Is this Mum's Corolla?"); the app
+doesn't take it by itself because the adapter may be in another car. Offline,
 `selectCar(id)` just changes the current car. `addCar(details, isConnectedCar = false)` saves a car by
 hand. `CarDetails(name, make?, model?, year?)`: `addCar` and `updateCar` throw
 `IllegalArgumentException` with a sentence to show when it can't be used (blank or over 40 characters,
 year outside 1900–2100). `connectedCarMake()` suggests a make from the VIN ("Toyota/Lexus", null =
 unknown). `deleteCar(id, deleteChecks)`: say what happens to its checks (deleted, or kept without a
 car). `assignCheck(checkId, carId)` moves one check by hand (e.g. old checks from before cars, which
-are only matched by VIN). Changes arrive via `onCarsChanged()` (also sent after connecting, once the VIN
+are only matched by VIN; a check with a saved car's VIN goes back under that car when it's next found,
+so moving one of those to "none" doesn't last). Changes arrive via `onCarsChanged()` (also sent after connecting, once the VIN
 is read and on disconnecting) and `onHistoryChanged()`. Filter History with `CheckRecord.carId`;
 `comebacks(demo, carId)` gives one car's. At most 50 cars; the demo car is never saved. These read
 the history file: fine on the main thread, and they throw if used before `attach()` (`cars()` returns
 empty instead). Backups carry the cars (format version 2; version-1 backups still import, their
-checks matched to cars by VIN). The CSV has a `car` column. The developer menu has "Saved cars…"
-until My cars exists.
+checks matched to cars by VIN). The CSV has a `car` column. Backups now also hold car names and
+the adapter each car was used with (a Bluetooth adapter's address): include the car names in the
+export notice next to the VIN and check times. The developer menu has "Saved cars…" until My cars exists.
 
 **Trip computer:** `ObdController.trip: TripStats` (`durationS`, `movingS`, `idleS`,
 `distanceKm`, `avgSpeedKmh`, `maxSpeedKmh`, `maxRpm`, `fuelUsedL?`, `avgLPer100km?`,
