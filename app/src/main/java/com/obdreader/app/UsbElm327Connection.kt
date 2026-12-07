@@ -96,6 +96,8 @@ class UsbElm327Connection(private val manager: UsbManager, log: (String) -> Unit
         if (reading) closeTransport()
     }
 
+    /** Synchronized: [abort] and a failing connect can both close, and the port must only be closed once. */
+    @Synchronized
     override fun closeTransport() {
         io?.let { it.listener = null; it.stop() }
         io = null

@@ -198,6 +198,12 @@ private class SimCable(
     val silent: Boolean = false,
     val chatty: Boolean = false,
     val name: String = "ELM327 v1.5",
+    /** Puts a NUL byte before each reply, as some clones do. */
+    val nul: Boolean = false,
+    /** Echo on (the power-up default): sends each command back before its reply. */
+    val echo: Boolean = false,
+    /** Left searching for a protocol by the last session: the first command interrupts it ("STOPPED"). */
+    var searching: Boolean = false,
 ) : BaudProbe.Port {
     var clockNs = 0L
     var current = 0
@@ -216,17 +222,20 @@ private class SimCable(
         }
         for (b in bytes) {
             val c = b.toInt().toChar()
+            if (echo) out.addLast(b) // each character goes back as it arrives
             if (c != '\r') { line.append(c); continue }
             val cmd = line.toString().ifEmpty { lastCommand }
             line.clear()
             val reply = when {
+                searching -> "STOPPED".also { searching = false }
                 cmd == "ATI" -> name
                 cmd.isEmpty() -> "?"
                 cmd == lastCommand && cmd.startsWith("01") -> "410C1AF8"
                 else -> "?"
             }
             if (cmd.isNotEmpty()) lastCommand = cmd
-            "$reply\r\r>".forEach { out.addLast(it.code.toByte()) }
+            val text = (if (nul) "\u0000" else "") + "$reply\r\r>"
+            text.forEach { out.addLast(it.code.toByte()) }
         }
     }
     override fun read(buf: ByteArray, timeoutMs: Int): Int {
@@ -273,6 +282,15 @@ private fun probeChecks() {
         var calls = 0
         val error = try { probe(c) { ++calls > 3 }.find(); null } catch (e: java.io.IOException) { e.message }
         check("USB speed: an abort part-way stops it", error == "Connection cancelled" && 500_000 !in c.sentAt)
+    }
+    SimCable(9_600, nul = true).let { c ->
+        check("USB speed: a clone that sends NUL bytes is still found after leftovers", probe(c).find() == 9_600)
+    }
+    SimCable(115_200, echo = true).let { c ->
+        check("USB speed: echo on (the power-up default) is still found", probe(c).find() == 115_200)
+    }
+    SimCable(38_400, searching = true).let { c ->
+        check("USB speed: an adapter still searching from the last session (STOPPED) is found", probe(c).find() == 38_400)
     }
     check("USB reply: complete once the name and a prompt after it have come",
         BaudProbe.isComplete("ELM327 v1.5\r\r>") && !BaudProbe.isComplete(">ELM327 v1.5") && !BaudProbe.isComplete("?\r\r>"))

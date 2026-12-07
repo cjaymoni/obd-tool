@@ -144,9 +144,12 @@ class BaudProbe(
             return reply.indexOf('>', name) >= 0
         }
 
-        /** Plain text with a prompt: the adapter understood the speed, even if not the command. */
+        /**
+         * Plain text with a prompt: the adapter understood the speed, even if not the command. NUL bytes
+         * don't count against it: some clones send them (Elm327Link drops them from every reply too).
+         */
         internal fun isReadable(reply: String): Boolean =
-            reply.contains('>') && reply.all { it == '\r' || it == '\n' || it in ' '..'~' }
+            reply.contains('>') && reply.all { it == '\r' || it == '\n' || it == '\u0000' || it in ' '..'~' }
 
         private fun printable(reply: String) = reply.trim().map { if (it in ' '..'~') it else if (it == '\r') '|' else '·' }.joinToString("")
     }

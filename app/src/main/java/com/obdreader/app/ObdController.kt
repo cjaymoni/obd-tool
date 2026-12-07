@@ -389,7 +389,7 @@ object ObdController {
      * An adapter that's already connected stays connected: a refused cable is no reason to drop it.
      */
     private fun failConnect(reason: String, quiet: Boolean, keepIds: Boolean) {
-        if (!keepIds && Session.link != null) {
+        if (!keepIds && state != State.OFFLINE) { // connected, or another connection is being made
             Session.log("Couldn't connect to the USB adapter: $reason")
             if (!quiet) emit { it.onConnectFailed(reason) }
             return
@@ -417,7 +417,12 @@ object ObdController {
             when (intent.action) {
                 ACTION_USB_PERMISSION -> {
                     // an answer after a disconnect or another connect (connectGen moved on) is ignored
-                    val wait = usbPermissionWait?.takeIf { it.deviceName == device.deviceName && it.gen == connectGen } ?: return
+                    val wait = usbPermissionWait?.takeIf { it.deviceName == device.deviceName } ?: return
+                    if (wait.gen != connectGen) {
+                        usbPermissionWait = null
+                        Session.log("USB permission answer ignored: another connection started meanwhile")
+                        return
+                    }
                     usbPermissionWait = null
                     wait.then(intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false))
                 }
@@ -456,12 +461,12 @@ object ObdController {
 
     /**
      * The USB adapter in use was pulled out: there's nothing to reconnect to, so the drive ends. Usually the
-     * link has already failed and a reconnect is waiting ([reconnectPending]); ending the drive cancels it.
+     * link has already failed and a reconnect is waiting ([reconnectPendingGen]); ending the drive cancels it.
      */
     private fun onUsbUnplugged(device: UsbDevice) {
         val target = Session.lastAdapter as? AdapterTarget.Usb ?: return
         if (Session.isDemo || target.device.deviceName != device.deviceName) return
-        if (state == State.OFFLINE && !reconnectPending) return
+        if (state == State.OFFLINE && reconnectPendingGen != connectGen) return
         disconnect(USB_UNPLUGGED)
     }
 
@@ -749,8 +754,11 @@ object ObdController {
             it.onAlertsChanged() }
     }
 
-    /** An automatic reconnect after a dropout is waiting to start (the drive isn't over). Main thread. */
-    private var reconnectPending = false
+    /**
+     * The [connectGen] an automatic reconnect after a dropout is waiting under (the drive isn't over while
+     * it's still the current one): a disconnect or another connect moves the generation on. Main thread.
+     */
+    private var reconnectPendingGen: Int? = null
 
     /** Called from the worker thread when the adapter link breaks. */
     private fun onLinkLost(e: Exception) {
@@ -772,9 +780,9 @@ object ObdController {
             Session.log("Reconnecting automatically…")
             // a user Disconnect, another connect or closing the app in the meantime bumps the generation
             val genAtDrop = connectGen
-            reconnectPending = true
+            reconnectPendingGen = genAtDrop
             main.postDelayed({
-                reconnectPending = false
+                reconnectPendingGen = null
                 if (connectGen == genAtDrop) connectTo(target, quiet = false, keepIds = true)
             }, 2500)
         }
