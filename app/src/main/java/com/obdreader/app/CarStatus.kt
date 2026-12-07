@@ -96,9 +96,9 @@ object CarStatus {
     fun areas(): List<Area> {
         val engine = when {
             !scanned -> Area("Engine", Level.UNKNOWN, "Not checked yet", R.drawable.ic_engine_line, Target.CODES)
-            hasSeriousCode() -> Area("Engine", Level.CRITICAL, plural(issueCount, "issue"), R.drawable.ic_engine_line, Target.CODES)
-            issueCount > 0 -> Area("Engine", Level.ATTENTION, plural(issueCount, "issue"), R.drawable.ic_engine_line, Target.CODES)
-            else -> Area("Engine", Level.GOOD, "No issues", R.drawable.ic_engine_line, Target.CODES)
+            hasSeriousCode() -> Area("Engine", Level.CRITICAL, plural(issueCount, "warning"), R.drawable.ic_engine_line, Target.CODES)
+            issueCount > 0 -> Area("Engine", Level.ATTENTION, plural(issueCount, "warning"), R.drawable.ic_engine_line, Target.CODES)
+            else -> Area("Engine", Level.GOOD, "No warnings", R.drawable.ic_engine_line, Target.CODES)
         }
         val v = batteryVolts()
         val battery = Area("Battery and charging", batteryLevel(v), v?.let { "%.1f V".format(it) } ?: "Not checked",

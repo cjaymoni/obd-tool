@@ -62,15 +62,15 @@ class GaugeView @JvmOverloads constructor(
     }
     private val valuePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = context.getColor(R.color.text); textAlign = Paint.Align.CENTER
-        typeface = context.resources.getFont(R.font.inter_semibold)
+        typeface = context.resources.getFont(R.font.manrope_semibold)
     }
     private val unitPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = context.getColor(R.color.muted); textAlign = Paint.Align.CENTER
-        typeface = context.resources.getFont(R.font.inter_medium)
+        typeface = context.resources.getFont(R.font.manrope_semibold)
     }
     private val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = context.getColor(R.color.muted); textAlign = Paint.Align.CENTER; letterSpacing = 0.12f
-        typeface = context.resources.getFont(R.font.inter_medium)
+        typeface = context.resources.getFont(R.font.manrope_semibold)
     }
 
     private val hot = context.getColor(R.color.red)

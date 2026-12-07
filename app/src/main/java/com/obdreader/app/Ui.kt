@@ -28,19 +28,20 @@ class Ui(val c: Context) {
     fun dp(v: Number): Int = (v.toFloat() * density).roundToInt()
     fun color(res: Int): Int = c.getColor(res)
 
-    // Inter, bundled in res/font (licence: assets/licenses/Inter-OFL.txt). Android caches loaded fonts.
-    val regular: Typeface = c.resources.getFont(R.font.inter_regular)
-    val medium: Typeface = c.resources.getFont(R.font.inter_medium)
+    // Manrope, bundled in res/font (licence: assets/licenses/Manrope-OFL.txt). Android caches loaded fonts.
+    // The design uses two weights: Regular for numbers and body, SemiBold for titles and labels.
+    val regular: Typeface = c.resources.getFont(R.font.manrope_regular)
+    val medium: Typeface = c.resources.getFont(R.font.manrope_semibold)
     val mono: Typeface = Typeface.create("monospace", Typeface.NORMAL)
 
     enum class Weight { REGULAR, MEDIUM }
 
     companion object {
         /**
-         * Line spacing for paragraphs. It multiplies Inter's own line height (about 1.2× its size),
-         * so 1.15 gives the design's 1.4× lines. 1.4 here made paragraphs a fifth taller than designed.
+         * Line spacing for paragraphs. It multiplies Manrope's own line height (about 1.37× its size),
+         * so 1.05 gives the design's 1.4–1.5× lines.
          */
-        const val PARAGRAPH = 1.15f
+        const val PARAGRAPH = 1.05f
     }
     enum class Btn { PRIMARY, SECONDARY, ON_DARK, DANGER, DANGER_TEXT, QUIET }
 
@@ -133,7 +134,7 @@ class Ui(val c: Context) {
 
     fun text(
         s: CharSequence, size: Float = 15f, colorRes: Int = R.color.text, weight: Weight = Weight.REGULAR,
-        maxLines: Int = Int.MAX_VALUE, center: Boolean = false, colorInt: Int? = null, spacing: Float = 1.25f,
+        maxLines: Int = Int.MAX_VALUE, center: Boolean = false, colorInt: Int? = null, spacing: Float = 1f,
     ): TextView = TextView(c).apply {
         text = s
         setTextSize(TypedValue.COMPLEX_UNIT_SP, size)
@@ -146,17 +147,18 @@ class Ui(val c: Context) {
         if (center) gravity = Gravity.CENTER
     }
 
-    fun title(s: String, size: Float = 28f) = text(s, size, weight = Weight.MEDIUM).apply { letterSpacing = -0.02f }
-    fun label(s: String, colorRes: Int = R.color.muted) = text(s, 13f, colorRes, Weight.MEDIUM)
+    // The design's four text sizes: 12, 15, 20 and 32 (big numbers go larger).
+    fun title(s: String, size: Float = 32f) = text(s, size, weight = Weight.MEDIUM).apply { letterSpacing = -0.02f }
+    fun label(s: String, colorRes: Int = R.color.muted) = text(s, 12f, colorRes)
     fun body(s: String, colorRes: Int = R.color.text) = text(s, 15f, colorRes, spacing = PARAGRAPH)
-    fun note(s: String, colorRes: Int = R.color.muted) = text(s, 13f, colorRes, spacing = PARAGRAPH)
+    fun note(s: String, colorRes: Int = R.color.muted) = text(s, 12f, colorRes, spacing = 1.1f)
 
     /** Big number with a small unit after it. */
     fun bigValue(value: String, unit: String, size: Float = 32f, colorRes: Int = R.color.text, unitColorRes: Int = R.color.muted) =
         hbox(4, center = false) {
             gravity = Gravity.BOTTOM
-            add(text(value, size, colorRes, Weight.MEDIUM).apply { letterSpacing = -0.03f })
-            if (unit.isNotEmpty()) add(text(unit, size * 0.45f + 1, unitColorRes, Weight.MEDIUM).apply { setPadding(0, 0, 0, dp(size * 0.06f)) })
+            add(text(value, size, colorRes).apply { letterSpacing = -0.03f })
+            if (unit.isNotEmpty()) add(text(unit, if (size >= 32f) 15f else 12f, unitColorRes).apply { setPadding(0, 0, 0, dp(size * 0.08f)) })
         }
 
     // ------------------------------------------------------------------ pieces
@@ -183,9 +185,9 @@ class Ui(val c: Context) {
 
     fun chip(s: String, fgRes: Int, bgRes: Int, iconRes: Int? = null): View = hbox(6) {
         background = shape(color(bgRes), 999f)
-        setPadding(dp(10), dp(5), dp(10), dp(5))
+        setPadding(dp(12), dp(6), dp(12), dp(6))
         if (iconRes != null) add(icon(iconRes, fgRes, 14))
-        add(text(s, 13f, fgRes, Weight.MEDIUM))
+        add(text(s, 12f, fgRes, Weight.MEDIUM))
     }
 
     /** Chip on a dark card: tinted text and dot on a faint background. */
@@ -193,14 +195,14 @@ class Ui(val c: Context) {
         background = shape(alpha(colorInt, 0.14f), 999f)
         setPadding(dp(11), dp(6), dp(11), dp(6))
         add(dot(colorInt))
-        add(text(s, 13f, weight = Weight.MEDIUM, colorInt = colorInt))
+        add(text(s, 12f, weight = Weight.MEDIUM, colorInt = colorInt))
     }
 
-    fun card(pad: Int = 18, gap: Int = 12, dark: Boolean = false, block: LinearLayout.() -> Unit = {}): LinearLayout =
+    /** Flat rounded card, no border or shadow (the grey page sets it apart). */
+    fun card(pad: Int = 20, gap: Int = 12, dark: Boolean = false, block: LinearLayout.() -> Unit = {}): LinearLayout =
         vbox(gap, block).apply {
-            background = shape(color(if (dark) R.color.hero_bg else R.color.surface), 24f)
+            background = shape(color(if (dark) R.color.hero_bg else R.color.surface), 28f)
             setPadding(dp(pad), dp(pad), dp(pad), dp(pad))
-            lift(if (dark) 8 else 3)
         }
 
     fun button(s: String, kind: Btn = Btn.PRIMARY, iconRes: Int? = null, height: Int = 56, onClick: () -> Unit): View {
@@ -217,10 +219,9 @@ class Ui(val c: Context) {
             minimumHeight = dp(height)
             setPadding(dp(16), 0, dp(16), 0)
             val fgRes = if (kind == Btn.DANGER) R.color.hero_text else fg
-            background = pressable(shape(color(bg), 16f), onDark = kind == Btn.PRIMARY || kind == Btn.DANGER)
-            if (kind == Btn.SECONDARY || kind == Btn.DANGER_TEXT) lift()
+            background = pressable(shape(color(bg), height / 2f), onDark = kind == Btn.PRIMARY || kind == Btn.DANGER)
             if (iconRes != null) add(icon(iconRes, fgRes, 18))
-            add(text(s, 16f, fgRes, Weight.MEDIUM, maxLines = 1))
+            add(text(s, 15f, fgRes, Weight.MEDIUM, maxLines = 1))
             isClickable = true; isFocusable = true
             contentDescription = s
             setOnClickListener { onClick() }
@@ -231,19 +232,18 @@ class Ui(val c: Context) {
     /** Small text link / pill. */
     fun pill(s: String, iconRes: Int? = null, onClick: () -> Unit): View = hbox(6) {
         gravity = Gravity.CENTER
-        minimumHeight = dp(40)
-        setPadding(dp(14), 0, dp(14), 0)
-        background = pressable(shape(color(R.color.surface), 20f))
-        lift()
+        minimumHeight = dp(44)
+        setPadding(dp(16), 0, dp(16), 0)
+        background = pressable(shape(color(R.color.surface), 22f))
         if (iconRes != null) add(icon(iconRes, R.color.text, 16))
-        add(text(s, 13.5f, weight = Weight.MEDIUM))
+        add(text(s, 12f, weight = Weight.MEDIUM))
         isClickable = true; contentDescription = s
         setOnClickListener { onClick() }
         Motion.pressable(this)
     }
 
     fun link(s: String, colorRes: Int = R.color.blue_text, onClick: () -> Unit): TextView =
-        text(s, 14.5f, colorRes, Weight.MEDIUM).apply {
+        text(s, 15f, colorRes, Weight.MEDIUM).apply {
             minHeight = dp(44); gravity = Gravity.CENTER_VERTICAL
             isClickable = true; setOnClickListener { onClick() }
         }
@@ -251,8 +251,7 @@ class Ui(val c: Context) {
     /** Round icon button (back, refresh…). */
     fun roundButton(res: Int, description: String, onDark: Boolean = false, onClick: () -> Unit): View = FrameLayout(c).apply {
         background = pressable(shape(color(if (onDark) R.color.hero_soft else R.color.surface), 22f), onDark)
-        if (!onDark) lift()
-        addView(icon(res, if (onDark) R.color.hero_text else R.color.text, 20), FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER))
+        addView(icon(res, if (onDark) R.color.hero_text else R.color.text, 18), FrameLayout.LayoutParams(dp(18), dp(18), Gravity.CENTER))
         contentDescription = description
         isClickable = true; setOnClickListener { onClick() }
         layoutParams = LinearLayout.LayoutParams(dp(44), dp(44))
@@ -271,10 +270,10 @@ class Ui(val c: Context) {
         if (leading != null) add(leading)
         add(vbox(2) {
             add(text(title, 15f, weight = titleWeight))
-            if (sub != null) add(text(sub, 13f, R.color.muted))
-            if (trailing != null && stackTrailing) add(text(trailing, 13f, trailingColorRes, Weight.MEDIUM))
+            if (sub != null) add(text(sub, 12f, R.color.muted))
+            if (trailing != null && stackTrailing) add(text(trailing, 12f, trailingColorRes))
         }, weight = 1f)
-        if (trailing != null && !stackTrailing) add(text(trailing, 13f, trailingColorRes, Weight.MEDIUM, maxLines = 1).apply {
+        if (trailing != null && !stackTrailing) add(text(trailing, 12f, trailingColorRes, maxLines = 1).apply {
             maxWidth = (c.resources.displayMetrics.widthPixels * 0.45f).toInt()   // never squeeze the title out
         })
         if (chevron && onClick != null) add(icon(R.drawable.ic_chevron, R.color.muted, 16))
@@ -287,34 +286,33 @@ class Ui(val c: Context) {
     /** White card holding rows separated by thin dividers. */
     fun listCard(rows: List<View>): LinearLayout = vbox {
         background = shape(color(R.color.surface), 24f)
-        lift()
-        setPadding(dp(16), dp(2), dp(16), dp(2))
+        setPadding(dp(20), dp(4), dp(20), dp(4))
         rows.forEachIndexed { i, r ->
-            if (i > 0) add(divider(R.color.bg))
+            if (i > 0) add(divider(R.color.stroke))
             add(r)
         }
     }
 
     /** Label on the left, value on the right. */
     fun kv(label: String, value: String, valueColorRes: Int = R.color.text): View = hbox(16, center = false) {
-        setPadding(0, dp(9), 0, dp(9))
-        add(text(label, 13.5f, R.color.muted), weight = 1f)
-        add(text(value, 13.5f, valueColorRes, Weight.MEDIUM).apply { gravity = Gravity.END; setTextIsSelectable(true) }, weight = 1.3f)
+        setPadding(0, dp(10), 0, dp(10))
+        add(text(label, 15f, R.color.muted), weight = 1f)
+        add(text(value, 15f, valueColorRes).apply { gravity = Gravity.END; setTextIsSelectable(true) }, weight = 1.3f)
     }
 
     /** Back button + centred title header used by detail screens. */
     fun header(titleText: String, onBack: () -> Unit, right: View? = null): View = hbox {
-        setPadding(dp(16), dp(12), dp(16), 0)
+        setPadding(dp(24), dp(16), dp(24), 0)
         add(roundButton(R.drawable.ic_back, "Back", onClick = onBack))
-        add(text(titleText, 16f, weight = Weight.MEDIUM, center = true, maxLines = 1), weight = 1f)
+        add(text(titleText, 15f, weight = Weight.MEDIUM, center = true, maxLines = 1), weight = 1f)
         add(right ?: View(c), width = if (right == null) 44 else null, height = if (right == null) 44 else null)
     }
 
     /** Soft coloured notice box. */
     fun notice(s: CharSequence, fgRes: Int, bgRes: Int, iconRes: Int? = null): View = hbox(10, center = false) {
-        background = shape(color(bgRes), 14f)
-        setPadding(dp(14), dp(12), dp(14), dp(12))
+        background = shape(color(bgRes), 20f)
+        setPadding(dp(16), dp(14), dp(16), dp(14))
         if (iconRes != null) add(icon(iconRes, fgRes, 18))
-        add(text(s, 13.5f, fgRes, spacing = PARAGRAPH), weight = 1f)
+        add(text(s, 15f, fgRes, spacing = PARAGRAPH), weight = 1f)
     }
 }
