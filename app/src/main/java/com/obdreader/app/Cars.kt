@@ -138,14 +138,16 @@ object Cars {
      * After connecting, once the VIN is read, or after a reconnect: which saved car is connected.
      * [before] = the car new checks went under until now; a different answer moves this drive's checks.
      * A car found again is marked used with this adapter. [beforeSure]: [before] was known for sure, so
-     * finding it again without a VIN (a reconnect after a dropout) keeps it sure.
+     * finding it again without a VIN (a reconnect after a dropout) keeps it sure. Without a VIN, the
+     * adapter's car is also sure when it's the only saved car used with this adapter: the adapter isn't
+     * shared, so the guess can only be wrong for a car that isn't saved.
      */
     fun matched(
         cars: List<Car>, vin: ConnectedVin, adapterKey: String?, before: String?, nowMs: Long, beforeSure: Boolean = false,
     ): Outcome =
         when (val m = match(cars, vin, adapterKey)) {
             is Match.Saved -> {
-                val sure = vin != ConnectedVin.NotYet || (m.car.id == before && beforeSure)
+                val sure = vin != ConnectedVin.NotYet || (m.car.id == before && beforeSure) || onlyCarWith(cars, adapterKey)
                 if (m.car.id == before) Outcome(null, null, before, unsaved = false, sure = sure)
                 else Outcome(connected(m.car, vin, adapterKey, nowMs), before, m.car.id, unsaved = false, sure = sure)
             }
@@ -158,6 +160,10 @@ object Cars {
      */
     fun confirmed(car: Car, vin: ConnectedVin, adapterKey: String?, before: String?, nowMs: Long): Outcome =
         Outcome(connected(car, vin, adapterKey, nowMs), before?.takeIf { it != car.id }, car.id, unsaved = false, sure = true)
+
+    /** Exactly one saved car was used last with [adapterKey]. */
+    private fun onlyCarWith(cars: List<Car>, adapterKey: String?): Boolean =
+        adapterKey != null && cars.count { it.adapterKey == adapterKey } == 1
 
     private fun lastUsedWith(cars: List<Car>, adapterKey: String?): Car? =
         adapterKey?.let { key -> cars.filter { it.adapterKey == key }.maxByOrNull { it.lastUsedMs } }

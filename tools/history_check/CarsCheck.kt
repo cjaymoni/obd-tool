@@ -112,6 +112,11 @@ internal fun carChecks(check: (String, Boolean) -> Unit) {
         check("sure: another car's sureness doesn't carry over",
             !Cars.matched(cars, ConnectedVin.NotYet, ADAPTER, before = "someone-else", nowMs = NOW, beforeSure = true).sure)
         check("sure: an unsaved car or no car isn't", !gone.sure && !Cars.Outcome.NONE.sure)
+        val alone = car("solo", adapter = "solo-adapter", used = 1)
+        check("sure: the only saved car used with this adapter is, before the VIN is read",
+            Cars.matched(cars + alone, ConnectedVin.NotYet, "solo-adapter", before = null, nowMs = NOW).let { it.checkCarId == "solo" && it.sure })
+        check("sure: a shared adapter's guess isn't, even for the car used last with it",
+            Cars.matched(cars + alone, ConnectedVin.NotYet, ADAPTER, before = null, nowMs = NOW).let { it.checkCarId == "n2" && !it.sure })
     }
 
     // ---- which checks a car takes
