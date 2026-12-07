@@ -26,6 +26,15 @@ private const val BATTERY = 0x42
 private const val AMBIENT = 0x46
 private const val OIL = 0x5C
 
+/** Fuel type codes (PID 51) for diesel: diesel, hybrid diesel, bi-fuel diesel. */
+private val DIESEL_FUELS = setOf(4, 19, 23)
+
+/**
+ * A diesel revs lower, so its rev dial is shorter: the car says so in its readiness reply (compression ignition)
+ * or its fuel type. Unknown counts as petrol.
+ */
+private fun isDiesel() = Session.readiness?.first == true || Session.fuelType in DIESEL_FUELS
+
 /** A live value's state, for its dot and bar. Colours keep their fixed meanings (see CLAUDE.md). */
 private fun readingLevel(pid: Int, v: Double?): Level = when {
     v == null -> Level.UNKNOWN
@@ -551,6 +560,7 @@ class DashboardScreen(a: MainActivity) : Screen(a), FullBleed {
         val supported = Session.activePids.map { it.pid }.toSet()
         val kmh = History.latest(Pids.SPEED, 5_000)
         val rpm = History.latest(Pids.RPM, 5_000)
+        val diesel = isDiesel()
         val coolant = CarStatus.coolant()
         val fuelPct = if (FUEL in supported) History.latest(FUEL, 120_000) else null
         val speedTop = kotlin.math.ceil((Units.speed(160.0).value ?: 160.0) / 20) * 20
@@ -596,7 +606,8 @@ class DashboardScreen(a: MainActivity) : Screen(a), FullBleed {
             speedText = speedNow.number, speedUnit = speedNow.unit,
             speedFrac = kmh?.let { ((speedNow.value ?: 0.0) / speedTop).toFloat().coerceIn(0f, 1f) },
             speedScale = (0..4).map { Units.number(speedTop * it / 4) },
-            rpm = rpm?.toFloat(), rpmMax = 8000f, rpmRed = 6500f,
+            rpm = rpm?.toFloat(),
+            rpmMax = if (diesel) 6000f else 8000f, rpmAmber = if (diesel) 3500f else 5000f, rpmRed = if (diesel) 4500f else 6500f,
             tempText = Units.temperature(coolant).text,
             tempFrac = coolant?.let { ((it - 40) / 90).toFloat().coerceIn(0f, 1f) },
             tempHot = tempLevel == Level.CRITICAL,
