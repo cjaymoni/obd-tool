@@ -7,21 +7,31 @@ share the adapter with a laptop over Wi-Fi (the "bridge").
 ## What the app does
 
 **On screen now (4 tabs: Home, Health, History, Profile)**
-- **Home:** overall status (issues count, car drawing with problem spots), "Check my car" (scans
-  codes), battery and engine-temperature tiles, driving alert banners, auto-connect notes.
+- **First-time setup:** welcome, body type (sedan, SUV, motorbike…), the car's make, model and year,
+  connecting the adapter, and a first check. The car details and the adapter can be skipped.
+- **Home:** the car's name (tap to switch car) and picture with tags on problem spots, Live view
+  and Dashboard buttons, overall status (issues count) with "Check my car" (scans codes), battery
+  and engine-temperature tiles, the top warnings, driving alert banners, auto-connect notes.
 - **Health:** the car's areas (engine, battery and charging, engine temperature, engine
   performance, emissions readiness), each opening a detail screen; warning codes with
   plain-English meanings, freeze frame, and clearing codes behind the safety warning.
-- **Live view** (from Home or Health): RPM and speed dials, a 15-minute graph, and a tile for every
+- **Live view** (from Home or Health): speed and engine speed, a 15-minute graph, and a tile for every
   value the car reports (about 75 are built in; only the ones the car supports are shown).
+- **Dashboard** (from Home or Live view): a car-style instrument screen (speed, rev dial, engine
+  temperature, fuel, battery, trip, warning lights) that keeps the screen on. Upright it's a phone
+  layout; turned sideways it's a wide cluster (the only screen that rotates).
 - **History:** every saved check, what changed since the last one, codes that came back after a
   clear, and backup / restore of the history.
-- **Profile:** car name, adapter connection, auto-connect and forget adapter, units, appearance,
-  and "For mechanics and enthusiasts": all warning codes by computer, self-test results with the
-  misfire verdict, trip computer and drive recordings, the laptop bridge, the adapter log, and
-  vehicle info (VIN, computer IDs).
+- **Profile:** the car (picture, name, Edit, My cars), adapter connection, auto-connect and forget
+  adapter, notifications, units, appearance, help, and "For mechanics and enthusiasts": all
+  warning codes by computer, self-test results with the misfire verdict, trip computer and drive
+  recordings, the laptop bridge, live view, the adapter log, vehicle info (VIN, computer IDs) and
+  the developer tools.
+- **Saved cars:** choose car (from the Home title or History), My cars, and add / edit a car with
+  its body type. A real car that isn't saved yet gets a one-time "save this car?" prompt.
 - **Connect your adapter:** paired Bluetooth adapters, a Bluetooth LE scan, a Wi-Fi adapter
-  sheet, and the demo car.
+  sheet, and the demo car (its only entry point: not in first-time setup or Profile).
+- **Home screen widget:** the current car's last check, up to two issues, and when it was made.
 
 **Across the app**
 - Light, dark and system themes.
@@ -32,8 +42,9 @@ share the adapter with a laptop over Wi-Fi (the "bridge").
   filler values.
 - Short screen and press animations (`Motion.kt`), off when the phone's "Remove animations" is on.
 
-Every feature on the functionality side now has a screen. The developer menu (long-press the Home
-greeting or the Profile title, `DevActions.kt`) remains for testing and owner-only tools.
+Every feature on the functionality side now has a screen. The developer menu (`DevActions.kt`:
+"For mechanics and enthusiasts" → Developer tools, or long-press the Home profile button, the Home
+car name or the Profile title) remains for testing and owner-only tools.
 
 ---
 
@@ -80,7 +91,9 @@ Check every UI change in:
 - A small phone screen (about 360 dp wide) with large system font size.
 - Android 15+ edge-to-edge (the emulator image is API 37) and an older API if possible.
 
-The app is portrait-only (`screenOrientation="portrait"` in the manifest).
+The app is portrait (`screenOrientation="portrait"` in the manifest), except the Dashboard, which
+follows the phone's rotation while it's open and puts portrait back when it closes. The activity
+handles rotation itself (`configChanges`), so turning the phone doesn't rebuild the screen.
 
 ---
 
@@ -89,24 +102,33 @@ The app is portrait-only (`screenOrientation="portrait"` in the manifest).
 ### UI-owned (change freely)
 ```
 app/src/main/res/layout/activity_main.xml       root, screen host and floating nav bar host
+app/src/main/res/layout/widget_check*.xml       home screen widget, large (4 × 3) and small (2 × 2)
+app/src/main/res/xml/car_widget_info.xml        home screen widget size and preview
 app/src/main/res/values/colors.xml              LIGHT theme colour tokens
 app/src/main/res/values-night/colors.xml        DARK theme colour tokens (same names)
 app/src/main/res/values/themes.xml              light theme (+ values-v27 for nav bar icons)
 app/src/main/res/values-night/themes.xml        dark theme
 app/src/main/res/values/styles.xml              Btn.*, Tab, Card, Label text/button styles
 app/src/main/res/values/strings.xml
-app/src/main/res/drawable/*                     backgrounds, icons, launcher icon
-app/src/main/res/font/inter_*.ttf               the app font (Inter Regular, Medium, SemiBold)
-app/src/main/assets/licenses/Inter-OFL.txt      Inter's licence (SIL OFL); must ship with the font
+app/src/main/res/drawable/*                     backgrounds, icons, launcher icon, widget_* (widget shapes)
+app/src/main/res/drawable-nodpi/vehicle_*.png   the body-type pictures (sedan, SUV, motorbike…)
+app/src/main/res/font/manrope_*.ttf             the app font (Manrope Regular and SemiBold)
+app/src/main/assets/licenses/Manrope-OFL.txt    Manrope's licence (SIL OFL); must ship with the font
 app/src/main/java/com/obdreader/app/MainActivity.kt   screen host: navigation stack, nav bar, sheets, theme, ObdView callbacks
 app/src/main/java/com/obdreader/app/Ui.kt             view-building toolkit (boxes, cards, rows, buttons, text, shadows)
-app/src/main/java/com/obdreader/app/Widgets.kt        DialView, TickBar, SparkView, RangeBar, CarView and other custom views
+app/src/main/java/com/obdreader/app/Widgets.kt        DialView, TickBar, SparkView, RangeBar, CarView, HotspotCarView and other custom views
 app/src/main/java/com/obdreader/app/GaugeView.kt      GaugeView (dial) and BarView (tile bar)
 app/src/main/java/com/obdreader/app/Motion.kt         animations (screen transitions, stagger, count-up, pulse, press)
 app/src/main/java/com/obdreader/app/CarStatus.kt      plain-language status from Session (levels, areas, notes)
-app/src/main/java/com/obdreader/app/ScreensMain.kt    Home, Health, Live, Battery, Readiness, Codes, Fault screens
+app/src/main/java/com/obdreader/app/ScreensMain.kt    Home, Health, Battery, Readiness, Codes, Fault screens
+app/src/main/java/com/obdreader/app/ScreensDrive.kt   Live view and Dashboard screens
+app/src/main/java/com/obdreader/app/DashboardViews.kt the Dashboard's custom views (rev ring, half dials, sideways cluster, graph)
+app/src/main/java/com/obdreader/app/ScreensSetup.kt   first-time setup, choose car, My cars, add / edit car, save-this-car prompt
 app/src/main/java/com/obdreader/app/ScreensMore.kt    Connect, Profile, Units, Advanced, Tests, Trip, Recordings, Bridge, Log
 app/src/main/java/com/obdreader/app/ScreensHistory.kt History and saved-check screens
+app/src/main/java/com/obdreader/app/Vehicles.kt       body types (sedan, SUV, motorbike…, with their pictures) and each saved car's body type,
+                                                      kept on the phone (the saved car itself has no body type)
+app/src/main/java/com/obdreader/app/CarWidget.kt      home screen widget; reads the check history only, so it works with the app closed
 ```
 
 ### Shared contract: `ObdView.kt` (agree before changing)
@@ -207,9 +229,11 @@ tools/                laptop-side scripts; tools/alerts_check, history_check, li
 2. **No hard-coded colours.** Use `@color/…` / `getColor(R.color.…)` tokens so light and dark
    both work. A new token must be added to **both** `values/colors.xml` and
    `values-night/colors.xml`. Custom views read colours with `context.getColor(...)` (see
-   `GaugeView`). Current tokens: `bg surface surface2 stroke text muted accent blue green red
-   amber tabs_bg tab_selected gauge_track gauge_red gauge_tick btn_outline_stroke danger_bg
-   danger_stroke terminal_bg terminal_text`.
+   `GaugeView`). Current tokens: `bg surface surface2 stroke text muted text_secondary ink on_ink`;
+   status `green amber red blue`, each with `_text` and `_bg`; `danger`; dark cards
+   `hero_*`; the nav bar `nav_*`; `tick_off blueprint_grid accent tabs_bg tab_selected gauge_track
+   gauge_red gauge_tick btn_outline_stroke danger_bg danger_stroke terminal_bg terminal_text`; and
+   the Dashboard, which is dark in both themes, `dash_*`.
 3. **Status colour meanings are fixed:** red = fault / check-engine on / stored code / overheat;
    amber = warning / pending code / readiness not complete; green = OK / complete / healthy
    battery; blue = informational (permanent codes, temperatures, demo). Keep these meanings even
@@ -222,7 +246,7 @@ tools/                laptop-side scripts; tools/alerts_check, history_check, li
    the header and root. Keep that behaviour in any new layout structure.
 6. **View IDs used from code:** if you rename or remove an `android:id` in the layout, update
    every `findViewById` that uses it. Build and run demo mode before committing.
-7. Portrait only, minSdk 26: no APIs above 26 without a `Build.VERSION.SDK_INT` check.
+7. Portrait only (the Dashboard is the one exception), minSdk 26: no APIs above 26 without a `Build.VERSION.SDK_INT` check.
 
 ---
 
@@ -464,7 +488,12 @@ which module answered…), ask the owner for it instead of computing it from raw
 
 ## Known UI issues (to fix)
 
-None open. (The adapter log screen that jumped while live data ran was fixed in PR #11.)
+- **Vehicle pictures are blurry** on Home, Profile and the widget: the `vehicle_*.png` files are
+  168 × 112 px and get scaled up. They need re-exporting at about 840 × 560 (5×), same framing
+  (car facing left, transparent background), or the warning spots on the Home picture will
+  need moving.
+
+(The adapter log screen that jumped while live data ran was fixed in PR #11.)
 
 ---
 
