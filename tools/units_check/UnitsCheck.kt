@@ -43,6 +43,9 @@ fun main() {
     check("10 L in litres", Units.volume(10.0, metric).text == "10.00 L")
     check("10 L is 2.64 US gal", Units.volume(10.0, us).text == "2.64 gal")
     check("UK buys fuel in litres", Units.volume(10.0, uk).text == "10.00 L" && Units.fuelRate(1.0, uk).unit == "L/h")
+    check("a typed 12 US gal is 45.4 L", kotlin.math.abs(Units.litres(12.0, us) - 45.42494) < 0.001)
+    check("a typed tank in litres stays litres", Units.litres(50.0, uk) == 50.0 &&
+        kotlin.math.abs(Units.litres(10.0, metric.copy(volume = Units.Volume.UK_GALLONS)) - 45.4609) < 1e-9)
     check("10 L is 2.20 UK gal", Units.volume(10.0, metric.copy(volume = Units.Volume.UK_GALLONS)).text == "2.20 gal")
     check("volume doesn't change economy", Units.economy(8.0, uk.copy(volume = Units.Volume.US_GALLONS)).text == "35.3 mpg")
     check("fuel rate per hour", Units.fuelRate(3.785411784, us).text == "1.00 gal/h")

@@ -20,10 +20,15 @@ data class Car(
     val lastUsedMs: Long,
     /** The car said it has no VIN (so a VIN read with its adapter means another car). */
     val reportsNoVin: Boolean = false,
+    /** Fuel tank size in litres, as the user gave it (for the range, see [FuelRange]); null = not given. */
+    val tankLitres: Double? = null,
 )
 
-/** What the user types for a car. [cleaned] checks it. */
-data class CarDetails(val name: String, val make: String? = null, val model: String? = null, val year: Int? = null) {
+/** What the user types for a car. [cleaned] checks it. [tankLitres] is the fuel tank size in litres. */
+data class CarDetails(
+    val name: String, val make: String? = null, val model: String? = null, val year: Int? = null,
+    val tankLitres: Double? = null,
+) {
     /**
      * Trimmed, empty texts as null.
      * @throws IllegalArgumentException with a plain sentence for the user when something can't be saved.
@@ -38,7 +43,8 @@ data class CarDetails(val name: String, val make: String? = null, val model: Str
             "Make and model can be at most ${Cars.MAX_TEXT} characters."
         }
         require(year == null || year in Cars.YEARS) { "The year should be between ${Cars.YEARS.first} and ${Cars.YEARS.last}." }
-        return CarDetails(n, mk, md, year)
+        require(tankLitres == null || tankLitres in Cars.TANK_LITRES) { "That fuel tank size doesn't look right." }
+        return CarDetails(n, mk, md, year, tankLitres)
     }
 }
 
@@ -70,6 +76,8 @@ object Cars {
     const val MAX_TEXT = 40
     const val VIN_LENGTH = 17
     val YEARS = 1900..2100
+    /** Fuel tank sizes that make sense, in litres: a small motorbike to a big pickup. */
+    val TANK_LITRES = 2.0..250.0
 
     /** Which saved car is connected. */
     sealed class Match {

@@ -301,11 +301,12 @@ object HistoryBackup {
         c.year?.let { put("year", it) }; c.adapterKey?.let { put("adapter", it) }
         put("lastUsed", c.lastUsedMs)
         if (c.reportsNoVin) put("noVin", true)
+        c.tankLitres?.let { put("tank", it) }
     }
 
     /**
      * One car, or null if it's damaged (no id or name). [strict] (imports) also drops an implausible
-     * VIN or year, and treats a last use in the future as now (it would always win the adapter match).
+     * VIN, year or tank size, and treats a last use in the future as now (it would always win the adapter match).
      */
     private fun carFromJson(o: JSONObject, nowMs: Long, strict: Boolean): Car? {
         val id = optText(o, "id")?.takeIf { it.isNotBlank() && it.length <= MAX_ID } ?: return null
@@ -321,6 +322,7 @@ object HistoryBackup {
             adapterKey = optText(o, "adapter")?.ifEmpty { null }?.take(MAX_TEXT),
             lastUsedMs = o.optLong("lastUsed", 0L).coerceAtLeast(0L).let { if (strict) it.coerceAtMost(nowMs) else it },
             reportsNoVin = o.optBoolean("noVin"),
+            tankLitres = o.optDouble("tank", Double.NaN).takeIf { it.isFinite() && (!strict || it in Cars.TANK_LITRES) },
         )
     }
 
