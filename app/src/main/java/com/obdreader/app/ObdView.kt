@@ -79,4 +79,10 @@ interface ObdView {
 
     /** An alert started, changed or ended ([Session.alerts], newest first). */
     fun onAlertsChanged() {}
+
+    /**
+     * Saved cars changed: the list ([ObdController.cars]), which one is current
+     * ([ObdController.currentCar]) or whether the connected car is unsaved ([ObdController.unsavedCarConnected]).
+     */
+    fun onCarsChanged() {}
 }
