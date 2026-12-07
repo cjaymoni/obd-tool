@@ -25,6 +25,7 @@ data class CheckRecord(
     val misfire: MisfireSummary.Verdict?,  // from self-test results, if read during this connection
     val misfireCylinder: Int?,
     val testsFailed: Int?,        // self-tests outside limits (null = not read)
+    val carId: String? = null,    // the saved car it belongs to (Car.id); null = not under a car
 ) {
     val codes: List<String> get() = dtcs.filter { it.kind != Dtc.Kind.PERMANENT }.map { it.code }.distinct()
 }
@@ -36,7 +37,7 @@ data class Comeback(val code: String, val clearedAtMs: Long, val backAtMs: Long,
 data class CheckDiff(val newCodes: List<String>, val goneCodes: List<String>, val stillThere: List<String>)
 
 /**
- * Saved checks and code clears, stored as JSON in the app's private files (checks.json, in the
+ * Saved checks, code clears and saved cars, stored as JSON in the app's private files (checks.json, in the
  * [HistoryBackup] format, which is also the backup format). Thread-safe. Kept to the most recent
  * [HistoryBackup.MAX_CHECKS] entries.
  */
@@ -49,6 +50,7 @@ object CheckHistory {
     private var writable = true
     private val checks = mutableListOf<CheckRecord>()  // oldest first
     private val clears = mutableListOf<CodeClear>()
+    private val cars = mutableListOf<Car>()
 
     // ------------------------------------------------------------------ public API
 
@@ -58,15 +60,17 @@ object CheckHistory {
     // add / addClear / delete / clearAll return false when the change couldn't be written to storage
     // (it stays in memory and is written with the next successful save).
 
+    /** A check whose car was deleted meanwhile is saved without a car. */
     fun add(ctx: Context, r: CheckRecord): Boolean = synchronized(this) {
-        load(ctx); checks += r
+        load(ctx); checks += if (r.carId == null || cars.any { it.id == r.carId }) r else r.copy(carId = null)
         while (checks.size > MAX) checks.removeAt(0)
         save(ctx)
     }
 
-    /** Remember that codes were cleared (with the codes that were showing). */
-    fun addClear(ctx: Context, codesBefore: List<String>, demo: Boolean): Boolean = synchronized(this) {
-        load(ctx); clears += CodeClear(System.currentTimeMillis(), codesBefore, demo)
+    /** Remember that codes were cleared (with the codes that were showing), on [carId] (null = no saved car). */
+    fun addClear(ctx: Context, codesBefore: List<String>, demo: Boolean, carId: String? = null): Boolean = synchronized(this) {
+        load(ctx)
+        clears += CodeClear(System.currentTimeMillis(), codesBefore, demo, carId?.takeIf { id -> cars.any { it.id == id } })
         while (clears.size > MAX) clears.removeAt(0)
         save(ctx)
     }
@@ -75,15 +79,42 @@ object CheckHistory {
         load(ctx); checks.removeAll { it.id == id }; save(ctx)
     }
 
+    /** Removes every check and code clear. The saved cars stay. */
     fun clearAll(ctx: Context): Boolean = synchronized(this) {
         load(ctx); checks.clear(); clears.clear(); save(ctx)
     }
 
+    // ------------------------------------------------------------------ saved cars
+
+    /** Saved cars, most recently used first. */
+    fun cars(ctx: Context): List<Car> = synchronized(this) { load(ctx); cars.sortedByDescending { it.lastUsedMs } }
+
+    /**
+     * Add [car], or replace the saved car with its id; then the checks it claims go under it (see
+     * [HistoryRules.withCar]). The caller checks [Cars.MAX_CARS] and VIN uniqueness ([Cars.refusalToConnect]).
+     */
+    fun saveCar(ctx: Context, car: Car, claimSinceMs: Long? = null): Boolean = change(ctx) { HistoryRules.withCar(it, car, claimSinceMs) }
+
+    /** See [HistoryRules.movedSince]. */
+    fun moveSince(ctx: Context, sinceMs: Long, from: String, to: String?): Boolean =
+        change(ctx) { HistoryRules.movedSince(it, sinceMs, from, to) }
+
+    /** Delete a saved car. Its checks and clears are deleted too when [deleteChecks], or else kept without a car. */
+    fun deleteCar(ctx: Context, id: String, deleteChecks: Boolean): Boolean = change(ctx) { HistoryRules.withoutCar(it, id, deleteChecks) }
+
+    /**
+     * Put a check under a saved car by hand ([carId] null = under none).
+     * @throws IllegalArgumentException as [HistoryRules.withCheckUnder] does.
+     */
+    fun assignCheck(ctx: Context, checkId: Long, carId: String?): Boolean = change(ctx) { HistoryRules.withCheckUnder(it, checkId, carId) }
+
+    // ------------------------------------------------------------------ backups
+
     /** The whole history as a backup file (JSON), for another phone. */
-    fun exportJson(ctx: Context): String = synchronized(this) { load(ctx); HistoryBackup.encode(HistoryData(checks.toList(), clears.toList())) }
+    fun exportJson(ctx: Context): String = synchronized(this) { load(ctx); HistoryBackup.encode(snapshot()) }
 
     /** The checks as a spreadsheet (CSV), for reading only. */
-    fun exportCsv(ctx: Context): String = synchronized(this) { load(ctx); HistoryBackup.csv(checks.toList()) }
+    fun exportCsv(ctx: Context): String = synchronized(this) { load(ctx); HistoryBackup.csv(checks.toList(), cars = cars.toList()) }
 
     /**
      * Add the checks and clears in a backup file to this phone's history. Checks already here stay
@@ -97,52 +128,50 @@ object CheckHistory {
         val decoded = HistoryBackup.decode(text, System.currentTimeMillis())
         return synchronized(this) {
             load(ctx)
-            val before = HistoryData(checks.toList(), clears.toList())
+            val before = snapshot()
             val merged = HistoryBackup.merge(before, decoded.history)
             replace(merged.history)
             if (!save(ctx)) {
                 replace(before)
                 throw HistorySaveException("Couldn't save the imported checks. The phone's storage may be full.")
             }
-            ImportResult(merged.added, merged.alreadyThere, decoded.skipped, merged.droppedOldest, merged.clearsAdded)
+            ImportResult(merged.added, merged.alreadyThere, decoded.skipped, merged.droppedOldest, merged.clearsAdded, merged.carsAdded)
         }
     }
 
-    /** Changes between a check and the one before it (same car / demo-ness), or null if it's the first. */
+    /** Changes between a check and the one before it of the same car (or demo car), or null if it's the first. */
     fun diff(ctx: Context, r: CheckRecord): CheckDiff? = synchronized(this) {
-        load(ctx)
-        val prev = checks.lastOrNull { it.timeMs < r.timeMs && it.demo == r.demo && sameCar(it, r) } ?: return null
-        val now = r.codes.toSet(); val before = prev.codes.toSet()
-        CheckDiff((now - before).sorted(), (before - now).sorted(), (now intersect before).sorted())
+        load(ctx); HistoryRules.diff(checks, r)
     }
 
     /**
-     * Codes that were cleared and showed up again in a later check: "switched off but never fixed".
-     * Newest first; one entry per code (its latest return).
+     * Codes that were cleared and showed up again in a later check of the same car: "switched off but
+     * never fixed". Only [carId]'s when given. Newest first; one entry per code (its latest return).
      */
-    fun comebacks(ctx: Context, demo: Boolean = false): List<Comeback> = synchronized(this) {
-        load(ctx)
-        val out = mutableMapOf<String, Comeback>()
-        for (clear in clears.filter { it.demo == demo }) {
-            for (code in clear.codes) {
-                val back = checks.firstOrNull { c -> c.demo == demo && c.timeMs > clear.timeMs && code in c.codes } ?: continue
-                val module = back.dtcs.firstOrNull { it.code == code }?.module ?: ""
-                val prev = out[code]
-                if (prev == null || back.timeMs > prev.backAtMs) out[code] = Comeback(code, clear.timeMs, back.timeMs, module)
-            }
-        }
-        out.values.sortedByDescending { it.backAtMs }
+    fun comebacks(ctx: Context, demo: Boolean = false, carId: String? = null): List<Comeback> = synchronized(this) {
+        load(ctx); HistoryRules.comebacks(checks, clears, demo, carId)
     }
 
     // ------------------------------------------------------------------ storage
 
-    private fun sameCar(a: CheckRecord, b: CheckRecord) = a.vin == null || b.vin == null || a.vin == b.vin
+    /** Apply [op] to the whole history and save, unless it changed nothing. */
+    private fun change(ctx: Context, op: (HistoryData) -> HistoryData): Boolean = synchronized(this) {
+        load(ctx)
+        val before = snapshot()
+        val after = op(before)
+        if (after == before) return@synchronized true
+        replace(after)
+        save(ctx)
+    }
+
+    private fun snapshot() = HistoryData(checks.toList(), clears.toList(), cars.toList())
 
     private fun file(ctx: Context) = AtomicFile(File(ctx.filesDir, FILE))
 
     private fun replace(h: HistoryData) {
         checks.clear(); checks += h.checks
         clears.clear(); clears += h.clears
+        cars.clear(); cars += h.cars
     }
 
     private fun load(ctx: Context) {
@@ -187,7 +216,7 @@ object CheckHistory {
      * If even that fails, never save over it.
      */
     private fun setAside(ctx: Context, f: File, why: String) {
-        checks.clear(); clears.clear()
+        checks.clear(); clears.clear(); cars.clear()
         val bad = File(ctx.filesDir, "$FILE.bad-${System.currentTimeMillis()}")
         if (f.renameTo(bad)) {
             Session.log("Check history $why; kept as ${bad.name}, starting a new one")
@@ -209,7 +238,7 @@ object CheckHistory {
             return false
         }
         val bytes = try {
-            HistoryBackup.encode(HistoryData(checks, clears)).toByteArray(Charsets.UTF_8) // before touching the file
+            HistoryBackup.encode(HistoryData(checks, clears, cars)).toByteArray(Charsets.UTF_8) // before touching the file
         } catch (e: Exception) {
             Session.log("Couldn't save check history: ${e.message}"); return false
         }
@@ -227,4 +256,93 @@ object CheckHistory {
             false
         }
     }
+}
+
+/**
+ * The rules for reading and changing the history as a whole: what changed between checks, codes that
+ * came back, and moving checks between saved cars. Pure, so they can be checked on a computer
+ * (tools/history_check); [CheckHistory] holds the lock and does the saving.
+ */
+internal object HistoryRules {
+    /** Changes between [r] and the check before it of the same car (or demo car) in [checks] (oldest first), or null if it's the first. */
+    fun diff(checks: List<CheckRecord>, r: CheckRecord): CheckDiff? {
+        val prev = checks.lastOrNull { it.timeMs < r.timeMs && it.demo == r.demo && sameCar(it, r) } ?: return null
+        val now = r.codes.toSet(); val before = prev.codes.toSet()
+        return CheckDiff((now - before).sorted(), (before - now).sorted(), (now intersect before).sorted())
+    }
+
+    /**
+     * Codes that were cleared and showed up again in a later check of the same car: "switched off but
+     * never fixed". Only [carId]'s when given. Newest first; one entry per code (its latest return).
+     * [checks] oldest first.
+     */
+    fun comebacks(checks: List<CheckRecord>, clears: List<CodeClear>, demo: Boolean, carId: String?): List<Comeback> {
+        val out = mutableMapOf<String, Comeback>()
+        for (clear in clears.filter { it.demo == demo && (carId == null || it.carId == carId) }) {
+            for (code in clear.codes) {
+                val back = checks.firstOrNull { c ->
+                    c.demo == demo && c.timeMs > clear.timeMs && code in c.codes && sameCar(c.carId, clear.carId)
+                } ?: continue
+                val module = back.dtcs.firstOrNull { it.code == code }?.module ?: ""
+                val prev = out[code]
+                if (prev == null || back.timeMs > prev.backAtMs) out[code] = Comeback(code, clear.timeMs, back.timeMs, module)
+            }
+        }
+        return out.values.sortedByDescending { it.backAtMs }
+    }
+
+    /**
+     * [h] with [car] added, or replacing the saved car with its id. Then unassigned checks it
+     * [Cars.claims] (by VIN, and since [claimSinceMs] when that's the connection it was just saved
+     * from) go under it, with the real code clears made since [claimSinceMs].
+     */
+    fun withCar(h: HistoryData, car: Car, claimSinceMs: Long?): HistoryData = h.copy(
+        cars = if (h.cars.any { it.id == car.id }) h.cars.map { if (it.id == car.id) car else it } else h.cars + car,
+        checks = h.checks.map { if (Cars.claims(car, it, claimSinceMs)) it.copy(carId = car.id) else it },
+        clears = h.clears.map {
+            if (claimSinceMs != null && it.carId == null && !it.demo && it.timeMs >= claimSinceMs) it.copy(carId = car.id) else it
+        },
+    )
+
+    /**
+     * The car connected since [sinceMs] turned out not to be [from] (its VIN was read, or the user
+     * picked another): the checks and clears made since then move from [from] to [to] (null = no car).
+     */
+    fun movedSince(h: HistoryData, sinceMs: Long, from: String, to: String?): HistoryData = h.copy(
+        checks = h.checks.map { if (it.carId == from && it.timeMs >= sinceMs) it.copy(carId = to) else it },
+        clears = h.clears.map { if (it.carId == from && it.timeMs >= sinceMs) it.copy(carId = to) else it },
+    )
+
+    /** [h] without the car [id]: its checks and clears go too when [deleteChecks], or else stay without a car. */
+    fun withoutCar(h: HistoryData, id: String, deleteChecks: Boolean): HistoryData {
+        if (h.cars.none { it.id == id }) return h
+        return HistoryData(
+            checks = if (deleteChecks) h.checks.filter { it.carId != id } else h.checks.map { if (it.carId == id) it.copy(carId = null) else it },
+            clears = if (deleteChecks) h.clears.filter { it.carId != id } else h.clears.map { if (it.carId == id) it.copy(carId = null) else it },
+            cars = h.cars.filter { it.id != id },
+        )
+    }
+
+    /**
+     * [h] with check [checkId] put under the saved car [carId] (null = under none).
+     * @throws IllegalArgumentException with a sentence for the user when the check or car is gone, or
+     * the check can't belong to that car ([Cars.canHold]).
+     */
+    fun withCheckUnder(h: HistoryData, checkId: Long, carId: String?): HistoryData {
+        val check = requireNotNull(h.checks.firstOrNull { it.id == checkId }) { "That check isn't in the history any more." }
+        if (carId != null) {
+            val car = requireNotNull(h.cars.firstOrNull { it.id == carId }) { "That car isn't saved any more." }
+            require(Cars.canHold(car, check)) {
+                if (check.demo) "A check of the demo car can't go under a saved car." else "That check was made on a car with another VIN."
+            }
+        }
+        return h.copy(checks = h.checks.map { if (it.id == checkId) it.copy(carId = carId) else it })
+    }
+
+    /** Saved cars decide when both checks have one; otherwise VINs, where both are known. */
+    private fun sameCar(a: CheckRecord, b: CheckRecord) =
+        if (a.carId != null && b.carId != null) a.carId == b.carId else a.vin == null || b.vin == null || a.vin == b.vin
+
+    /** A clear and a check: when both are under a saved car, it must be the same one. */
+    private fun sameCar(a: String?, b: String?) = a == null || b == null || a == b
 }

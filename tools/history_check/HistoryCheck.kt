@@ -1,4 +1,5 @@
-// Checks for the check-history backup format (app/src/main/java/com/obdreader/app/HistoryBackup.kt).
+// Checks for the check-history backup format (app/src/main/java/com/obdreader/app/HistoryBackup.kt),
+// and for saved cars (CarsCheck.kt).
 // The project has no unit-test setup yet; run with tools/history_check/run.sh.
 // Once JUnit is approved this moves to app/src/test.
 // Runs on the desktop org.json, not Android's. HistoryBackup handles JSON null explicitly so the
@@ -55,7 +56,7 @@ fun main() {
     check("refuses: a JSON list", refuses("[1,2,3]"))
     check("refuses: another app's JSON", refuses("""{"format":"something-else","checks":[]}"""))
     check("refuses: JSON without checks or format", refuses("""{"name":"x"}"""))
-    check("refuses: a newer version, saying so", refuses("""{"format":"obd-reader-history","version":2,"checks":[]}""", expect = "newer version"))
+    check("refuses: a newer version, saying so", refuses("""{"format":"obd-reader-history","version":3,"checks":[]}""", expect = "newer version"))
     check("refuses: deep nesting, found before the parser runs", refuses("""{"checks":""" + "[".repeat(200_000) + "]".repeat(200_000) + "}"))
     check("depth: a real history file is 5 deep", HistoryBackup.nestingDepth(HistoryBackup.encode(HistoryData(listOf(record(1_000, "P0301")), emptyList()))) == 5)
     check("depth: brackets inside text don't count", HistoryBackup.nestingDepth("""{"a":"[[[[{{{{","b":"x\"[["}""") == 1)
@@ -182,6 +183,9 @@ fun main() {
         check("csv: a negative number is left alone", cells[6] == "-12.5")
         check("csv: empty history is just the header", HistoryBackup.csv(emptyList(), utc).trimEnd().lines().size == 1)
     }
+
+    // ---- saved cars (CarsCheck.kt)
+    carChecks(::check)
 
     println(if (failures == 0) "ALL PASSED" else "$failures FAILED")
     if (failures > 0) kotlin.system.exitProcess(1)
