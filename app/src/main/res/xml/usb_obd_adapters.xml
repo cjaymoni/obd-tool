@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- USB-serial chips found in OBD cables (vendor IDs, decimal). Android offers to open the app when one is
+     plugged in. The app's driver list (usb-serial-for-android) is wider: others can still be picked in the app. -->
+<resources>
+    <!-- FTDI (also OBDLink SX/EX cables) -->
+    <usb-device vendor-id="1027" />
+    <!-- WCH CH340 / CH341 -->
+    <usb-device vendor-id="6790" />
+    <!-- Silicon Labs CP210x -->
+    <usb-device vendor-id="4292" />
+    <!-- Prolific PL2303 -->
+    <usb-device vendor-id="1659" />
+</resources>

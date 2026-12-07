@@ -26,6 +26,8 @@
 
     <uses-feature android:name="android.hardware.bluetooth" android:required="true" />
     <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
+    <!-- USB OBD cables through a USB-OTG adapter (UsbElm327Connection.kt); phones without it still install -->
+    <uses-feature android:name="android.hardware.usb.host" android:required="false" />
 
     <application
         android:allowBackup="true"
@@ -36,6 +38,7 @@
             android:name=".MainActivity"
             android:exported="true"
             android:screenOrientation="portrait"
+            android:launchMode="singleTop"
             android:configChanges="orientation|screenSize|screenLayout">
             <!-- Portrait everywhere except the driving dashboard, which turns with the phone
                  (DashboardScreen in ScreensDrive.kt). configChanges: turning it doesn't rebuild the
@@ -44,6 +47,15 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- A USB OBD cable plugged in: Android offers to open the app, and "always" lets it use the
+                 cable without asking each time. singleTop: an open app isn't opened a second time.
+                 ObdController connects when it's the remembered adapter. -->
+            <intent-filter>
+                <action android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED"
+                android:resource="@xml/usb_obd_adapters" />
         </activity>
 
         <!-- Keeps the adapter connection alive in the background (see ObdService.kt) -->

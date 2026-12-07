@@ -7,6 +7,8 @@ import com.obdreader.app.AutoConnect.Adapter
 import com.obdreader.app.AutoConnect.Decision
 import com.obdreader.app.AutoConnect.Skip
 import com.obdreader.app.WifiAddress
+import com.obdreader.app.UsbAdapter
+import com.obdreader.app.BleUart
 import com.obdreader.app.WifiElm327Connection
 import com.obdreader.app.WifiNetworks
 import com.obdreader.app.WifiNetworks.Candidate
@@ -137,9 +139,11 @@ private object HangingFactory : SocketFactory() {
 private fun autoConnectChecks() {
     val bt = Adapter("00:1D:A5:68:98:8B", "OBDII")
     val wifi = Adapter(WifiAddress.DEFAULT.key, "Wi-Fi adapter 192.168.0.10:35000")
+    val usb = Adapter(UsbAdapter.keyFor(0x0403, 0x6015), "OBDLink SX (USB)")
     fun decide(saved: Adapter?, enabled: Boolean = true, permission: Boolean = true, btOn: Boolean = true,
-               paired: Set<String> = setOf("00:1d:a5:68:98:8b"), offline: Boolean = true, onWifi: Boolean = true) =
-        AutoConnect.decide(enabled, saved, permission, btOn, paired, offline, onAdapterWifi = onWifi)
+               paired: Set<String> = setOf("00:1d:a5:68:98:8b"), offline: Boolean = true, onWifi: Boolean = true,
+               plugged: Set<String> = setOf(usb.address)) =
+        AutoConnect.decide(enabled, saved, permission, btOn, paired, offline, onAdapterWifi = onWifi, usbPlugged = plugged)
     check("Bluetooth: connects when paired", decide(bt) == Decision.Connect(bt.address))
     check("Bluetooth: not paired", decide(bt, paired = emptySet()) == Decision.Wait(Skip.NOT_PAIRED))
     check("Bluetooth: off", decide(bt, btOn = false) == Decision.Wait(Skip.BLUETOOTH_OFF))
@@ -152,6 +156,34 @@ private fun autoConnectChecks() {
     check("busy", decide(wifi, offline = false) == Decision.Wait(Skip.BUSY))
     check("nothing remembered", decide(null) == Decision.Wait(Skip.NO_SAVED_ADAPTER))
     check("adapter knows it's Wi-Fi", wifi.wifi == WifiAddress.DEFAULT && bt.wifi == null)
+    check("USB: connects when plugged in", decide(usb) == Decision.Connect(usb.address) && (decide(usb) as Decision.Connect).usb)
+    check("USB: not plugged in", decide(usb, plugged = emptySet()) == Decision.Wait(Skip.USB_NOT_PLUGGED_IN))
+    check("USB: another USB cable plugged in doesn't count",
+        decide(usb, plugged = setOf(UsbAdapter.keyFor(0x1A86, 0x7523))) == Decision.Wait(Skip.USB_NOT_PLUGGED_IN))
+    check("USB: Bluetooth and Wi-Fi don't matter",
+        decide(usb, btOn = false, permission = false, paired = emptySet(), onWifi = false) == Decision.Connect(usb.address))
+    check("USB: still waits while busy or turned off",
+        decide(usb, offline = false) == Decision.Wait(Skip.BUSY) && decide(usb, enabled = false) == Decision.Wait(Skip.DISABLED))
+    check("USB: a plugged-in cable doesn't make a Bluetooth adapter connect", decide(bt, btOn = false) == Decision.Wait(Skip.BLUETOOTH_OFF))
+    check("adapter knows it's USB", usb.usb && !bt.usb && !wifi.usb && wifi.wifi != null && usb.wifi == null && usb.ble == null)
+}
+
+private fun usbChecks() {
+    check("USB key: vendor and product in hex", UsbAdapter.keyFor(0x0403, 0x6015) == "usb:0403:6015")
+    check("USB key: recognised, and not confused with other kinds",
+        UsbAdapter.isKey("usb:0403:6015") && !UsbAdapter.isKey("00:1D:A5:68:98:8B") && !UsbAdapter.isKey(WifiAddress.DEFAULT.key) &&
+            !UsbAdapter.isKey(null) && !UsbAdapter.isKey(BleUart.keyFor("00:1D:A5:68:98:8B")))
+    check("USB name: the cable's own name", UsbAdapter.displayName(" OBDLink SX ", "FTDI") == "OBDLink SX (USB)")
+    check("USB name: the chip when the cable gives none", UsbAdapter.displayName(null, "CH340") == "USB adapter (CH340)" &&
+        UsbAdapter.displayName("  ", "CH340") == UsbAdapter.displayName(null, "CH340"))
+    check("USB chip names", UsbAdapter.chipName("FtdiSerialDriver") == "FTDI" && UsbAdapter.chipName("Ch34xSerialDriver") == "CH340" &&
+        UsbAdapter.chipName("Cp21xxSerialDriver") == "CP210x" && UsbAdapter.chipName("ProlificSerialDriver") == "PL2303" &&
+        UsbAdapter.chipName("CdcAcmSerialDriver") == "USB serial")
+    check("USB speed: ELM327 and OBDLink answers count", UsbAdapter.answersAsAdapter("ATI\rELM327 v1.5\r\r>") &&
+        UsbAdapter.answersAsAdapter("STN1110 r4.2.0"))
+    check("USB speed: garbage or nothing doesn't", !UsbAdapter.answersAsAdapter("\u0000\u00F8x~?") && !UsbAdapter.answersAsAdapter(""))
+    check("USB speeds: the ELM327 default first, no repeats", UsbAdapter.BAUD_RATES.first() == 38_400 &&
+        UsbAdapter.BAUD_RATES.distinct() == UsbAdapter.BAUD_RATES && 115_200 in UsbAdapter.BAUD_RATES)
 }
 
 private fun connectionChecks() {
@@ -215,6 +247,7 @@ fun main() {
     wifiChecks()
     networkChecks()
     autoConnectChecks()
+    usbChecks()
     connectionChecks()
     bleChecks(::check)
     println(if (failures == 0) "ALL PASSED" else "$failures FAILED")

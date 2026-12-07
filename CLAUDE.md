@@ -1,6 +1,6 @@
 # OBD Reader — guide for agents working on the UI
 
-Android app (Kotlin) that talks to an ELM327 OBD-II adapter over Bluetooth (Classic or LE) or Wi-Fi and shows
+Android app (Kotlin) that talks to an ELM327 OBD-II adapter over Bluetooth (Classic or LE), Wi-Fi or USB and shows
 live engine data, fault codes, freeze frame, readiness monitors and vehicle info. It can also
 share the adapter with a laptop over Wi-Fi (the "bridge").
 
@@ -67,9 +67,10 @@ A small, clearly separated read-only accessor is the most you should add without
 - Open the repo root in **Android Studio**. Gradle JDK: Android Studio's bundled **JDK 21**
   (Gradle 8.13 does not run on JDK 25).
 - AGP 8.13.2, Gradle 8.13, Kotlin 2.0.21, `compileSdk`/`targetSdk` 35, `minSdk` 26.
-- **No third-party libraries and no AndroidX** at the moment: plain `android.app.Activity`,
-  framework widgets, `Theme.Material`. Adding AndroidX, Material Components or Jetpack Compose
-  is a project decision: propose it, with the reason, before adding any dependency.
+- **One third-party library, and no AndroidX for the UI:** plain `android.app.Activity`,
+  framework widgets, `Theme.Material`. The one library is usb-serial-for-android (USB cables, from
+  JitPack; it brings `androidx.annotation`, annotations only). Adding AndroidX, Material Components or
+  Jetpack Compose is a project decision: propose it, with the reason, before adding any dependency.
 - There is no Gradle wrapper script in the repo; Android Studio uses
   `gradle/wrapper/gradle-wrapper.properties`.
 - `local.properties`, `.idea/`, `.gradle/` and `build/` are git-ignored. Never commit them.
@@ -148,7 +149,7 @@ MainActivity (UI)  ──calls──▶  ObdController (functionality)  ──fi
   it however you like: fragments, custom views, a new layout system.
 - User actions call **`ObdController`** methods:
   `connectDemo()`, `connectBluetooth(device)`, `connectWifi(address)`, `startBleScan(onFound, onDone)`,
-  `stopBleScan()`, `connectBle(device, name)`, `disconnect()`, `toggleLive()`, `scanCodes()`,
+  `stopBleScan()`, `connectBle(device, name)`, `usbAdapters(ctx)`, `connectUsb(device)`, `disconnect()`, `toggleLive()`, `scanCodes()`,
   `clearCodes()`, `refreshVehicleInfo()`, `readEcuIds()`, `toggleBridge()`, `readTests()`,
   `resetTrip()`, `startRecording()`, `stopRecording()`, `recordings()`, `shareIntent(file)`,
   `deleteRecording(file)`, `checkHistory()`, `checkDiff(record)`, `comebacks()`,
@@ -204,6 +205,8 @@ BleUart.kt            picking a BLE adapter's serial service, packets, BLE keys 
                       connect-error text, ByteQueueInputStream (replies arriving as notifications),
                       GattSteps (one GATT operation at a time, each finished only by its own callback)
 WifiAdapter.kt        WifiAddress: a Wi-Fi adapter's host and port, parsing what the user typed
+UsbElm327Connection.kt   USB cable (USB-OTG) through usb-serial-for-android: finding its speed (uses Elm327Link)
+UsbAdapter.kt         USB adapters' keys, names, chip kinds and serial speeds
 ObdParser.kt          reply cleaning, data extraction (FF-filler handling), DTC/VIN/ASCII parsing
 PidTable.kt           Pids (all live values + formulas), InfoPids, Readiness decoding
 DemoLink.kt           ObdLink interface + simulated car
@@ -438,7 +441,8 @@ the first successful connection. The connection works either way.
 **Auto-connect:** the last adapter that connected successfully is remembered on the phone. When
 the app opens (first screen of the process only, not on a theme change), the controller connects
 to it by itself if `ObdController.autoConnect` is on (default) and, for a Bluetooth adapter,
-Bluetooth is on and permitted and the adapter is still paired, or for a Wi-Fi adapter, the phone is
+Bluetooth is on and permitted and the adapter is still paired, for a USB cable, it's plugged in (and
+also when it's plugged in later while the app is open), or for a Wi-Fi adapter, the phone is
 on a Wi-Fi without internet whose addresses include the adapter's, like an adapter's own (so
 normally not on home Wi-Fi, and not on the emulator, whose Wi-Fi has internet; a home router on
 the adapter's subnet, e.g. 192.168.0.x, can still get one quiet attempt in the seconds before Android has checked its internet). You'll see the usual CONNECTING → CONNECTED callbacks. If that
@@ -461,6 +465,20 @@ the same as Bluetooth: CONNECTING → CONNECTED, `onConnectFailed(reason)` (it s
 phone is on the adapter's Wi-Fi), automatic reconnect, auto-connect on launch, and
 `lastAdapterName()` reads "Wi-Fi adapter 192.168.0.10:35000". No Bluetooth permission is needed
 for it. The developer menu has "Connect to a Wi-Fi adapter…" until the picker offers it.
+
+**USB adapters:** a cable with a USB plug, through a USB-OTG adapter. `ObdController.usbAdapters(ctx)`
+lists the ones plugged in now (`UsbFound`: `device`, `name`, e.g. "OBDLink SX (USB)" or "USB adapter
+(CH340)"); empty when none is, or the phone can't host USB. Listing needs no permission. Then
+`connectUsb(found.device)`: Android asks the user to let the app use the cable (each time it's plugged
+in, unless they ticked "always" when Android offered to open the app for it, which plugging it in does),
+then the usual CONNECTING → CONNECTED, or `onConnectFailed(reason)` with a sentence ("The app wasn't
+allowed to use the USB adapter.", "The USB device didn't answer like an OBD adapter at any speed…").
+The app finds the cable's serial speed by itself (a second or two). No Bluetooth permission is needed.
+Pulling the cable out disconnects with the detail "USB adapter unplugged". Auto-connect works for it,
+on launch and when the remembered cable is plugged in while the app is open. Two cables of the same
+model count as the same adapter. The manifest makes Android offer to open the app when one is plugged
+in; the activity is `singleTop`, so that doesn't open it twice. The developer menu has "Connect to a
+USB adapter…" until the picker offers it (#54).
 
 **Bluetooth LE adapters:** they aren't paired, so the picker scans for them. Ask for
 `ObdController.bleScanPermissions()` first (`hasBleScanPermissions(ctx)`): nearby devices on
