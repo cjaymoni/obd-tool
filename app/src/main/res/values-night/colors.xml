@@ -1,57 +1,81 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Dark theme colours. Same names as values/colors.xml. -->
 <resources>
-    <color name="bg">#0B0D10</color>
-    <color name="surface">#16191E</color>
-    <color name="surface2">#1E2228</color>
-    <color name="stroke">#262B32</color>
-    <color name="text">#F2F4F7</color>
-    <color name="muted">#9AA2AD</color>
-    <color name="text_secondary">#C9CED6</color>
+    <!-- surfaces and text -->
+    <color name="bg">#0B0B0C</color>
+    <color name="surface">#19191B</color>
+    <color name="surface2">#232326</color>
+    <color name="stroke">#2A2A2E</color>
+    <color name="text">#F5F5F5</color>
+    <color name="muted">#8A8A8E</color>
+    <color name="text_secondary">#C8C8CC</color>
 
-    <color name="ink">#F2F4F7</color>
-    <color name="on_ink">#0B0D10</color>
+    <!-- primary button (ink) -->
+    <color name="ink">#F5F5F5</color>
+    <color name="on_ink">#121212</color>
 
-    <color name="green">#3CC57A</color>
-    <color name="amber">#F4B544</color>
-    <color name="red">#FF6B5E</color>
-    <color name="blue">#5B93EE</color>
-    <color name="green_text">#4FD88A</color>
-    <color name="amber_text">#F4B544</color>
-    <color name="red_text">#FF8A80</color>
-    <color name="blue_text">#8AB4FF</color>
-    <color name="green_bg">#12301F</color>
-    <color name="amber_bg">#3A2A0C</color>
-    <color name="red_bg">#3D1714</color>
-    <color name="blue_bg">#14243F</color>
-    <color name="danger">#E5483D</color>
+    <!-- status: fills (bars, dots), text, and soft backgrounds.
+         red = fault / overheat, amber = warning / pending / not ready,
+         green = OK / complete, blue = informational -->
+    <color name="green">#4CAF50</color>
+    <color name="amber">#F5A524</color>
+    <color name="red">#E5484D</color>
+    <color name="blue">#5B9BFF</color>
+    <color name="green_text">#7BD67F</color>
+    <color name="amber_text">#F5C26B</color>
+    <color name="red_text">#FF7A7A</color>
+    <color name="blue_text">#8AB8FF</color>
+    <color name="green_bg">#14291A</color>
+    <color name="amber_bg">#33260E</color>
+    <color name="red_bg">#3A1517</color>
+    <color name="blue_bg">#142440</color>
+    <color name="danger">#E5484D</color>
 
-    <color name="hero_bg">#1B1F25</color>
-    <color name="hero_text">#F2F4F7</color>
-    <color name="hero_muted">#9AA2AD</color>
-    <color name="hero_soft">#252A31</color>
-    <color name="hero_green">#4FD88A</color>
-    <color name="hero_amber">#F4B544</color>
-    <color name="hero_red">#FF7A6E</color>
-    <color name="hero_track">#323741</color>
+    <!-- dark hero cards -->
+    <color name="hero_bg">#19191B</color>
+    <color name="hero_text">#F5F5F5</color>
+    <color name="hero_muted">#8A8A8E</color>
+    <color name="hero_soft">#232326</color>
+    <color name="hero_green">#7BD67F</color>
+    <color name="hero_amber">#F5C26B</color>
+    <color name="hero_red">#FF7A7A</color>
+    <color name="hero_track">#2E2E32</color>
 
-    <color name="nav_bg">#1E2228</color>
-    <color name="nav_active_bg">#F2F4F7</color>
-    <color name="nav_active_text">#0B0D10</color>
-    <color name="nav_icon">#9AA2AD</color>
+    <!-- floating nav bar -->
+    <color name="nav_bg">#232326</color>
+    <color name="nav_active_bg">#F5F5F5</color>
+    <color name="nav_active_text">#121212</color>
+    <color name="nav_icon">#8A8A8E</color>
 
-    <color name="tick_off">#2A2F37</color>
-    <color name="blueprint_grid">#1F242B</color>
-    <color name="accent">#F2F4F7</color>
+    <!-- bars and grids -->
+    <color name="tick_off">#2E2E32</color>
+    <color name="blueprint_grid">#232326</color>
+    <color name="accent">#F5F5F5</color>
 
-    <color name="tabs_bg">#1E2228</color>
-    <color name="tab_selected">#2C3139</color>
-    <color name="gauge_track">#2A2F37</color>
-    <color name="gauge_red">#3D1714</color>
-    <color name="gauge_tick">#4A515C</color>
-    <color name="btn_outline_stroke">#3A404A</color>
-    <color name="danger_bg">#3D1714</color>
-    <color name="danger_stroke">#6B2A24</color>
-    <color name="terminal_bg">#0F1115</color>
-    <color name="terminal_text">#D7DCE3</color>
+    <!-- kept for GaugeView / BarView and older drawables -->
+    <color name="tabs_bg">#232326</color>
+    <color name="tab_selected">#2E2E32</color>
+    <color name="gauge_track">#2E2E32</color>
+    <color name="gauge_red">#3A1517</color>
+    <color name="gauge_tick">#5E5E62</color>
+    <color name="btn_outline_stroke">#3A3A3E</color>
+    <color name="danger_bg">#3A1517</color>
+    <color name="danger_stroke">#6B2A2C</color>
+    <color name="terminal_bg">#0B0B0C</color>
+    <color name="terminal_text">#D9D9DC</color>
+
+    <!-- dashboard mode: always dark, the same in both themes -->
+    <color name="dash_bg">#0B0B0C</color>
+    <color name="dash_card">#19191B</color>
+    <color name="dash_track">#232326</color>
+    <color name="dash_text">#F5F5F5</color>
+    <color name="dash_muted">#8A8A8E</color>
+    <color name="dash_faint">#5E5E62</color>
+    <color name="dash_off">#3A3A3E</color>
+    <color name="dash_red_zone">#5A2224</color>
+    <color name="dash_amber_zone">#4A3A16</color>
+    <color name="dash_red_text">#FF7A7A</color>
+    <color name="dash_amber_text">#F5C26B</color>
+    <color name="dash_red_bg">#3A1517</color>
+    <color name="dash_amber_bg">#33260E</color>
 </resources>

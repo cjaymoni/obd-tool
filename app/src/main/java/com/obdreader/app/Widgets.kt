@@ -52,7 +52,7 @@ class DialView(context: Context) : View(context) {
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val big = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = text; textAlign = Paint.Align.CENTER; textSize = 30 * sp
-        typeface = context.resources.getFont(R.font.inter_medium)
+        typeface = context.resources.getFont(R.font.manrope_semibold)
         fontFeatureSettings = "tnum"; letterSpacing = -0.03f
     }
     private val small = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = muted; textAlign = Paint.Align.CENTER; textSize = 12 * sp }
@@ -138,6 +138,10 @@ class TickBar(context: Context, private val count: Int = 16, heightDp: Int = 16)
     /** Optional band (start/end fraction) drawn taller, e.g. the healthy voltage range. */
     var band: ClosedFloatingPointRange<Float>? = null
     var bandOffColor = off
+    /** Draw the band the same height as the other ticks (only its colours set it apart). */
+    var flatBand = false
+    /** Filled ticks outside the band are drawn faded, so the healthy part of the reading stands out. */
+    var dimOutsideBand = false
 
     init { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }
 
@@ -171,8 +175,13 @@ class TickBar(context: Context, private val count: Int = 16, heightDp: Int = 16)
         for (i in 0 until count) {
             val mid = (i + 0.5f) / count
             val inBand = band?.contains(mid) == true
-            val top = if (band == null || inBand) 0f else height * 0.28f
-            paint.color = if (i < filled) onColor else if (inBand) bandOffColor else off
+            val top = if (band == null || inBand || flatBand) 0f else height * 0.28f
+            paint.color = when {
+                i < filled && dimOutsideBand && band != null && !inBand -> (onColor and 0x00FFFFFF) or 0x73000000
+                i < filled -> onColor
+                inBand -> bandOffColor
+                else -> off
+            }
             val x = i * (w + gap)
             rect.set(x, top, x + w, height.toFloat())
             canvas.drawRoundRect(rect, 2 * d, 2 * d, paint)
@@ -317,5 +326,105 @@ class CarView(context: Context, top: Boolean, tint: Int, private val wDp: Int, p
         }
         val cs = (s * 0.42f).toInt()
         addView(core, at(cs))
+    }
+}
+
+/**
+ * The car's picture with its problem spots (Home): a dot with a soft halo on the part, a tag at the
+ * left or right edge above the car, and a thin leader line from the tag down (and across) into the dot.
+ * The picture (3:2) is centred, [widthFraction] of the view's width so it's the screen's centrepiece on any
+ * phone, and (when there are tags) [picTopDp] down from the top so they sit above the roof. Spot positions are
+ * fractions of the picture.
+ */
+class HotspotCarView(
+    context: Context, picture: Int,
+    private val widthFraction: Float = 0.9f, private val picTopDp: Int = 40,
+) : FrameLayout(context) {
+    private class Spot(val fx: Float, val fy: Float, val color: Int, val tag: View, val left: Boolean, val dot: View)
+
+    private val d = resources.displayMetrics.density
+    private val pic: Drawable? = context.getDrawable(picture)
+    private val spots = mutableListOf<Spot>()
+    private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.5f * d; strokeCap = Paint.Cap.ROUND }
+    private val path = Path()
+    private var picW = 0f
+    private var picH = 0f
+    // room for the tags above the roof, only when there are any
+    private val picTop get() = if (spots.isEmpty()) 0f else picTopDp * d
+
+    init {
+        setWillNotDraw(false)
+        clipChildren = false
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        picW = MeasureSpec.getSize(widthMeasureSpec) * widthFraction
+        picH = picW * 2 / 3
+        super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec((picTop + picH).toInt(), MeasureSpec.EXACTLY))
+    }
+
+    /** Adds a spot at [at] on the picture, in [color], labelled by [tag] at the left or right edge. */
+    fun addSpot(at: PicturePoint, color: Int, tag: View, left: Boolean) {
+        val s = (24 * d).toInt()
+        val dot = FrameLayout(context).apply {
+            clipChildren = false
+            importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+            val oval = { fill: Int -> android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(fill) } }
+            // a ring that keeps spreading out from the spot, so a problem reads at a glance
+            if (Motion.enabled) addView(View(context).apply {
+                background = oval((color and 0x00FFFFFF) or 0x33000000)
+                Motion.pulse(this)
+            }, LayoutParams(s, s))
+            addView(View(context).apply { background = oval((color and 0x00FFFFFF) or 0x3A000000) }, LayoutParams(s, s))
+            val core = (8 * d).toInt()
+            addView(View(context).apply { background = oval(color) }, LayoutParams(core, core, android.view.Gravity.CENTER))
+        }
+        addView(dot, LayoutParams(s, s))
+        addView(tag, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT,
+            android.view.Gravity.TOP or if (left) android.view.Gravity.START else android.view.Gravity.END))
+        spots += Spot(at.x, at.y, color, tag, left, dot)
+    }
+
+    private val picLeft get() = (width - picW) / 2f
+    private fun dotX(s: Spot) = picLeft + s.fx * picW
+    private fun dotY(s: Spot) = picTop + s.fy * picH
+
+    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+        super.onLayout(changed, left, top, right, bottom)
+        spots.forEach { s ->
+            val half = s.dot.measuredWidth / 2
+            val x = dotX(s).toInt(); val y = dotY(s).toInt()
+            s.dot.layout(x - half, y - half, x + half, y + half)
+        }
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        pic?.let {
+            val l = picLeft.toInt(); val t = picTop.toInt()
+            it.setBounds(l, t, l + picW.toInt(), t + picH.toInt())
+            it.draw(canvas)
+        }
+        // leader: from the tag's bottom edge (40 dp in from its outer side) straight down, then a rounded turn into the
+        // dot's halo; a dot nearer the edge than that sits under its tag, so the line just drops straight into it
+        val r = 8 * d
+        val halo = 12 * d
+        spots.forEach { s ->
+            val ax = if (s.left) 40 * d else width - 40 * d
+            val x = dotX(s); val y = dotY(s)
+            path.reset()
+            if (if (s.left) x <= ax else x >= ax) {
+                path.moveTo(x, s.tag.bottom.toFloat())
+                path.lineTo(x, y - halo)
+            } else {
+                val dir = if (x > ax) 1 else -1
+                path.moveTo(ax, s.tag.bottom.toFloat())
+                path.lineTo(ax, y - r)
+                path.quadTo(ax, y, ax + dir * r, y)
+                path.lineTo(x - dir * halo, y)
+            }
+            line.color = (s.color and 0x00FFFFFF) or 0xCC000000.toInt()
+            canvas.drawPath(path, line)
+        }
     }
 }

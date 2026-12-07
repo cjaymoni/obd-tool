@@ -25,7 +25,7 @@ import android.widget.Toast
 import com.obdreader.app.ObdController.State
 
 /** What changed, so a screen can decide whether to redraw. */
-enum class Ev { STATE, LIVE_PIDS, LIVE_RUNNING, MIL, CODES, SCAN, CLEARED, FREEZE, VEHICLE, ECU, BRIDGE, LOG, MODULES, TESTS, TRIP, RECORDING, HISTORY, ALERTS }
+enum class Ev { STATE, LIVE_PIDS, LIVE_RUNNING, MIL, CODES, SCAN, CLEARED, FREEZE, VEHICLE, ECU, BRIDGE, LOG, MODULES, TESTS, TRIP, RECORDING, HISTORY, ALERTS, CARS }
 
 /** One screen. [build] draws it from current state; it is rebuilt when a relevant [Ev] arrives. */
 abstract class Screen(protected val a: MainActivity) {
@@ -137,10 +137,20 @@ class MainActivity : Activity(), ObdView {
             .show()
     }
 
-    /** The car's name as the user typed it (stored on the phone, UI only). */
+    /**
+     * The name to show for the car: the saved car's (see [ObdController.currentCar]), "Demo car" while the
+     * demo runs, else the free-text name from before cars could be saved (empty = none).
+     */
     var carName: String
-        get() = prefs.getString(KEY_CAR, null).orEmpty()
+        get() = ctl.currentCar?.name
+            ?: (if (Session.isDemo && ctl.state != State.OFFLINE) "Demo car" else null)
+            ?: prefs.getString(KEY_CAR, null).orEmpty()
         set(v) { prefs.edit().putString(KEY_CAR, v.trim()).apply() }
+
+    /** Which car the app opens with: null = the last one used, [OPEN_ASK] = ask, else a saved car's id. */
+    var openCarChoice: String?
+        get() = prefs.getString(KEY_OPEN_CAR, null)
+        set(v) { prefs.edit().putString(KEY_OPEN_CAR, v).apply() }
 
     // ================================================================ lifecycle
 
@@ -158,8 +168,51 @@ class MainActivity : Activity(), ObdView {
         handleEdgeToEdge()
         ctl.attach(this)
         // a screen rebuilt mid-session receives no replay of earlier callbacks: draw from current state
-        openTab(Session.tab)
+        if (needsOnboarding()) startOnboarding()
+        else {
+            openTab(Session.tab)
+            if (savedInstanceState == null) applyOpenCarChoice()
+        }
         keepScreenOn(ctl.state == State.CONNECTED)
+    }
+
+    // ================================================================ onboarding
+
+    /** True while Welcome → … → First check is on screen (the first launch only). */
+    var onboarding = false
+        private set
+    /** The car saved during onboarding: once its adapter connects, it's told that this is that car. */
+    var onboardingCarId: String? = null
+
+    /** First launch only: nothing saved yet (an update from an older version has history or an adapter). */
+    private fun needsOnboarding(): Boolean {
+        if (prefs.getBoolean(KEY_ONBOARDED, false)) return false
+        val fresh = ctl.cars().isEmpty() && ctl.lastAdapterName() == null && ctl.checkHistory().isEmpty()
+        if (!fresh) prefs.edit().putBoolean(KEY_ONBOARDED, true).apply()
+        return fresh && ctl.state == State.OFFLINE
+    }
+
+    private fun startOnboarding() {
+        onboarding = true
+        stack.clear()
+        stack.addLast(WelcomeScreen(this))
+        render(enter = Motion.Enter.TAB)
+    }
+
+    /** Leaves onboarding for Home. */
+    fun finishOnboarding() {
+        onboarding = false
+        onboardingCarId = null
+        prefs.edit().putBoolean(KEY_ONBOARDED, true).apply()
+        openTab(0)
+    }
+
+    /** Fresh launch: open the car the user chose in My cars, or ask which one. */
+    private fun applyOpenCarChoice() {
+        val choice = openCarChoice ?: return
+        val cars = ctl.cars()
+        if (choice == OPEN_ASK) { if (cars.size >= 2 && Session.tab == 0) push(ChooseCarScreen(this)); return }
+        if (cars.any { it.id == choice } && ctl.currentCar?.id != choice && !Session.isDemo) ctl.selectCar(choice)
     }
 
     override fun onResume() {
@@ -191,6 +244,16 @@ class MainActivity : Activity(), ObdView {
     }
 
     fun push(s: Screen) { stack.addLast(s); render(enter = Motion.Enter.PUSH) }
+
+    /** The screen on top. */
+    val top: Screen? get() = stack.lastOrNull()
+
+    /** Close every screen above [s] (back to where a flow started); just [back] if [s] isn't open. */
+    fun popTo(s: Screen) {
+        if (stack.none { it === s }) { back(); return }
+        while (stack.last() !== s) stack.removeLast()
+        render(enter = Motion.Enter.POP)
+    }
 
     /** Redraw the current screen in place (e.g. after picking a chip). */
     fun rerender() = render(keepScroll = true)
@@ -243,9 +306,10 @@ class MainActivity : Activity(), ObdView {
     private fun applyContentPadding() {
         val hasNav = (stack.lastOrNull()?.navTab ?: -1) >= 0
         val bottom = if (hasNav) ui.dp(112) else ui.dp(28)
-        contentHost?.setPadding(0, insetTop, 0, bottom + insetBottom)
+        val full = stack.lastOrNull() is FullBleed  // draws under the system bars itself
+        contentHost?.setPadding(0, if (full) 0 else insetTop, 0, if (full) 0 else bottom + insetBottom)
         statusScrim.layoutParams = statusScrim.layoutParams.apply { height = insetTop }
-        statusScrim.visibility = if (insetTop > 0) View.VISIBLE else View.GONE
+        statusScrim.visibility = if (insetTop > 0 && !full) View.VISIBLE else View.GONE
         navFade.layoutParams = navFade.layoutParams.apply { height = ui.dp(112) + insetBottom }
         navFade.visibility = if (hasNav) View.VISIBLE else View.GONE
     }
@@ -404,11 +468,11 @@ class MainActivity : Activity(), ObdView {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == REQ_BT && grantResults.any { it != PackageManager.PERMISSION_GRANTED })
-            toast("We need \"Nearby devices\" to talk to the adapter over Bluetooth")
+            toast("Allow \"Nearby devices\" to reach the adapter")
         if (requestCode == REQ_BLE) {
             val then = afterBleScanPermission; afterBleScanPermission = null
             if (grantResults.isNotEmpty() && grantResults.all { it == PackageManager.PERMISSION_GRANTED }) then?.invoke()
-            else toast("We need this permission to look for Bluetooth adapters nearby")
+            else toast("Allow it to look for adapters nearby")
         }
         render(keepScroll = true)
     }
@@ -424,7 +488,7 @@ class MainActivity : Activity(), ObdView {
         sheet { dismiss ->
             vbox(14) {
                 add(title("Stay connected with the screen off?", 22f))
-                add(body("We'll show a small notification while the adapter is connected, so the app keeps working in your pocket.", R.color.text_secondary))
+                add(body("A small notification keeps the app working in your pocket.", R.color.text_secondary))
                 add(hbox(12) {
                     add(button("Not now", Ui.Btn.QUIET) { dismiss() }, weight = 1f)
                     add(button("Allow") {
@@ -449,26 +513,30 @@ class MainActivity : Activity(), ObdView {
         autoConnectFailed = state == State.OFFLINE && detail?.startsWith("Couldn't connect automatically") == true
         if (state == State.CONNECTED && awaitingConnect) {
             awaitingConnect = false
+            // onboarding: the first check asks for notifications itself
+            if (onboarding) { push(FirstCheckScreen(this)); return }
             openTab(0)
             askNotificationsOnce()
             return
         }
-        if (state == State.OFFLINE) { scanning = false; ecuReading = false; testsReading = false }
+        if (state == State.OFFLINE) { scanning = false; ecuReading = false; testsReading = false; unsavedPrompted = false }
         refresh(Ev.STATE)
     }
 
     override fun onConnectFailed(reason: String) {
         awaitingConnect = false
+        // the connect screen shows it in place, next to the adapter that didn't answer
+        (stack.lastOrNull() as? ConnectScreen)?.let { it.failed = reason; refresh(Ev.STATE); return }
         sheet { dismiss ->
             vbox(14) {
                 add(iconTile(R.drawable.ic_warning, R.color.amber_text, color(R.color.amber_bg), 56, 26, 28f))
                 add(title("Couldn't connect", 22f))
                 add(note(reason))
                 add(listCard(listOf(
-                    row("Is the key turned to ON?", "The adapter needs power from the car.", chevron = false),
-                    row("Is the light on the adapter lit?", "If not, push it firmly into the socket.", chevron = false),
-                    row("Is another app using it?", "Close other car apps and try again.", chevron = false),
-                    row("Still stuck?", "Unplug the adapter for 10 seconds, then plug it back in.", chevron = false),
+                    row("Key turned to ON?", "The adapter gets power from the car.", chevron = false),
+                    row("Adapter light on?", "If not, push it in firmly.", chevron = false),
+                    row("Another car app open?", "Close it and try again.", chevron = false),
+                    row("Still stuck?", "Unplug it for 10 seconds, then plug it back in.", chevron = false),
                 )))
                 add(button("OK") { dismiss() })
             }
@@ -483,7 +551,7 @@ class MainActivity : Activity(), ObdView {
     override fun onCodesChanged() = refresh(Ev.CODES)
     override fun onScanRunning(running: Boolean) { scanning = running; refresh(Ev.SCAN) }
     override fun onCodesCleared(ok: Boolean, reply: String) {
-        toast(if (ok) "Warning cleared. If the problem is still there, it will come back."
+        toast(if (ok) "Cleared. If the problem is still there, it'll come back."
             else "The car didn't clear it. Try with the key ON and the engine OFF.")
         refresh(Ev.CLEARED)
     }
@@ -498,8 +566,38 @@ class MainActivity : Activity(), ObdView {
     override fun onTestsChanged() = refresh(Ev.TESTS)
     override fun onTripChanged() = refresh(Ev.TRIP)
     override fun onRecordingChanged() = refresh(Ev.RECORDING)
-    override fun onHistoryChanged() = refresh(Ev.HISTORY)
+    override fun onHistoryChanged() { CarWidget.update(this); refresh(Ev.HISTORY) }
     override fun onAlertsChanged() = refresh(Ev.ALERTS)
+    override fun onCarsChanged() {
+        CarWidget.update(this)
+        linkOnboardingCar()
+        promptUnsavedCarOnce()
+        refresh(Ev.CARS)
+    }
+
+    /** The car saved during onboarding is the one just connected: say so, so it takes its VIN and adapter. */
+    private fun linkOnboardingCar() {
+        val id = onboardingCarId ?: return
+        if (!ctl.unsavedCarConnected) return
+        onboardingCarId = null
+        ctl.selectCar(id)
+    }
+
+    /** Set once the "unsaved car" question was offered for this connection. */
+    private var unsavedPrompted = false
+
+    /**
+     * A real car that matches no saved car: offer to save it (or pick which one it is), once per
+     * connection. Waits a few seconds, since the VIN read right after connecting often finds the car.
+     */
+    private fun promptUnsavedCarOnce() {
+        if (!ctl.unsavedCarConnected || unsavedPrompted || onboarding) return
+        unsavedPrompted = true
+        host.postDelayed({
+            if (!isFinishing && !isDestroyed && !onboarding && stack.lastOrNull() !is ChooseCarScreen && stack.lastOrNull() !is MyCarsScreen)
+                showUnsavedCarPrompt(this)
+        }, 4_000)
+    }
 
     // ================================================================ helpers
 
@@ -531,6 +629,10 @@ class MainActivity : Activity(), ObdView {
         private const val PREFS = "settings"
         private const val KEY_THEME = "theme"
         private const val KEY_CAR = "car_name"
+        private const val KEY_ONBOARDED = "onboarded"
+        private const val KEY_OPEN_CAR = "open_car"
+        /** [openCarChoice]: ask which car each time the app opens. */
+        const val OPEN_ASK = "ask"
         /** Android's notification question was shown (Allow on the sheet, or the Notifications row). */
         private const val KEY_ASKED_NOTIF = "asked_notifications"
         /** The one-time "Stay connected with the screen off?" sheet was shown. */
