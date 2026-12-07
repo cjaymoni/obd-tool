@@ -20,6 +20,12 @@ class UsbElm327Connection(private val manager: UsbManager, log: (String) -> Unit
     @Volatile private var io: SerialInputOutputManager? = null
     @Volatile private var replies: ByteQueueInputStream? = null
     @Volatile private var aborted = false
+    /**
+     * Guards opening and closing the transport. Not `this`: [Elm327Link.send] holds that for a whole
+     * command (up to 15 s for the protocol search), and closing must not wait for it, since closing is
+     * what makes it fail at once.
+     */
+    private val transportLock = Any()
 
     override val isConnected: Boolean get() = port?.isOpen == true
 
@@ -65,7 +71,7 @@ class UsbElm327Connection(private val manager: UsbManager, log: (String) -> Unit
                 queue.close() // the next request then fails at once, so the connection is reported lost
             }
         })
-        synchronized(this) {
+        synchronized(transportLock) {
             if (aborted) throw IOException(CANCELLED)
             io = reader
         }
@@ -89,16 +95,15 @@ class UsbElm327Connection(private val manager: UsbManager, log: (String) -> Unit
      * itself. An aborted instance can't be reused.
      */
     fun abort() {
-        val reading = synchronized(this) {
+        val reading = synchronized(transportLock) {
             aborted = true
             io != null
         }
         if (reading) closeTransport()
     }
 
-    /** Synchronized: [abort] and a failing connect can both close, and the port must only be closed once. */
-    @Synchronized
-    override fun closeTransport() {
+    /** Locked: [abort] and a failing connect can both close, and the port must only be closed once. */
+    override fun closeTransport() = synchronized(transportLock) {
         io?.let { it.listener = null; it.stop() }
         io = null
         replies?.close()

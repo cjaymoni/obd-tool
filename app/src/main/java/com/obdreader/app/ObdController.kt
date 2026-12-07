@@ -417,12 +417,8 @@ object ObdController {
             when (intent.action) {
                 ACTION_USB_PERMISSION -> {
                     // an answer after a disconnect or another connect (connectGen moved on) is ignored
-                    val wait = usbPermissionWait?.takeIf { it.deviceName == device.deviceName } ?: return
-                    if (wait.gen != connectGen) {
-                        usbPermissionWait = null
-                        Session.log("USB permission answer ignored: another connection started meanwhile")
-                        return
-                    }
+                    // a wait that a disconnect or another connect dropped is gone (see cancelConnect)
+                    val wait = usbPermissionWait?.takeIf { it.deviceName == device.deviceName && it.gen == connectGen } ?: return
                     usbPermissionWait = null
                     wait.then(intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false))
                 }
@@ -556,7 +552,10 @@ object ObdController {
     /** Make any connect in progress give up; its socket is closed off the main thread. */
     private fun cancelConnect() {
         connectGen++
-        usbPermissionWait = null // a USB permission answer that comes later belongs to no connection
+        if (usbPermissionWait != null) {
+            usbPermissionWait = null // a USB permission answer that comes later belongs to no connection
+            Session.log("USB permission request dropped: another connection started")
+        }
         val cancel = cancelPending ?: return
         cancelPending = null
         Thread(cancel, "obd-connect-cancel").start()
