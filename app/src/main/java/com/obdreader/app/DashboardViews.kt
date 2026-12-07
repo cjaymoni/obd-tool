@@ -59,7 +59,7 @@ enum class RevZone { NORMAL, HIGH, RED }
 
 /**
  * The rev dial's colours by zone: [zone] for the band behind the needle, [fill] for the needle's arc,
- * [text] for numbers and scale labels (lighter tints that read on the dark background).
+ * [text] for numbers and scale labels (tints that read on the dashboard's background).
  */
 private class RevInk(context: Context) {
     private val amber = context.getColor(R.color.amber)
@@ -270,8 +270,8 @@ class HalfDialView(context: Context, private val lo: String, private val hi: Str
         arc.color = track; canvas.drawArc(oval, 180f, 180f, false, arc)
         arc.color = zoneColor; canvas.drawArc(oval, 180f + 180f * zoneFrom, 180f * (zoneTo - zoneFrom), false, arc)
         if (has && glide.shown > 0.005f) { arc.color = valueColor; canvas.drawArc(oval, 180f, 180f * glide.shown, false, arc) }
-        canvas.drawText(lo, 10f, 74f, ends)
-        canvas.drawText(hi, 130f, 74f, ends)
+        canvas.drawText(lo, 27f, 74f, ends)    // just inside the arc's ends, clear of its round caps
+        canvas.drawText(hi, 113f, 74f, ends)
         num.color = numColor
         val shownUnit = if (has && unit.isNotEmpty()) " $unit" else ""
         val w1 = num.measureText(number); val w2 = unitP.measureText(shownUnit)

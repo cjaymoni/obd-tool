@@ -64,18 +64,18 @@
     <color name="terminal_bg">#121212</color>
     <color name="terminal_text">#D9D9DC</color>
 
-    <!-- dashboard mode: always dark, the same in both themes -->
-    <color name="dash_bg">#0B0B0C</color>
-    <color name="dash_card">#19191B</color>
-    <color name="dash_track">#232326</color>
-    <color name="dash_text">#F5F5F5</color>
-    <color name="dash_muted">#8A8A8E</color>
-    <color name="dash_faint">#5E5E62</color>
-    <color name="dash_off">#3A3A3E</color>
-    <color name="dash_red_zone">#5A2224</color>
-    <color name="dash_amber_zone">#4A3A16</color>
-    <color name="dash_red_text">#FF7A7A</color>
-    <color name="dash_amber_text">#F5C26B</color>
-    <color name="dash_red_bg">#3A1517</color>
-    <color name="dash_amber_bg">#33260E</color>
+    <!-- dashboard mode: instrument colours (tracks, warning zones, dim lights) that read on its background -->
+    <color name="dash_bg">#F2F2F2</color>
+    <color name="dash_card">#FFFFFF</color>
+    <color name="dash_track">#E2E2E4</color>
+    <color name="dash_text">#121212</color>
+    <color name="dash_muted">#6B6B6B</color>
+    <color name="dash_faint">#9A9A9E</color>
+    <color name="dash_off">#C9C9CD</color>
+    <color name="dash_red_zone">#F5C4C6</color>
+    <color name="dash_amber_zone">#F8DDA8</color>
+    <color name="dash_red_text">#B4232A</color>
+    <color name="dash_amber_text">#9A5B00</color>
+    <color name="dash_red_bg">#FDECEC</color>
+    <color name="dash_amber_bg">#FFF4E0</color>
 </resources>
