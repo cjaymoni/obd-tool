@@ -11,6 +11,7 @@ import com.obdreader.app.CodeCheck
 import com.obdreader.app.DemoLink
 import com.obdreader.app.Diagnostics
 import com.obdreader.app.Dtc
+import com.obdreader.app.LegacyInfo
 import com.obdreader.app.Module
 import com.obdreader.app.ObdParser
 import com.obdreader.app.Pids
@@ -37,6 +38,9 @@ private val CODES_ON = mapOf(
     "KWP2000" to "87 F1 10 43 01 33 03 01 04 20 27\r87 F1 10 43 01 71 03 02 00 00 42\r87 F1 18 43 07 00 00 00 00 00 DA",
     "KWP2000, length byte" to "80 F1 10 07 43 01 33 03 01 04 20 27\r80 F1 10 07 43 01 71 03 02 00 00 42\r80 F1 18 07 43 07 00 00 00 00 00 DA",
 )
+
+/** The ATDPN protocol number of each fixture's protocol. */
+private val PROTOCOL = mapOf("ISO 9141-2" to "3", "J1850 VPW" to "2", "J1850 PWM" to "1", "KWP2000" to "5", "KWP2000, length byte" to "4")
 
 /** 0100 with headers on, per protocol: the engine (10) and the gearbox (18). */
 private val PIDS_ON = mapOf(
@@ -121,20 +125,39 @@ private fun parserChecks() {
 
 private fun diagnosticsChecks() {
     for ((proto, raw) in CODES_ON) {
-        val dtcs = Diagnostics.dtcsFrom(raw, 0x43, Dtc.Kind.STORED, isCan = false, is29bit = false)
-        check("$proto, headers on: engine codes over 2 frames",
-            dtcs?.filter { it.module == "Engine (ECM)" }?.map { it.code } == ENGINE_CODES)
-        check("$proto, headers on: the gearbox's code, tagged with it",
-            dtcs?.filter { it.module == "Transmission (TCM)" }?.map { it.code } == listOf("P0700"))
+        for (protocol in listOf(PROTOCOL.getValue(proto), null)) {
+            val how = if (protocol == null) "protocol unknown" else "protocol $protocol"
+            val dtcs = Diagnostics.dtcsFrom(raw, 0x43, Dtc.Kind.STORED, isCan = false, is29bit = false, protocol = protocol)
+            check("$proto ($how), headers on: engine codes over 2 frames",
+                dtcs?.filter { it.module == "Engine (ECM)" }?.map { it.code } == ENGINE_CODES)
+            check("$proto ($how), headers on: the gearbox's code, tagged with it",
+                dtcs?.filter { it.module == "Transmission (TCM)" }?.map { it.code } == listOf("P0700"))
+        }
     }
     for ((proto, raw) in PIDS_ON) {
-        val modules = Diagnostics.modulesFrom(raw, isCan = false, is29bit = false)
+        val modules = Diagnostics.modulesFrom(raw, isCan = false, is29bit = false, protocol = PROTOCOL.getValue(proto))
         check("$proto: modules found", modules == listOf(Module("10", "Engine (ECM)", 17), Module("18", "Transmission (TCM)", 6)))
     }
+
+    // check bytes are checked by the protocol's own rule
+    val isoLine = CODES_ON.getValue("ISO 9141-2").split('\r').first()
+    val vpwLine = CODES_ON.getValue("J1850 VPW").split('\r').first()
+    check("ISO 9141-2 frame with its sum: whole", Diagnostics.messages(isoLine, false, false, "3").single().complete)
+    check("J1850 frame with its CRC: whole", Diagnostics.messages(vpwLine, false, false, "2").single().complete)
+    check("J1850 CRC on an ISO 9141-2 car: damaged", !Diagnostics.messages(vpwLine, false, false, "3").single().complete)
+    check("ISO sum on a J1850 car: damaged", !Diagnostics.messages(isoLine, false, false, "2").single().complete)
+    val flipped = isoLine.dropLast(2) + "63" // the check byte one off
+    check("a wrong check byte: damaged, and its codes aren't read",
+        !Diagnostics.messages(flipped, false, false, "3").single().complete &&
+            Diagnostics.dtcsFrom(flipped, 0x43, Dtc.Kind.STORED, false, false, "3") == null)
+    check("a damaged frame next to a whole one: only the whole one's codes",
+        Diagnostics.dtcsFrom("$flipped\r48 6B 18 43 07 00 00 00 00 00 15", 0x43, Dtc.Kind.STORED, false, false, "3")?.map { it.code } == listOf("P0700"))
+    check("a damaged 0100 answer isn't a module",
+        Diagnostics.modulesFrom("48 6B 10 41 00 BE 3E B8 11 C8\r48 6B 18 41 00 98 18 00 01 BD", false, false, "3").map { it.address } == listOf("18"))
     check("headers on: no module answered with codes = not understood",
         Diagnostics.dtcsFrom("48 6B 10 7F 0A 11 4B", 0x4A, Dtc.Kind.PERMANENT, isCan = false, is29bit = false) == null)
     check("headers on: a module with no codes = understood, none",
-        Diagnostics.dtcsFrom("48 6B 10 43 00 00 00 00 00 00 0E", 0x43, Dtc.Kind.STORED, isCan = false, is29bit = false) == emptyList<Dtc>())
+        Diagnostics.dtcsFrom("48 6B 10 43 00 00 00 00 00 00 06", 0x43, Dtc.Kind.STORED, isCan = false, is29bit = false) == emptyList<Dtc>())
     check("headers on: the wake-up line is ignored",
         Diagnostics.modulesFrom("BUS INIT: ...OK\r" + PIDS_ON.getValue("ISO 9141-2"), isCan = false, is29bit = false).size == 2)
     check("headers on: a module answering twice is listed once",
@@ -142,11 +165,43 @@ private fun diagnosticsChecks() {
 
     // frames that went wrong
     val cut = Diagnostics.messages("86 F1 10 41 00 BE", isCan = false, is29bit = false).single()
-    check("KWP frame shorter than its length: marked incomplete", !cut.complete && cut.data.toList() == listOf(0x41, 0x00, 0xBE))
-    check("KWP frame: data ends where the length says", Diagnostics.messages("83 F1 10 41 0D 32 F4", false, false).single().data.toList() == listOf(0x41, 0x0D, 0x32))
+    check("KWP frame shorter than its length: marked incomplete, its last byte not taken as data",
+        !cut.complete && cut.data.toList() == listOf(0x41, 0x00))
+    check("KWP frame: data ends where the length says", Diagnostics.messages("83 F1 10 41 0D 32 04", false, false).single().let { it.complete && it.data.toList() == listOf(0x41, 0x0D, 0x32) })
+    for (protocol in listOf("5", null)) {
+        check("KWP codes cut short by 3 bytes: no made-up code (protocol $protocol)",
+            Diagnostics.dtcsFrom("87 F1 10 43 01 33 03 27", 0x43, Dtc.Kind.STORED, false, false, protocol) == null)
+        check("KWP codes one byte short: not taken as whole, no made-up P0427 (protocol $protocol)",
+            Diagnostics.dtcsFrom("87 F1 10 43 01 33 03 01 04 27", 0x43, Dtc.Kind.STORED, false, false, protocol) == null)
+        check("KWP codes cut short next to a whole frame: only the whole frame's codes (protocol $protocol)",
+            Diagnostics.dtcsFrom("87 F1 10 43 01 33 03 27\r87 F1 18 43 07 00 00 00 00 00 DA", 0x43, Dtc.Kind.STORED, false, false, protocol)
+                ?.map { it.code } == listOf("P0700"))
+        check("KWP frame with a byte too many: damaged (protocol $protocol)",
+            !Diagnostics.messages("83 F1 10 41 0D 32 04 00", false, false, protocol).single().complete)
+    }
+    check("J1850 codes cut short: no made-up code",
+        Diagnostics.dtcsFrom("48 6B 10 43 01 33 03", 0x43, Dtc.Kind.STORED, false, false, "2") == null)
     check("a line with an odd number of digits is dropped", Diagnostics.messages("48 6B 10 41 0D 3", false, false).isEmpty())
     check("a line too short for a frame is dropped", Diagnostics.messages("48 6B 10 41", false, false).isEmpty())
     check("J1850 frame: the check byte isn't data", Diagnostics.messages("48 6B 10 41 0D 32 00", false, false).single().data.toList() == listOf(0x41, 0x0D, 0x32))
+
+    // CAN output of modulesFrom / dtcsFrom, pinned (these replace code the controller had inline)
+    val can11 = "7E8 06 41 00 BE 3E B8 11 00\r7E9 06 41 00 FF FF FF FF 00"
+    check("CAN 11-bit modules, the gearbox sending FF filler",
+        Diagnostics.modulesFrom(can11, true, false) == listOf(Module("7E8", "Engine (ECM)", 17), Module("7E9", "Transmission (TCM)", 32)))
+    check("CAN 11-bit codes per module, the gearbox with none",
+        Diagnostics.dtcsFrom("7E8 06 43 02 03 01 04 20 00\r7E9 02 43 00 00 00 00 00 00", 0x43, Dtc.Kind.STORED, true, false) ==
+            listOf(Dtc("P0301", Dtc.Kind.STORED, "Engine (ECM)"), Dtc("P0420", Dtc.Kind.STORED, "Engine (ECM)")))
+    check("CAN 11-bit codes over several frames",
+        Diagnostics.dtcsFrom("7E8 10 0A 43 04 01 33 03 01\r7E8 21 04 20 01 71 00 00", 0x43, Dtc.Kind.STORED, true, false)
+            ?.map { it.code } == listOf("P0133", "P0301", "P0420", "P0171"))
+    val can29 = "18DAF110 06 41 00 BE 3E B8 11 00\r18DAF118 06 41 00 98 18 00 01 00"
+    check("CAN 29-bit modules by source address",
+        Diagnostics.modulesFrom(can29, true, true) == listOf(Module("18DAF110", "Engine (ECM)", 17), Module("18DAF118", "Transmission (TCM)", 6)))
+    check("CAN 29-bit codes tagged",
+        Diagnostics.dtcsFrom("18DAF110 04 47 01 01 71 00 00 00", 0x47, Dtc.Kind.PENDING, true, true) == listOf(Dtc("P0171", Dtc.Kind.PENDING, "Engine (ECM)")))
+    check("CAN: 0A refused = not understood", Diagnostics.dtcsFrom("7E8 03 7F 0A 11 00 00 00 00", 0x4A, Dtc.Kind.PERMANENT, true, false) == null)
+    check("CAN: 0A with none = understood, none", Diagnostics.dtcsFrom("7E8 02 4A 00 00 00 00 00 00", 0x4A, Dtc.Kind.PERMANENT, true, false) == emptyList<Dtc>())
 
     // module names by address range (SAE J2178-1)
     fun name(a: String) = Diagnostics.moduleName(a, isCan = false, is29bit = false)
@@ -155,8 +210,9 @@ private fun diagnosticsChecks() {
     check("module 18 and 1A = gearbox", name("18") == "Transmission (TCM)" && name("1A") == "Transmission (TCM)")
     check("module 28 = brakes", name("28") == "Brakes (ABS)")
     check("module 40 = by address", name("40") == "Module 40")
-    check("29-bit CAN names unchanged", Diagnostics.moduleName("18DAF110", true, true) == "Engine (ECM)" &&
-        Diagnostics.moduleName("18DAF111", true, true) == "Module 11")
+    check("29-bit CAN names by the same address ranges", Diagnostics.moduleName("18DAF110", true, true) == "Engine (ECM)" &&
+        Diagnostics.moduleName("18DAF111", true, true) == "Engine (ECM)" && Diagnostics.moduleName("18DAF11A", true, true) == "Transmission (TCM)" &&
+        Diagnostics.moduleName("18DAF140", true, true) == "Module 40")
     check("11-bit CAN names unchanged", Diagnostics.moduleName("7E8", true, false) == "Engine (ECM)")
 }
 
@@ -170,8 +226,35 @@ private fun vinAndInfoChecks() {
     val interleaved = VIN_5_LINES.split('\r').zip(other.split('\r')).flatMap { listOf(it.first, it.second) }.joinToString("\r")
     check("VIN: two modules answering interleaved, the first one's", ObdParser.parseVin(interleaved) == DATASHEET_VIN)
     check("VIN: two modules one after the other", ObdParser.parseVin("$VIN_5_LINES\r$other") == DATASHEET_VIN)
-    check("VIN: a module with 3 of 5 lines, the other whole: the whole one",
-        ObdParser.parseVin(VIN_5_LINES.split('\r').take(3).joinToString("\r") + "\r" + other) == "2HGCM82633A004352")
+    check("VIN, headers off: a module with 3 of 5 lines and another: not guessed",
+        ObdParser.parseVin(VIN_5_LINES.split('\r').take(3).joinToString("\r") + "\r" + other) == null)
+    // the reviewer's two cases: headers off, these used to give a VIN mixing both modules
+    val e = VIN_5_LINES.split('\r'); val t = other.split('\r')
+    val lateLine = (e.take(4) + t + e[4]).joinToString("\r")
+    val lostLine = listOf(e[0], t[0], e[1], t[1], t[2], e[3], t[3], e[4], t[4]).joinToString("\r")
+    check("VIN, headers off: the engine's last line after the gearbox's answer: not guessed (was 1D4GP00R55B124352)",
+        ObdParser.parseVin(lateLine) == null && VinAutoRead.vinFrom(lateLine) == null)
+    check("VIN, headers off: interleaved with a line lost: not guessed (was 1D4GP82635B123456)",
+        ObdParser.parseVin(lostLine) == null && VinAutoRead.vinFrom(lostLine) == null)
+    // the same with headers on, as the app now reads an older car's VIN
+    fun iso(line: String, address: String): String {
+        val b = listOf(0x48, 0x6B, address.toInt(16)) + lineBytes(line)
+        return (b + (b.sum() and 0xFF)).joinToString(" ") { "%02X".format(it) }
+    }
+    val eOn = e.map { iso(it, "10") }; val tOn = t.map { iso(it, "18") }
+    check("VIN, headers on: the engine's last line late: the engine's VIN",
+        LegacyInfo.vin((eOn.take(4) + tOn + eOn[4]).joinToString("\r"), "3") == DATASHEET_VIN)
+    check("VIN, headers on: interleaved, the engine's line 3 lost: the gearbox's whole VIN",
+        LegacyInfo.vin(listOf(eOn[0], tOn[0], eOn[1], tOn[1], tOn[2], eOn[3], tOn[3], eOn[4], tOn[4]).joinToString("\r"), "3") == "2HGCM82633A004352")
+    check("VIN, headers on: lowest address first, whatever order they answered in",
+        LegacyInfo.vin((tOn + eOn).joinToString("\r"), "3") == DATASHEET_VIN)
+    check("VIN, headers on: only part of one module's VIN: stays unknown", LegacyInfo.vin(eOn.take(3).joinToString("\r"), "3") == null)
+    check("VIN, headers on: a damaged frame and no whole VIN: stays unknown",
+        LegacyInfo.vin((eOn.take(4) + eOn[4].dropLast(2) + "00").joinToString("\r"), "3") == null)
+    check("VIN, headers on: padding from every module: not reported",
+        LegacyInfo.vin((1..5).joinToString("\r") { iso("49 02 0$it 00 00 00 00", "10") }, "3") == Session.VIN_NOT_REPORTED)
+    check("VIN, headers on: NO DATA: stays unknown", LegacyInfo.vin("NO DATA", "3") == null)
+    check("VIN, headers on: a wake-up line first", LegacyInfo.vin("BUS INIT: ...OK\r" + eOn.joinToString("\r"), "3") == DATASHEET_VIN)
     check("VIN: after a wake-up line", VinAutoRead.vinFrom("BUS INIT: ...OK\r$VIN_5_LINES") == DATASHEET_VIN)
     check("VIN: 2 of 5 lines stays unknown", VinAutoRead.vinFrom(VIN_5_LINES.split('\r').take(2).joinToString("\r")) == null)
     check("VIN: cut off by NO DATA stays unknown", VinAutoRead.vinFrom(VIN_5_LINES.split('\r').take(3).joinToString("\r") + "\rNO DATA") == null)
@@ -186,18 +269,30 @@ private fun vinAndInfoChecks() {
     val gearbox = "49 04 01 54 43 4D 31\r49 04 02 32 33 00 00\r49 04 03 00 00 00 00\r49 04 04 00 00 00 00"
     val mixed = CALID_4_LINES.split('\r').zip(gearbox.split('\r')).flatMap { listOf(it.first, it.second) }.joinToString("\r")
     check("calibration ID: two modules interleaved", ObdParser.parseAscii(mixed, 0x04, isCan = false) == listOf("JMB*36761500", "TCM123"))
-    check("calibration ID: a module missing a line is left out, not garbled",
-        ObdParser.parseAscii(CALID_4_LINES + "\r49 04 01 54 43 4D 31\r49 04 03 00 00 00 00", 0x04, isCan = false) == listOf("JMB*36761500"))
+    check("calibration ID, headers off: a module missing lines next to another: not guessed",
+        ObdParser.parseAscii(CALID_4_LINES + "\r49 04 01 54 43 4D 31\r49 04 03 00 00 00 00", 0x04, isCan = false).isEmpty())
     val gearboxLost3 = gearbox.split('\r').filterIndexed { i, _ -> i != 2 }.joinToString("\r")
-    check("calibration ID: modules one after the other, the first missing a line: only the whole one",
-        ObdParser.parseAscii("$gearboxLost3\r$CALID_4_LINES", 0x04, isCan = false) == listOf("JMB*36761500"))
-    check("VIN: modules one after the other, the first missing its 4th line: the other",
-        ObdParser.parseVin(VIN_5_LINES.split('\r').filterIndexed { i, _ -> i != 3 }.joinToString("\r") + "\r" + other) == "2HGCM82633A004352")
+    check("calibration ID, headers off: one after the other, the first missing a line: not guessed",
+        ObdParser.parseAscii("$gearboxLost3\r$CALID_4_LINES", 0x04, isCan = false).isEmpty())
+    check("VIN, headers off: one after the other, the first missing its 4th line: not guessed",
+        ObdParser.parseVin(VIN_5_LINES.split('\r').filterIndexed { i, _ -> i != 3 }.joinToString("\r") + "\r" + other) == null)
+    fun isoOn(lines: String, address: String) = lines.split('\r').joinToString("\r") { line ->
+        val b = listOf(0x48, 0x6B, address.toInt(16)) + lineBytes(line)
+        (b + (b.sum() and 0xFF)).joinToString(" ") { "%02X".format(it) }
+    }
+    check("calibration ID, headers on: two modules interleaved, one per module",
+        LegacyInfo.ascii(isoOn(CALID_4_LINES, "10").split('\r').zip(isoOn(gearbox, "18").split('\r')).flatMap { listOf(it.first, it.second) }
+            .joinToString("\r"), 0x04, "3") == listOf("JMB*36761500", "TCM123"))
+    check("calibration ID, headers on: the gearbox missing a line, the engine's whole one only",
+        LegacyInfo.ascii(isoOn(gearboxLost3, "18") + "\r" + isoOn(CALID_4_LINES, "10"), 0x04, "3") == listOf("JMB*36761500"))
     check("calibration ID: lines out of order", ObdParser.parseAscii(CALID_4_LINES.split('\r').reversed().joinToString("\r"), 0x04, false) == listOf("JMB*36761500"))
     check("calibration ID: CAN, one", ObdParser.parseAscii("013\r0:49040144454D\r1:4F2D43414C2D30\r2:31323334353600", 0x04, true) == listOf("DEMO-CAL-0123456"))
     fun item(text: String) = text.padEnd(16, '\u0000').map { "%02X".format(it.code) }.joinToString("")
     val twoCan = "490402" + item("ABCDEFGH") + item("JKLM")
     check("calibration ID: CAN, two in one message are two", ObdParser.parseAscii(twoCan, 0x04, true) == listOf("ABCDEFGH", "JKLM"))
+    check("calibration ID: CAN, two short ones split by the count", ObdParser.parseAscii("490402" + "31323334353637383930", 0x04, true) == listOf("12345", "67890"))
+    check("calibration ID: CAN, a count that doesn't divide: standard 16-byte items",
+        ObdParser.parseAscii("490402" + item("ABCDEFGH") + item("JKLM") + "00", 0x04, true) == listOf("ABCDEFGH", "JKLM"))
     check("calibration ID: CAN, a bare 4904 doesn't crash", ObdParser.parseAscii("4904", 0x04, true).isEmpty())
     check("ECU name: 5 lines", ObdParser.parseAscii("49 0A 01 45 43 4D 00\r49 0A 02 2D 45 6E 67\r49 0A 03 69 6E 65 00\r49 0A 04 00 00 00 00\r49 0A 05 00 00 00 00",
         0x0A, false) == listOf("ECM-Engine"))
@@ -247,13 +342,18 @@ private fun read(l: DemoLink): Reading {
         base += 0x20
     }
     l.send("ATH1")
-    val modules = Diagnostics.modulesFrom(l.send("0100"), l.isCan, l.is29bit).map { "${it.name}:${it.pidCount}" }
-    val taggedStored = Diagnostics.dtcsFrom(l.send("03"), 0x43, Dtc.Kind.STORED, l.isCan, l.is29bit)
-    val taggedPending = Diagnostics.dtcsFrom(l.send("07"), 0x47, Dtc.Kind.PENDING, l.isCan, l.is29bit)
+    val modules = Diagnostics.modulesFrom(l.send("0100"), l.isCan, l.is29bit, l.protocol).map { "${it.name}:${it.pidCount}" }
+    val taggedStored = Diagnostics.dtcsFrom(l.send("03"), 0x43, Dtc.Kind.STORED, l.isCan, l.is29bit, l.protocol)
+    val taggedPending = Diagnostics.dtcsFrom(l.send("07"), 0x47, Dtc.Kind.PENDING, l.isCan, l.is29bit, l.protocol)
     l.send("ATH0")
     val sup9 = l.engineOnly { ObdParser.supportedPids(l.send("0900"), 0x00, "49") }
-    val vin = l.engineOnly { if (VinAutoRead.shouldAskVin(sup9)) VinAutoRead.vinFrom(l.send("0902")) else null }
-    val cal = l.engineOnly { ObdParser.parseAscii(l.send("0904"), 0x04, l.isCan) }
+    // as ObdController does: an older car's Mode 09 with headers on, sorted by module
+    fun mode09(cmd: String) = if (l.isCan) l.send(cmd) else { l.send("ATH1"); l.send(cmd).also { l.send("ATH0") } }
+    val vin = l.engineOnly {
+        if (!VinAutoRead.shouldAskVin(sup9)) null
+        else mode09("0902").let { if (l.isCan) VinAutoRead.vinFrom(it) else LegacyInfo.vin(it, l.protocol) }
+    }
+    val cal = l.engineOnly { mode09("0904").let { if (l.isCan) ObdParser.parseAscii(it, 0x04, true) else LegacyInfo.ascii(it, 0x04, l.protocol) } }
     val freezeSup = ObdParser.supportedPids(l.send("020000"), 0x00, "42")
     val freeze = Pids.LIVE.filter { it.pid in freezeSup }.map { p ->
         p.pid to ObdParser.freezeData(l.send("02%02X00".format(p.pid)), p.pid, p.bytes)?.let(p::valueOf)
@@ -270,7 +370,7 @@ private fun demoChecks() {
     val legacy = DemoLink.Bus.entries.filter { !it.isCan }
     check("the demo offers ISO 9141-2, J1850 VPW and KWP2000", legacy.map { it.number } == listOf("3", "2", "5"))
     check("J1850 check byte: the catalogue's test value (\"123456789\" → 4B)",
-        DemoLink.j1850Crc("123456789".map { it.code }) == 0x4B && crcJ1850("123456789".map { it.code }) == 0x4B)
+        ObdParser.j1850Crc("123456789".map { it.code }) == 0x4B && crcJ1850("123456789".map { it.code }) == 0x4B)
 
     val canClock = Clock()
     val can = demo(DemoLink.Bus.CAN, canClock)

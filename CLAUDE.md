@@ -93,7 +93,9 @@ protocol's format and more slowly: about 100 ms a reply instead of 30, more for 
 and on ISO 9141-2 a 2½ s wake-up on the first request. Like a real older car it has no permanent
 codes, no computer name, and no self-test results (the app only reads those from CAN cars), and
 Vehicle info shows its connection type as the older protocol. Use it to check screens that show
-the protocol, the modules or the codes, and how they cope with slower live values.
+the protocol, the modules or the codes, and how they cope with slower live values. It doesn't go
+through the adapter's protocol search (`Elm327Link`), so it says nothing about whether a real ISO
+9141-2 or KWP2000 car is found within the 15 s connect timeout: only a real older car shows that.
 
 Check every UI change in:
 - **Light and dark** (Profile → Appearance → Light / Dark / Match phone). Switching themes
@@ -196,6 +198,7 @@ ObdController.kt      connect/disconnect, auto-reconnect, live polling, codes, f
                       calls ObdView callbacks
 Diagnostics.kt        modules, codes per module, Mode 06 decoding (Module, Dtc, TestResult),
                       misfire verdict (Misfire, MisfireSummary)
+LegacyInfo.kt         an older (non-CAN) car's VIN and calibration IDs, read with headers on and sorted by module
 CheckHistory.kt       saved checks, clears and cars on the phone (CheckRecord, CheckDiff, Comeback),
                       HistoryRules (diff, comebacks, moving checks between cars)
 Cars.kt               saved cars (Car, CarDetails) and their rules: which saved car is connected, which
@@ -316,7 +319,8 @@ to lay them out itself with `Units.live`.
 List<Pair<label, value>>` (fuel system, OBD standard, fuel type, O2 sensors…),
 `Session.readiness: Pair<diesel: Boolean, List<Readiness.Monitor>>?` (each monitor COMPLETE /
 INCOMPLETE / NOT_SUPPORTED), `Session.ecu: List<Pair<label, value>>` (calibration ID, computer
-name), `Session.supported` (all supported PID numbers).
+name; a car with several calibration IDs gives them one per line in the one value), `Session.supported`
+(all supported PID numbers).
 
 **Bridge tab:** `Session.bridge` (`isRunning`, `clientAddress`, `commandCount`, `error`),
 `BridgeServer.localAddresses()` → `(label, ip)`, `BridgeServer.DEFAULT_PORT`.

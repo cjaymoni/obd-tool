@@ -327,7 +327,7 @@ class DemoLink(
                     else -> listOf(LEGACY_PRIORITY, LEGACY_TESTER, address)
                 }
                 val bytes = header + frame
-                bytes + if (bus == Bus.J1850_VPW) j1850Crc(bytes) else checksum(bytes)
+                bytes + if (bus == Bus.J1850_VPW) ObdParser.j1850Crc(bytes) else ObdParser.sumCheck(bytes)
             }
             line.joinToString(sep) { "%02X".format(it) }
         }
@@ -447,24 +447,6 @@ class DemoLink(
         private val NUMBERED_INFO = setOf(0x02, 0x04, 0x0A)
         private const val LEGACY_CODE_BYTES = 6
         private const val LEGACY_INFO_BYTES = 4
-        private const val BYTE_MASK = 0xFF
-
-        /** ISO 9141-2 / ISO 14230-2 check byte: the sum of the bytes, modulo 256. */
-        fun checksum(bytes: List<Int>): Int = bytes.sum() and BYTE_MASK
-
-        /**
-         * SAE J1850 check byte: CRC-8, polynomial x⁸+x⁴+x³+x²+1 (0x1D), starting at FF, result inverted
-         * (catalogued as CRC-8/SAE-J1850; "123456789" gives 4B).
-         */
-        fun j1850Crc(bytes: List<Int>): Int {
-            var crc = BYTE_MASK
-            for (b in bytes) {
-                crc = crc xor b
-                repeat(8) { crc = if (crc and 0x80 != 0) ((crc shl 1) xor J1850_POLY) and BYTE_MASK else (crc shl 1) and BYTE_MASK }
-            }
-            return crc xor BYTE_MASK
-        }
-        private const val J1850_POLY = 0x1D
 
         private const val ALERT_CYCLE_S = 900.0
         private val OVERHEAT_S = 150.0..210.0

@@ -147,20 +147,26 @@ object ObdParser {
      * Older (non-CAN) cars: one line per 4 bytes, 49 PID n <4 bytes> with n counting from 01, every
      * module answering (see [legacyPayloads]); a module with a part missing is left out.
      * A module with several calibration IDs sends them back to back, 16 bytes each (ECU name: 20),
-     * so the payload is cut into items of that size (SAE J1979, InfoTypes 04 and 0A).
+     * so the payload is cut into items (SAE J1979, InfoTypes 04 and 0A). On CAN the count byte says
+     * how many: the payload is split evenly by it when it divides, else into the standard size.
      */
     fun parseAscii(raw: String, pid: Int, isCan: Boolean): List<String> {
         val prefix = MODE09_REPLY + "%02X".format(pid)
-        val payloads: List<IntArray> = if (isCan) {
+        val standard = ASCII_ITEM_BYTES[pid]
+        // each payload with the size of its items (null = the payload is one item)
+        val payloads: List<Pair<List<Int>, Int?>> = if (isCan) {
             canMessages(raw)
                 .filter { it.startsWith(prefix) && it.length > prefix.length + 2 } // + 2: the count byte
-                .map { hexToBytes(it.substring(prefix.length + 2)) }
+                .map { m ->
+                    val count = m.substring(prefix.length, prefix.length + 2).toInt(16)
+                    val bytes = hexToBytes(m.substring(prefix.length + 2)).toList()
+                    bytes to if (count > 0 && bytes.isNotEmpty() && bytes.size % count == 0) bytes.size / count else standard
+                }
         } else {
-            legacyPayloads(cleanLines(raw), prefix, completeOnly = true)
+            legacyPayloads(cleanLines(raw), prefix, completeOnly = true).map { it.toList() to standard }
         }
-        val itemBytes = ASCII_ITEM_BYTES[pid]
         return payloads
-            .flatMap { p -> if (itemBytes == null) listOf(p.toList()) else p.toList().chunked(itemBytes) }
+            .flatMap { (p, itemBytes) -> if (itemBytes == null) listOf(p) else p.chunked(itemBytes) }
             .map { bytes -> bytes.map { it.toChar() }.filter { it in ' '..'~' }.joinToString("").trim() }
             .filter { it.isNotEmpty() }
             .distinct()
@@ -170,10 +176,10 @@ object ObdParser {
      * The payloads of a numbered multi-line answer from an older (non-CAN) car, one per module.
      * Each line is [prefix] (e.g. "4902"), a sequence number counting from 01, then the data (4 bytes
      * in Mode 09; SAE J1979 non-CAN Mode 09, and the 5-line VIN example in the ELM327 datasheet).
-     * With headers off nothing says which module sent a line, so:
-     * - if the numbers only ever go up except where they start again at 01, the modules answered one
-     *   after the other, and each run is a module (one that lost a line then reads as incomplete);
-     * - otherwise (interleaved, or out of order) the n-th line numbered k is the n-th module's part k.
+     * With headers off nothing says which module sent a line, so the lines are only split into
+     * modules when there's one way to do it ([splitModules]); otherwise nothing comes back rather
+     * than parts of two modules glued together. The app reads an older car's Mode 09 with headers on
+     * ([LegacyInfo]); this is for replies that only exist headers off.
      * Each module's parts are joined in sequence order.
      * @param completeOnly keep only modules whose parts run 1, 2, 3… without a gap.
      */
@@ -181,22 +187,31 @@ object ObdParser {
         val parts = lines
             .filter { it.startsWith(prefix) && it.length >= prefix.length + 2 && it.all(::isHex) }
             .map { it.substring(prefix.length, prefix.length + 2).toInt(16) to hexToBytes(it.substring(prefix.length + 2)) }
-        val runs = mutableListOf<MutableMap<Int, IntArray>>()
-        for ((seq, data) in parts) {
-            val last = runs.lastOrNull()
-            if (last == null || seq <= last.keys.max()) runs += mutableMapOf(seq to data) else last[seq] = data
-        }
-        val modules = if (runs.all { it.keys.min() == 1 }) runs else {
-            val byOccurrence = mutableListOf<MutableMap<Int, IntArray>>()
-            for ((seq, data) in parts) {
-                val module = byOccurrence.firstOrNull { seq !in it } ?: mutableMapOf<Int, IntArray>().also { byOccurrence += it }
-                module[seq] = data
-            }
-            byOccurrence
-        }
+        if (parts.isEmpty()) return emptyList()
+        val modules = splitModules(parts) ?: return emptyList()
         return modules
             .filter { m -> !completeOnly || m.keys.sorted() == (1..m.size).toList() }
             .map { m -> m.toSortedMap().values.flatMap { it.toList() }.toIntArray() }
+    }
+
+    /**
+     * Numbered parts (sequence number, data) split into modules, or null if that would be a guess.
+     * Every number must come the same number of times k (a lost line from one of two modules can't
+     * be placed), and then: k = 1 is one module (in any order); otherwise the modules answered one
+     * after the other (1 2 3 1 2 3) or strictly in turn (1 1 2 2 3 3). Anything else is a guess.
+     */
+    private fun splitModules(parts: List<Pair<Int, IntArray>>): List<Map<Int, IntArray>>? {
+        val counts = parts.groupingBy { it.first }.eachCount()
+        val k = counts.values.first()
+        if (counts.values.any { it != k }) return null
+        if (k == 1) return listOf(parts.toMap())
+        val numbers = counts.keys.sorted()
+        val order = parts.map { it.first }
+        return when (order) {
+            List(k) { numbers }.flatten() -> parts.chunked(numbers.size).map { it.toMap() }
+            numbers.flatMap { n -> List(k) { n } } -> List(k) { m -> parts.filterIndexed { i, _ -> i % k == m }.toMap() }
+            else -> null
+        }
     }
 
     /** True if [lines] are an older car's numbered answer to [prefix]: more than one line, each starting with it. */
@@ -281,6 +296,25 @@ object ObdParser {
         return if (ascii.length >= VIN_CHARS) ascii.takeLast(VIN_CHARS) else null
     }
 
+    /** ISO 9141-2 / ISO 14230-2 check byte: the sum of the bytes, modulo 256. */
+    fun sumCheck(bytes: List<Int>): Int = bytes.sum() and BYTE_MASK
+
+    /**
+     * SAE J1850 check byte: CRC-8, polynomial x⁸+x⁴+x³+x²+1 (0x1D), starting at FF, result inverted
+     * (catalogued as CRC-8/SAE-J1850; "123456789" gives 4B).
+     */
+    fun j1850Crc(bytes: List<Int>): Int {
+        var crc = BYTE_MASK
+        for (b in bytes) {
+            crc = crc xor b
+            repeat(Byte.SIZE_BITS) { crc = if (crc and TOP_BIT != 0) ((crc shl 1) xor J1850_POLY) and BYTE_MASK else (crc shl 1) and BYTE_MASK }
+        }
+        return crc xor BYTE_MASK
+    }
+
+    private const val BYTE_MASK = 0xFF
+    private const val TOP_BIT = 0x80
+    private const val J1850_POLY = 0x1D
     private const val MODE09_REPLY = "49"
     private const val VIN_REPLY = "4902"
     private const val VIN_CHARS = 17

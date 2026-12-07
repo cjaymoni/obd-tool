@@ -57,15 +57,17 @@ object Diagnostics {
      * Legacy (J1850 / ISO 9141 / KWP): one frame per line, see [legacyMessage]. A module that needs
      * more than one frame (more than 3 codes, a VIN) sends several lines with the same header; each
      * is its own message, as each starts with the reply's mode byte.
+     * @param protocol the ATDPN protocol number ("1"–"5" on an older car), which says how its frames
+     *   are laid out and checked; null = unknown, then the layout is told from the first byte.
      */
-    fun messages(raw: String, isCan: Boolean, is29bit: Boolean): List<Message> {
+    fun messages(raw: String, isCan: Boolean, is29bit: Boolean, protocol: String? = null): List<Message> {
         val lines = raw.split('\r', '\n')
             .map { it.trim().replace(" ", "").uppercase() }
             .filter { it.isNotEmpty() && it.all(ObdParser::isHex) }
         val out = mutableListOf<Message>()
         if (!isCan) {
             // an odd number of digits is a cut-off line (an 11-bit CAN header is the only odd part there is)
-            for (l in lines) if (l.length % 2 == 0) legacyMessage(ObdParser.hexToBytes(l))?.let { out += it }
+            for (l in lines) if (l.length % 2 == 0) legacyMessage(ObdParser.hexToBytes(l), protocol)?.let { out += it }
             return out
         }
         val hLen = if (is29bit) 8 else 3
@@ -107,27 +109,63 @@ object Diagnostics {
         return out
     }
 
+    /** How an older car's frames are laid out and checked, from the ATDPN protocol number. */
+    private enum class LegacyLayout {
+        /** SAE J1850 PWM (1) / VPW (2): 3 header bytes, data, CRC-8 check byte. */
+        J1850,
+        /** ISO 9141-2 (3): 3 header bytes, data, sum check byte. */
+        ISO_9141,
+        /** ISO 14230-4 KWP2000 (4, 5): format byte with the data length, sum check byte. */
+        KWP,
+        /** Protocol not known: KWP if the first byte looks like a format byte, else either of the other two. */
+        UNKNOWN;
+
+        companion object {
+            fun of(protocol: String?): LegacyLayout = when (protocol) {
+                "1", "2" -> J1850
+                "3" -> ISO_9141
+                "4", "5" -> KWP
+                else -> UNKNOWN
+            }
+        }
+    }
+
     /**
-     * One frame of an older (non-CAN) car, printed with headers on: 3 header bytes, the data, then the
+     * One frame of an older (non-CAN) car, printed with headers on: header bytes, the data, then the
      * check byte, which the ELM327 shows with headers on (ELM327 datasheet, "Headers"). Null if it's
-     * too short to be one.
+     * too short to be one. A frame whose check byte is wrong, or that is shorter or longer than its
+     * length says, comes back incomplete: its bytes can't be trusted by position.
      * - SAE J1850 PWM `41 6B 10 …`, J1850 VPW and ISO 9141-2 `48 6B 10 …`: priority, target (6B, the
-     *   scan tool's functional address), source (the module, 10 = engine), then data and check byte.
+     *   scan tool's functional address), source (the module, 10 = engine), then data and check byte:
+     *   CRC-8 on J1850 (SAE J1850), the sum of the bytes on ISO 9141-2.
      * - ISO 14230-4 (KWP2000) `86 F1 10 …`: the first byte is a format byte, its top bit set (physical
      *   addressing) and its low 6 bits the data length; target F1 (the scan tool), source the module.
      *   A length of 0 means a 4th header byte holds the length (ISO 14230-2, message header). The
-     *   length says where the data ends; a frame shorter than it arrived cut off.
+     *   check byte is the sum of the bytes.
      */
-    private fun legacyMessage(b: IntArray): Message? {
+    private fun legacyMessage(b: IntArray, protocol: String?): Message? {
         if (b.size < LEGACY_MIN_FRAME) return null
         val header = "%02X".format(b[2])
-        if (b[0] and KWP_FORMAT_PHYSICAL == 0) return Message(header, b.copyOfRange(LEGACY_HEADER, b.size - 1))
+        val layout = LegacyLayout.of(protocol)
+        val kwp = layout == LegacyLayout.KWP || (layout == LegacyLayout.UNKNOWN && b[0] and KWP_FORMAT_PHYSICAL != 0)
+        val body = b.toList().dropLast(1)
+        val check = b.last()
+        if (!kwp) {
+            val checkOk = when (layout) {
+                LegacyLayout.J1850 -> ObdParser.j1850Crc(body) == check
+                LegacyLayout.ISO_9141 -> ObdParser.sumCheck(body) == check
+                else -> ObdParser.j1850Crc(body) == check || ObdParser.sumCheck(body) == check
+            }
+            return Message(header, b.copyOfRange(LEGACY_HEADER, b.size - 1), complete = checkOk)
+        }
         var length = b[0] and KWP_LENGTH_MASK
         var start = LEGACY_HEADER
         if (length == 0) { length = b[LEGACY_HEADER]; start = LEGACY_HEADER + 1 }
         val end = start + length
-        if (end > b.size || length == 0) return Message(header, b.copyOfRange(minOf(start, b.size), b.size), complete = false)
-        return Message(header, b.copyOfRange(start, end))
+        // the length must end exactly one byte (the check byte) before the line does
+        val whole = length > 0 && b.size == end + 1 && ObdParser.sumCheck(body) == check
+        return if (whole) Message(header, b.copyOfRange(start, end))
+        else Message(header, b.copyOfRange(minOf(start, b.size - 1), b.size - 1), complete = false)
     }
 
     /** Friendly module name from its reply address. */
@@ -137,23 +175,17 @@ object Diagnostics {
             "7E9" -> "Transmission (TCM)"
             else -> "Module $header"
         }
-        if (!isCan) return legacyModuleName(header)
-        val src = header.takeLast(2) // 18DAF1xx → source xx
-        return when (src) {
-            "10" -> "Engine (ECM)"
-            "18" -> "Transmission (TCM)"
-            "28" -> "Brakes (ABS)"
-            else -> "Module $src"
-        }
+        // 29-bit CAN: 18DAF1xx, the source address xx
+        return addressName(if (isCan) header.takeLast(2) else header)
     }
 
     /**
-     * An older car's module by its source address, using the address ranges of SAE J2178-1 that J1850
-     * cars follow and ISO 9141-2 / 14230-4 cars use for OBD too: 10–17 engine controllers, 18–1F
-     * transmission controllers, 28–2F brakes. A car with an engine computer at 11 (some KWP cars) is
-     * then named right, not "Module 11".
+     * A module by its source address (an older car's, or 29-bit CAN's last byte), using the address
+     * ranges of SAE J2178-1 that J1850 cars follow and ISO 9141-2 / 14230-4 / 29-bit CAN cars use for
+     * OBD too: 10–17 engine controllers, 18–1F transmission controllers, 28–2F brakes. A car with an
+     * engine computer at 11 is then named right, not "Module 11".
      */
-    private fun legacyModuleName(address: String): String = when (address.toIntOrNull(16)) {
+    private fun addressName(address: String): String = when (address.toIntOrNull(16)) {
         in ENGINE_ADDRESSES -> "Engine (ECM)"
         in TRANSMISSION_ADDRESSES -> "Transmission (TCM)"
         in BRAKE_ADDRESSES -> "Brakes (ABS)"
@@ -186,11 +218,13 @@ object Diagnostics {
 
     /**
      * The modules in a reply to 0100 read with headers on, each with how many PIDs it lists, by address.
-     * A module that sends its answer twice (some older cars repeat) is listed once.
+     * A module that sends its answer twice (some older cars repeat) is listed once; a damaged or
+     * cut-off answer isn't counted.
+     * @param protocol see [messages].
      */
-    fun modulesFrom(raw: String, isCan: Boolean, is29bit: Boolean): List<Module> =
-        messages(raw, isCan, is29bit)
-            .filter { it.data.size >= PID00_REPLY_BYTES && it.data[0] == MODE01_REPLY && it.data[1] == 0x00 }
+    fun modulesFrom(raw: String, isCan: Boolean, is29bit: Boolean, protocol: String? = null): List<Module> =
+        messages(raw, isCan, is29bit, protocol)
+            .filter { it.complete && it.data.size >= PID00_REPLY_BYTES && it.data[0] == MODE01_REPLY && it.data[1] == 0x00 }
             .map { m ->
                 val bits = (2 until PID00_REPLY_BYTES).sumOf { Integer.bitCount(m.data[it]) }
                 Module(m.header, moduleName(m.header, isCan, is29bit), bits)
@@ -201,10 +235,14 @@ object Diagnostics {
     /**
      * The codes of kind [kind] in a reply to 03 / 07 / 0A read with headers on, each tagged with the
      * module that sent it; an older car's module sending several frames gives all their codes.
-     * @return null if no module answered with [modeByte] (the reply couldn't be read this way).
+     * Damaged or cut-off answers are left out: their bytes would make up codes.
+     * @param protocol see [messages].
+     * @return null if no module answered with [modeByte] in one piece (the reply couldn't be read this
+     *   way, e.g. an adapter that doesn't show the check byte; the caller reads it with headers off).
      */
-    fun dtcsFrom(raw: String, modeByte: Int, kind: Dtc.Kind, isCan: Boolean, is29bit: Boolean): List<Dtc>? {
-        val answers = messages(raw, isCan, is29bit).filter { it.data.isNotEmpty() && it.data[0] == modeByte }
+    fun dtcsFrom(raw: String, modeByte: Int, kind: Dtc.Kind, isCan: Boolean, is29bit: Boolean, protocol: String? = null): List<Dtc>? {
+        val answers = messages(raw, isCan, is29bit, protocol)
+            .filter { it.complete && it.data.isNotEmpty() && it.data[0] == modeByte }
         if (answers.isEmpty()) return null
         return answers.flatMap { m ->
             val module = moduleName(m.header, isCan, is29bit)

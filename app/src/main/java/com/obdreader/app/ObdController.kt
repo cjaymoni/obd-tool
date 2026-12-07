@@ -1048,14 +1048,14 @@ object ObdController {
                 }
                 if (sup9.isEmpty() || 0x02 in sup9) {
                     // same rule as the automatic read: a failed or partial reply leaves the VIN as it was
-                    val vin = VinAutoRead.vinFrom(l.send("0902", VinAutoRead.TIMEOUT_MS))
+                    val vin = vinFrom(l, mode09(l, "0902", VinAutoRead.TIMEOUT_MS))
                     if (vin != null) Session.vin = vin else Session.log("Couldn't read the VIN (no clear answer)")
                     emit { it.onVehicleChanged() }
                     if (vin != null) main.post { if (Session.link === l) matchCar() }
                 }
-                if (0x04 in sup9) ObdParser.parseAscii(l.send("0904", 8000), 0x04, l.isCan)
+                if (0x04 in sup9) asciiFrom(l, mode09(l, "0904", 8000), 0x04)
                     .takeIf { it.isNotEmpty() }?.let { save("Calibration ID", it.joinToString("\n")) }
-                if (0x0A in sup9) ObdParser.parseAscii(l.send("090A", 8000), 0x0A, l.isCan)
+                if (0x0A in sup9) asciiFrom(l, mode09(l, "090A", 8000), 0x0A)
                     .takeIf { it.isNotEmpty() }?.let { save("Computer name", it.joinToString("\n")) }
                 if (sup9.isEmpty() && Session.ecu.isEmpty()) save("Computer IDs", "Not reported by this car")
                 Unit
@@ -1096,7 +1096,7 @@ object ObdController {
                 checkNotRestarted(support)
                 val sup9 = ObdParser.supportedPids(support, 0x00, "49")
                 if (!VinAutoRead.shouldAskVin(sup9)) Session.VIN_NOT_REPORTED
-                else l.send("0902", VinAutoRead.TIMEOUT_MS).also { checkNotRestarted(it) }.let { VinAutoRead.vinFrom(it) }
+                else mode09(l, "0902", VinAutoRead.TIMEOUT_MS).also { checkNotRestarted(it) }.let { vinFrom(l, it) }
             }
             vinBlame.returned(System.currentTimeMillis())
             if (vin == null) { Session.log("Couldn't read the VIN (no clear answer); it stays unknown"); return }
@@ -1116,6 +1116,28 @@ object ObdController {
             Session.log("Couldn't read the VIN: ${e.message}")
         }
     }
+
+    /**
+     * A Mode 09 request (VIN, calibration IDs, ECU name). An older car's every module answers in
+     * numbered lines, so it's asked with headers on to keep each module's lines apart ([LegacyInfo]).
+     * Worker thread.
+     */
+    private fun mode09(l: ObdLink, cmd: String, timeoutMs: Long): String {
+        if (l.isCan) return l.send(cmd, timeoutMs)
+        val reply = withHeaders(l) { l.send(cmd, timeoutMs) }
+        // an adapter that doesn't show the check byte would make every line look damaged: say so
+        val damaged = LegacyInfo.moduleLines(reply, l.protocol).damaged
+        if (damaged > 0) Session.log("$cmd: $damaged line(s) cut off or with a wrong check byte, left out")
+        return reply
+    }
+
+    /** The VIN to keep from a [mode09] reply to 0902 (null = stays unknown). */
+    private fun vinFrom(l: ObdLink, reply: String): String? =
+        if (l.isCan) VinAutoRead.vinFrom(reply) else LegacyInfo.vin(reply, l.protocol)
+
+    /** The text items in a [mode09] reply to Mode 09 [pid]. */
+    private fun asciiFrom(l: ObdLink, reply: String, pid: Int): List<String> =
+        if (l.isCan) ObdParser.parseAscii(reply, pid, isCan = true) else LegacyInfo.ascii(reply, pid, l.protocol)
 
     /** Throws if [reply] shows the adapter restarted; a low-voltage reset isn't blamed on the read. */
     private fun checkNotRestarted(reply: String) {
@@ -1147,7 +1169,7 @@ object ObdController {
 
     /** Which modules answer, and how many PIDs each supports. Worker thread. */
     private fun discoverModules(l: ObdLink): List<Module> = try {
-        Diagnostics.modulesFrom(withHeaders(l) { l.send("0100", 6000) }, l.isCan, l.is29bit)
+        Diagnostics.modulesFrom(withHeaders(l) { l.send("0100", 6000) }, l.isCan, l.is29bit, l.protocol)
     } catch (e: IOException) { throw e } catch (e: Exception) {
         Session.log("Module discovery failed: ${e.message}"); emptyList()
     }
@@ -1162,7 +1184,7 @@ object ObdController {
         try {
             val raws = withHeaders(l) { modes.map { l.send(it.first, 6000) } }
             val perMode = modes.mapIndexed { i, (_, modeByte, kind) ->
-                Diagnostics.dtcsFrom(raws[i], modeByte, kind, l.isCan, l.is29bit)
+                Diagnostics.dtcsFrom(raws[i], modeByte, kind, l.isCan, l.is29bit, l.protocol)
             }
             // an older car with no permanent-code support refuses 0A: the other two still count
             if (perMode.any { it != null }) return perMode.flatMap { it.orEmpty() }.distinct()
