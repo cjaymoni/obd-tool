@@ -104,6 +104,13 @@ object Units {
     fun volume(litres: Double?, s: Settings = current, decimals: Int = 2): Reading =
         Reading(litres?.let { toVolume(it, s) }, s.volume.unit, decimals)
 
+    /** Litres from a fuel volume the user typed in their unit (e.g. a tank size in gallons). */
+    fun litres(volume: Double, s: Settings = current): Double = when (s.volume) {
+        Volume.US_GALLONS -> volume * L_PER_US_GAL
+        Volume.UK_GALLONS -> volume * L_PER_UK_GAL
+        Volume.LITRES -> volume
+    }
+
     /** Fuel flow (fuel rate, or use while stopped). */
     fun fuelRate(litresPerHour: Double?, s: Settings = current, decimals: Int = 2): Reading =
         Reading(litresPerHour?.let { toVolume(it, s) }, "${s.volume.unit}/h", decimals)

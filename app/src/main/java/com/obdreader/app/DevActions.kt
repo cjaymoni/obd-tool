@@ -215,7 +215,7 @@ object DevActions {
         val checks = ctl.checkHistory().count { it.carId == c.id }
         val items = listOf(
             (if (ctl.state == ObdController.State.CONNECTED) "This is the connected car" else "Make current") to { ctl.selectCar(c.id) },
-            "Rename…" to { carName(a, "Rename", c.name) { d -> ctl.updateCar(c.id, d.copy(make = c.make, model = c.model, year = c.year)) } },
+            "Rename…" to { carName(a, "Rename", c.name) { d -> ctl.updateCar(c.id, d.copy(make = c.make, model = c.model, year = c.year, tankLitres = c.tankLitres)) } },
             "Delete, keep its $checks checks" to { ctl.deleteCar(c.id, deleteChecks = false) },
             "Delete with its $checks checks" to { ctl.deleteCar(c.id, deleteChecks = true) },
         )

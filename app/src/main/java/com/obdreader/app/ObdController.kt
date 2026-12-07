@@ -87,6 +87,9 @@ object ObdController {
     private const val VOLTAGE_CHECK_MS = 5_000L
     /** RPM older than this doesn't count when judging whether the engine is running. */
     private const val RPM_MAX_AGE_MS = 5_000L
+    /** Fuel level (%), and how old a reading may be for the range: it's polled every few seconds. */
+    private const val FUEL_LEVEL_PID = 0x2F
+    private const val FUEL_LEVEL_MAX_AGE_MS = 120_000L
     /** Plausible battery readings; anything outside is a garbled reply. */
     private val VOLTS_RANGE = 5.0..20.0
     /** Values the alert rules watch: the scheduler reads them at least every few seconds. */
@@ -727,7 +730,11 @@ object ObdController {
         if (p.pid == Pids.RPM || p.pid == Pids.SPEED) {
             Trip.tick()
             val now = System.currentTimeMillis()
-            if (now - lastTripEmit >= 1000) { lastTripEmit = now; emit { it.onTripChanged() } }
+            if (now - lastTripEmit >= 1000) {
+                lastTripEmit = now
+                appContext?.let { FuelRange.track(it, fuelUseKey(), Trip.snapshot()) }
+                emit { it.onTripChanged() }
+            }
         }
         emit { it.onLiveValue(p, v, extra) }
     }
@@ -1279,6 +1286,26 @@ object ObdController {
     /** Current trip figures (distance, fuel, consumption…). */
     val trip: TripStats get() = Trip.snapshot()
 
+    /**
+     * How far the car can still go on the fuel in its tank, in km (show it with [Units.distance]), or
+     * null: not connected, the car doesn't report its fuel level, it isn't saved or has no tank size
+     * ([CarDetails.tankLitres]), or it reports no fuel use (see [TripStats.fuelUsedL]). The first time,
+     * it needs a few km of driving; after that the car's fuel use over its last few hundred km counts
+     * from the start of a drive. The demo car has a 50 L tank. Changes with the fuel level and with
+     * [ObdView.onTripChanged]. An estimate, like a car's own: say so where it's shown in full.
+     */
+    val rangeKm: Double?
+        get() {
+            val ctx = appContext ?: return null
+            if (state == State.OFFLINE) return null
+            val tank = if (Session.isDemo) FuelRange.DEMO_TANK_L else currentCar?.tankLitres ?: return null
+            return FuelRange.rangeKm(History.latest(FUEL_LEVEL_PID, FUEL_LEVEL_MAX_AGE_MS), tank,
+                FuelRange.use(ctx, fuelUseKey(), Trip.snapshot()))
+        }
+
+    /** The car whose fuel use is learned: the demo car, the saved car connected, or none. */
+    private fun fuelUseKey(): String? = if (Session.isDemo) FuelRange.DEMO_KEY else CheckHistory.carForNewChecks
+
     fun resetTrip() {
         Trip.reset()
         Recorder.event("trip reset", "")
@@ -1433,7 +1460,7 @@ object ObdController {
         val cars = CheckHistory.cars(ctx)
         if (cars.size >= Cars.MAX_CARS) { message("You can save up to ${Cars.MAX_CARS} cars. Delete one first."); return null }
         if (isConnectedCar && !connectedToRealCar()) { message("Connect to the car first."); return null }
-        val car = Car(UUID.randomUUID().toString(), d.name, null, d.make, d.model, d.year, null, 0L)
+        val car = Car(UUID.randomUUID().toString(), d.name, null, d.make, d.model, d.year, null, 0L, tankLitres = d.tankLitres)
         if (isConnectedCar) {
             val vin = ConnectedVin.of(Session.vin)
             Cars.refusalToConnect(car, cars, vin)?.let { message(it); return null }
@@ -1447,14 +1474,14 @@ object ObdController {
     }
 
     /**
-     * Change a saved car's name, make, model and year. Then [ObdView.onCarsChanged].
+     * Change a saved car's name, make, model, year and tank size. Then [ObdView.onCarsChanged].
      * @throws IllegalArgumentException when [details] can't be used; the message is a sentence for the user.
      */
     fun updateCar(id: String, details: CarDetails) {
         val ctx = requireContext("updateCar")
         val d = details.cleaned()
         val car = CheckHistory.cars(ctx).firstOrNull { it.id == id } ?: run { message("That car isn't saved any more."); return }
-        reportSave(CheckHistory.saveCar(ctx, car.copy(name = d.name, make = d.make, model = d.model, year = d.year)), "the car")
+        reportSave(CheckHistory.saveCar(ctx, car.copy(name = d.name, make = d.make, model = d.model, year = d.year, tankLitres = d.tankLitres)), "the car")
         emit { it.onCarsChanged() }
     }
 
@@ -1488,6 +1515,7 @@ object ObdController {
         val ctx = requireContext("deleteCar")
         val wasConnectedCar = CheckHistory.carForNewChecks == id
         reportSave(CheckHistory.deleteCar(ctx, id, deleteChecks), "the change")
+        FuelRange.forget(ctx, id)
         if (chosenCarId == id) choose(ctx, null)
         if (likelyCarId == id) likelyCarId = null
         if (wasConnectedCar) unsavedConnected = connectedToRealCar()

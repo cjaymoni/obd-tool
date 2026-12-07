@@ -191,6 +191,7 @@ CheckHistory.kt       saved checks, clears and cars on the phone (CheckRecord, C
 Cars.kt               saved cars (Car, CarDetails) and their rules: which saved car is connected, which
                       checks a car takes
 Trip.kt               History (value history for graphs), Trip / TripStats (trip computer)
+FuelRange.kt          range on the fuel left: fuel use learned per car (last 500 km, kept on the phone)
 Recorder.kt           drive recording to CSV + RecordingsProvider (sharing files)
 ObdService.kt         foreground service + notification: stays connected in the background
 DevActions.kt         developer menu (long-press header): plain dialogs for the features
@@ -217,10 +218,10 @@ PollScheduler.kt      which live value to ask for next (RPM ~every 200 ms, speed
                       LiveTiming (the "Live timing:" log line every 10 s)
 CodeCheck.kt          the driving-alert code check, one request per polling tick
 tools/                laptop-side scripts; tools/alerts_check, history_check, live_check, dtc_check,
-                      vin_check, units_check, adapter_check and maker_check (each run.sh) check the alert rules, the
+                      vin_check, units_check, adapter_check, maker_check and range_check (each run.sh) check the alert rules, the
                       history format and saved cars, the live polling order, the fault-code descriptions, the VIN read,
                       the units and Wi-Fi addresses, Bluetooth LE, auto-connect, the ELM327 connection and the
-                      extra-data probe on the computer
+                      extra-data probe and the fuel range on the computer
 ```
 
 ---
@@ -237,7 +238,7 @@ tools/                laptop-side scripts; tools/alerts_check, history_check, li
    status `green amber red blue`, each with `_text` and `_bg`; `danger`; dark cards
    `hero_*`; the nav bar `nav_*`; `tick_off blueprint_grid accent tabs_bg tab_selected gauge_track
    gauge_red gauge_tick btn_outline_stroke danger_bg danger_stroke terminal_bg terminal_text`; and
-   the Dashboard, which is dark in both themes, `dash_*`.
+   the Dashboard's own (light and dark like the rest), `dash_*`.
 3. **Status colour meanings are fixed:** red = fault / check-engine on / stored code / overheat;
    amber = warning / pending code / readiness not complete; green = OK / complete / healthy
    battery; blue = informational (permanent codes, temperatures, demo). Keep these meanings even
@@ -368,9 +369,11 @@ VIN says otherwise). Offer `likelyCar` first when it's set: a saved car with no 
 this adapter, so probably this car saved before its VIN was read ("Is this Mum's Corolla?"); the app
 doesn't take it by itself because the adapter may be in another car. Offline,
 `selectCar(id)` just changes the current car. `addCar(details, isConnectedCar = false)` saves a car by
-hand. `CarDetails(name, make?, model?, year?)`: `addCar` and `updateCar` throw
+hand. `CarDetails(name, make?, model?, year?, tankLitres?)`: `addCar` and `updateCar` throw
 `IllegalArgumentException` with a sentence to show when it can't be used (blank or over 40 characters,
-year outside 1900–2100). `connectedCarMake()` suggests a make from the VIN ("Toyota/Lexus", null =
+year outside 1900–2100, tank outside `Cars.TANK_LITRES`, 2–250 L). `Car.tankLitres` is the fuel tank
+size in litres (null = not given; it's what makes a range possible); turn a size typed in gallons into
+litres with `Units.litres(volume)`. `connectedCarMake()` suggests a make from the VIN ("Toyota/Lexus", null =
 unknown). `deleteCar(id, deleteChecks)`: say what happens to its checks (deleted, or kept without a
 car). `assignCheck(checkId, carId)` moves one check by hand (e.g. old checks from before cars, which
 are only matched by VIN; a check with a saved car's VIN goes back under that car when it's next found,
@@ -378,7 +381,7 @@ so moving one of those to "none" doesn't last). Changes arrive via `onCarsChange
 is read and on disconnecting) and `onHistoryChanged()`. Filter History with `CheckRecord.carId`;
 `comebacks(demo, carId)` gives one car's. At most 50 cars; the demo car is never saved. These read
 the history file: fine on the main thread, and they throw if used before `attach()` (`cars()` returns
-empty instead). Backups carry the cars (format version 2; version-1 backups still import, their
+empty instead). Backups carry the cars, tank size included (format version 2; version-1 backups still import, their
 checks matched to cars by VIN). The CSV has a `car` column. Backups now also hold car names and
 the adapter each car was used with (a Bluetooth adapter's address): include the car names in the
 export notice next to the VIN and check times. The developer menu has "Saved cars…" until My cars exists.
@@ -388,6 +391,11 @@ export notice next to the VIN and check times. The developer menu has "Saved car
 `instantLPer100km?` (null when stopped), `instantLPerHour?`, `fuelSource?`) →
 `onTripChanged()` about once a second. Fuel values are `null` when the car reports neither fuel
 rate nor air flow, or is not petrol (MAF estimate). Say "not available" rather than 0.
+`ObdController.rangeKm: Double?` is how far the fuel left goes, in km (show with `Units.distance`): the
+fuel level of the current car's tank size, at its fuel use learned over its last 500 km of driving,
+idling included (kept on the phone, so it's there from the start of a drive). Null when offline, when the car has no
+tank size, reports no fuel level (in the last 2 minutes) or no fuel use, or has fewer than 3 km learned.
+The demo car has a 50 L tank. Read it with the trip, about once a second; it's an estimate.
 
 **Units:** every value above is metric (°C, km/h, km, kPa, L, L/100 km) and stays metric inside
 the app. Don't convert numbers in UI code: show them through `Units`, which follows the user's

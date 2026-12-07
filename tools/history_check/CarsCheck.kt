@@ -29,6 +29,9 @@ internal fun carChecks(check: (String, Boolean) -> Unit) {
     check("details: a long model is refused", refusal { CarDetails("A", model = "m".repeat(41)).cleaned() } != null)
     check("details: an impossible year is refused", refusal { CarDetails("A", year = 1800).cleaned() }!!.contains("between"))
     check("details: no year is fine", CarDetails("A").cleaned().year == null)
+    check("details: a tank size is kept", CarDetails("A", tankLitres = 45.0).cleaned().tankLitres == 45.0)
+    check("details: an impossible tank size is refused", refusal { CarDetails("A", tankLitres = 0.5).cleaned() } != null &&
+        refusal { CarDetails("A", tankLitres = 900.0).cleaned() } != null)
 
     // ---- the connected car's VIN
     check("vin: 17 characters is a VIN", ConnectedVin.of(VIN_A) == ConnectedVin.Known(VIN_A))
@@ -216,6 +219,11 @@ internal fun carChecks(check: (String, Boolean) -> Unit) {
         check("backup: import treats a last use in the future as now", demoLinked.cars.single().lastUsedMs == NOW)
         check("backup: 'reports no VIN' round trips", demoLinked.cars.single().reportsNoVin &&
             HistoryBackup.decode(HistoryBackup.encode(demoLinked), NOW).history.cars.single().reportsNoVin)
+        val tanks = HistoryBackup.decode("""{"format":"obd-reader-history","version":2,"checks":[],"clears":[],
+            "cars":[{"id":"t","name":"T","tank":52.5},{"id":"u","name":"U","tank":9000},{"id":"v","name":"V","tank":"big"}]}""", NOW).history.cars
+        check("backup: a tank size round trips", tanks[0].tankLitres == 52.5 &&
+            HistoryBackup.decode(HistoryBackup.encode(HistoryData(emptyList(), emptyList(), tanks)), NOW).history.cars[0].tankLitres == 52.5)
+        check("backup: import drops an impossible or garbled tank size", tanks[1].tankLitres == null && tanks[2].tankLitres == null)
         check("backup: too many cars refused", try {
             HistoryBackup.decode("""{"format":"obd-reader-history","version":2,"checks":[],"cars":[${Array(101) { "{}" }.joinToString(",")}]}""", NOW); false
         } catch (e: BackupFormatException) { true })
