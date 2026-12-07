@@ -229,7 +229,8 @@ class HistoryScreen(a: MainActivity) : Screen(a) {
                         if (all.isNotEmpty()) add(button("Back up history", Ui.Btn.SECONDARY, R.drawable.ic_upload, height = 48) { confirmBackup() }, weight = 1f)
                         add(button("Restore", Ui.Btn.SECONDARY, R.drawable.ic_download, height = 48) { a.importHistory() }, weight = 1f)
                     })
-                    if (all.isNotEmpty()) add(button("Delete all history", Ui.Btn.DANGER_TEXT, R.drawable.ic_trash, height = 48) { confirmDeleteAll() })
+                    // only beside checks the user can see: on an empty screen it would wipe checks they can't (other cars, demo)
+                    if (checks.isNotEmpty()) add(button("Delete all history", Ui.Btn.DANGER_TEXT, R.drawable.ic_trash, height = 48) { confirmDeleteAll() })
                 })
             })
         }
