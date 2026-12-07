@@ -4,7 +4,13 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.IntentFilter
+import android.hardware.usb.UsbDevice
+import android.hardware.usb.UsbManager
+import com.hoho.android.usbserial.driver.UsbSerialProber
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Handler
@@ -96,6 +102,9 @@ object ObdController {
     private val ALERT_PIDS = setOf(AlertMonitor.PID_COOLANT, AlertMonitor.PID_OIL, AlertMonitor.PID_MODULE_VOLTAGE)
     /** The driving-alert code check: three requests on separate ticks so live values keep flowing. */
     private val codeCheck = CodeCheck(onStale = { Session.log("Code check started over: too long between its requests") })
+    /** The broadcast Android answers a USB permission request with (only this app receives it). */
+    private const val ACTION_USB_PERMISSION = "com.obdreader.app.USB_PERMISSION"
+    private const val USB_UNPLUGGED = "USB adapter unplugged"
     /** A value the car never answers is hidden after this many misses in a row over at least this long. */
     private const val MAX_MISSES = 3
     private const val MISS_HIDE_MS = 20_000L
@@ -119,6 +128,7 @@ object ObdController {
             launchChecked = true
             loadUnits(ctx)
             chosenCarId = carPrefs(ctx).getString(KEY_CURRENT_CAR, null)
+            registerUsbReceiver(ctx)
             connectLastAdapter(ctx)
         }
     }
@@ -324,6 +334,144 @@ object ObdController {
     @SuppressLint("MissingPermission")
     fun deviceName(d: BluetoothDevice): String = AdapterTarget.Bluetooth(d).displayName
 
+    // ================================================================ USB adapters
+
+    /** A USB OBD cable that's plugged in, with the [name] to show (e.g. "OBDLink SX (USB)"). */
+    class UsbFound(val device: UsbDevice, val name: String)
+
+    /**
+     * USB OBD cables plugged in now (through a USB-OTG adapter) that the app has a driver for: FTDI,
+     * CH340, CP210x, PL2303 and standard USB serial chips. Empty when nothing is plugged in or the phone
+     * can't host USB devices. Needs no permission to list; fine on the main thread.
+     */
+    fun usbAdapters(ctx: Context): List<UsbFound> = pluggedUsb(ctx).map { UsbFound(it.device, it.displayName) }
+
+    private fun pluggedUsb(ctx: Context): List<AdapterTarget.Usb> {
+        val manager = ctx.getSystemService(UsbManager::class.java) ?: return emptyList()
+        val prober = UsbSerialProber.getDefaultProber()
+        return manager.deviceList.values.mapNotNull { d ->
+            prober.probeDevice(d)?.let { AdapterTarget.Usb(d, UsbAdapter.chipName(it.javaClass.simpleName)) }
+        }
+    }
+
+    /**
+     * Connect to a USB cable from [usbAdapters]. Android asks the user to let the app use it, the first time
+     * and each time it's plugged in again, unless they ticked "always" when Android offered to open the app
+     * for it; a refusal ends in [ObdView.onConnectFailed]. No Bluetooth permission needed. While connected,
+     * unplugging it disconnects ("USB adapter unplugged"). Throws if used before [attach].
+     */
+    fun connectUsb(device: UsbDevice) = connectUsb(device, quiet = false)
+
+    private fun connectUsb(device: UsbDevice, quiet: Boolean, keepIds: Boolean = false) {
+        val ctx = requireContext("connectUsb")
+        val manager = ctx.getSystemService(UsbManager::class.java)
+        val driver = UsbSerialProber.getDefaultProber().probeDevice(device)
+        when {
+            manager == null -> failConnect("This phone can't use USB adapters.", quiet, keepIds)
+            driver == null -> failConnect(UsbElm327Connection.NOT_SERIAL, quiet, keepIds)
+            // a reconnect after a dropout: Android drops the permission when a cable is pulled out, so
+            // asking again would be for a cable that's gone
+            !manager.hasPermission(device) && keepIds -> failConnect(UsbElm327Connection.NO_PERMISSION, quiet, keepIds)
+            !manager.hasPermission(device) -> askUsbPermission(ctx, manager, device) { granted ->
+                if (granted) connectUsb(device, quiet, keepIds) else failConnect(UsbElm327Connection.NO_PERMISSION, quiet, keepIds)
+            }
+            else -> {
+                Session.isDemo = false
+                Session.lastAdapter = AdapterTarget.Usb(device, UsbAdapter.chipName(driver.javaClass.simpleName))
+                val conn = UsbElm327Connection(manager) { Session.log(it) }
+                runConnect(keepIds = keepIds, quiet = quiet, cancel = { conn.abort() }) { conn.also { it.connect(device) } }
+            }
+        }
+    }
+
+    /**
+     * A connection that can't start: reported like any failed connect (with [quiet] and [keepIds] respected).
+     * An adapter that's already connected stays connected: a refused cable is no reason to drop it.
+     */
+    private fun failConnect(reason: String, quiet: Boolean, keepIds: Boolean) {
+        if (!keepIds && state != State.OFFLINE) { // connected, or another connection is being made
+            Session.log("Couldn't connect to the USB adapter: $reason")
+            if (!quiet) emit { it.onConnectFailed(reason) }
+            return
+        }
+        runConnect(keepIds = keepIds, quiet = quiet) { throw IOException(reason) }
+    }
+
+    /** A USB permission request waiting for Android's answer. Main thread; [cancelConnect] drops it. */
+    private class UsbPermissionWait(val deviceName: String, val gen: Int, val then: (Boolean) -> Unit)
+    private var usbPermissionWait: UsbPermissionWait? = null
+
+    private fun askUsbPermission(ctx: Context, manager: UsbManager, device: UsbDevice, then: (Boolean) -> Unit) {
+        usbPermissionWait = UsbPermissionWait(device.deviceName, connectGen, then)
+        Session.log("Asking to use the USB adapter ${device.deviceName}")
+        // Android fills in the answer, so the intent must be mutable (Android 12+); the package makes it explicit
+        val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
+        val intent = Intent(ACTION_USB_PERMISSION).setPackage(ctx.packageName)
+        manager.requestPermission(device, PendingIntent.getBroadcast(ctx, 0, intent, flags or PendingIntent.FLAG_UPDATE_CURRENT))
+    }
+
+    /** USB permission answers, and USB devices plugged in or pulled out. Registered once, on the application context. */
+    private val usbReceiver = object : BroadcastReceiver() {
+        override fun onReceive(c: Context, intent: Intent) {
+            val device = usbDeviceOf(intent) ?: return
+            when (intent.action) {
+                ACTION_USB_PERMISSION -> {
+                    // an answer after a disconnect or another connect (connectGen moved on) is ignored
+                    // a wait that a disconnect or another connect dropped is gone (see cancelConnect)
+                    val wait = usbPermissionWait?.takeIf { it.deviceName == device.deviceName && it.gen == connectGen } ?: return
+                    usbPermissionWait = null
+                    wait.then(intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false))
+                }
+                UsbManager.ACTION_USB_DEVICE_ATTACHED -> onUsbPlugged(c, device)
+                UsbManager.ACTION_USB_DEVICE_DETACHED -> onUsbUnplugged(device)
+            }
+        }
+    }
+
+    private fun usbDeviceOf(intent: Intent): UsbDevice? =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) intent.getParcelableExtra(UsbManager.EXTRA_DEVICE, UsbDevice::class.java)
+        else @Suppress("DEPRECATION") intent.getParcelableExtra(UsbManager.EXTRA_DEVICE)
+
+    @SuppressLint("UnspecifiedRegisterReceiverFlag") // before Android 13 there's no flag; the system sends these
+    private fun registerUsbReceiver(ctx: Context) {
+        val filter = IntentFilter().apply {
+            addAction(ACTION_USB_PERMISSION)
+            addAction(UsbManager.ACTION_USB_DEVICE_ATTACHED)
+            addAction(UsbManager.ACTION_USB_DEVICE_DETACHED)
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) ctx.registerReceiver(usbReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        else ctx.registerReceiver(usbReceiver, filter)
+    }
+
+    /**
+     * The remembered USB adapter was plugged in while the app is open: auto-connect, by the usual rules.
+     * Not once the app was closed (no screen), though the process may live on for a while.
+     */
+    private fun onUsbPlugged(ctx: Context, device: UsbDevice) {
+        if (view == null) return
+        val saved = AutoConnect.saved(ctx) ?: return
+        if (saved.address != UsbAdapter.keyFor(device.vendorId, device.productId)) return
+        Session.log("USB adapter plugged in")
+        connectLastAdapter(ctx)
+    }
+
+    /**
+     * The USB adapter in use was pulled out: there's nothing to reconnect to, so the drive ends. Usually the
+     * link has already failed and a reconnect is waiting ([reconnectPendingGen]); ending the drive cancels it.
+     */
+    private fun onUsbUnplugged(device: UsbDevice) {
+        val target = Session.lastAdapter as? AdapterTarget.Usb ?: return
+        if (Session.isDemo || target.device.deviceName != device.deviceName) return
+        if (state == State.OFFLINE && reconnectPendingGen != connectGen) return
+        disconnect(USB_UNPLUGGED)
+    }
+
+    /** True while the USB cable [target] is no longer plugged in. */
+    private fun isUnplugged(target: AdapterTarget.Usb): Boolean {
+        val manager = appContext?.getSystemService(UsbManager::class.java) ?: return false
+        return manager.deviceList.values.none { it.deviceName == target.device.deviceName }
+    }
+
     // ================================================================ connecting
 
     fun connectDemo() {
@@ -364,6 +512,7 @@ object ObdController {
         is AdapterTarget.Bluetooth -> connectBluetooth(target.device, quiet, keepIds)
         is AdapterTarget.Ble -> connectBle(target.device, target.name, quiet, keepIds)
         is AdapterTarget.Wifi -> connectWifi(target.address, quiet, keepIds)
+        is AdapterTarget.Usb -> connectUsb(target.device, quiet, keepIds)
     }
 
     /**
@@ -403,6 +552,10 @@ object ObdController {
     /** Make any connect in progress give up; its socket is closed off the main thread. */
     private fun cancelConnect() {
         connectGen++
+        if (usbPermissionWait != null) {
+            usbPermissionWait = null // a USB permission answer that comes later belongs to no connection
+            Session.log("USB permission request dropped: another connection started")
+        }
         val cancel = cancelPending ?: return
         cancelPending = null
         Thread(cancel, "obd-connect-cancel").start()
@@ -433,13 +586,15 @@ object ObdController {
     @SuppressLint("MissingPermission") // bondedDevices is only read when hasBluetoothPermissions() is true
     private fun connectLastAdapter(ctx: Context) {
         val saved = AutoConnect.saved(ctx)
+        val usb = if (saved?.usb == true) pluggedUsb(ctx) else emptyList()
         val hasPermission = hasBluetoothPermissions(ctx)
         val adapter = ctx.getSystemService(BluetoothManager::class.java)?.adapter
         val bluetoothOn = adapter?.isEnabled == true
         val paired = if (hasPermission && bluetoothOn) adapter?.bondedDevices.orEmpty() else emptySet()
         val decision = AutoConnect.decide(AutoConnect.isEnabled(ctx), saved, hasPermission, bluetoothOn,
             paired.map { it.address }.toSet(), offline = state == State.OFFLINE,
-            onAdapterWifi = saved?.wifi?.let { WifiNetworks.onAdapterLikeWifi(networkCandidates(ctx), it) } == true)
+            onAdapterWifi = saved?.wifi?.let { WifiNetworks.onAdapterLikeWifi(networkCandidates(ctx), it) } == true,
+            usbPlugged = usb.map { it.key }.toSet())
         when (decision) {
             is AutoConnect.Decision.Wait -> Session.log("Auto-connect skipped: ${decision.skip.reason}")
             is AutoConnect.Decision.Connect -> {
@@ -447,8 +602,10 @@ object ObdController {
                 val wifi = decision.wifi
                 val ble = decision.ble
                 val device = paired.firstOrNull { it.address.equals(decision.address, ignoreCase = true) }
+                val usbDevice = usb.firstOrNull { it.key == decision.address }?.device
                 when {
                     wifi != null -> connectWifi(wifi, quiet = true)
+                    usbDevice != null -> connectUsb(usbDevice, quiet = true)
                     ble != null && adapter != null ->
                         connectBle(adapter.getRemoteDevice(ble), BleUart.nameFromDisplay(saved?.name), quiet = true)
                     device != null -> connectBluetooth(device, quiet = true)
@@ -596,6 +753,12 @@ object ObdController {
             it.onAlertsChanged() }
     }
 
+    /**
+     * The [connectGen] an automatic reconnect after a dropout is waiting under (the drive isn't over while
+     * it's still the current one): a disconnect or another connect moves the generation on. Main thread.
+     */
+    private var reconnectPendingGen: Int? = null
+
     /** Called from the worker thread when the adapter link breaks. */
     private fun onLinkLost(e: Exception) {
         noteVinReadLoss()
@@ -605,6 +768,8 @@ object ObdController {
         main.post {
             if (state != State.CONNECTED) return@post
             val target = Session.lastAdapter
+            // a USB cable that was pulled out: nothing to reconnect to (the unplug broadcast often comes later)
+            if (target is AdapterTarget.Usb && isUnplugged(target)) { disconnect(USB_UNPLUGGED, false); return@post }
             val canRetry = !Session.isDemo && target != null &&
                 System.currentTimeMillis() - Session.lastAutoReconnect > 20_000
             if (target == null || !canRetry) { disconnect("Connection lost. Tap Connect to retry.", false); return@post }
@@ -614,7 +779,9 @@ object ObdController {
             Session.log("Reconnecting automatically…")
             // a user Disconnect, another connect or closing the app in the meantime bumps the generation
             val genAtDrop = connectGen
+            reconnectPendingGen = genAtDrop
             main.postDelayed({
+                reconnectPendingGen = null
                 if (connectGen == genAtDrop) connectTo(target, quiet = false, keepIds = true)
             }, 2500)
         }

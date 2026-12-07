@@ -24,6 +24,7 @@ object DevActions {
     fun show(a: Activity) {
         val items = listOf(
             "Connect to a Wi-Fi adapter…" to { wifi(a) },
+            "Connect to a USB adapter…" to { usb(a) },
             "Scan for Bluetooth LE adapters…" to { ble(a) },
             "Modules answering" to { info(a, "Modules", modules()) },
             "Codes by module" to { info(a, "Codes by module", codes()) },
@@ -186,6 +187,20 @@ object DevActions {
                 if (address == null) info(a, "Wi-Fi adapter", "That isn't an address like 192.168.0.10:35000.")
                 else ctl.connectWifi(address)
             }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    /** USB cables plugged in, until the connect screen offers them (#54). */
+    private fun usb(a: Activity) {
+        val found = ctl.usbAdapters(a)
+        if (found.isEmpty()) {
+            info(a, "USB adapter", "No USB OBD adapter is plugged in. Plug the cable into the phone with a USB-OTG adapter.")
+            return
+        }
+        AlertDialog.Builder(a)
+            .setTitle("USB adapter")
+            .setItems(found.map { it.name }.toTypedArray()) { _, i -> ctl.connectUsb(found[i].device) }
             .setNegativeButton("Cancel", null)
             .show()
     }

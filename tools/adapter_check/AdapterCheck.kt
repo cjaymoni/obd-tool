@@ -7,6 +7,9 @@ import com.obdreader.app.AutoConnect.Adapter
 import com.obdreader.app.AutoConnect.Decision
 import com.obdreader.app.AutoConnect.Skip
 import com.obdreader.app.WifiAddress
+import com.obdreader.app.UsbAdapter
+import com.obdreader.app.BaudProbe
+import com.obdreader.app.BleUart
 import com.obdreader.app.WifiElm327Connection
 import com.obdreader.app.WifiNetworks
 import com.obdreader.app.WifiNetworks.Candidate
@@ -137,9 +140,11 @@ private object HangingFactory : SocketFactory() {
 private fun autoConnectChecks() {
     val bt = Adapter("00:1D:A5:68:98:8B", "OBDII")
     val wifi = Adapter(WifiAddress.DEFAULT.key, "Wi-Fi adapter 192.168.0.10:35000")
+    val usb = Adapter(UsbAdapter.keyFor(0x0403, 0x6015), "OBDLink SX (USB)")
     fun decide(saved: Adapter?, enabled: Boolean = true, permission: Boolean = true, btOn: Boolean = true,
-               paired: Set<String> = setOf("00:1d:a5:68:98:8b"), offline: Boolean = true, onWifi: Boolean = true) =
-        AutoConnect.decide(enabled, saved, permission, btOn, paired, offline, onAdapterWifi = onWifi)
+               paired: Set<String> = setOf("00:1d:a5:68:98:8b"), offline: Boolean = true, onWifi: Boolean = true,
+               plugged: Set<String> = setOf(usb.address)) =
+        AutoConnect.decide(enabled, saved, permission, btOn, paired, offline, onAdapterWifi = onWifi, usbPlugged = plugged)
     check("Bluetooth: connects when paired", decide(bt) == Decision.Connect(bt.address))
     check("Bluetooth: not paired", decide(bt, paired = emptySet()) == Decision.Wait(Skip.NOT_PAIRED))
     check("Bluetooth: off", decide(bt, btOn = false) == Decision.Wait(Skip.BLUETOOTH_OFF))
@@ -152,6 +157,145 @@ private fun autoConnectChecks() {
     check("busy", decide(wifi, offline = false) == Decision.Wait(Skip.BUSY))
     check("nothing remembered", decide(null) == Decision.Wait(Skip.NO_SAVED_ADAPTER))
     check("adapter knows it's Wi-Fi", wifi.wifi == WifiAddress.DEFAULT && bt.wifi == null)
+    check("USB: connects when plugged in", decide(usb) == Decision.Connect(usb.address) && (decide(usb) as Decision.Connect).usb)
+    check("USB: not plugged in", decide(usb, plugged = emptySet()) == Decision.Wait(Skip.USB_NOT_PLUGGED_IN))
+    check("USB: another USB cable plugged in doesn't count",
+        decide(usb, plugged = setOf(UsbAdapter.keyFor(0x1A86, 0x7523))) == Decision.Wait(Skip.USB_NOT_PLUGGED_IN))
+    check("USB: Bluetooth and Wi-Fi don't matter",
+        decide(usb, btOn = false, permission = false, paired = emptySet(), onWifi = false) == Decision.Connect(usb.address))
+    check("USB: still waits while busy or turned off",
+        decide(usb, offline = false) == Decision.Wait(Skip.BUSY) && decide(usb, enabled = false) == Decision.Wait(Skip.DISABLED))
+    check("USB: a plugged-in cable doesn't make a Bluetooth adapter connect", decide(bt, btOn = false) == Decision.Wait(Skip.BLUETOOTH_OFF))
+    check("adapter knows it's USB", usb.usb && !bt.usb && !wifi.usb && wifi.wifi != null && usb.wifi == null && usb.ble == null)
+}
+
+private fun usbChecks() {
+    check("USB key: vendor and product in hex", UsbAdapter.keyFor(0x0403, 0x6015) == "usb:0403:6015")
+    check("USB key: recognised, and not confused with other kinds",
+        UsbAdapter.isKey("usb:0403:6015") && !UsbAdapter.isKey("00:1D:A5:68:98:8B") && !UsbAdapter.isKey(WifiAddress.DEFAULT.key) &&
+            !UsbAdapter.isKey(null) && !UsbAdapter.isKey(BleUart.keyFor("00:1D:A5:68:98:8B")))
+    check("USB name: the cable's own name", UsbAdapter.displayName(" OBDLink SX ", "FTDI") == "OBDLink SX (USB)")
+    check("USB name: the chip when the cable gives none", UsbAdapter.displayName(null, "CH340") == "USB adapter (CH340)" &&
+        UsbAdapter.displayName("  ", "CH340") == UsbAdapter.displayName(null, "CH340"))
+    check("USB chip names", UsbAdapter.chipName("FtdiSerialDriver") == "FTDI" && UsbAdapter.chipName("Ch34xSerialDriver") == "CH340" &&
+        UsbAdapter.chipName("Cp21xxSerialDriver") == "CP210x" && UsbAdapter.chipName("ProlificSerialDriver") == "PL2303" &&
+        UsbAdapter.chipName("CdcAcmSerialDriver") == "USB serial")
+    check("USB speed: ELM327 and OBDLink answers count", UsbAdapter.answersAsAdapter("ATI\rELM327 v1.5\r\r>") &&
+        UsbAdapter.answersAsAdapter("STN1110 r4.2.0"))
+    check("USB speed: garbage or nothing doesn't", !UsbAdapter.answersAsAdapter("\u0000\u00F8x~?") && !UsbAdapter.answersAsAdapter(""))
+    check("USB speeds: the ELM327 default first, no repeats", UsbAdapter.BAUD_RATES.first() == 38_400 &&
+        UsbAdapter.BAUD_RATES.distinct() == UsbAdapter.BAUD_RATES && 115_200 in UsbAdapter.BAUD_RATES)
+}
+
+/**
+ * A USB cable's adapter for [BaudProbe], on a pretend clock. At its own [rate] it answers like an ELM327:
+ * "ATI" gets its name, a bare CR repeats [lastCommand] (a cable keeps it between sessions), anything else
+ * "?". At another speed what it receives is junk left in its line, and what it sends is garbage.
+ */
+private class SimCable(
+    val rate: Int,
+    var lastCommand: String = "",
+    val silent: Boolean = false,
+    val chatty: Boolean = false,
+    val name: String = "ELM327 v1.5",
+    /** Puts a NUL byte before each reply, as some clones do. */
+    val nul: Boolean = false,
+    /** Echo on (the power-up default): sends each command back before its reply. */
+    val echo: Boolean = false,
+    /** Left searching for a protocol by the last session: the first command interrupts it ("STOPPED"). */
+    var searching: Boolean = false,
+) : BaudProbe.Port {
+    var clockNs = 0L
+    var current = 0
+    val sentAt = mutableListOf<Int>()
+    private val out = ArrayDeque<Byte>()
+    private val line = StringBuilder()
+
+    override fun setRate(rate: Int) { current = rate }
+    override fun write(bytes: ByteArray) {
+        sentAt += current
+        if (silent) return
+        if (current != rate) {
+            line.append("\u00ff") // what it heard was junk, and it stays in its line
+            "\u00f8\u00e0\u0000~".forEach { out.addLast(it.code.toByte()) }
+            return
+        }
+        for (b in bytes) {
+            val c = b.toInt().toChar()
+            if (echo) out.addLast(b) // each character goes back as it arrives
+            if (c != '\r') { line.append(c); continue }
+            val cmd = line.toString().ifEmpty { lastCommand }
+            line.clear()
+            val reply = when {
+                searching -> "STOPPED".also { searching = false }
+                cmd == "ATI" -> name
+                cmd.isEmpty() -> "?"
+                cmd == lastCommand && cmd.startsWith("01") -> "410C1AF8"
+                else -> "?"
+            }
+            if (cmd.isNotEmpty()) lastCommand = cmd
+            val text = (if (nul) "\u0000" else "") + "$reply\r\r>"
+            text.forEach { out.addLast(it.code.toByte()) }
+        }
+    }
+    override fun read(buf: ByteArray, timeoutMs: Int): Int {
+        if (chatty && current == rate) "410C1AF8\r".forEach { out.addLast(it.code.toByte()) }
+        if (out.isEmpty()) { clockNs += timeoutMs * 1_000_000L; return 0 }
+        var n = 0
+        while (n < buf.size && out.isNotEmpty()) buf[n++] = out.removeFirst()
+        clockNs += 1_000_000L
+        return n
+    }
+}
+
+private fun probeChecks() {
+    fun probe(cable: SimCable, aborted: () -> Boolean = { false }) = BaudProbe(cable, aborted, {}, { cable.clockNs })
+    SimCable(38_400).let { c ->
+        check("USB speed: found at the ELM327 default", probe(c).find() == 38_400 && c.sentAt == listOf(38_400))
+    }
+    SimCable(115_200).let { c ->
+        val found = probe(c).find()
+        check("USB speed: an OBDLink cable is found at 115200 after garbage at 38400", found == 115_200)
+        check("USB speed: garbage isn't asked twice", c.sentAt.count { it == 38_400 } == 1)
+    }
+    SimCable(38_400, lastCommand = "010C").let { c ->
+        check("USB speed: a cable used before (it repeats its last command on a bare CR) is still found",
+            probe(c).find() == 38_400)
+    }
+    SimCable(9_600).let { c ->
+        check("USB speed: leftovers from wrong speeds get a second ATI", probe(c).find() == 9_600)
+    }
+    SimCable(115_200, name = "STN1110 r4.2.0").let { c ->
+        check("USB speed: an STN chip counts", probe(c).find() == 115_200)
+    }
+    SimCable(38_400, silent = true).let { c ->
+        check("USB speed: a silent device gives none, every speed tried once",
+            probe(c).find() == null && c.sentAt == UsbAdapter.BAUD_RATES)
+        check("USB speed: giving up on a silent device takes under 6 s", c.clockNs < 6_000_000_000L)
+    }
+    SimCable(38_400, chatty = true).let { c ->
+        val start = c.clockNs
+        probe(c).find()
+        check("USB speed: an adapter that never stops sending can't hold the probe up", c.clockNs - start < 10_000_000_000L)
+    }
+    SimCable(115_200).let { c ->
+        var calls = 0
+        val error = try { probe(c) { ++calls > 3 }.find(); null } catch (e: java.io.IOException) { e.message }
+        check("USB speed: an abort part-way stops it", error == "Connection cancelled" && 500_000 !in c.sentAt)
+    }
+    SimCable(9_600, nul = true).let { c ->
+        check("USB speed: a clone that sends NUL bytes is still found after leftovers", probe(c).find() == 9_600)
+    }
+    SimCable(115_200, echo = true).let { c ->
+        check("USB speed: echo on (the power-up default) is still found", probe(c).find() == 115_200)
+    }
+    SimCable(38_400, searching = true).let { c ->
+        check("USB speed: an adapter still searching from the last session (STOPPED) is found", probe(c).find() == 38_400)
+    }
+    check("USB reply: complete once the name and a prompt after it have come",
+        BaudProbe.isComplete("ELM327 v1.5\r\r>") && !BaudProbe.isComplete(">ELM327 v1.5") && !BaudProbe.isComplete("?\r\r>"))
+    check("USB reply: readable means plain text with a prompt",
+        BaudProbe.isReadable("?\r\r>") && !BaudProbe.isReadable("\u00f8\u00e0>") && !BaudProbe.isReadable(""))
 }
 
 private fun connectionChecks() {
@@ -215,6 +359,8 @@ fun main() {
     wifiChecks()
     networkChecks()
     autoConnectChecks()
+    usbChecks()
+    probeChecks()
     connectionChecks()
     bleChecks(::check)
     println(if (failures == 0) "ALL PASSED" else "$failures FAILED")
