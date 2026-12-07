@@ -76,6 +76,7 @@ fun main() {
     parserChecks()
     diagnosticsChecks()
     vinAndInfoChecks()
+    noCheckByteChecks()
     codeCheckChecks()
     demoChecks()
     println(if (failures == 0) "ALL PASSED" else "$failures FAILED")
@@ -300,6 +301,107 @@ private fun vinAndInfoChecks() {
 
 // ---------------------------------------------------------------- the driving-alert code check
 
+// ---------------------------------------------------------------- adapters that don't show check bytes
+
+/**
+ * An adapter that prints frames with headers on but no check byte: [on] holds its headers-on replies,
+ * [off] its headers-off ones. Records every command sent.
+ */
+private class NoCheckByteAdapter(val on: Map<String, String>, val off: Map<String, String>) {
+    val sent = mutableListOf<String>()
+    private var headers = false
+    fun send(cmd: String, @Suppress("UNUSED_PARAMETER") timeoutMs: Long): String {
+        sent += cmd
+        return when (cmd) {
+            "ATH1" -> { headers = true; "OK" }
+            "ATH0" -> { headers = false; "OK" }
+            else -> (if (headers) on else off)[cmd] ?: "NO DATA"
+        }
+    }
+}
+
+private fun noCheckByteChecks() {
+    val vinOff = VIN_5_LINES
+    val vinOnBare = VIN_5_LINES.split('\r').joinToString("\r") { "48 6B 10 $it" } // no check byte
+    val calOnBare = CALID_4_LINES.split('\r').joinToString("\r") { "48 6B 10 $it" }
+    val pidsOnBare = "48 6B 10 41 00 BE 3E B8 11\r48 6B 18 41 00 98 18 00 01"
+    val logs = mutableListOf<String>()
+
+    check("no check bytes: the headers-on VIN alone can't be read (5 lines left out)",
+        LegacyInfo.vin(vinOnBare, "3") == null && LegacyInfo.moduleLines(vinOnBare, "3").damaged == 5)
+    check("no check bytes: decided from 0100 with headers on", !LegacyInfo.checkBytesUsable(pidsOnBare, "3"))
+    check("check bytes shown: usable", LegacyInfo.checkBytesUsable(PIDS_ON.getValue("ISO 9141-2"), "3"))
+    check("no answer to 0100: nothing against check bytes", LegacyInfo.checkBytesUsable("NO DATA", "3"))
+    check("one damaged frame next to a whole one: still usable",
+        LegacyInfo.checkBytesUsable("48 6B 10 41 00 BE 3E B8 11 C8\r48 6B 18 41 00 98 18 00 01 BD", "3"))
+
+    run {
+        val a = NoCheckByteAdapter(on = mapOf("0902" to vinOnBare), off = mapOf("0902" to vinOff))
+        check("no check bytes, known from 0100: the VIN read once, headers off",
+            LegacyInfo.readVin(false, "3", checkBytesUsable = false, timeoutMs = 8_000, send = a::send) { logs += it } == DATASHEET_VIN &&
+                a.sent == listOf("0902"))
+    }
+    run {
+        val a = NoCheckByteAdapter(on = mapOf("0902" to vinOnBare), off = mapOf("0902" to vinOff))
+        logs.clear()
+        val vin = LegacyInfo.readVin(false, "3", checkBytesUsable = true, timeoutMs = 8_000, send = a::send) { logs += it }
+        check("no check bytes, not known: headers on, then once more headers off, headers put back off",
+            vin == DATASHEET_VIN && a.sent == listOf("ATH1", "0902", "ATH0", "0902"))
+        check("no check bytes, not known: the log says why", logs.any { "5 line(s)" in it } && logs.any { "headers off" in it })
+    }
+    run {
+        val restarted = mutableListOf<String>()
+        val a = NoCheckByteAdapter(on = mapOf("0902" to vinOnBare), off = mapOf("0902" to vinOff))
+        LegacyInfo.readVin(false, "3", true, 8_000, { c, t -> a.send(c, t).also { restarted += it } }) {}
+        check("asked twice: every reply passes through the caller's send (restart checks)", restarted.count { it.contains("49 02 01") } == 2)
+    }
+    run {
+        val a = NoCheckByteAdapter(on = mapOf("0902" to vinOnBare), off = mapOf("0902" to "49 02 01 00 00 00 31\r49 02 02 44 34 47 50"))
+        check("asked again headers off, only part of the VIN: stays unknown",
+            LegacyInfo.readVin(false, "3", true, 8_000, a::send) {} == null)
+    }
+    run {
+        val a = NoCheckByteAdapter(on = mapOf("0904" to calOnBare), off = mapOf("0904" to CALID_4_LINES))
+        check("no check bytes, known: calibration ID headers off",
+            LegacyInfo.readText(0x04, false, "3", false, 8_000, a::send) {} == listOf("JMB*36761500") && a.sent == listOf("0904"))
+        val b = NoCheckByteAdapter(on = mapOf("0904" to calOnBare), off = mapOf("0904" to CALID_4_LINES))
+        check("no check bytes, not known: calibration ID asked again headers off",
+            LegacyInfo.readText(0x04, false, "3", true, 8_000, b::send) {} == listOf("JMB*36761500") && b.sent == listOf("ATH1", "0904", "ATH0", "0904"))
+    }
+    run {
+        val withCheck = VIN_5_LINES.split('\r').joinToString("\r") { line ->
+            val b = listOf(0x48, 0x6B, 0x10) + lineBytes(line)
+            (b + (b.sum() and 0xFF)).joinToString(" ") { "%02X".format(it) }
+        }
+        val a = NoCheckByteAdapter(on = mapOf("0902" to withCheck), off = mapOf("0902" to vinOff))
+        check("check bytes shown: the VIN read once, headers on",
+            LegacyInfo.readVin(false, "3", true, 8_000, a::send) {} == DATASHEET_VIN && a.sent == listOf("ATH1", "0902", "ATH0"))
+        val c = NoCheckByteAdapter(on = emptyMap(), off = mapOf("0902" to "014\r0:490201314847\r1:434D3832363333\r2:41303034333532"))
+        check("CAN: asked as it is", LegacyInfo.readVin(true, "6", true, 8_000, c::send) {} == "1HGCM82633A004352" && c.sent == listOf("0902"))
+    }
+    run {
+        val a = NoCheckByteAdapter(on = emptyMap(), off = emptyMap())
+        var threw = false
+        try {
+            LegacyInfo.readVin(false, "3", true, 8_000, { c, t -> if (c == "0902") throw java.io.IOException("link lost") else a.send(c, t) }) {}
+        } catch (e: java.io.IOException) { threw = true }
+        check("a lost link while reading: passed on, headers put back off", threw && a.sent == listOf("ATH1", "ATH0"))
+    }
+    // codes: headers-on codes without check bytes aren't understood, so the controller reads them headers off
+    val codesOnBare = CODES_ON.getValue("ISO 9141-2").split('\r').joinToString("\r") { it.dropLast(3) }
+    check("no check bytes: tagged codes not understood (the plain reader takes over)",
+        Diagnostics.dtcsFrom(codesOnBare, 0x43, Dtc.Kind.STORED, false, false, "3") == null)
+    check("no check bytes: the plain reader gives the codes", ObdParser.parseDtcs(CODES_OFF, "43", isCan = false) == ENGINE_CODES + "P0700")
+
+    // M1: a KWP car answering with the 3-byte ISO-style header
+    for (protocol in listOf("4", "5")) {
+        check("KWP car (protocol $protocol) with a 48 6B 10 header: the module is found",
+            Diagnostics.modulesFrom("48 6B 10 41 00 BE 3E B8 11 C9", false, false, protocol) == listOf(Module("10", "Engine (ECM)", 17)))
+        check("KWP car (protocol $protocol) with a 48 6B 10 header: a wrong sum is damaged",
+            Diagnostics.modulesFrom("48 6B 10 41 00 BE 3E B8 11 C8", false, false, protocol).isEmpty())
+    }
+}
+
 private fun codeCheckChecks() {
     val replies = mapOf("0101" to "41 01 85 07 E5 04", "03" to CODES_OFF, "07" to "47 01 71 00 00 00 00\r47 00 00 00 00 00 00")
     val cc = CodeCheck()
@@ -342,18 +444,21 @@ private fun read(l: DemoLink): Reading {
         base += 0x20
     }
     l.send("ATH1")
-    val modules = Diagnostics.modulesFrom(l.send("0100"), l.isCan, l.is29bit, l.protocol).map { "${it.name}:${it.pidCount}" }
+    val reply0100 = l.send("0100")
+    // as ObdController.discoverModules: the same reply decides whether check bytes can be used
+    val checkBytes = l.isCan || LegacyInfo.checkBytesUsable(reply0100, l.protocol)
+    val modules = Diagnostics.modulesFrom(reply0100, l.isCan, l.is29bit, l.protocol).map { "${it.name}:${it.pidCount}" }
     val taggedStored = Diagnostics.dtcsFrom(l.send("03"), 0x43, Dtc.Kind.STORED, l.isCan, l.is29bit, l.protocol)
     val taggedPending = Diagnostics.dtcsFrom(l.send("07"), 0x47, Dtc.Kind.PENDING, l.isCan, l.is29bit, l.protocol)
     l.send("ATH0")
     val sup9 = l.engineOnly { ObdParser.supportedPids(l.send("0900"), 0x00, "49") }
-    // as ObdController does: an older car's Mode 09 with headers on, sorted by module
-    fun mode09(cmd: String) = if (l.isCan) l.send(cmd) else { l.send("ATH1"); l.send(cmd).also { l.send("ATH0") } }
+    // the same functions ObdController calls
+    val send = { cmd: String, timeout: Long -> l.send(cmd, timeout) }
     val vin = l.engineOnly {
         if (!VinAutoRead.shouldAskVin(sup9)) null
-        else mode09("0902").let { if (l.isCan) VinAutoRead.vinFrom(it) else LegacyInfo.vin(it, l.protocol) }
+        else LegacyInfo.readVin(l.isCan, l.protocol, checkBytes, 8_000, send) {}
     }
-    val cal = l.engineOnly { mode09("0904").let { if (l.isCan) ObdParser.parseAscii(it, 0x04, true) else LegacyInfo.ascii(it, 0x04, l.protocol) } }
+    val cal = l.engineOnly { LegacyInfo.readText(0x04, l.isCan, l.protocol, checkBytes, 8_000, send) {} }
     val freezeSup = ObdParser.supportedPids(l.send("020000"), 0x00, "42")
     val freeze = Pids.LIVE.filter { it.pid in freezeSup }.map { p ->
         p.pid to ObdParser.freezeData(l.send("02%02X00".format(p.pid)), p.pid, p.bytes)?.let(p::valueOf)

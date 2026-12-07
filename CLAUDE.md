@@ -198,7 +198,8 @@ ObdController.kt      connect/disconnect, auto-reconnect, live polling, codes, f
                       calls ObdView callbacks
 Diagnostics.kt        modules, codes per module, Mode 06 decoding (Module, Dtc, TestResult),
                       misfire verdict (Misfire, MisfireSummary)
-LegacyInfo.kt         an older (non-CAN) car's VIN and calibration IDs, read with headers on and sorted by module
+LegacyInfo.kt         reading Mode 09 (VIN, calibration IDs): an older (non-CAN) car's with headers on and sorted by
+                      module, or headers off when the adapter's check bytes can't be used
 CheckHistory.kt       saved checks, clears and cars on the phone (CheckRecord, CheckDiff, Comeback),
                       HistoryRules (diff, comebacks, moving checks between cars)
 Cars.kt               saved cars (Car, CarDetails) and their rules: which saved car is connected, which

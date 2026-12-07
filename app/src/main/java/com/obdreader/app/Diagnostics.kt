@@ -115,7 +115,7 @@ object Diagnostics {
         J1850,
         /** ISO 9141-2 (3): 3 header bytes, data, sum check byte. */
         ISO_9141,
-        /** ISO 14230-4 KWP2000 (4, 5): format byte with the data length, sum check byte. */
+        /** ISO 14230-4 KWP2000 (4, 5): format byte with the data length (or a 3-byte header), sum check byte. */
         KWP,
         /** Protocol not known: KWP if the first byte looks like a format byte, else either of the other two. */
         UNKNOWN;
@@ -147,14 +147,17 @@ object Diagnostics {
         if (b.size < LEGACY_MIN_FRAME) return null
         val header = "%02X".format(b[2])
         val layout = LegacyLayout.of(protocol)
-        val kwp = layout == LegacyLayout.KWP || (layout == LegacyLayout.UNKNOWN && b[0] and KWP_FORMAT_PHYSICAL != 0)
+        // a format byte with the length needs its top bit; a KWP car can also answer with the 3-byte
+        // header `48 6B xx` (the ISO 9141-2-style "CARB" header ISO 14230-4 allows), checked by sum too
+        val formatByte = b[0] and KWP_FORMAT_PHYSICAL != 0
+        val kwp = formatByte && (layout == LegacyLayout.KWP || layout == LegacyLayout.UNKNOWN)
         val body = b.toList().dropLast(1)
         val check = b.last()
         if (!kwp) {
             val checkOk = when (layout) {
                 LegacyLayout.J1850 -> ObdParser.j1850Crc(body) == check
-                LegacyLayout.ISO_9141 -> ObdParser.sumCheck(body) == check
-                else -> ObdParser.j1850Crc(body) == check || ObdParser.sumCheck(body) == check
+                LegacyLayout.ISO_9141, LegacyLayout.KWP -> ObdParser.sumCheck(body) == check
+                LegacyLayout.UNKNOWN -> ObdParser.j1850Crc(body) == check || ObdParser.sumCheck(body) == check
             }
             return Message(header, b.copyOfRange(LEGACY_HEADER, b.size - 1), complete = checkOk)
         }
