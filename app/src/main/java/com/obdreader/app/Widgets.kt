@@ -331,12 +331,14 @@ class CarView(context: Context, top: Boolean, tint: Int, private val wDp: Int, p
 
 /**
  * The car's picture with its problem spots (Home): a dot with a soft halo on the part, a tag at the
- * left or right edge above the car, and a thin leader line from the tag down and across into the dot.
- * The picture is centred, [picTopDp] down from the top; spot positions are fractions of the picture.
+ * left or right edge above the car, and a thin leader line from the tag down (and across) into the dot.
+ * The picture (3:2) is centred, [widthFraction] of the view's width so it's the screen's centrepiece on any
+ * phone, and (when there are tags) [picTopDp] down from the top so they sit above the roof. Spot positions are
+ * fractions of the picture.
  */
 class HotspotCarView(
     context: Context, picture: Int,
-    private val picWDp: Int = 219, private val picHDp: Int = 146, private val picTopDp: Int = 56, private val heightDp: Int = 202,
+    private val widthFraction: Float = 0.9f, private val picTopDp: Int = 40,
 ) : FrameLayout(context) {
     private class Spot(val fx: Float, val fy: Float, val color: Int, val tag: View, val left: Boolean, val dot: View)
 
@@ -345,14 +347,21 @@ class HotspotCarView(
     private val spots = mutableListOf<Spot>()
     private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.5f * d; strokeCap = Paint.Cap.ROUND }
     private val path = Path()
+    private var picW = 0f
+    private var picH = 0f
+    // room for the tags above the roof, only when there are any
+    private val picTop get() = if (spots.isEmpty()) 0f else picTopDp * d
 
     init {
         setWillNotDraw(false)
         clipChildren = false
     }
 
-    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) =
-        super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec((heightDp * d).toInt(), MeasureSpec.EXACTLY))
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        picW = MeasureSpec.getSize(widthMeasureSpec) * widthFraction
+        picH = picW * 2 / 3
+        super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec((picTop + picH).toInt(), MeasureSpec.EXACTLY))
+    }
 
     /** Adds a spot at ([fx], [fy]) of the picture, in [color], labelled by [tag] at the left or right edge. */
     fun addSpot(fx: Float, fy: Float, color: Int, tag: View, left: Boolean) {
@@ -377,9 +386,9 @@ class HotspotCarView(
         spots += Spot(fx, fy, color, tag, left, dot)
     }
 
-    private val picLeft get() = (width - picWDp * d) / 2f
-    private fun dotX(s: Spot) = picLeft + s.fx * picWDp * d
-    private fun dotY(s: Spot) = picTopDp * d + s.fy * picHDp * d
+    private val picLeft get() = (width - picW) / 2f
+    private fun dotX(s: Spot) = picLeft + s.fx * picW
+    private fun dotY(s: Spot) = picTop + s.fy * picH
 
     override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
         super.onLayout(changed, left, top, right, bottom)
@@ -392,21 +401,28 @@ class HotspotCarView(
 
     override fun onDraw(canvas: Canvas) {
         pic?.let {
-            val l = picLeft.toInt(); val t = (picTopDp * d).toInt()
-            it.setBounds(l, t, l + (picWDp * d).toInt(), t + (picHDp * d).toInt())
+            val l = picLeft.toInt(); val t = picTop.toInt()
+            it.setBounds(l, t, l + picW.toInt(), t + picH.toInt())
             it.draw(canvas)
         }
-        // leader: from the tag's bottom edge (40 dp in from its outer side) straight down, then a rounded turn into the dot's halo
+        // leader: from the tag's bottom edge (40 dp in from its outer side) straight down, then a rounded turn into the
+        // dot's halo; a dot nearer the edge than that sits under its tag, so the line just drops straight into it
         val r = 8 * d
+        val halo = 12 * d
         spots.forEach { s ->
             val ax = if (s.left) 40 * d else width - 40 * d
             val x = dotX(s); val y = dotY(s)
-            val dir = if (x > ax) 1 else -1
             path.reset()
-            path.moveTo(ax, s.tag.bottom.toFloat())
-            path.lineTo(ax, y - r)
-            path.quadTo(ax, y, ax + dir * r, y)
-            path.lineTo(x - dir * 12 * d, y)
+            if (if (s.left) x <= ax else x >= ax) {
+                path.moveTo(x, s.tag.bottom.toFloat())
+                path.lineTo(x, y - halo)
+            } else {
+                val dir = if (x > ax) 1 else -1
+                path.moveTo(ax, s.tag.bottom.toFloat())
+                path.lineTo(ax, y - r)
+                path.quadTo(ax, y, ax + dir * r, y)
+                path.lineTo(x - dir * halo, y)
+            }
             line.color = (s.color and 0x00FFFFFF) or 0xCC000000.toInt()
             canvas.drawPath(path, line)
         }

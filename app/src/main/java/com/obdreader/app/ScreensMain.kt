@@ -350,7 +350,7 @@ class HomeScreen(a: MainActivity) : Screen(a) {
             add(hbox(12) {
                 add(button("Live view", Ui.Btn.SECONDARY, R.drawable.ic_pulse, height = 52) { a.push(LiveScreen(a)) }, weight = 1f)
                 add(button("Dashboard", Ui.Btn.SECONDARY, R.drawable.ic_gauge, height = 52) { a.push(DashboardScreen(a)) }, weight = 1f)
-            }).gapAbove(dp(24))
+            }).gapAbove(dp(8)) // the picture already ends in clear space under the wheels
 
             // car health
             add(card(pad = 24, gap = 16) {
