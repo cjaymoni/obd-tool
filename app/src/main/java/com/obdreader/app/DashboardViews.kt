@@ -36,13 +36,39 @@ class DashBanner(val iconRes: Int, val dot: Int, val fg: Int, val bg: Int, val t
  */
 class DashModel(
     val speedText: String, val speedUnit: String, val speedFrac: Float?, val speedScale: List<String>,
-    val rpm: Float?, val rpmMax: Float, val rpmRed: Float,
+    /** Engine speed and its dial: high revs (amber) from [rpmAmber], too high (red) from [rpmRed]. */
+    val rpm: Float?, val rpmMax: Float, val rpmAmber: Float, val rpmRed: Float,
     val tempText: String, val tempFrac: Float?, val tempHot: Boolean,
     /** Fuel: null text = the car doesn't report its fuel level. */
     val fuelText: String?, val fuelFrac: Float?, val fuelLow: Boolean,
     val battery: String, val trip: String, val average: String, val outside: String,
     val lights: List<DashLight>, val banner: DashBanner?, val spot: Int?,
-)
+) {
+    /** Which part of the rev dial [rpm] falls in (the current engine speed by default). */
+    fun revZone(rpm: Float? = this.rpm) = when {
+        rpm == null -> RevZone.NORMAL
+        rpm >= rpmRed -> RevZone.RED
+        rpm >= rpmAmber -> RevZone.HIGH
+        else -> RevZone.NORMAL
+    }
+}
+
+enum class RevZone { NORMAL, HIGH, RED }
+
+/**
+ * The rev dial's colours by zone: [zone] for the band behind the needle, [fill] for the needle's arc,
+ * [text] for numbers and scale labels (lighter tints that read on the dark background).
+ */
+private class RevInk(context: Context) {
+    private val amber = context.getColor(R.color.amber)
+    private val red = context.getColor(R.color.red)
+    private val amberText = context.getColor(R.color.dash_amber_text)
+    private val redText = context.getColor(R.color.dash_red_text)
+    val amberZone = context.getColor(R.color.dash_amber_zone)
+    val redZone = context.getColor(R.color.dash_red_zone)
+    fun fill(z: RevZone, normal: Int) = when (z) { RevZone.RED -> red; RevZone.HIGH -> amber; RevZone.NORMAL -> normal }
+    fun text(z: RevZone, normal: Int) = when (z) { RevZone.RED -> redText; RevZone.HIGH -> amberText; RevZone.NORMAL -> normal }
+}
 
 /** Shared drawing bits: fonts, a text paint, and "sweep a fraction of the time" for needles. */
 private class Ink(context: Context) {
@@ -126,7 +152,7 @@ class LiveGraphView(context: Context) : View(context) {
 // Upright dashboard -------------------------------------------------------------------------------
 
 /**
- * The upright dashboard's rev ring: a 240° ring for engine speed (red zone near the top), the
+ * The upright dashboard's rev ring: a 240° ring for engine speed (amber then red zone near the top), the
  * speed in big numbers inside, and the engine speed under it. Drawn on a 300 × 280 grid that
  * scales to the width it gets, like a real instrument.
  */
@@ -136,10 +162,8 @@ class RevRingView(context: Context) : View(context) {
     private val white = context.getColor(R.color.dash_text)
     private val muted = context.getColor(R.color.dash_muted)
     private val faint = context.getColor(R.color.dash_faint)
-    private val red = context.getColor(R.color.red)
-    private val redText = context.getColor(R.color.dash_red_text)
     private val track = context.getColor(R.color.dash_track)
-    private val zone = context.getColor(R.color.dash_red_zone)
+    private val rev = RevInk(context)
     private val ring = stroke(10f)
     private val big = ink.text(white, 96f).apply { letterSpacing = -0.05f }
     private val unitP = ink.text(muted, 15f)
@@ -170,19 +194,21 @@ class RevRingView(context: Context) : View(context) {
         canvas.save()
         canvas.scale(width / 300f, width / 300f)
         val start = 150f; val sweep = 240f
+        val amberFrac = m.rpmAmber / m.rpmMax
         val redFrac = m.rpmRed / m.rpmMax
         ring.color = track; canvas.drawArc(oval, start, sweep, false, ring)
-        ring.color = zone; canvas.drawArc(oval, start + sweep * redFrac, sweep * (1 - redFrac), false, ring)
-        val hot = (m.rpm ?: 0f) >= m.rpmRed
+        ring.color = rev.amberZone; canvas.drawArc(oval, start + sweep * amberFrac, sweep * (redFrac - amberFrac), false, ring)
+        ring.color = rev.redZone; canvas.drawArc(oval, start + sweep * redFrac, sweep * (1 - redFrac), false, ring)
+        val zone = m.revZone()
         if (m.rpm != null && glide.shown > 0.003f) {
-            ring.color = if (hot) red else white
+            ring.color = rev.fill(zone, white)
             canvas.drawArc(oval, start, sweep * glide.shown, false, ring)
         }
         // 0 to 8 (×1000) inside the ring
         val steps = (m.rpmMax / 1000).toInt()
         for (n in 0..steps) {
             val a = Math.toRadians((start + sweep * n * 1000 / m.rpmMax).toDouble())
-            label.color = if (n * 1000 >= m.rpmRed) redText else faint
+            label.color = rev.text(m.revZone(n * 1000f), faint)
             canvas.drawText("$n", 150 + 110 * cos(a).toFloat(), baseline(label, 150 + 110 * sin(a).toFloat()), label)
         }
         big.color = if (m.speedFrac == null) faint else white
@@ -190,7 +216,7 @@ class RevRingView(context: Context) : View(context) {
         canvas.drawText(m.speedUnit, 150f, baseline(unitP, 190f), unitP)
         // "2140 rpm" under the ring, the number bold
         val num = m.rpm?.let { Units.number(it.toDouble()) } ?: Units.NO_VALUE
-        rpmBold.color = if (hot) redText else white
+        rpmBold.color = rev.text(zone, white)
         val w1 = rpmBold.measureText(num); val w2 = rpmUnit.measureText(" rpm")
         val x = 150 - (w1 + w2) / 2
         val y = baseline(rpmBold, 270f)
@@ -275,6 +301,7 @@ class CapsuleView(context: Context) : View(context) {
     private val amber = c(R.color.amber)
     private val redText = c(R.color.dash_red_text)
     private val amberText = c(R.color.dash_amber_text)
+    private val rev = RevInk(context)
     private val bg = c(R.color.dash_bg)
     private val card = c(R.color.dash_card)
     private val track = c(R.color.dash_track)
@@ -381,15 +408,17 @@ class CapsuleView(context: Context) : View(context) {
         rect.set(649 - 166f, 195 - 166f, 649 + 166f, 195 + 166f); canvas.drawArc(rect, -68f, 136f, false, guide)
         rect.set(649 - 150f, 45f, 649 + 150f, 345f)
         band.color = card; canvas.drawArc(rect, -50f, 100f, false, band)
+        // engine speed climbs from the bottom (50°) to the top (-50°)
+        val amberFrac = m.rpmAmber / m.rpmMax
         val redFrac = m.rpmRed / m.rpmMax
-        band.color = c(R.color.dash_red_zone); canvas.drawArc(rect, -50f, 100f * (1 - redFrac), false, band)
-        val hot = (m.rpm ?: 0f) >= m.rpmRed
+        band.color = rev.amberZone; canvas.drawArc(rect, 50f - 100f * redFrac, 100f * (redFrac - amberFrac), false, band)
+        band.color = rev.redZone; canvas.drawArc(rect, -50f, 100f * (1 - redFrac), false, band)
         if (m.rpm != null && rpmGlide.shown > 0.005f) {
-            band.color = if (hot) red else white
+            band.color = rev.fill(m.revZone(), white)
             canvas.drawArc(rect, 50f - 100f * rpmGlide.shown, 100f * rpmGlide.shown, false, band)
         }
         val steps = (m.rpmMax / 1000).toInt()
-        for (n in 0..steps step 2) label(canvas, 649f, 50f - 100f * n * 1000 / m.rpmMax, "$n", if (n * 1000 >= m.rpmRed) redText else faint)
+        for (n in 0..steps step 2) label(canvas, 649f, 50f - 100f * n * 1000 / m.rpmMax, "$n", rev.text(m.revZone(n * 1000f), faint))
     }
 
     private fun label(canvas: Canvas, cx: Float, deg: Float, t: String, color: Int) {
@@ -464,8 +493,7 @@ class CapsuleView(context: Context) : View(context) {
         canvas.drawText(m.speedUnit, 225f, baseline(unitP, 210f), unitP)
         iconLine(canvas, 225f, 234f, R.drawable.ic_tt_road, "Trip ${m.trip}")
 
-        val hot = (m.rpm ?: 0f) >= m.rpmRed
-        bigP.color = when { m.rpm == null -> faint; hot -> redText; else -> white }
+        bigP.color = if (m.rpm == null) faint else rev.text(m.revZone(), white)
         canvas.drawText(m.rpm?.let { "%.1f".format(it / 1000) } ?: Units.NO_VALUE, 619f, baseline(bigP, 152f), bigP)
         canvas.drawText("rpm × 1000", 619f, baseline(unitP, 210f), unitP)
         iconLine(canvas, 619f, 234f, R.drawable.ic_tt_battery, "Battery ${m.battery}")
