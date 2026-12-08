@@ -18,6 +18,8 @@ interface ObdLink {
     fun send(cmd: String, timeoutMs: Long = 4000): String
     /** Put echo/spaces/headers back to what the app's parser expects (after a laptop used the bridge). */
     fun restoreFormat() {}
+    /** True when [restoreFormat] had to stop part-way: run it again before reading anything. */
+    val formatRestorePending: Boolean get() = false
     /** True for 29-bit CAN (protocols 7 and 9): longer headers. */
     val is29bit: Boolean get() = protocol == "7" || protocol == "9"
     /**

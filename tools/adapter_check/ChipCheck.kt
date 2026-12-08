@@ -17,7 +17,8 @@ private const val STN_RESET = "ELM327 v1.4b"
 private const val STN_FIRMWARE = "STN2120 v5.6.19"
 private const val STN_DEVICE = "OBDLink MX+ r1.2"
 /** Short waits so the checks with silent commands run quickly: the fake answers in well under this. */
-private val CHECK_TIMING = Elm327Link.Timing(settingMs = 250, settlePauseMs = 20, resetMs = 300, protocolMs = 400)
+private val CHECK_TIMING = Elm327Link.Timing(settingMs = 250, settlePauseMs = 20, resetMs = 300, protocolMs = 400,
+    restoreStepsWithinMs = 1_000)
 /** The bridge waits 15 s for restoreFormat; scaled down the way the check's AT timeout is (250 ms for 1 s). */
 private const val BRIDGE_BUDGET_SCALED_MS = 15_000L * 250 / 1_000
 /** A request the fake leaves unanswered gets this long. */
@@ -374,9 +375,42 @@ private fun switchBackChecks(check: (String, Boolean) -> Unit) {
         val started = System.nanoTime()
         link.restoreFormat()
         val tookMs = (System.nanoTime() - started) / 1_000_000
-        check("after the bridge, an adapter that stopped answering: gives up within the bridge's wait",
-            tookMs < BRIDGE_BUDGET_SCALED_MS && log.mentions("ATE0", "didn't answer"))
+        check("after the bridge, an adapter that stopped answering: stops within the bridge's wait and says so",
+            tookMs < BRIDGE_BUDGET_SCALED_MS && log.mentions("ATE0", "stopped", "tried again"))
+        check("after the bridge, an adapter that stopped answering: the restore is left for the next poll", link.formatRestorePending)
         if (tookMs >= BRIDGE_BUDGET_SCALED_MS) println("      took $tookMs ms")
+    }
+
+    withChip(FakeChip(reset = "ELM327 v1.4b")) { link, _, fake ->
+        // the laptop turned headers on and filtered; the adapter's reply to ATH0 comes muddled once
+        link.send("ATH1"); link.send("ATCRA7E9")
+        fake.stoppedOnceNow += "ATH0"
+        link.restoreFormat()
+        check("after the bridge, ATH0 muddled once: asked again, headers end off and the filter is cleared",
+            !fake.headersOn && fake.backToAll() && !link.formatRestorePending)
+    }
+
+    withChip(FakeChip(reset = "ELM327 v1.4b")) { link, log, fake ->
+        link.send("ATH1"); link.send("ATCRA7E9")
+        fake.silentNow += "ATE0"
+        val mark = fake.sent().size
+        link.restoreFormat()
+        val after = fake.sentSince(mark)
+        check("after the bridge, no answer to ATE0 only: the rest of the restore still happens",
+            listOf("ATL0", "ATS0", "ATH0", "ATAT1", "ATDPN", "ATAR").all { it in after } && !fake.headersOn &&
+                fake.backToAll() && !link.formatRestorePending)
+        check("after the bridge, no answer to ATE0 only: logged and gone on from", log.mentions("ATE0", "no clear answer", "going on"))
+    }
+
+    withChip(FakeChip(reset = "ELM327 v1.4b")) { link, _, fake ->
+        link.send("ATH1"); link.send("ATCRA7E9")
+        fake.deaf = true
+        link.restoreFormat()
+        val stopped = link.formatRestorePending
+        fake.deaf = false
+        link.restoreFormat()
+        check("after the bridge, a stop then a retry on the next tick: finished the second time",
+            stopped && !link.formatRestorePending && !fake.headersOn && fake.backToAll())
     }
 }
 
@@ -392,6 +426,18 @@ fun slowAdapterChecks(check: (String, Boolean) -> Unit) {
         check("late reset banner: back in step before the settings, so each is answered clearly and the name is known",
             info?.name == "ELM327 v1.4b" && link.elmVersion == "ELM327 v1.4b" && log.none { it.contains("no clear answer", ignoreCase = true) })
         check("late reset banner: engine-only switches and comes back", link.engineRead(fake) == ("7E0" to "7E8") && fake.backToAll())
+    }
+
+    // replies slower than the settle pause: a reply that looks settled may have one more still on its way
+    withChip(FakeChip(reset = "ELM327 v1.4b", lateBanner = true, latencyMs = 60)) { link, log, fake ->
+        val info = link.adapterInfo
+        check("late reset banner, replies slower than the pause: connects, back in step", link.isConnected &&
+            link.protocol == "6" && link.send("010C") == "410C1AF8")
+        check("late reset banner, replies slower than the pause: name and version right, nothing refused",
+            info?.name == "ELM327 v1.4b" && link.elmVersion == "ELM327 v1.4b" && info.refused.isEmpty() &&
+                info.kindIs(AdapterKind.ELM327) && log.none { it.contains("no clear answer", ignoreCase = true) })
+        check("late reset banner, replies slower than the pause: engine-only switches and comes back",
+            link.engineRead(fake) == ("7E0" to "7E8") && fake.backToAll())
     }
 
     withChip(FakeChip(reset = STN_RESET, firmware = STN_FIRMWARE, device = STN_DEVICE, stoppedOnce = setOf("STI"))) { link, _, _ ->

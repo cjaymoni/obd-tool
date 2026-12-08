@@ -80,10 +80,16 @@ class FakeAdapter(
     @Volatile private var fastTiming = false
     /** Echo is on after power-up and ATZ, like a real ELM327, until ATE0. */
     @Volatile private var echo = true
-    @Volatile private var deaf = false
+    /** Answers nothing while true; a check can switch it at any time (an adapter that hangs, then recovers). */
+    @Volatile var deaf = false
+    /** Headers on (ATH1) or off (ATH0). */
+    @Volatile var headersOn = false
     /** What an interrupted command left to print, sent before the next reply. */
     private var leftover = ""
     private val stoppedAlready = mutableSetOf<String>()
+    /** Like [FakeChip.silentTo] and [FakeChip.stoppedOnce], but set by a check after connecting. */
+    val silentNow: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+    val stoppedOnceNow: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
     /** A [FakeChip.lateBanner] reset whose banner hasn't been printed yet. */
     private var bannerPending = false
 
@@ -111,7 +117,7 @@ class FakeAdapter(
             if (c.toChar() != '\r') { line.append(c.toChar()); continue }
             val cmd = line.toString(); line.clear()
             synchronized(commands) { commands += cmd }
-            if (deaf || cmd in chip.silentTo) continue
+            if (deaf || cmd in chip.silentTo || cmd in silentNow) continue
             if (cmd == chip.deafAfter) { deaf = true; continue }
             if (chip.latencyMs > 0) Thread.sleep(chip.latencyMs)
             if (bannerPending) {
@@ -126,7 +132,7 @@ class FakeAdapter(
                 continue
             }
             val echoed = if (echo) "$cmd\r" else ""
-            if (cmd in chip.stoppedOnce && stoppedAlready.add(cmd)) {
+            if ((cmd in chip.stoppedOnce && stoppedAlready.add(cmd)) || stoppedOnceNow.remove(cmd)) {
                 // the first character stopped what it was doing; the rest of the command is read as "?"
                 out.write("${echoed}STOPPED\r\r>".toByteArray()); out.flush()
                 leftover = "?\r\r>"
@@ -144,6 +150,8 @@ class FakeAdapter(
             cmd == "ATZ" -> "\r\r${chip.reset}".also { header = "7DF"; filter = null; fastTiming = false; echo = true }
             cmd == "ATE0" -> "OK".also { echo = false }
             cmd == "ATE1" -> "OK".also { echo = true }
+            cmd == "ATH0" -> "OK".also { headersOn = false }
+            cmd == "ATH1" -> "OK".also { headersOn = true }
             cmd == "ATI" -> chip.reset
             cmd == "STI" -> chip.firmware ?: unknown
             cmd == "STDI" -> chip.device ?: unknown

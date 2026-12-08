@@ -817,6 +817,12 @@ object ObdController {
         if (Session.bridgeBusy) { codeCheck.cancel(); return } // the laptop has the adapter (and may clear codes)
         val l = Session.link ?: return
         if (l === lostLink) return // already reported; the reconnect or disconnect replaces it
+        if (l.formatRestorePending) {
+            // putting the adapter back after the bridge stopped part-way: finish it before reading anything,
+            // or a laptop's echo, spaces or headers would be read as data
+            try { l.restoreFormat() } catch (e: IOException) { linkLost(l, e); return }
+            if (l.formatRestorePending) return
+        }
         val alertTurn = lastTickWasValue
         lastTickWasValue = false
         if (alertTurn && alertCheckStep(l)) return
