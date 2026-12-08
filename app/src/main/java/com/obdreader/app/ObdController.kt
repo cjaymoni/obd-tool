@@ -1304,7 +1304,7 @@ object ObdController {
     /** The read itself. Worker thread. @throws IOException when the link breaks. */
     private fun readAllComputers(l: ObdLink, make: DtcDescriptions.Make?) {
         Session.log("Reading every computer (make: ${make?.label ?: "not known"})")
-        val scan = AllComputers.run(l, AllComputers.computersFor(make), knowsMake = make != null, log = Session::log,
+        val scan = AllComputers.run(l, AllComputers.computersFor(make), knowsMake = AllComputers.knowsComputersOf(make), log = Session::log,
             stop = { Session.link !== l || Session.bridgeBusy })
         if (Session.link !== l) return // the user let go of this adapter meanwhile
         Session.computerScan = scan
@@ -1499,7 +1499,7 @@ object ObdController {
     }
 
     private fun newAlertMonitor() = AlertMonitor(
-        describe = { DtcDescriptions.describe(it, Session.vin) },
+        describe = { DtcDescriptions.describe(it, Session.vin, currentCar?.model) },
         temperatureText = { Units.temperature(it).text },
     )
 

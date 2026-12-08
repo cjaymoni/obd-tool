@@ -175,6 +175,8 @@ private fun computerListChecks(check: (String, Boolean) -> Unit) {
     check("make: none", AllComputers.makeOf(null, null) == null && AllComputers.makeOf(null, "") == null &&
         AllComputers.makeOf(null, "Volvo") == null && AllComputers.makeOf(null, "Fordson") == null)
     check("make: from a name the lists added", AllComputers.makeOf(null, "Mercedes-Benz") == Make.MERCEDES)
+    check("a make with no computers listed counts as unknown for the summary", !AllComputers.knowsComputersOf(Make.MERCEDES) &&
+        !AllComputers.knowsComputersOf(Make.HONDA) && !AllComputers.knowsComputersOf(null) && AllComputers.knowsComputersOf(Make.TOYOTA))
 
     check("older car: only the engine, said plainly", AllComputers.unavailableReason(isCan = false, is29bit = false) == AllComputers.ENGINE_ONLY &&
         AllComputers.ENGINE_ONLY.contains("only the engine"))
