@@ -93,6 +93,8 @@ object ObdController {
     private const val VOLTAGE_CHECK_MS = 5_000L
     /** RPM older than this doesn't count when judging whether the engine is running. */
     private const val RPM_MAX_AGE_MS = 5_000L
+    /** Wait for a Mode 09 text reply (calibration IDs, ECU name): several lines, more on an older car. */
+    private const val MODE09_TEXT_TIMEOUT_MS = 8_000L
     /** Fuel level (%), and how old a reading may be for the range: it's polled every few seconds. */
     private const val FUEL_LEVEL_PID = 0x2F
     private const val FUEL_LEVEL_MAX_AGE_MS = 120_000L
@@ -474,9 +476,14 @@ object ObdController {
 
     // ================================================================ connecting
 
-    fun connectDemo() {
+    /**
+     * Connect to the simulated car. [bus] picks how it talks: CAN like most 2008 and newer cars (the
+     * default), or an older car's protocol (ISO 9141-2, J1850 VPW, KWP2000) with that protocol's reply
+     * format and slower replies, for trying the app as an older car would show it.
+     */
+    fun connectDemo(bus: DemoLink.Bus = DemoLink.Bus.CAN) {
         Session.isDemo = true
-        runConnect { DemoLink { Session.log(it) } }
+        runConnect { DemoLink(bus) { Session.log(it) } }
     }
 
     fun connectBluetooth(device: BluetoothDevice) = connectBluetooth(device, quiet = false)
@@ -1043,14 +1050,15 @@ object ObdController {
                 }
                 if (sup9.isEmpty() || 0x02 in sup9) {
                     // same rule as the automatic read: a failed or partial reply leaves the VIN as it was
-                    val vin = VinAutoRead.vinFrom(l.send("0902", VinAutoRead.TIMEOUT_MS))
+                    val vin = LegacyInfo.readVin(l.isCan, l.protocol, checkBytesUsable, VinAutoRead.TIMEOUT_MS,
+                        { cmd, timeout -> l.send(cmd, timeout) }, Session::log)
                     if (vin != null) Session.vin = vin else Session.log("Couldn't read the VIN (no clear answer)")
                     emit { it.onVehicleChanged() }
                     if (vin != null) main.post { if (Session.link === l) matchCar() }
                 }
-                if (0x04 in sup9) ObdParser.parseAscii(l.send("0904", 8000), 0x04, l.isCan)
+                if (0x04 in sup9) readText(l, 0x04)
                     .takeIf { it.isNotEmpty() }?.let { save("Calibration ID", it.joinToString("\n")) }
-                if (0x0A in sup9) ObdParser.parseAscii(l.send("090A", 8000), 0x0A, l.isCan)
+                if (0x0A in sup9) readText(l, 0x0A)
                     .takeIf { it.isNotEmpty() }?.let { save("Computer name", it.joinToString("\n")) }
                 if (sup9.isEmpty() && Session.ecu.isEmpty()) save("Computer IDs", "Not reported by this car")
                 Unit
@@ -1091,7 +1099,9 @@ object ObdController {
                 checkNotRestarted(support)
                 val sup9 = ObdParser.supportedPids(support, 0x00, "49")
                 if (!VinAutoRead.shouldAskVin(sup9)) Session.VIN_NOT_REPORTED
-                else l.send("0902", VinAutoRead.TIMEOUT_MS).also { checkNotRestarted(it) }.let { VinAutoRead.vinFrom(it) }
+                // every reply checked: an older car whose headers-on reply can't be used is asked twice
+                else LegacyInfo.readVin(l.isCan, l.protocol, checkBytesUsable, VinAutoRead.TIMEOUT_MS,
+                    { cmd, timeout -> l.send(cmd, timeout).also { checkNotRestarted(it) } }, Session::log)
             }
             vinBlame.returned(System.currentTimeMillis())
             if (vin == null) { Session.log("Couldn't read the VIN (no clear answer); it stays unknown"); return }
@@ -1111,6 +1121,10 @@ object ObdController {
             Session.log("Couldn't read the VIN: ${e.message}")
         }
     }
+
+    /** Mode 09 text items ([pid] 04 calibration IDs, 0A ECU name), every module's. Worker thread. */
+    private fun readText(l: ObdLink, pid: Int): List<String> =
+        LegacyInfo.readText(pid, l.isCan, l.protocol, checkBytesUsable, MODE09_TEXT_TIMEOUT_MS, { cmd, timeout -> l.send(cmd, timeout) }, Session::log)
 
     /** Throws if [reply] shows the adapter restarted; a low-voltage reset isn't blamed on the read. */
     private fun checkNotRestarted(reply: String) {
@@ -1140,17 +1154,21 @@ object ObdController {
         try { return block() } finally { l.send("ATH0") }
     }
 
-    /** Which modules answer, and how many PIDs each supports. Worker thread. */
+    /**
+     * Whether this connection's adapter shows usable check bytes with headers on (older cars only; see
+     * [LegacyInfo.checkBytesUsable]). Set by [discoverModules] on every connection; worker thread.
+     */
+    @Volatile private var checkBytesUsable = true
+
+    /** Which modules answer, and how many PIDs each supports; also decides [checkBytesUsable]. Worker thread. */
     private fun discoverModules(l: ObdLink): List<Module> = try {
+        checkBytesUsable = true
         val raw = withHeaders(l) { l.send("0100", 6000) }
-        Diagnostics.messages(raw, l.isCan, l.is29bit)
-            .filter { it.data.size >= 6 && it.data[0] == 0x41 && it.data[1] == 0x00 }
-            .map { m ->
-                val bits = (2 until 6).sumOf { Integer.bitCount(m.data[it]) }
-                Module(m.header, Diagnostics.moduleName(m.header, l.isCan, l.is29bit), bits)
-            }
-            .distinctBy { it.address }
-            .sortedBy { it.address }
+        if (!l.isCan && !LegacyInfo.checkBytesUsable(raw, l.protocol)) {
+            checkBytesUsable = false
+            Session.log("This adapter's lines with headers on can't be checked: the VIN and computer IDs are read with headers off")
+        }
+        Diagnostics.modulesFrom(raw, l.isCan, l.is29bit, l.protocol)
     } catch (e: IOException) { throw e } catch (e: Exception) {
         Session.log("Module discovery failed: ${e.message}"); emptyList()
     }
@@ -1162,24 +1180,18 @@ object ObdController {
     private fun readDtcsByModule(l: ObdLink): List<Dtc> {
         val modes = listOf(Triple("03", 0x43, Dtc.Kind.STORED), Triple("07", 0x47, Dtc.Kind.PENDING),
             Triple("0A", 0x4A, Dtc.Kind.PERMANENT))
-        val out = mutableListOf<Dtc>()
         try {
             val raws = withHeaders(l) { modes.map { l.send(it.first, 6000) } }
-            var understood = false
-            modes.forEachIndexed { i, (_, modeByte, kind) ->
-                for (m in Diagnostics.messages(raws[i], l.isCan, l.is29bit)) {
-                    if (m.data.isEmpty() || m.data[0] != modeByte) continue
-                    understood = true
-                    val module = Diagnostics.moduleName(m.header, l.isCan, l.is29bit)
-                    Diagnostics.dtcsIn(m, modeByte, l.isCan).forEach { out += Dtc(it, kind, module) }
-                }
+            val perMode = modes.mapIndexed { i, (_, modeByte, kind) ->
+                Diagnostics.dtcsFrom(raws[i], modeByte, kind, l.isCan, l.is29bit, l.protocol)
             }
-            if (understood) return out.distinct()
+            // an older car with no permanent-code support refuses 0A: the other two still count
+            if (perMode.any { it != null }) return perMode.flatMap { it.orEmpty() }.distinct()
             Session.log("Tagged code replies not understood; using the plain reader")
         } catch (e: IOException) { throw e } catch (e: Exception) {
             Session.log("Tagged code read failed (${e.message}); using the plain reader")
         }
-        out.clear()
+        val out = mutableListOf<Dtc>()
         for ((cmd, modeByte, kind) in modes) {
             ObdParser.parseDtcs(l.send(cmd, 6000), "%02X".format(modeByte), l.isCan)
                 .forEach { out += Dtc(it, kind, "Unknown module") }
