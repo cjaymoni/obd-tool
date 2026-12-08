@@ -220,9 +220,17 @@ private fun modelYears(d: DtcDescriptions) {
     check("model year: unknown for a code that isn't a year (0, U, Z)",
         listOf("1C4RJFAG00C000001", "1C4RJFAG0UC000001", "1C4RJFAG0ZC000001").all { d.modelYear(it) == null })
     check("model year: unknown for a short VIN", d.modelYear("1C4RJ") == null)
+    // a later-cycle year past next year can't be real: the car was built where position 7 isn't the cycle mark
+    check("model year: letter in 7th place but 2037 is in the future, so 2007", d.modelYear("KL1TD5A687B000001", 2026) == 2007)
+    check("model year: next year's models are already on sale (2027 in 2026)", d.modelYear("1C4RJFAG0VC000001", 2026) == 2027)
+    check("model year: 2028 in 2026 is taken as 1998", d.modelYear("1C4RJFAG0WC000001", 2026) == 1998)
 
     val chrysler = d.manufacturerEntries.getValue(DtcDescriptions.Make.CHRYSLER)
     check("every Chrysler entry is limited to a model year (their numbers were reused)", chrysler.values.all { it.validFrom != null })
+    val years = d.manufacturerEntries.flatMap { (make, t) -> t.mapNotNull { (code, e) -> e.validFrom?.let { "${make.name} $code" to it } } }.toMap()
+    check("every model-year limit is the first year its bulletin covers (pinned)", years == FIRST_MODEL_YEAR)
+    (years.keys + FIRST_MODEL_YEAR.keys).filter { years[it] != FIRST_MODEL_YEAR[it] }
+        .forEach { println("      $it: table ${years[it]}, pinned ${FIRST_MODEL_YEAR[it]}") }
     for ((name, vin) in listOf("1996 Jeep (1J4)" to "1J4FJ68S4TL000001", "1990s Dodge (1B3)" to "1B3ES56C3VD000001",
             "Chrysler with no readable year" to "1C4RJFAG00C000001")) {
         val shown = chrysler.keys.filter { d.info(it, vin).known }
@@ -249,7 +257,37 @@ private fun modelYears(d: DtcDescriptions) {
         d.info("P1101", daewooEra).make == DtcDescriptions.Make.GM.label)
     check("2015 Korean-built Chevrolet (KL1) gets GM's table", gm.all { d.info(it, newKorean).known })
     check("KL1 with no readable year falls back", !d.info("P1101", "KL1JC5SB00B000001").known)
+    check("Korean-built 2007 Chevrolet with a letter in 7th place (not read as 2037) gets no GM entry",
+        !d.info("P1101", "KL1TD5A687B000001").known)
+
+    // a car the table is off for, or a code held only for other years, is "not in the list for this car"
+    val forThisCar = "(this code isn't in the app's list for this car)"
+    check("WF0 Ford fallback says 'for this car'", d.describe("P1000", europeanFord) == "Ford/Lincoln code for the engine or transmission $forThisCar")
+    check("WF0 Ford, code in no table: still 'for this car'", d.describe("P1999", europeanFord).endsWith(forThisCar))
+    check("2008 KL1 fallback says 'for this car'", d.describe("P1101", daewooEra).endsWith(forThisCar))
+    check("Chrysler code held from a later year says 'for this car'", d.describe("P1626", "1C4RJFAG0KC000001").endsWith(forThisCar))
+    check("a code in no table on a covered car keeps the plain fallback",
+        d.describe("P1999", VIN_OF.getValue(DtcDescriptions.Make.FORD)) == "Ford/Lincoln code for the engine or transmission (this code isn't in the app's list)")
 }
+
+/**
+ * The first model year each year-limited entry holds from: the earliest model year in the cited bulletin.
+ * Pinned here so a table edit can't move one by accident; change both together, from the bulletin.
+ */
+private val FIRST_MODEL_YEAR: Map<String, Int> = mapOf(
+    "CHRYSLER P1004" to 2013, // 18-103-16
+    "CHRYSLER P1066" to 2016, "CHRYSLER P1068" to 2016, "CHRYSLER P106A" to 2016, "CHRYSLER P106C" to 2016,
+    "CHRYSLER P1185" to 2016, // 18-009-16
+    "CHRYSLER P1128" to 2014, // 18-009-15
+    "CHRYSLER P1129" to 2023, // 18-039-24
+    "CHRYSLER P1206" to 2020, "CHRYSLER P1404" to 2017, "CHRYSLER P1451" to 2010,
+    "CHRYSLER P1477" to 2015, "CHRYSLER P1507" to 2019, "CHRYSLER P1524" to 2017, "CHRYSLER P1607" to 2008,
+    "CHRYSLER P1614" to 2019, "CHRYSLER P1625" to 2019, "CHRYSLER P1626" to 2024, "CHRYSLER P1720" to 2015,
+    "CHRYSLER P1775" to 2013, "CHRYSLER P1776" to 2003, "CHRYSLER P1217" to 2015, "CHRYSLER P121B" to 2015,
+    "CHRYSLER P1239" to 2014, "CHRYSLER P1621" to 2013, "CHRYSLER P1622" to 2013, "CHRYSLER P113C" to 2010,
+    "CHRYSLER P113D" to 2014, "CHRYSLER P1115" to 2015, "CHRYSLER P152F" to 2021, // 1804222REVC
+    "CHRYSLER P141B" to 2019, "CHRYSLER P141C" to 2019,
+)
 
 /**
  * The maker's own titles for the codes, as the source documents word them. Kept here in the checks only,
@@ -306,7 +344,9 @@ private val SOURCE_TITLES: Map<String, String> = mapOf(
     "GM P1380" to "Misfire Detected - Rough Road Data Not Available",
     "GM P1381" to "ABS System Rough Road Detection Communication Fault",
     "GM P1404" to "Exhaust Gas Recirculation (EGR) Closed Position Performance",
-    "GM P1518" to "Throttle Actuator Control (TAC) Module Serial Data Circuit", "GM P1101" to "Inlet Airflow System Performance",
+    "GM P1518" to "Throttle Actuator Control (TAC) Module Serial Data Circuit", 
+    // 12OBDG05A gives no title, only a component name and a monitor description (both checked)
+    "GM P1101" to "Inlet Airflow System Performance (naturally aspirated)",
     "GM P1516" to "Throttle Actuator Control (TAC) Module Throttle Actuator Position Performance",
     "GM P1682" to "Ignition Voltage Correlation", "GM P16F3" to "Internal Control Module Redundant Memory Performance",
     "GM P1174" to "Air Fuel Imbalance Bank 1", "GM P1175" to "Air Fuel Imbalance Bank 2",
@@ -335,6 +375,12 @@ private val SOURCE_TITLES: Map<String, String> = mapOf(
     "AUDI P310B" to "Low Pressure Fuel System Regulation, Fuel Pressure Outside Tolerance",
 )
 
+/** More of the source's own text for an entry, where its title alone isn't what the document says of the code. */
+private val SOURCE_TEXT: Map<String, String> = mapOf(
+    "GM P1101" to "Determines if there are multiple air induction problems affecting airflow and/or manifold pressure.",
+    "GM P16F3" to "Detect Processor Calculation faults due to RAM corruptions, ALU failures and ROM failures",
+)
+
 private fun words(s: String): Set<String> = s.lowercase().split(Regex("[^a-z0-9]+")).filter { it.isNotEmpty() }.toSet()
 
 /** Share of words two phrases have in common (Jaccard): 1.0 = the same words. */
@@ -346,9 +392,11 @@ private fun overlap(a: String, b: String): Double {
 /** The app's descriptions are its own wording: none reuses (nearly) the same words as its source's title. */
 private fun ownWording(d: DtcDescriptions) {
     val copied = d.manufacturerTables.flatMap { (make, t) ->
-        t.mapNotNull { (code, text) ->
-            val title = SOURCE_TITLES["${make.name} $code"] ?: return@mapNotNull null
-            "${make.name} $code: \"$text\" ~ \"$title\"".takeIf { overlap(text, title) >= COPY_OVERLAP }
+        t.flatMap { (code, text) ->
+            val key = "${make.name} $code"
+            listOfNotNull(SOURCE_TITLES[key], SOURCE_TEXT[key])
+                .filter { overlap(text, it) >= COPY_OVERLAP }
+                .map { "$key: \"$text\" ~ \"$it\"" }
         }
     }
     check("no maker description copies its source's title", copied.isEmpty())
@@ -360,7 +408,7 @@ private fun ownWording(d: DtcDescriptions) {
 }
 
 /** Word overlap at or above which a description counts as copied. */
-private const val COPY_OVERLAP = 0.75
+private const val COPY_OVERLAP = 0.6
 
 /** Entries whose source describes the code in a sentence rather than giving it a title. */
 private val NO_TITLE = setOf("TOYOTA P1135", "TOYOTA P1155", "HYUNDAI_KIA P1326", "HYUNDAI_KIA P1327")

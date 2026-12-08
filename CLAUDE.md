@@ -344,7 +344,9 @@ and fallbacks. Maker codes (127): Toyota/Lexus 18, Honda/Acura 17, Ford/Lincoln 
 Fords, VIN WF0…), GM's US brands 16 (Korean-built KL… cars from model year 2012 only),
 Chrysler/Dodge/Jeep/Ram 32 (each only from the model year its bulletin covers; a VIN whose year can't
 be read gets the fallback), Hyundai/Kia 2, Volkswagen 2, Audi 1. Other makes, and Opel/Vauxhall,
-always get the fallback (a WF0 or older KL… car is still named Ford or GM in `make`).
+always get the fallback (a WF0 or older KL… car is still named Ford or GM in `make`). When the make's
+table is off for the car, or has the code only for other model years, the fallback says the code isn't
+in the app's list "for this car".
 `Session.freeze: Pair<String?, List<Pair<label, value>>>?`: the code that triggered it plus
 label/value rows, with values already in the chosen units (they follow a change of units when read
 again); `null` = not read yet; empty = car has none. The numbers themselves are in
