@@ -184,9 +184,16 @@ object CarStatus {
     /** [issueCount] plus the other computers' codes: the number beside [overallWithOthers]. */
     fun totalIssueCount(others: List<Dtc> = otherWarnings()): Int = issueCount + others.size
 
-    /** Red when a code is confirmed or has its computer's warning light on, amber for pending only, green for none. */
+    /**
+     * How serious one code from the other computers (ABS, airbags, body, instruments) is: red only when that
+     * computer has its warning light on for it; confirmed with the light off, or pending, is amber. The one rule
+     * for these codes: the Health row, Home, the code's card and detail, the to-do and the report all go by it.
+     */
+    fun otherCodeLevel(d: Dtc): Level = if (d.warningLightOn == true) Level.CRITICAL else Level.ATTENTION
+
+    /** The other computers' codes together: the most serious of [otherCodeLevel], green for none. */
     fun otherComputersLevel(codes: List<Dtc>): Level = when {
-        codes.any { it.kind == Dtc.Kind.STORED || it.warningLightOn == true } -> Level.CRITICAL
+        codes.any { otherCodeLevel(it) == Level.CRITICAL } -> Level.CRITICAL
         codes.isNotEmpty() -> Level.ATTENTION
         else -> Level.GOOD
     }

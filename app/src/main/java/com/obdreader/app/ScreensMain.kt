@@ -210,21 +210,26 @@ fun isSeriousCode(code: String) = code.startsWith("P030") || code.startsWith("P0
  */
 data class Urgency(val step: Int, val label: String, val fg: Int, val bg: Int, val dot: Int)
 
+private val SEE_MECHANIC = Urgency(2, "See a mechanic today", R.color.red_text, R.color.red_bg, R.color.red)
+private val CHECK_SOON = Urgency(1, "Check soon", R.color.amber_text, R.color.amber_bg, R.color.amber)
+private val SEEN_ONCE = Urgency(0, "Seen once", R.color.amber_text, R.color.amber_bg, R.color.amber)
+
 /**
- * A code's urgency. One from the other computers (ABS, airbags…) follows [CarStatus.otherComputersLevel], the
- * rule their Health card and Home's level use, so the code's own card and detail agree with them.
+ * A code's urgency. One from the other computers (ABS, airbags…) follows [CarStatus.otherCodeLevel], the rule
+ * their Health row and Home's level use: its warning light on is the top step (the same words as the detail
+ * screen's scale), confirmed with the light off "Check soon", pending "Seen once".
  */
-fun urgencyOf(d: Dtc): Urgency {
-    if (!CarStatus.isOtherComputer(d.address)) return urgencyOf(d.code, d.kind)
-    return if (CarStatus.otherComputersLevel(listOf(d)) == Level.CRITICAL)
-        Urgency(2, "Get it checked soon", R.color.red_text, R.color.red_bg, R.color.red)
-    else Urgency(0, "Seen once", R.color.amber_text, R.color.amber_bg, R.color.amber)
+fun urgencyOf(d: Dtc): Urgency = when {
+    !CarStatus.isOtherComputer(d.address) -> urgencyOf(d.code, d.kind)
+    CarStatus.otherCodeLevel(d) == Level.CRITICAL -> SEE_MECHANIC
+    d.kind == Dtc.Kind.PENDING -> SEEN_ONCE
+    else -> CHECK_SOON // these computers give no PERMANENT
 }
 
 fun urgencyOf(code: String, kind: Dtc.Kind): Urgency = when {
-    isSeriousCode(code) && kind != Dtc.Kind.PERMANENT -> Urgency(2, "See a mechanic today", R.color.red_text, R.color.red_bg, R.color.red)
-    kind == Dtc.Kind.STORED -> Urgency(1, "Check soon", R.color.amber_text, R.color.amber_bg, R.color.amber)
-    kind == Dtc.Kind.PENDING -> Urgency(0, "Seen once", R.color.amber_text, R.color.amber_bg, R.color.amber)
+    isSeriousCode(code) && kind != Dtc.Kind.PERMANENT -> SEE_MECHANIC
+    kind == Dtc.Kind.STORED -> CHECK_SOON
+    kind == Dtc.Kind.PENDING -> SEEN_ONCE
     else -> Urgency(0, "Stays until fixed", R.color.blue_text, R.color.blue_bg, R.color.blue)
 }
 
@@ -730,8 +735,8 @@ class HomeScreen(a: MainActivity) : Screen(a) {
             CarStatus.coolantLevel() == Level.CRITICAL -> "Your engine is running hot. Stop when it's safe and let it cool."
             // serious because of the brakes, airbags or body: name them, since the engine itself is fine
             CarStatus.seriousOnlyElsewhere(others) -> {
-                val serious = others.filter { it.kind == Dtc.Kind.STORED || it.warningLightOn == true }
-                "The ${CarStatus.systemWords(serious.map { it.system })} reported a fault. Get it checked soon."
+                val lit = others.filter { CarStatus.otherCodeLevel(it) == Level.CRITICAL }
+                "A warning light is on for the ${CarStatus.systemWords(lit.map { it.system })}. See a mechanic today."
             }
             else -> "Your engine isn't running smoothly. See a mechanic today."
         }
@@ -918,7 +923,7 @@ class HealthScreen(a: MainActivity) : Screen(a) {
         else if (engineCodes.isNotEmpty()) todo("Get the engine checked", "In the next few weeks", R.drawable.ic_tt_engine, amber) { a.push(CodesScreen(a)) }
         if (codes.any { it.startsWith("P04") }) todo("Get the exhaust checked", "In the next few weeks", R.drawable.ic_cloud, amber) { a.push(CodesScreen(a)) }
         if (other != null && (other.level == Level.CRITICAL || other.level == Level.ATTENTION)) {
-            val lit = others.any { it.warningLightOn == true }
+            val lit = others.any { CarStatus.otherCodeLevel(it) == Level.CRITICAL }
             todo("Get the ${CarStatus.systemWords(others.map { it.system })} checked", if (lit) "A warning light is on" else "Codes from their own computers",
                 other.iconRes, if (other.level == Level.CRITICAL) red else amber) { a.push(CodesScreen(a)) }
         }
