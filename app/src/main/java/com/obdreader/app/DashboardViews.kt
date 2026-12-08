@@ -324,11 +324,13 @@ class CapsuleView(context: Context) : View(context) {
     private val rect = RectF()
     private val tmp = Path()
 
-    private val car: Drawable = context.getDrawable(R.drawable.car_top)!!.mutate().apply { setTint(white) }
+    private val top = Vehicles.current(context).top
+    private val car: Drawable = context.getDrawable(top.picture)!!
+    // the picture (1:2, with room for its shadow) centred on x 42 with the vehicle about 156 long from y 0
+    private val carRect = android.graphics.Rect(-2, -12, 86, 164)
     private val beam = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         shader = LinearGradient(0f, 14f, 0f, -46f, (white and 0x00FFFFFF) or 0x24000000, white and 0x00FFFFFF, Shader.TileMode.CLAMP)
     }
-    private val tail = stroke(3.5f).apply { color = red }
     private val icons = HashMap<Int, Drawable>()
     private fun icon(res: Int) = icons.getOrPut(res) { context.getDrawable(res)!!.mutate() }
 
@@ -469,22 +471,21 @@ class CapsuleView(context: Context) : View(context) {
         icon(l.iconRes).apply { setTint(color ?: off); setBounds(x.toInt(), (cy - 11).toInt(), (x + 22).toInt(), (cy + 11).toInt()); draw(canvas) }
     }
 
-    /** The car from above in the middle, headlights on, with a pulsing spot on the engine when something's wrong. */
+    /** The car from above (its body type's picture) in the middle, headlights on, with a pulsing spot on the engine when something's wrong. */
     private fun drawCar(canvas: Canvas, m: DashModel) {
         canvas.save()
         canvas.translate(380f, 150f)
         tmp.reset(); tmp.moveTo(24f, 14f); tmp.lineTo(-6f, -46f); tmp.lineTo(90f, -46f); tmp.lineTo(60f, 14f); tmp.close()
         canvas.drawPath(tmp, beam)
-        car.setBounds(5, 0, 79, 156)   // the drawing is 200 × 420
+        car.bounds = carRect
         car.draw(canvas)
-        tmp.reset(); tmp.moveTo(20f, 143f); tmp.cubicTo(30f, 147.5f, 54f, 147.5f, 64f, 143f)
-        canvas.drawPath(tmp, tail)
         m.spot?.let { spot ->
+            val x = carRect.left + top.engine.x * carRect.width()
+            val y = carRect.top + top.engine.y * carRect.height()
             val k = if (Motion.enabled) pulse else 0.5f
             fill.color = (spot and 0x00FFFFFF) or (((0.55f - 0.4f * k) * 255).toInt().coerceIn(0, 255) shl 24)
-            canvas.drawCircle(42f, 28f, 12f * (1 + 0.5f * k), fill)
-            fill.color = bg; canvas.drawCircle(42f, 28f, 7f, fill)
-            fill.color = spot; canvas.drawCircle(42f, 28f, 5f, fill)
+            canvas.drawCircle(x, y, 12f * (1 + 0.5f * k), fill)
+            fill.color = spot; canvas.drawCircle(x, y, 5f, fill)
         }
         canvas.restore()
     }

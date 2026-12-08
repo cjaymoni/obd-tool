@@ -1,7 +1,6 @@
 package com.obdreader.app
 
 import android.content.Context
-import android.content.res.ColorStateList
 import android.graphics.Canvas
 import android.graphics.ColorFilter
 import android.graphics.Paint
@@ -286,14 +285,13 @@ class GridDrawable(private val color: Int, private val step: Float, private val 
     @Deprecated("Deprecated in Java") override fun getOpacity() = PixelFormat.TRANSLUCENT
 }
 
-/** Car drawing (tinted vector) with status dots placed at fractions of its size. */
-class CarView(context: Context, top: Boolean, tint: Int, private val wDp: Int, private val hDp: Int) : FrameLayout(context) {
+/** A vehicle picture with status dots placed at fractions of its size. */
+class CarView(context: Context, picture: Int, private val wDp: Int, private val hDp: Int) : FrameLayout(context) {
     private val d = resources.displayMetrics.density
 
     init {
         addView(ImageView(context).apply {
-            setImageResource(if (top) R.drawable.car_top else R.drawable.car_side)
-            imageTintList = ColorStateList.valueOf(tint)
+            setImageResource(picture)
             scaleType = ImageView.ScaleType.FIT_XY
         }, LayoutParams((wDp * d).toInt(), (hDp * d).toInt()))
     }

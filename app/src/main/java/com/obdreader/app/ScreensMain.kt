@@ -725,14 +725,17 @@ class HealthScreen(a: MainActivity) : Screen(a) {
     private fun Ui.areaTile(label: String, iconRes: Int, value: String, unit: String, level: Level, state: String, onClick: () -> Unit): View =
         readingTile(label, iconRes, value, unit, level, null, text(state, 12f, CarStatus.textColor(level), Ui.Weight.MEDIUM, maxLines = 3), onClick).view
 
-    /** Top view of the car with a dot and a tag on each area that needs a look. */
+    /** Top view of the car (its body type's picture) with a dot and a tag on each area that needs a look. */
     private fun Ui.carFromAbove(): View = FrameLayout(c).apply {
         val engine = CarStatus.engineIssue(); val exhaust = CarStatus.exhaustIssue()
         val critical = CarStatus.overall() == Level.CRITICAL
-        val car = CarView(c, top = true, tint = color(R.color.text), wDp = 150, hDp = 300).apply {
-            alpha = 0.85f
-            if (engine) addDot(0.5f, 0.19f, color(if (critical) R.color.red else R.color.amber), 24)
-            if (exhaust) addDot(0.5f, 0.88f, color(R.color.amber), 24)
+        val top = Vehicles.current(c).top
+        val carTop = 16; val carW = 160; val carH = 320
+        // each tag sits level with its dot
+        fun tagTop(at: PicturePoint) = dp(carTop + (at.y * carH).toInt() - 24)
+        val car = CarView(c, top.picture, carW, carH).apply {
+            if (engine) addDot(top.engine.x, top.engine.y, color(if (critical) R.color.red else R.color.amber), 24)
+            if (exhaust) addDot(top.exhaust.x, top.exhaust.y, color(R.color.amber), 24)
             contentDescription = "Your car from above" + when {
                 engine && exhaust -> ". Warnings at the engine and the exhaust."
                 engine -> ". Warning at the engine."
@@ -740,13 +743,13 @@ class HealthScreen(a: MainActivity) : Screen(a) {
                 else -> ""
             }
         }
-        addView(car, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(16) })
+        addView(car, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(carTop) })
         if (engine) addView(calloutLabel("Engine", if (CarStatus.coolantLevel() == Level.CRITICAL && CarStatus.stored.isEmpty() && CarStatus.pending.isEmpty()) "Too hot"
                 else CarStatus.plural(CarStatus.issueCount, "warning"), if (critical) R.color.red_text else R.color.amber_text) { a.push(CodesScreen(a)) },
-            FrameLayout.LayoutParams(-2, -2, Gravity.END).apply { rightMargin = dp(8); topMargin = dp(48) })
+            FrameLayout.LayoutParams(-2, -2, Gravity.END).apply { rightMargin = dp(8); topMargin = tagTop(top.engine) })
         if (exhaust) addView(calloutLabel("Exhaust", "Check soon", R.color.amber_text) { a.push(CodesScreen(a)) },
-            FrameLayout.LayoutParams(-2, -2).apply { leftMargin = dp(8); topMargin = dp(256) })
-        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(330))
+            FrameLayout.LayoutParams(-2, -2).apply { leftMargin = dp(8); topMargin = tagTop(top.exhaust) })
+        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(carTop + carH + 4))
     }
 
     private fun Ui.calloutLabel(t: String, sub: String, fg: Int, onClick: () -> Unit): View = vbox(2) {
