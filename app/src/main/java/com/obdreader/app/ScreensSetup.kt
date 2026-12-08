@@ -15,6 +15,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
@@ -357,11 +358,13 @@ class AddCarScreen(
     private var tank: String
     private val tankAsShown: String
     private var error: String? = null
+    /** Makes the connected car's VIN points to ("Toyota/Lexus" → Toyota, Lexus), shown first in the make picker. */
+    private val vinMakes: List<String> = if (connectedCar) CarModels.named(a.ctl.connectedCarMake()) else emptyList()
     private val tankInLitres get() = a.ctl.units.volume == Units.Volume.LITRES
 
     init {
         val c = car
-        make = c?.make ?: (if (connectedCar) a.ctl.connectedCarMake().orEmpty() else "")
+        make = c?.make ?: vinMakes.singleOrNull().orEmpty()
         model = c?.model.orEmpty()
         year = c?.year?.toString().orEmpty()
         name = c?.name.orEmpty()
@@ -402,9 +405,18 @@ class AddCarScreen(
             add(vbox {
                 background = shape(color(R.color.surface), 28f)
                 setPadding(dp(20), dp(8), dp(20), dp(8))
-                add(field("Make", make, "e.g. Toyota") { make = it })
+                add(pickerField("Make", make, "Choose") {
+                    a.push(PickScreen(a, "Make", CarModels.makes, make, suggested = vinMakes,
+                        suggestedLabel = "From your car's chassis number") { picked ->
+                        if (CarModels.fold(picked) != CarModels.fold(make)) model = ""
+                        make = picked
+                    })
+                })
                 add(divider())
-                add(field("Model", model, "e.g. Corolla") { model = it })
+                add(pickerField("Model", model, if (make.isBlank()) "Choose the make first" else "Choose") {
+                    if (make.isBlank()) showError("Choose the make first.")
+                    else a.push(PickScreen(a, "${CarModels.known(make) ?: make.trim()} model", CarModels.models(make), model) { model = it })
+                })
                 add(divider())
                 add(field("Year", year, "e.g. 2014", numeric = true) { year = it })
                 add(divider())
@@ -424,6 +436,20 @@ class AddCarScreen(
                 Mode.ADD -> {}
             }
         })
+    }
+
+    /** Looks like [field], but opens a picker instead of the keyboard. */
+    private fun Ui.pickerField(label: String, value: String, hint: String, onClick: () -> Unit): View = hbox(12) {
+        minimumHeight = dp(72)
+        setPadding(0, dp(12), 0, dp(12))
+        add(vbox(4) {
+            add(text(label, 12f, R.color.muted))
+            add(text(value.ifBlank { hint }, 20f, if (value.isBlank()) R.color.muted else R.color.text, maxLines = 1))
+        }, weight = 1f)
+        add(icon(R.drawable.ic_chevron, R.color.muted, 16))
+        background = pressable(shape(Color.TRANSPARENT, 12f))
+        contentDescription = "$label: ${value.ifBlank { "not chosen" }}. Change"
+        isClickable = true; setOnClickListener { error = null; onClick() }
     }
 
     private fun Ui.field(label: String, value: String, hint: String, numeric: Boolean = false, decimal: Boolean = false,
@@ -521,6 +547,97 @@ class AddCarScreen(
 // First check ------------------------------------------------------------------------------------
 
 /** Onboarding's last step: runs the first check once connected, then sums it up. */
+/**
+ * A searchable list to pick one value from (a car's make or model). What's typed can be used as is,
+ * so a make or model missing from the list never blocks the user.
+ */
+class PickScreen(
+    a: MainActivity,
+    private val title: String,
+    private val options: List<String>,
+    private val current: String,
+    private val suggested: List<String> = emptyList(),
+    private val suggestedLabel: String? = null,
+    private val onPick: (String) -> Unit,
+) : Screen(a) {
+    private var query = ""
+
+    override fun refreshesOn(e: Ev) = false
+
+    override fun build(): View = with(ui) {
+        val results = vbox(8)
+        fun fill() {
+            results.removeAllViews()
+            val q = CarModels.fold(query)
+            val typed = query.trim()
+            val matches = options.filter { CarModels.fold(it).contains(q) }
+            fun addNote(s: String) = results.add(note(s).apply { setPadding(dp(8), dp(4), dp(8), 0) })
+            if (q.isEmpty() && suggested.isNotEmpty()) {
+                suggestedLabel?.let { results.add(label(it).apply { setPadding(dp(8), dp(8), dp(8), 0) }) }
+                results.add(listCard(suggested.map { optionRow(it) }))
+                results.add(label("All").apply { setPadding(dp(8), dp(8), dp(8), 0) })
+            }
+            if (matches.isNotEmpty()) results.add(listCard(matches.map { optionRow(it) }))
+            else if (options.isEmpty() && typed.isEmpty()) addNote("Type it above.")
+            // what's typed, below the matches, when it isn't exactly one of the options
+            if (typed.isNotEmpty() && options.none { CarModels.fold(it) == q }) {
+                if (matches.isEmpty() && options.isNotEmpty()) addNote("Not in the list. You can still use what you typed.")
+                results.add(listCard(listOf(row("Use \"$typed\"", leading = icon(R.drawable.ic_plus, R.color.text, 18), chevron = false) { pick(typed) })))
+            }
+        }
+        val search = EditText(c).apply {
+            setText(query)
+            hint = if (options.isEmpty()) "Type it" else "Search or type"
+            setHintTextColor(color(R.color.muted))
+            setTextColor(color(R.color.text))
+            textSize = 17f
+            typeface = regular
+            background = shape(color(R.color.surface), 20f)
+            setPadding(dp(20), dp(16), dp(20), dp(16))   // single-line ignores a minimum height
+            setSingleLine()
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            imeOptions = EditorInfo.IME_ACTION_DONE
+            filters = arrayOf(InputFilter.LengthFilter(Cars.MAX_TEXT))
+            contentDescription = "Search $title"
+            // Done uses what's typed: the one match if there's exactly one, else the text itself
+            setOnEditorActionListener { _, action, _ ->
+                if (action != EditorInfo.IME_ACTION_DONE || query.isBlank()) return@setOnEditorActionListener false
+                val q = CarModels.fold(query)
+                pick(options.firstOrNull { CarModels.fold(it) == q } ?: options.filter { CarModels.fold(it).contains(q) }.singleOrNull() ?: query.trim())
+                true
+            }
+            addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+                override fun afterTextChanged(s: Editable?) { query = s?.toString().orEmpty(); fill() }
+            })
+        }
+        fill()
+        // nothing to pick from: go straight to typing
+        if (options.isEmpty()) search.post {
+            search.requestFocus()
+            c.getSystemService(InputMethodManager::class.java)?.showSoftInput(search, InputMethodManager.SHOW_IMPLICIT)
+        }
+        vbox(12) {
+            add(header(title, { a.back() }))
+            add(page {
+                add(search)
+                add(results)
+            })
+        }
+    }
+
+    private fun Ui.optionRow(option: String): View {
+        val on = CarModels.fold(option) == CarModels.fold(current)
+        return row(option, trailing = if (on) "Chosen" else null, chevron = false, titleWeight = if (on) Ui.Weight.MEDIUM else Ui.Weight.REGULAR) { pick(option) }
+    }
+
+    private fun pick(value: String) {
+        onPick(value)
+        a.back()
+    }
+}
+
 class FirstCheckScreen(a: MainActivity) : Screen(a) {
     private var startedAt = 0L
     private var lastProgress = 0f

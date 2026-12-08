@@ -42,7 +42,6 @@ fun describeCode(code: String, vin: String? = currentVin()): String =
 /** Plain-text report for WhatsApp / any app (the PDF version needs the owner's side). */
 fun reportText(a: MainActivity): String {
     val df = SimpleDateFormat("d MMM yyyy, HH:mm", Locale.getDefault())
-    val stored = CarStatus.stored; val pending = CarStatus.pending
     val lines = mutableListOf("Car health report", a.carName.ifEmpty { "My car" }, df.format(Date()))
     currentVin()?.let { lines += "Chassis number (VIN): $it" }
     lines += ""
@@ -52,11 +51,13 @@ fun reportText(a: MainActivity): String {
         Level.CRITICAL -> "Status: serious issue found"
         Level.UNKNOWN -> "Status: not checked"
     }
-    if (stored.isNotEmpty() || pending.isNotEmpty()) {
+    val warnings = if (CarStatus.scanned) warningList() else emptyList()
+    if (warnings.isNotEmpty()) {
         lines += ""; lines += "What we found:"
-        stored.forEach { lines += "• $it (confirmed): ${describeCode(it)}" }
-        pending.forEach { lines += "• $it (seen once): ${describeCode(it)}" }
-        Session.permanent.forEach { lines += "• $it (permanent): ${describeCode(it)}" }
+        warnings.forEach { d ->
+            val kind = when (d.kind) { Dtc.Kind.STORED -> "confirmed"; Dtc.Kind.PENDING -> "seen once"; Dtc.Kind.PERMANENT -> "permanent" }
+            lines += "• ${d.code} ($kind): ${describeCode(d.code)}"
+        }
     }
     lines += ""; lines += "Readings at the time:"
     CarStatus.batteryVolts()?.let { lines += "• Battery: %.1f V".format(it) }
@@ -143,11 +144,15 @@ fun kindColors(k: Dtc.Kind) = when (k) {
 
 // Warnings: shared by Home, Health, Codes and Warning detail -------------------------------------
 
-/** Every warning code from the last check, stored first, one per code and kind (two computers can report the same one). */
+/**
+ * Every warning code from the last check, once each, stored first. A car often reports a code as
+ * both confirmed and seen once (and two computers can report the same one): it keeps the most
+ * serious kind, so lists match the issue count.
+ */
 fun warningList(): List<Dtc> = Session.dtcList.ifEmpty {
     CarStatus.stored.map { Dtc(it, Dtc.Kind.STORED, "") } + CarStatus.pending.map { Dtc(it, Dtc.Kind.PENDING, "") } +
         Session.permanent.map { Dtc(it, Dtc.Kind.PERMANENT, "") }
-}.distinctBy { it.code to it.kind }.sortedBy { it.kind.ordinal }
+}.sortedBy { it.kind.ordinal }.distinctBy { it.code }
 
 /** Misfire codes (P0300–P0312): the engine isn't running smoothly. */
 fun isSeriousCode(code: String) = code.startsWith("P030") || code.startsWith("P031")
@@ -404,7 +409,7 @@ class HomeScreen(a: MainActivity) : Screen(a) {
 
             // warnings
             if (CarStatus.scanned) {
-                val list = warningList().distinctBy { it.code }
+                val list = warningList()
                 add(sectionTitle("Warnings", list.size, "View all") { a.push(CodesScreen(a)) }).gapAbove(dp(20))
                 if (list.isEmpty()) add(hbox(12) {
                     setPadding(dp(20), dp(20), dp(20), dp(20))
