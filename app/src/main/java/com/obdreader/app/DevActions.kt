@@ -26,6 +26,7 @@ object DevActions {
             "Connect to a Wi-Fi adapter…" to { wifi(a) },
             "Connect to a USB adapter…" to { usb(a) },
             "Scan for Bluetooth LE adapters…" to { ble(a) },
+            "Demo car (older, non-CAN)…" to { legacyDemo(a) },
             "Modules answering" to { info(a, "Modules", modules()) },
             "Codes by module" to { info(a, "Codes by module", codes()) },
             "Read test results (Mode 06)" to {
@@ -201,6 +202,16 @@ object DevActions {
         AlertDialog.Builder(a)
             .setTitle("USB adapter")
             .setItems(found.map { it.name }.toTypedArray()) { _, i -> ctl.connectUsb(found[i].device) }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    /** The demo car talking like a pre-2008 car, to try how the app handles the older protocols (#50). */
+    private fun legacyDemo(a: Activity) {
+        val buses = DemoLink.Bus.entries.filter { !it.isCan }
+        AlertDialog.Builder(a)
+            .setTitle("Demo car (older, non-CAN)")
+            .setItems(buses.map { it.label }.toTypedArray()) { _, i -> ctl.connectDemo(buses[i]) }
             .setNegativeButton("Cancel", null)
             .show()
     }

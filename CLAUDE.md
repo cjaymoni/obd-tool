@@ -86,6 +86,17 @@ connecting (and again about 20 s after clearing codes), the engine overheats aro
 in, and the battery stops charging from 6 to 9 minutes in (the alert shows at about 8 minutes).
 This repeats every 15 minutes.
 
+The demo car can also talk like an older (pre-2008, non-CAN) car: developer menu → "Demo car
+(older, non-CAN)…" → ISO 9141-2, SAE J1850 VPW or ISO 14230-4 KWP2000 (`connectDemo(bus)`). It's
+the same car (same codes, VIN, calibration ID, readings and alert script), but answers in that
+protocol's format and more slowly: about 100 ms a reply instead of 30, more for multi-line replies,
+and on ISO 9141-2 a 2½ s wake-up on the first request. Like a real older car it has no permanent
+codes, no computer name, and no self-test results (the app only reads those from CAN cars), and
+Vehicle info shows its connection type as the older protocol. Use it to check screens that show
+the protocol, the modules or the codes, and how they cope with slower live values. It doesn't go
+through the adapter's protocol search (`Elm327Link`), so it says nothing about whether a real ISO
+9141-2 or KWP2000 car is found within the 15 s connect timeout: only a real older car shows that.
+
 Check every UI change in:
 - **Light and dark** (Profile → Appearance → Light / Dark / Match phone). Switching themes
   recreates the Activity while connected; the connection and data must survive.
@@ -187,6 +198,8 @@ ObdController.kt      connect/disconnect, auto-reconnect, live polling, codes, f
                       calls ObdView callbacks
 Diagnostics.kt        modules, codes per module, Mode 06 decoding (Module, Dtc, TestResult),
                       misfire verdict (Misfire, MisfireSummary)
+LegacyInfo.kt         reading Mode 09 (VIN, calibration IDs): an older (non-CAN) car's with headers on and sorted by
+                      module, or headers off when the adapter's check bytes can't be used
 CheckHistory.kt       saved checks, clears and cars on the phone (CheckRecord, CheckDiff, Comeback),
                       HistoryRules (diff, comebacks, moving checks between cars)
 Cars.kt               saved cars (Car, CarDetails) and their rules: which saved car is connected, which
@@ -214,7 +227,7 @@ UsbElm327Connection.kt   USB cable (USB-OTG) through usb-serial-for-android: fin
 UsbAdapter.kt         USB adapters' keys, names, chip kinds and serial speeds
 ObdParser.kt          reply cleaning, data extraction (FF-filler handling), DTC/VIN/ASCII parsing
 PidTable.kt           Pids (all live values + formulas), InfoPids, Readiness decoding
-DemoLink.kt           ObdLink interface + simulated car
+DemoLink.kt           ObdLink interface + simulated car, on CAN or an older protocol (DemoLink.Bus)
 BridgeServer.kt       Wi-Fi bridge (TCP 35000)
 Session.kt            state that survives Activity recreation
 DtcDescriptions.kt    fault-code descriptions (generic codes, a few per make from the VIN, fallbacks)
@@ -226,11 +239,11 @@ PollScheduler.kt      which live value to ask for next (RPM ~every 200 ms, speed
                       LiveTiming (the "Live timing:" log line every 10 s)
 CodeCheck.kt          the driving-alert code check, one request per polling tick
 tools/                laptop-side scripts; tools/alerts_check, history_check, live_check, dtc_check,
-                      vin_check, units_check, adapter_check, maker_check and range_check (each run.sh) check the alert rules, the
-                      history format and saved cars, the live polling order, the fault-code descriptions, the VIN read,
-                      the units and Wi-Fi addresses, Bluetooth LE, auto-connect, the ELM327 connection (with
-                      fake OBDLink, ELM327 and clone chips) and the
-                      extra-data probe and the fuel range on the computer
+                      vin_check, units_check, adapter_check, maker_check, range_check and legacy_check (each run.sh) check the
+                      alert rules, the history format and saved cars, the live polling order, the fault-code descriptions,
+                      the VIN read, the units and Wi-Fi addresses, Bluetooth LE, auto-connect, the ELM327 connection (with
+                      fake OBDLink, ELM327 and clone chips), the extra-data probe, the fuel range, and older (non-CAN) cars'
+                      replies and the demo car's non-CAN modes, on the computer
 ```
 
 ---
@@ -285,6 +298,14 @@ needle trail the engine.
 `ObdController.isLive`, `Session.isDemo`,
 `Session.link?.elmVersion`, `Session.link?.protocol` (→ `protocolName()`),
 `Session.liveOn`, `Session.bridgeBusy` (a laptop is using the adapter, so live data is paused).
+`Session.link?.isCan` is false on an older car (protocols 1–5: J1850, ISO 9141-2, KWP2000). Everything
+above works the same there except self-test results (`readTests()` says they're CAN-only) and the
+extra-data probe; permanent codes and the computer name are usually missing. Live values come more
+slowly (each reply takes about 100 ms, and the first can wait 2–3 s while the car's bus wakes up).
+`connectDemo(bus: DemoLink.Bus = DemoLink.Bus.CAN)`: `connectDemo()` is the usual demo car; pass
+`DemoLink.Bus.ISO_9141`, `J1850_VPW` or `KWP_FAST` for the same car on an older protocol
+(`Bus.label` is a name for a menu row).
+
 When the laptop leaves and the adapter won't go back to the app's settings, the connection drops and
 reconnects by itself (detail "Adapter dropped out. Reconnecting…"); a button pressed in the seconds before
 that gets `onMessage("The adapter isn't answering clearly yet; try again in a moment")` instead of a result.
@@ -325,7 +346,8 @@ to lay them out itself with `Units.live`.
 List<Pair<label, value>>` (fuel system, OBD standard, fuel type, O2 sensors…),
 `Session.readiness: Pair<diesel: Boolean, List<Readiness.Monitor>>?` (each monitor COMPLETE /
 INCOMPLETE / NOT_SUPPORTED), `Session.ecu: List<Pair<label, value>>` (calibration ID, computer
-name), `Session.supported` (all supported PID numbers).
+name; a car with several calibration IDs gives them one per line in the one value), `Session.supported`
+(all supported PID numbers).
 
 **Bridge tab:** `Session.bridge` (`isRunning`, `clientAddress`, `commandCount`, `error`),
 `BridgeServer.localAddresses()` → `(label, ip)`, `BridgeServer.DEFAULT_PORT`.
