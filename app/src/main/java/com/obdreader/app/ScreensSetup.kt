@@ -281,9 +281,11 @@ class VehicleTypeScreen(
         }
         val tiles = mutableMapOf<VehicleType, LinearLayout>()
         val swatches = mutableMapOf<Int, View>()
-        fun paint() {
+        fun paintStage() {
             stagePicture.setImageDrawable(CarPaint.drawable(c, picked.picture, picked.paint, colour))
             stageLabel.text = picked.label
+        }
+        fun paintTiles() {
             bikeNote.visibility = if (picked == VehicleType.MOTORBIKE) View.VISIBLE else View.GONE
             tiles.forEach { (t, v) ->
                 paintTile(v, t == picked)
@@ -291,6 +293,7 @@ class VehicleTypeScreen(
             }
             swatches.forEach { (col, v) -> paintSwatch(v, col, col == colour) }
         }
+        fun paint() { paintStage(); paintTiles() }
         val strip = HorizontalScrollView(c).apply {
             isHorizontalScrollBarEnabled = false
             clipToPadding = false
@@ -303,7 +306,13 @@ class VehicleTypeScreen(
                         add(vehicleImage(t, 84, 56, colour))
                         add(text(t.label, 12f, weight = Ui.Weight.MEDIUM, center = true, maxLines = 1))
                         isClickable = true; isFocusable = true
-                        setOnClickListener { picked = t; paint() }
+                        setOnClickListener {
+                            if (t == picked) return@setOnClickListener
+                            val dir = if (t.ordinal > picked.ordinal) 1 else -1
+                            picked = t
+                            paintTiles()
+                            Motion.slideSwap(stagePicture, dir) { paintStage() }
+                        }
                         Motion.pressable(this)
                     }
                     tiles[t] = tile

@@ -121,6 +121,25 @@ object Motion {
         }
     }
 
+    /**
+     * Swaps what a view shows with a short drive across: the old content leaves towards [dir]'s
+     * opposite side and the new one arrives from [dir] (1 = from the right, -1 = from the left).
+     */
+    fun slideSwap(v: View, dir: Int, swap: () -> Unit) {
+        v.animate().cancel()
+        if (!enabled || dir == 0) { v.translationX = 0f; v.alpha = 1f; swap(); return }
+        val d = v.width * 0.35f * dir
+        v.animate().translationX(-d).alpha(0f).setDuration(110).setInterpolator(DecelerateInterpolator())
+            .setListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: Animator) {
+                    v.animate().setListener(null)
+                    swap()
+                    v.translationX = d
+                    v.animate().translationX(0f).alpha(1f).setDuration(260).setInterpolator(settle).start()
+                }
+            }).start()
+    }
+
     /** Fades a view in after a short wait (used for things that appear, like the nav pill label). */
     fun fadeIn(v: View, delay: Long = 0, duration: Long = 180) {
         if (!enabled) return
