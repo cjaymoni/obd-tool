@@ -1234,7 +1234,11 @@ class CodesScreen(a: MainActivity) : Screen(a) {
     private fun Ui.checkedCard(connected: Boolean, scan: AllComputers.Scan?, emissions: List<Dtc>): View = card(pad = 24, gap = 0) {
         val lastConnection = scan != null && !connected
         add(label(if (lastConnection) "What was checked · last connection" else "What was checked").apply { setPadding(0, 0, 0, dp(6)) })
-        add(kv("Engine and gearbox", when {
+        // only the other computers read: the engine's own computer may be listed below with its codes, so this row
+        // names the check that hasn't run rather than saying the engine wasn't checked
+        val onlyOthersRead = !CarStatus.scanned && scan != null
+        add(kv(if (onlyOthersRead) "Check my car (emissions codes)" else "Engine and gearbox", when {
+            onlyOthersRead -> "Not run yet"
             !CarStatus.scanned -> "Not checked yet"
             emissions.isEmpty() -> "No codes"
             else -> CarStatus.plural(emissions.size, "code")
