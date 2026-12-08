@@ -555,19 +555,19 @@ object DtcDescriptions {
                 "P1132" to "Upstream O2 sensor not switching, reads rich (bank 1)",
                 "P1151" to "Upstream O2 sensor not switching, reads lean (bank 2)",
                 "P1152" to "Upstream O2 sensor not switching, reads rich (bank 2)",
-                "P1450" to "EVAP system holds too much vacuum: the fuel tank can't vent",
+                "P1450" to "Too much vacuum in the EVAP system (purge valve may be stuck open, or a vapour line kinked)",
                 "P1451" to "Electrical fault in the EVAP canister vent valve",
                 "P1400" to "EGR pressure (DPFE) sensor circuit low",
                 "P1401" to "EGR pressure (DPFE) sensor circuit high",
                 "P1405" to "EGR pressure (DPFE) sensor: upstream hose disconnected or blocked",
                 "P1406" to "EGR pressure (DPFE) sensor: downstream hose disconnected or blocked",
-                "P1409" to "EGR vacuum regulator wiring broken or shorted",
+                "P1409" to "Electrical fault (open or short) in the EGR vacuum regulator circuit",
                 "P1309" to "Ignition timing chip (AICE) communication fault",
                 "P1289" to "Cylinder head temperature sensor circuit high",
                 "P1290" to "Cylinder head temperature sensor circuit low",
                 "P1299" to "Engine overheating: fail-safe cooling mode active",
                 "P1233" to "Fuel pump driver module offline",
-                "P1235" to "Engine computer's fuel pump command beyond its limits",
+                "P1235" to "Fuel pump module isn't getting a valid signal from the engine computer (pump runs at full speed)",
                 "P1237" to "Fuel pump wiring fault on the pump side of the driver module",
                 "P1380" to "Electrical fault in the camshaft timing control (bank 1)",
                 "P1381" to "Camshaft timing over-advanced (bank 1)",
@@ -620,7 +620,7 @@ object DtcDescriptions {
                 "P1068" to "Cylinder 2 MultiAir valve-lift solenoid shuts off at the wrong time",
                 "P106A" to "Cylinder 3 MultiAir valve-lift solenoid shuts off at the wrong time",
                 "P106C" to "Cylinder 4 MultiAir valve-lift solenoid shuts off at the wrong time",
-                "P1185" to "Engine computer finds its pressure sensors disagree (a software update fixes it on some models)", validFrom = 2016)
+                "P1185" to "Engine computer finds its pressure sensors disagree", validFrom = 2016)
             from(bulletin("FCA", "18-009-15 Rev. E", "1 Sep 2015", "10148653", "${NHTSA_PDF}2015/MC-10148653-9999.pdf"),
                 "P1128" to "Closed-loop fuel control not reached (bank 1)", validFrom = 2014)
             from(bulletin("FCA", "18-039-24", "2 May 2024", "11001126", "${NHTSA_PDF}2024/MC-11001126-0001.pdf"),
@@ -636,7 +636,7 @@ object DtcDescriptions {
             from(bulletin("FCA", "18-052-19 Rev. A", "22 Oct 2019", "10168471", "${NHTSA_PDF}2019/MC-10168471-9999.pdf"),
                 "P1507" to "Crankcase ventilation filter blocked", validFrom = 2019)
             from(bulletin("FCA", "18-086-17", "21 Sep 2017", "10121808", "${NHTSA_PDF}2017/MC-10121808-9999.pdf"),
-                "P1524" to "Oil pressure out of range: camshaft timing control switched off", validFrom = 2017)
+                "P1524" to "Engine oil pressure wrong, so the camshaft timing control is switched off", validFrom = 2017)
             from(bulletin("Chrysler", "18-025-08", "13 Jun 2008", "10025362", "${NHTSA_FILE}2005-2009.zip"),
                 "P1607" to "Engine computer internal shutdown timer check failed", validFrom = 2008)
             from(bulletin("FCA", "21-026-19 Rev. A", "5 Dec 2019", "10170380", "${NHTSA_PDF}2019/MC-10170380-9999.pdf"),
@@ -664,7 +664,7 @@ object DtcDescriptions {
             from(bulletin("FCA", "18-066-14", "26 Nov 2014", "10139867", "${NHTSA_PDF}2014/MC-10139867-9999.pdf"),
                 "P113D" to "Front O2 sensor (bank 1) reacting slowly", validFrom = 2014)
             from(bulletin("FCA", "18-098-16", "2 Sep 2016", "10121721", "${NHTSA_PDF}2016/MC-10121721-9999.pdf"),
-                "P1115" to "Engine computer finds its temperature sensors disagree (a software update fixes it on some models)", validFrom = 2015)
+                "P1115" to "Engine computer finds its temperature sensors disagree", validFrom = 2015)
             from(bulletin("Stellantis", "1804222REVC", "19 Oct 2022", "10227750", "${NHTSA_PDF}2022/MC-10227750-9999.pdf"),
                 "P152F" to "Bonnet (hood) switches 1 and 2 don't agree", validFrom = 2021)
             from(bulletin("FCA", "18-035-19 Rev. A", "16 May 2019", "10162559", "${NHTSA_PDF}2019/MC-10162559-9999.pdf"),

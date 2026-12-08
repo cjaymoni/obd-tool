@@ -170,7 +170,7 @@ private fun eachMakeLooksUp(d: DtcDescriptions) {
     val lookups = listOf(
         Triple(DtcDescriptions.Make.TOYOTA, "P1604", "Engine hard to start (startability fault)"),
         Triple(DtcDescriptions.Make.HONDA, "P1457", "EVAP leak (canister side)"),
-        Triple(DtcDescriptions.Make.FORD, "P1450", "EVAP system holds too much vacuum: the fuel tank can't vent"),
+        Triple(DtcDescriptions.Make.FORD, "P1450", "Too much vacuum in the EVAP system (purge valve may be stuck open, or a vapour line kinked)"),
         Triple(DtcDescriptions.Make.GM, "P1101", "Measured intake air flow doesn't match what the engine expects"),
         Triple(DtcDescriptions.Make.CHRYSLER, "P1607", "Engine computer internal shutdown timer check failed"),
         Triple(DtcDescriptions.Make.HYUNDAI_KIA, "P1326", "Knock sensor detection system (KSDS): possible engine bearing wear, limp-home mode"),
@@ -396,12 +396,18 @@ private fun overlap(a: String, b: String): Double {
 }
 
 /**
- * Share of the source's words that the description also uses: 1.0 = every word of the source is in it.
- * Catches a description that is the source's title with words added, which [overlap] scores low.
+ * The most words in a row that [description] and [source] share (case and punctuation ignored). Catches a
+ * long stretch of the source's wording inside a longer description, which [overlap] scores low.
  */
-private fun coverage(description: String, source: String): Double {
-    val s = words(source)
-    return if (s.isEmpty()) 0.0 else (s intersect words(description)).size.toDouble() / s.size
+private fun longestSharedRun(description: String, source: String): Int {
+    val d = wordList(description); val s = wordList(source)
+    var best = 0
+    for (i in d.indices) for (j in s.indices) {
+        var n = 0
+        while (i + n < d.size && j + n < s.size && d[i + n] == s[j + n]) n++
+        best = maxOf(best, n)
+    }
+    return best
 }
 
 /** True if [description] holds [source] word for word, as one phrase (case and punctuation ignored). */
@@ -414,10 +420,9 @@ private fun containsPhrase(description: String, source: String): Boolean {
 private fun copyReason(key: String, description: String, source: String): String? {
     val o = overlap(description, source)
     if (o >= COPY_OVERLAP) return "word overlap %.2f".format(o)
-    if (key in EXPANDS_SOURCE) return null
-    if (containsPhrase(description, source)) return "contains the source's phrase"
-    val c = coverage(description, source)
-    if (c >= COPY_COVERAGE) return "uses %.0f%% of the source's words".format(c * 100)
+    val run = longestSharedRun(description, source)
+    if (run >= COPY_RUN) return "$run words in a row from the source"
+    if (key !in EXPANDS_SOURCE && containsPhrase(description, source)) return "contains the source's whole title"
     return null
 }
 
@@ -433,7 +438,16 @@ private fun ownWording(d: DtcDescriptions) {
     check("the copy check catches a title with words added", copyReason("TEST", "Fuel level too low (refuel)", "Fuel Level Too Low") != null)
     check("the copy check catches most of a title reused", copyReason("TEST", "Unable to bleed fuel tank vacuum (EVAP)", "Unable to Bleed Up Fuel Tank Vacuum") != null)
     check("the copy check passes the app's own wording", copyReason("TEST", "Fuel tank nearly empty", "Fuel Level Too Low") == null)
-    check("every acronym-expansion exception is a real entry", EXPANDS_SOURCE.keys.all { it in SOURCE_TITLES })
+    check("the copy check catches a long run of the source inside a longer description", copyReason("TEST",
+        "Oil pressure out of range: so the camshaft timing control is switched off for now while driving",
+        "Oil Pressure Out Of Range - Camshaft Advance/Retard Disabled") != null)
+    val entries = d.manufacturerTables.flatMap { (make, t) -> t.map { (code, text) -> "${make.name} $code" to text } }.toMap()
+    check("every whole-title exception is an entry in the maker tables", EXPANDS_SOURCE.keys.all { it in entries })
+    check("every whole-title exception is still needed", EXPANDS_SOURCE.keys.all { key ->
+        val text = entries[key]
+        val title = SOURCE_TITLES[key]
+        text != null && title != null && containsPhrase(text, title)
+    })
     check("no maker description copies its source's title", copied.isEmpty())
     copied.forEach { println("      $it") }
     val untitled = d.manufacturerTables.flatMap { (make, t) -> t.keys.map { "${make.name} $it" } }
@@ -446,21 +460,17 @@ private fun ownWording(d: DtcDescriptions) {
 private const val COPY_OVERLAP = 0.6
 
 /**
- * Share of the source's words at or above which a description counts as copied (unless in [EXPANDS_SOURCE]).
- * Below this, the shared words are the part names and bank numbers any faithful description has to use.
+ * Words in a row shared with the source at or above which a description counts as copied. Shorter runs are
+ * part names ("fuel rail pressure sensor") that any faithful description has to use.
  */
-private const val COPY_COVERAGE = 0.8
+private const val COPY_RUN = 5
 
 /**
- * Entries that hold all of a short source title only because they spell out what its abbreviation means
- * (the abbreviation is the part's name, so it stays); each with the reason. Skips the phrase and coverage
- * checks, not the word-overlap one.
+ * Entries that hold a short source title whole only because they spell out what its abbreviation means (the
+ * abbreviation is the part's name, so it stays); each with the reason. Skips only the whole-title check.
  */
 private val EXPANDS_SOURCE: Map<String, String> = mapOf(
-    "HONDA P1298" to "title is 'ELD' plus circuit/high/voltage; the entry spells out ELD (electrical load detector)",
     "HONDA P1361" to "title is just 'TDC Sensor'; the entry spells out TDC (top dead centre)",
-    "FORD P1400" to "title is 'DPFE' plus circuit/low; the entry says DPFE is the EGR pressure sensor",
-    "FORD P1401" to "title is 'DPFE' plus circuit/high; the entry says DPFE is the EGR pressure sensor",
 )
 
 /** Entries whose source describes the code in a sentence rather than giving it a title. */
