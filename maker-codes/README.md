@@ -59,4 +59,7 @@ commit).
 - A row from one brand's folder (`/acura/`, `/lexuscodes/`…) holds only for that brand's VINs: Acura vs
   Honda, Lexus vs Toyota, Infiniti vs Nissan, Kia vs Hyundai. The Mini page is Mini's only, BMW's pages
   BMW's only.
+- Cars built for other markets get no row: European-built Fords (WF0) and Turkish-built ones (NM0), Toyotas
+  from Thailand, Indonesia, South Africa and Turkey (MR0, MHF, AHT, NMT), Hyundais and Kias from Czechia,
+  Slovakia and India (TMA, U5Y, MAL), and Daewoo-era Korean Chevrolets (KL…, before 2012).
 - When the rows that hold disagree, nothing is shown.

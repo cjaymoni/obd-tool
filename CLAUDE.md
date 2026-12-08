@@ -384,7 +384,9 @@ the current car, the check's own car's for a saved check, null when there's none
 "Civic EX" or "Ram ProMaster" don't match "Civic" or "Ram", so a model typed with its trim gets the fallback.
 Without a model, model-limited meanings are skipped, which is most list codes for Toyota, Honda, Nissan, GM
 and Chrysler. When the rows that hold disagree, none is shown. Other makes (Opel/Vauxhall, Skoda, Seat, Peugeot/Citroën, Renault…) always get the fallback (a
-WF0 or older KL… car is still named Ford or GM in `make`, and gets neither table nor list). When the make's
+WF0 or older KL… car is still named Ford or GM in `make`, and gets neither table nor list; so do cars built for
+other markets: Toyotas from Thailand, Indonesia, South Africa or Turkey (MR0, MHF, AHT, NMT), Turkish-built
+Fords (NM0), and Hyundais and Kias from Czechia, Slovakia or India (TMA, U5Y, MAL)). When the make's
 table or list is off for the car, has the code only for other model years or models, or disagrees on it, the
 fallback says the code isn't in the app's list "for this car".
 `Session.freeze: Pair<String?, List<Pair<label, value>>>?`: the code that triggered it plus

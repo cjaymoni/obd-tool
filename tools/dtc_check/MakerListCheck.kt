@@ -279,6 +279,14 @@ private fun pagesAndBrands(d: DtcDescriptions, check: (String, Boolean) -> Unit)
         d.info(it, vinFor("JH4", 2000), "NSX").source?.documentId?.startsWith("/acura/nsx") == true })
     check("a 2000 Civic gets the Civic pages", d.makerLists.byMake.getValue(Make.HONDA).keys.any {
         d.info(it, vinFor("1HG", 2000), "Civic").source?.documentId?.startsWith("/honda/accord-2-32") == true })
+    // older Lexus prefixes (JT8: LS400, ES300, SC; JT6: RX300, LX470) are Lexus, Scion's (JTK, JTL) Toyota
+    val lexusSources = d.makerLists.byMake.getValue(Make.TOYOTA).keys.mapNotNull {
+        d.info(it, vinFor("JT8", 1999), "LS400").takeIf { i -> i.fromList }?.source?.documentId }
+    println("      (1999 JT8 LS400: ${lexusSources.size} list meanings, from ${lexusSources.toSortedSet()})")
+    check("a 1999 JT8 LS400 gets the Lexus pages' meanings", lexusSources.any { it.startsWith("/lexus") })
+    check("a 1999 JT8 LS400 gets none from /toyotacodes/", lexusSources.none { it.startsWith("/toyotacodes/") })
+    check("JT6 is Lexus, JTK and JTL Toyota", "JT6" in d.splitBrands.getValue("lexus") && "JT8" in d.splitBrands.getValue("lexus") &&
+        listOf("JTK", "JTL").all { it in d.splitBrands.getValue("toyota") && it !in d.splitBrands.getValue("lexus") })
     check("split brands' VIN prefixes are their make's", d.splitBrands.all { (_, wmis) -> wmis.all { Make.fromVin(vinFor(it, 2005)) != null } } &&
         d.splitBrands.getValue("acura").none { it in d.splitBrands.getValue("honda") })
 }
@@ -359,6 +367,16 @@ private fun safetyRules(d: DtcDescriptions, check: (String, Boolean) -> Unit) {
     for (wmi in listOf("TMA", "MAL", "U5Y")) {
         check("Hyundai/Kia built outside North America ($wmi) gets no list meaning", hk.none { d.info(it, vinFor(wmi, 2005), "Elantra").known })
     }
+    // Toyotas from Thailand, Indonesia, South Africa and Turkey, Fords from Turkey: other markets' cars
+    val toyota = d.makerLists.byMake.getValue(Make.TOYOTA).keys
+    check("a 1999 MR0 Hilux gets nothing", toyota.none { d.info(it, vinFor("MR0", 1999), "Hilux", 1999).known })
+    for (wmi in listOf("MR0", "MHF", "AHT", "NMT")) {
+        check("Toyota built outside North America ($wmi): named Toyota/Lexus, no table or list meaning",
+            Make.fromVin(vinFor(wmi, 2005)) == Make.TOYOTA &&
+                (toyota + d.manufacturerEntries.getValue(Make.TOYOTA).keys).none { d.info(it, vinFor(wmi, 2005), "Corolla", 2005).known })
+    }
+    check("Turkish-built Ford (NM0): named Ford, no table or list meaning", Make.fromVin(vinFor("NM0", 2005)) == Make.FORD &&
+        (ford + d.manufacturerEntries.getValue(Make.FORD).keys).none { d.info(it, vinFor("NM0", 2005), "Transit Connect", 2005).known })
     check("a US-market Hyundai still gets the list", hk.any { d.info(it, vinFor("KMH", 2005)).fromList })
 }
 

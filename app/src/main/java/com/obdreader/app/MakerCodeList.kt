@@ -201,6 +201,8 @@ internal object MakerCodeList {
     )
 
     private val ADDRESS_YEAR = Regex("""(?<![0-9a-z])(19|20)\d{2}(?![0-9])""")
+    /** A slug naming only years after its prefix ("toyota-1996-2008"): a brand's page when the prefix is the folder. */
+    private val YEARS_ONLY_SLUG = Regex("""(.+)-\d{4}-\d{4}""")
 
     private fun page(source: DtcDescriptions.DtcSource): Page {
         if (source.title != MODEL_PAGES_HOST) return Page(null, false, null)
@@ -210,7 +212,8 @@ internal object MakerCodeList {
         val slug = parts[1]
         val years = ADDRESS_YEAR.findAll(slug).map { it.value.toInt() }.toList()
         val era = if (years.isEmpty()) null else years.min()..years.max()
-        val brandWide = Regex("${Regex.escape(folder)}-\\d{4}-\\d{4}").matches(slug) || source.documentId in WHOLE_LINEUP_PAGES
+        val brandWide = YEARS_ONLY_SLUG.matchEntire(slug)?.groupValues?.get(1) == folder ||
+            source.documentId in WHOLE_LINEUP_PAGES
         return Page(folder, !brandWide, era)
     }
 
@@ -228,13 +231,14 @@ internal object MakerCodeList {
         }
         val sources = HashMap<String, DtcDescriptions.DtcSource>()
         val scopes = HashMap<String, Scope?>() // many rows share one applies_to
+        val pages = HashMap<String, Page>() // and one source page
         val rows = ArrayList<Row>(records.size)
         for (record in records.drop(1)) {
             if (record.error != null) {
                 problems += Problem(file, record.line, record.error)
                 continue
             }
-            when (val result = row(record.fields, read, sources, scopes)) {
+            when (val result = row(record.fields, read, sources, scopes, pages)) {
                 is RowResult.Ok -> rows += result.row
                 is RowResult.Bad -> problems += Problem(file, record.line, result.reason)
             }
@@ -255,6 +259,7 @@ internal object MakerCodeList {
         read: String,
         sources: MutableMap<String, DtcDescriptions.DtcSource>,
         scopes: MutableMap<String, Scope?>,
+        pages: MutableMap<String, Page>,
     ): RowResult {
         if (fields.size != 4) return RowResult.Bad("${fields.size} fields, not 4")
         val (code, rawText, appliesTo, url) = fields
@@ -269,7 +274,7 @@ internal object MakerCodeList {
             .also { sources[url] = it }
         val scope = scopes.getOrPut(appliesTo) { scope(appliesTo.trim()) }
             ?: return RowResult.Bad("$code: can't read applies_to \"$appliesTo\"")
-        val page = page(source)
+        val page = pages.getOrPut(url) { page(source) }
         val models = scope.models ?: when {
             !page.isModelPage -> null
             else -> PAGE_MODELS[source.documentId]?.flatMap { modelKeys(it) }

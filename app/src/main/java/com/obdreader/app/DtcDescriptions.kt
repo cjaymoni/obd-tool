@@ -494,6 +494,9 @@ object DtcDescriptions {
         // Hyundai and Kia built for Europe (Czechia, Slovakia) and India: not the North American cars the
         // bulletins and lists cover
         "TMA" to NEVER, "MAL" to NEVER, "U5Y" to NEVER,
+        // Toyotas built in Thailand (MR0), Indonesia (MHF), South Africa (AHT) and Turkey (NMT), and Fords built in
+        // Turkey (NM0): other markets' cars, not the North American ones the bulletins and lists cover
+        "MR0" to NEVER, "MHF" to NEVER, "AHT" to NEVER, "NMT" to NEVER, "NM0" to NEVER,
     )
 
     /**
@@ -796,7 +799,9 @@ object DtcDescriptions {
     }
 
     private val ACURA = setOf("JH4", "19U", "5J8", "2HN")
-    private val LEXUS = setOf("JTH", "JTJ", "2T2", "58A")
+    // JT8 (LS400, ES300, SC in the 1990s and early 2000s) and JT6 (RX300, LX470) are older Lexus prefixes;
+    // JTK and JTL (Scion) stay Toyota
+    private val LEXUS = setOf("JTH", "JTJ", "JT8", "JT6", "2T2", "58A")
     private val INFINITI = setOf("JNK", "JNR", "5N3")
     private val KIA = setOf("KNA", "KND", "5XY", "3KP", "U5Y")
 

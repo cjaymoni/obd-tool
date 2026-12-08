@@ -56,7 +56,8 @@ val syncMakerCodes = tasks.register<Sync>("syncMakerCodes") {
     from(rootProject.file("maker-codes")) { include("*.csv") }
     into(makerCodesResources.map { it.dir("maker-codes") })
 }
-android.sourceSets.getByName("main").resources.srcDir(makerCodesResources)
+// The resource folder comes from the copy task itself, so any task reading the resources runs after the copy.
+android.sourceSets.getByName("main").resources.srcDir(syncMakerCodes.map { it.destinationDir.parentFile })
 tasks.named("preBuild") { dependsOn(syncMakerCodes) }
 
 // The app uses the Android framework + Kotlin stdlib, plus one library:
