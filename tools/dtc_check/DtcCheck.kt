@@ -97,7 +97,7 @@ fun main() {
     check("a maker's body code says body", d.describe("B1000") == "Code set by the car maker for the body; its meaning depends on the make")
     check("U1xxx and B2xxx are the maker's", d.info("U1000").manufacturerSpecific && d.info("B2000").manufacturerSpecific)
     check("a generic code is described the same with any VIN", d.describe("P0420", HONDA_VIN) == d.describe("P0420"))
-    check("Ford P1131 says lean", d.describe("P1131", "1FAFP34P63W123456") == "Upstream O2 sensor not switching, reads lean (bank 1)")
+    check("Ford P1131 says lean (a 2004 Ford)", d.describe("P1131", "1FAFP34P64W123456") == "Upstream O2 sensor not switching, reads lean (bank 1)")
     run {
         val all = DtcDescriptions.Make.entries.flatMap { m -> m.wmi.map { it to m } }
         check("every VIN prefix is 3 characters", all.all { it.first.length == 3 })
@@ -115,6 +115,7 @@ fun main() {
     eachMakeLooksUp(d)
     europeanAndRemoved(d)
     modelYears(d)
+    summaryYears(d)
     ownWording(d)
 
     // codes from every computer (UDS service 19)
@@ -144,8 +145,15 @@ private fun makerSources(d: DtcDescriptions) {
     check("no code is listed twice for one make", d.duplicateMakerCodes.isEmpty())
     if (d.duplicateMakerCodes.isNotEmpty()) println("      twice: ${d.duplicateMakerCodes}")
     check("info() gives the source of a maker code", entries.all { (make, code, e) ->
-        d.info(code, VIN_OF.getValue(make)).source == e.source
+        d.info(code, vinFor(make, e)).source == e.source
     })
+    check("a source's link is the document unless it's NHTSA's zipped data file",
+        entries.all { (_, _, e) -> e.source.linkIsDocument == !e.source.url.endsWith(".zip") })
+    check("a zipped data file is never marked as the document", entries.any { !it.third.source.linkIsDocument })
+    val unnumbered = entries.map { it.third.source }.filter { it.title.endsWith("(unnumbered)") }
+    check("unnumbered bulletins say so, and are found by their NHTSA ID",
+        unnumbered.size == 3 && unnumbered.all { it.documentId.startsWith("NHTSA ") && "unnumbered," !in it.title })
+    check("a plain DtcSource still links its document (additive field)", DtcDescriptions.DtcSource("t", "i", "u", "2026-01-01").linkIsDocument)
     check("generic codes and fallbacks have no source",
         d.info("P0420", TOYOTA_VIN).source == null && d.info("P1999", TOYOTA_VIN).source == null && d.info("P1349").source == null)
     val perMake = d.manufacturerTables.mapValues { it.value.size }
@@ -178,14 +186,15 @@ private fun eachMakeLooksUp(d: DtcDescriptions) {
         Triple(DtcDescriptions.Make.AUDI, "P310B", "Low-pressure fuel system: fuel pressure out of range"),
     )
     for ((make, code, text) in lookups) {
-        val i = d.info(code, VIN_OF.getValue(make))
+        val i = d.info(code, vinFor(d, make, code))
         check("$code on ${make.label}", i.description == text && i.known && i.manufacturerSpecific && i.make == make.label)
     }
     // one code, three meanings: each make keeps its own
-    check("P1381 means different things on a Ford, a Honda and a GM car", setOf(
-        d.describe("P1381", VIN_OF.getValue(DtcDescriptions.Make.FORD)),
-        d.describe("P1381", HONDA_VIN),
-        d.describe("P1381", VIN_OF.getValue(DtcDescriptions.Make.GM))).size == 3)
+    val p1381 = listOf(
+        d.info("P1381", vinFor(d, DtcDescriptions.Make.FORD, "P1381")),
+        d.info("P1381", HONDA_VIN),
+        d.info("P1381", vinFor(d, DtcDescriptions.Make.GM, "P1381")))
+    check("P1381 means different things on a Ford, a Honda and a GM car", p1381.all { it.known } && p1381.map { it.description }.toSet().size == 3)
     check("a code from one make's table isn't used for another make",
         !d.info("P1250", VIN_OF.getValue(DtcDescriptions.Make.AUDI)).known && !d.info("P310B", VIN_OF.getValue(DtcDescriptions.Make.VOLKSWAGEN)).known)
 }
@@ -230,10 +239,12 @@ private fun modelYears(d: DtcDescriptions) {
 
     val chrysler = d.manufacturerEntries.getValue(DtcDescriptions.Make.CHRYSLER)
     check("every Chrysler entry is limited to a model year (their numbers were reused)", chrysler.values.all { it.validFrom != null })
-    val years = d.manufacturerEntries.flatMap { (make, t) -> t.mapNotNull { (code, e) -> e.validFrom?.let { "${make.name} $code" to it } } }.toMap()
-    check("every model-year limit is the first year its bulletin covers (pinned)", years == FIRST_MODEL_YEAR)
-    (years.keys + FIRST_MODEL_YEAR.keys).filter { years[it] != FIRST_MODEL_YEAR[it] }
-        .forEach { println("      $it: table ${years[it]}, pinned ${FIRST_MODEL_YEAR[it]}") }
+    val years = d.manufacturerEntries.flatMap { (make, t) ->
+        t.mapNotNull { (code, e) -> if (e.validFrom == null && e.validUntil == null) null else "${make.name} $code" to (e.validFrom to e.validUntil) }
+    }.toMap()
+    check("every model-year limit matches the years its source covers (pinned)", years == MODEL_YEARS)
+    (years.keys + MODEL_YEARS.keys).filter { years[it] != MODEL_YEARS[it] }
+        .forEach { println("      $it: table ${years[it]}, pinned ${MODEL_YEARS[it]}") }
     for ((name, vin) in listOf("1996 Jeep (1J4)" to "1J4FJ68S4TL000001", "1990s Dodge (1B3)" to "1B3ES56C3VD000001",
             "Chrysler with no readable year" to "1C4RJFAG00C000001")) {
         val shown = chrysler.keys.filter { d.info(it, vin).known }
@@ -258,7 +269,7 @@ private fun modelYears(d: DtcDescriptions) {
     val newKorean = "KL1JC5SB0FB000001" // 2015
     check("Daewoo-era Chevrolet (KL1, 2008) gets no GM table entry", gm.none { d.info(it, daewooEra).known } &&
         d.info("P1101", daewooEra).make == DtcDescriptions.Make.GM.label)
-    check("2015 Korean-built Chevrolet (KL1) gets GM's table", gm.all { d.info(it, newKorean).known })
+    check("2015 Korean-built Chevrolet (KL1) gets GM's 2012 entries", d.info("P1101", newKorean).known && d.info("P1174", newKorean).known)
     check("KL1 with no readable year falls back", !d.info("P1101", "KL1JC5SB00B000001").known)
     check("Korean-built 2007 Chevrolet with a letter in 7th place (not read as 2037) gets no GM entry",
         !d.info("P1101", "KL1TD5A687B000001").known)
@@ -291,6 +302,73 @@ private val FIRST_MODEL_YEAR: Map<String, Int> = mapOf(
     "CHRYSLER P113D" to 2014, "CHRYSLER P1115" to 2015, "CHRYSLER P152F" to 2021, // 1804222REVC
     "CHRYSLER P141B" to 2019, "CHRYSLER P141C" to 2019,
 )
+
+/** "MAKE CODE" → (first, last) model year for each of [codes]. */
+private fun years(make: String, first: Int?, last: Int?, vararg codes: String) = codes.map { "$make $it" to (first to last) }
+
+/**
+ * Every year-limited entry's model years (first, last; null = open), pinned like [FIRST_MODEL_YEAR]: the
+ * Chrysler bulletins' first years, and the years each summary document or bulletin covers.
+ */
+private val MODEL_YEARS: Map<String, Pair<Int?, Int?>> = FIRST_MODEL_YEAR.mapValues { it.value to null } + listOf(
+    // Ford OBDSM404: 2004 model year only
+    years("FORD", 2004, 2004, "P1131", "P1132", "P1151", "P1152", "P1450", "P1451", "P1400", "P1401", "P1405", "P1406",
+        "P1409", "P1309", "P1289", "P1290", "P1299", "P1233", "P1235", "P1237", "P1380", "P1381", "P1383", "P1385",
+        "P1386", "P1388", "P1351", "P1633", "P1639"),
+    // Ford 2020–2023 summary
+    years("FORD", 2020, 2023, "P1336", "P1090", "P100F", "P1012", "P1013", "P1015", "P144A", "P144C", "P139A", "P130D", "P1674"),
+    // GM 2004file4: 2004 V6s only
+    years("GM", 2004, 2004, "P1125", "P1134", "P1153", "P1154", "P1258", "P1380", "P1381", "P1404", "P1518"),
+    // GM 2012 documents: from 2012
+    years("GM", 2012, null, "P1101", "P1133", "P1516", "P1682", "P16F3", "P1174", "P1175"),
+    // Kia PI1802: 2014–2015 models
+    years("HYUNDAI_KIA", 2014, 2015, "P1326"),
+).flatten().toMap()
+
+/** [vin] changed to model [year]: its year code in place 10, and in place 7 a letter from 2010 on, a digit before. */
+private fun withYear(vin: String, year: Int): String {
+    val code = "ABCDEFGHJKLMNPRSTVWXY123456789"[(year - 1980) % 30]
+    return vin.substring(0, 6) + (if (year >= 2010) 'A' else '0') + vin.substring(7, 9) + code + vin.substring(10)
+}
+
+/** A VIN of [make] of a model year [entry] holds for. */
+private fun vinFor(make: DtcDescriptions.Make, entry: DtcDescriptions.MakerCode): String {
+    val year = entry.validFrom ?: entry.validUntil ?: return VIN_OF.getValue(make)
+    return withYear(VIN_OF.getValue(make), year)
+}
+
+/** A VIN of [make] that [code]'s entry holds for. */
+private fun vinFor(d: DtcDescriptions, make: DtcDescriptions.Make, code: String): String =
+    vinFor(make, d.manufacturerEntries.getValue(make).getValue(code))
+
+/** Ford's, GM's and Kia's model-year limits, and which GM entries a Korean-built car gets. */
+private fun summaryYears(d: DtcDescriptions) {
+    val ford = VIN_OF.getValue(DtcDescriptions.Make.FORD)
+    check("withYear makes the year asked for", listOf(1996, 2004, 2012, 2023).all { d.modelYear(withYear(ford, it), 2026) == it })
+    check("Ford P1131 (2004 summary) on a 2004 Ford", d.info("P1131", withYear(ford, 2004)).known)
+    check("Ford P1131 (2004 summary) not on a 2003, 2005 or 2022 Ford",
+        listOf(2003, 2005, 2022).none { d.info("P1131", withYear(ford, it)).known })
+    check("Ford P1336 (2020–2023 summary) on a 2020 and a 2023 Ford, not a 2019 or 2024",
+        listOf(2020, 2023).all { d.info("P1336", withYear(ford, it)).known } &&
+            listOf(2019, 2024).none { d.info("P1336", withYear(ford, it)).known })
+    check("a US Ford of any year still gets P1000 (bulletin, not limited)",
+        listOf(1999, 2004, 2015).all { d.info("P1000", withYear(ford, it)).known })
+    val gm = VIN_OF.getValue(DtcDescriptions.Make.GM)
+    check("GM P1125 (2004 V6 document) on a 2004 GM car, not a 2018", d.info("P1125", withYear(gm, 2004)).known && !d.info("P1125", gm).known)
+    check("GM P1101 (2012 documents) on a 2018 GM car, not a 2004", d.info("P1101", gm).known && !d.info("P1101", withYear(gm, 2004)).known)
+    val kia = VIN_OF.getValue(DtcDescriptions.Make.HYUNDAI_KIA)
+    check("Kia P1326 on a 2014 and 2015, not a 2013 or 2016",
+        listOf(2014, 2015).all { d.info("P1326", withYear(kia, it)).known } &&
+            listOf(2013, 2016).none { d.info("P1326", withYear(kia, it)).known })
+
+    // Korean-built Chevrolets (2012 on) get only the 2012 GM documents' entries, never the 2004 V6 ones
+    val gmEntries = d.manufacturerEntries.getValue(DtcDescriptions.Make.GM)
+    val korean2015 = "KL1JC5SB0FB000001"
+    val shown = gmEntries.keys.filter { d.info(it, korean2015).known }.toSet()
+    val from2012 = gmEntries.filterValues { it.source.documentId.startsWith("12OBDG") }.keys
+    check("2015 KL car gets every 2012-document GM entry and nothing else", shown == from2012)
+    check("2015 KL car doesn't get P1125", !d.info("P1125", korean2015).known)
+}
 
 /**
  * The maker's own titles for the codes, as the source documents word them. Kept here in the checks only,
