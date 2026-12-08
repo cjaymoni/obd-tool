@@ -166,6 +166,9 @@ class MainActivity : Activity(), ObdView {
         navHost.setPadding(ui.dp(16), ui.dp(16), ui.dp(16), ui.dp(16))
         addScrims()
         handleEdgeToEdge()
+        // Android 16+ (target 36) no longer calls onBackPressed(); 13–15 keep calling it instead
+        if (Build.VERSION.SDK_INT >= 33) onBackInvokedDispatcher.registerOnBackInvokedCallback(
+            android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT) { back() }
         ctl.attach(this)
         // a screen rebuilt mid-session receives no replay of earlier callbacks: draw from current state
         if (needsOnboarding()) startOnboarding()
@@ -600,6 +603,15 @@ class MainActivity : Activity(), ObdView {
     }
 
     // ================================================================ helpers
+
+    /** Opens a web page in the phone's browser. */
+    fun openLink(url: String) {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)))
+        } catch (e: ActivityNotFoundException) {
+            toast("No browser found to open $url")
+        }
+    }
 
     private fun keepScreenOn(on: Boolean) {
         if (on) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)

@@ -269,6 +269,8 @@ class ProfileScreen(a: MainActivity) : Screen(a) {
             add(listCard(listOf(row("For mechanics and enthusiasts", "Codes, self-tests, trips, laptop link, developer tools") { a.push(AdvancedScreen(a)) })))
             add(listCard(listOf(
                 row("About", trailing = "Version " + versionName(), leading = icon(R.drawable.ic_info, R.color.muted, 18), titleWeight = Ui.Weight.REGULAR, chevron = false),
+                row("Privacy policy", leading = icon(R.drawable.ic_doc, R.color.muted, 18), titleWeight = Ui.Weight.REGULAR) { a.openLink(a.getString(R.string.privacy_url)) },
+                row("Terms of use", leading = icon(R.drawable.ic_doc, R.color.muted, 18), titleWeight = Ui.Weight.REGULAR) { a.openLink(a.getString(R.string.terms_url)) },
             )))
         }
     }
