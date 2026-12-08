@@ -86,6 +86,17 @@ connecting (and again about 20 s after clearing codes), the engine overheats aro
 in, and the battery stops charging from 6 to 9 minutes in (the alert shows at about 8 minutes).
 This repeats every 15 minutes.
 
+The demo car can also talk like an older (pre-2008, non-CAN) car: developer menu → "Demo car
+(older, non-CAN)…" → ISO 9141-2, SAE J1850 VPW or ISO 14230-4 KWP2000 (`connectDemo(bus)`). It's
+the same car (same codes, VIN, calibration ID, readings and alert script), but answers in that
+protocol's format and more slowly: about 100 ms a reply instead of 30, more for multi-line replies,
+and on ISO 9141-2 a 2½ s wake-up on the first request. Like a real older car it has no permanent
+codes, no computer name, and no self-test results (the app only reads those from CAN cars), and
+Vehicle info shows its connection type as the older protocol. Use it to check screens that show
+the protocol, the modules or the codes, and how they cope with slower live values. It doesn't go
+through the adapter's protocol search (`Elm327Link`), so it says nothing about whether a real ISO
+9141-2 or KWP2000 car is found within the 15 s connect timeout: only a real older car shows that.
+
 Check every UI change in:
 - **Light and dark** (Profile → Appearance → Light / Dark / Match phone). Switching themes
   recreates the Activity while connected; the connection and data must survive.
@@ -160,12 +171,12 @@ MainActivity (UI)  ──calls──▶  ObdController (functionality)  ──fi
   `deleteCheck(id)`, `clearHistory()`, `exportHistoryIntent()`, `importHistoryIntent()`, `importHistory(uri)`,
   `lastAdapterName()`, `forgetAdapter()`, `dismissAlert(kind)`, `cars()`, `addCar(details, isConnectedCar)`,
   `updateCar(id, details)`, `selectCar(id)`, `deleteCar(id, deleteChecks)`, `assignCheck(checkId, carId)`,
-  `connectedCarMake()`,
+  `connectedCarMake()`, `scanAllComputers()`,
   plus helpers for the device picker: `bluetoothPermissions()`, `hasBluetoothPermissions(ctx)`,
   `pairedAdapters(ctx)` (→ `Paired.NoBluetooth` / `BluetoothOff` / `Devices(list)`),
   `deviceName(device)`, and `notificationPermissions()` (see Background below).
   Read `ObdController.state`, `isLive`, `isRecording`, `currentRecording`, `trip`, `currentCar`,
-  `unsavedCarConnected`, `likelyCar`; read and set
+  `unsavedCarConnected`, `likelyCar`, `otherComputersUnavailable`; read and set
   `ObdController.autoConnect` and `ObdController.units`.
 - The screen implements **`ObdView`** and calls `ObdController.attach(this)` in `onCreate`
   (the controller takes its application context from the attached Activity),
@@ -191,6 +202,10 @@ ObdController.kt      connect/disconnect, auto-reconnect, live polling, codes, f
                       calls ObdView callbacks
 Diagnostics.kt        modules, codes per module, Mode 06 decoding (Module, Dtc, TestResult),
                       misfire verdict (Misfire, MisfireSummary)
+AllComputers.kt       codes from every computer (ABS, airbag, body…) with UDS service 19 on 11-bit CAN: which
+                      addresses per make, reading the answers, status → kind, keeping the code list
+LegacyInfo.kt         reading Mode 09 (VIN, calibration IDs): an older (non-CAN) car's with headers on and sorted by
+                      module, or headers off when the adapter's check bytes can't be used
 CheckHistory.kt       saved checks, clears and cars on the phone (CheckRecord, CheckDiff, Comeback),
                       HistoryRules (diff, comebacks, moving checks between cars)
 Cars.kt               saved cars (Car, CarDetails) and their rules: which saved car is connected, which
@@ -201,7 +216,13 @@ Recorder.kt           drive recording to CSV + RecordingsProvider (sharing files
 ObdService.kt         foreground service + notification: stays connected in the background
 DevActions.kt         developer menu (long-press header): plain dialogs for the features
                       above until the UI has real screens for them
-Elm327Link.kt         the ELM327 conversation over any connection: init, command/reply I/O, engine-only
+Elm327Link.kt         the ELM327 conversation over any connection: init, command/reply I/O, engine-only and
+                      one-computer addressing,
+                      falling back when a clone refuses a command
+AdapterChip.kt        telling OBDLink/STN chips, ELM327s and clones apart (AdapterInfo, AdapterKind), which
+                      optional commands to use, engine-only addresses; the sources for each clone rule
+FormatGuard.kt        after the bridge: skip adapter work while the adapter is half put back, and end the
+                      connection (automatic reconnect) when putting it back stopped part-way
 Elm327Connection.kt   Bluetooth Classic socket (uses Elm327Link)
 WifiElm327Connection.kt  Wi-Fi (TCP) socket (uses Elm327Link)
 BleElm327Connection.kt   Bluetooth LE (GATT) connection (uses Elm327Link)
@@ -213,7 +234,7 @@ UsbElm327Connection.kt   USB cable (USB-OTG) through usb-serial-for-android: fin
 UsbAdapter.kt         USB adapters' keys, names, chip kinds and serial speeds
 ObdParser.kt          reply cleaning, data extraction (FF-filler handling), DTC/VIN/ASCII parsing
 PidTable.kt           Pids (all live values + formulas), InfoPids, Readiness decoding
-DemoLink.kt           ObdLink interface + simulated car
+DemoLink.kt           ObdLink interface + simulated car, on CAN or an older protocol (DemoLink.Bus)
 BridgeServer.kt       Wi-Fi bridge (TCP 35000)
 Session.kt            state that survives Activity recreation
 DtcDescriptions.kt    fault-code descriptions (generic codes, a few per make from the VIN, fallbacks)
@@ -225,10 +246,12 @@ PollScheduler.kt      which live value to ask for next (RPM ~every 200 ms, speed
                       LiveTiming (the "Live timing:" log line every 10 s)
 CodeCheck.kt          the driving-alert code check, one request per polling tick
 tools/                laptop-side scripts; tools/alerts_check, history_check, live_check, dtc_check,
-                      vin_check, units_check, adapter_check, maker_check and range_check (each run.sh) check the alert rules, the
-                      history format and saved cars, the live polling order, the fault-code descriptions, the VIN read,
-                      the units and Wi-Fi addresses, Bluetooth LE, auto-connect, the ELM327 connection and the
-                      extra-data probe and the fuel range on the computer
+                      vin_check, units_check, adapter_check, maker_check, range_check and legacy_check (each run.sh) check the
+                      alert rules, the history format and saved cars, the live polling order, the fault-code descriptions
+                      and every computer's codes (UDS),
+                      the VIN read, the units and Wi-Fi addresses, Bluetooth LE, auto-connect, the ELM327 connection (with
+                      fake OBDLink, ELM327 and clone chips), the extra-data probe, the fuel range, and older (non-CAN) cars'
+                      replies and the demo car's non-CAN modes, on the computer
 ```
 
 ---
@@ -283,6 +306,34 @@ needle trail the engine.
 `ObdController.isLive`, `Session.isDemo`,
 `Session.link?.elmVersion`, `Session.link?.protocol` (→ `protocolName()`),
 `Session.liveOn`, `Session.bridgeBusy` (a laptop is using the adapter, so live data is paused).
+`Session.link?.isCan` is false on an older car (protocols 1–5: J1850, ISO 9141-2, KWP2000). Everything
+above works the same there except self-test results (`readTests()` says they're CAN-only) and the
+extra-data probe; permanent codes and the computer name are usually missing. Live values come more
+slowly (each reply takes about 100 ms, and the first can wait 2–3 s while the car's bus wakes up).
+`connectDemo(bus: DemoLink.Bus = DemoLink.Bus.CAN)`: `connectDemo()` is the usual demo car; pass
+`DemoLink.Bus.ISO_9141`, `J1850_VPW` or `KWP_FAST` for the same car on an older protocol
+(`Bus.label` is a name for a menu row).
+
+When the laptop leaves and the adapter won't go back to the app's settings, the connection drops and
+reconnects by itself (detail "Adapter dropped out. Reconnecting…"); a button pressed in the seconds before
+that gets `onMessage("The adapter isn't answering clearly yet; try again in a moment")` instead of a result.
+
+**Adapter type** (for an "Adapter" row, #54): `Session.link?.adapterInfo: AdapterInfo?`. It's null for the
+demo car and when offline, set partway through connecting (so it may already be there while CONNECTING), and
+complete by CONNECTED: redraw it at `onStateChanged(CONNECTED)`. `kind`
+(`AdapterKind`): STN (an OBDLink, or another adapter on an STN chip), ELM327 (says it's an ELM327 and showed no
+sign of being a copy; a good copy can't be told apart, so don't call it "genuine"), CLONE (a copy: it claims a
+version Elm Electronics never made, such as the common "v1.5", or lacks commands its version has). `name` is a
+short name to show as is ("OBDLink MX+", "ELM327 v1.4b", "ELM327 v1.5 (clone)", "ELM327 clone").
+For a details view: `claimedVersion` ("1.5", null = it names none), `chip` (STN chip and firmware, "STN2120
+v5.6.19"), `device` (STN device name with its hardware revision), `cloneSigns` (plain sentences saying why it's
+taken for a clone, e.g. "it claims v1.5, which Elm Electronics never released"; empty = none), `refused` (commands
+it answered "?" to, which the app works around), `fastTiming` (faster reply timing in use, OBDLink only) and
+`summary` (the one line the adapter log shows). After CONNECTED the verdict (`kind`, `name`, `cloneSigns`)
+doesn't change; only `refused` can grow, at an engine-only read (the VIN, about 2 s after connecting), and no
+callback says so: read it when drawing rather than keeping a copy. A clone is no fault of the user's and works with the app; word it calmly
+("a copy of the ELM327: it works, but may be slower or drop out more"), not as an error. `elmVersion` is
+unchanged: still what the adapter says it is.
 
 **Codes tab:** `Session.mil: Triple<Boolean?, Int, Int>` (check-engine light on? / stored count /
 pending count; `null` = unknown), `Session.codes: Pair<stored, pending>?` (`null` = not
@@ -303,7 +354,8 @@ to lay them out itself with `Units.live`.
 List<Pair<label, value>>` (fuel system, OBD standard, fuel type, O2 sensors…),
 `Session.readiness: Pair<diesel: Boolean, List<Readiness.Monitor>>?` (each monitor COMPLETE /
 INCOMPLETE / NOT_SUPPORTED), `Session.ecu: List<Pair<label, value>>` (calibration ID, computer
-name), `Session.supported` (all supported PID numbers).
+name; a car with several calibration IDs gives them one per line in the one value), `Session.supported`
+(all supported PID numbers).
 
 **Bridge tab:** `Session.bridge` (`isRunning`, `clientAddress`, `commandCount`, `error`),
 `BridgeServer.localAddresses()` → `(label, ip)`, `BridgeServer.DEFAULT_PORT`.
@@ -315,7 +367,47 @@ name), `Session.supported` (all supported PID numbers).
 answers alongside the engine.
 
 **Codes per module:** `Session.dtcList: List<Dtc>` (`code`, `kind` STORED / PENDING / PERMANENT,
-`module` name). `Session.codes` / `Session.permanent` still hold the plain lists.
+`module` name). `Session.codes` / `Session.permanent` still hold the plain lists. All three are the
+emissions scan's only ("scan for codes": Mode 03 / 07 / 0A, engine and gearbox); the other computers' codes
+are kept apart, below, so the issue counts mean what they did. Each `Dtc` also has `system` (`Dtc.System`:
+ENGINE, TRANSMISSION, BRAKES, AIRBAG, BODY, INSTRUMENTS, OTHER, each with a `label` such as "Brakes (ABS)")
+and `source` (`Dtc.Source.OBD` = the emissions scan, `UDS` = read from one computer, below); a UDS code also
+has `address` (the computer's reply address, e.g. "7B8"), `failureType` (the byte after the code, e.g. 0x1C;
+0 = no detail; could be shown as "C0035-1C") and `status` (the raw status byte), with `warningLightOn`
+(true = that computer has its warning light on for it). These are null on emissions-scan codes.
+
+**Codes from every computer** (ABS, airbags, body, instruments: C, B and U codes; UI issue #55 shows these):
+`ObdController.scanAllComputers()` asks each computer the app knows for this car with the UDS request
+"read DTC information" (read-only; nothing is cleared). It runs on its own, not with "scan for codes":
+it takes a few seconds (each computer that isn't there costs a fraction of a second) and live values
+pause meanwhile. Progress comes as `onScanRunning(true/false)` (the same callback as the code scan: if both
+are queued one after the other, the first one's `false` can arrive while the second is still to run), the
+result as `onCodesChanged()` and a one-line summary as `onMessage(text)` ("Asked 11 computers: 3 answered,
+2 with codes (6 codes). 1 refused."). Everything is in `Session.computerScan: AllComputers.Scan?` (null =
+not read on this connection), **not** in `Session.dtcList`: `codes: List<Dtc>` (all `source == UDS`), and
+`reports` (one per computer: `computer.name`, `computer.system`, `computer.reply`, and `outcome` ANSWERED /
+REFUSED / BUSY / NO_ANSWER / UNREADABLE / NOT_ASKED, with `text(codeCount)` in words; its codes are the
+`codes` whose `address` is `computer.reply`), `knowsMake` (false = the make isn't known, so only the
+standard engine-range addresses were asked: say the ABS and airbags couldn't be reached) and `summary`
+(about the read as it was made). It's as of that read: a later "scan for codes" or code clear drops the
+engine range's reports and codes (7E0–7E7, which that scan has newer word on, and which a clear wipes) and
+keeps the rest, and `summary` then keeps its counts with a sentence added saying so; a code clear
+(Mode 04) doesn't reach the ABS, airbag and other computers, so their codes stay: don't promise the clear
+removes them. Which computers: every car's engine range (7E0–7E7), plus the ABS, airbag, body and
+instrument computers of Toyota/Lexus, Hyundai/Kia and Ford/Lincoln, by the make from the VIN (or the saved
+car's make). The UDS status maps to our kinds: confirmed = STORED, pending or failed this drive = PENDING;
+there is no PERMANENT from these computers. **Older cars:** only the engine's codes can be read.
+`ObdController.otherComputersUnavailable: String?` is null when the other computers can be read, else a
+sentence to show ("On this car only the engine's codes can be read…"; also for 29-bit CAN cars, which
+aren't done yet); calling `scanAllComputers()` then only sends that sentence as `onMessage`. If the adapter
+doesn't confirm it's back to normal afterwards, the app reconnects to reset it (state detail "Resetting the
+adapter. Reconnecting…", even straight after another automatic reconnect); the read's result is kept
+through that reconnect. If the reconnect fails, the result stays in `Session.computerScan` while offline
+(like the VIN) until the next connection, so label it as from the last connection. The demo car never
+needs a reset. These codes aren't saved in the check history yet.
+On the demo car (CAN), the ABS answers with C0035 (warning light on), C0040 (pending) and U0100, the
+gearbox refuses, the airbag answers after a "busy" with no codes, the instruments don't answer; the older
+demo buses say engine only. The developer menu has "Read codes from every computer" until there's a screen (#55).
 
 **Test results (Mode 06):** `Session.tests: List<TestResult>?` (`null` = not read). Each has
 `monitor` (e.g. "Misfire cylinder 1", "Catalyst bank 1"), `test`, `value`, `min`, `max`,

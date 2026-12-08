@@ -93,6 +93,8 @@ object ObdController {
     private const val VOLTAGE_CHECK_MS = 5_000L
     /** RPM older than this doesn't count when judging whether the engine is running. */
     private const val RPM_MAX_AGE_MS = 5_000L
+    /** Wait for a Mode 09 text reply (calibration IDs, ECU name): several lines, more on an older car. */
+    private const val MODE09_TEXT_TIMEOUT_MS = 8_000L
     /** Fuel level (%), and how old a reading may be for the range: it's polled every few seconds. */
     private const val FUEL_LEVEL_PID = 0x2F
     private const val FUEL_LEVEL_MAX_AGE_MS = 120_000L
@@ -105,6 +107,10 @@ object ObdController {
     /** The broadcast Android answers a USB permission request with (only this app receives it). */
     private const val ACTION_USB_PERMISSION = "com.obdreader.app.USB_PERMISSION"
     private const val USB_UNPLUGGED = "USB adapter unplugged"
+    /** The state detail while reconnecting after the adapter dropped out. */
+    private const val DROPPED_OUT = "Adapter dropped out. Reconnecting…"
+    /** The state detail while reconnecting to reset an adapter that didn't go back to normal. */
+    private const val RESETTING_ADAPTER = "Resetting the adapter. Reconnecting…"
     /** A value the car never answers is hidden after this many misses in a row over at least this long. */
     private const val MAX_MISSES = 3
     private const val MISS_HIDE_MS = 20_000L
@@ -114,7 +120,10 @@ object ObdController {
 
     init {
         Session.onLog = { emit { it.onLogChanged() } }
-        Session.onBridge = { emit { it.onBridgeChanged(); it.onLiveRunningChanged(pollTask != null) } }
+        Session.onBridge = {
+            checkBridgeRestore()
+            emit { it.onBridgeChanged(); it.onLiveRunningChanged(pollTask != null) }
+        }
     }
 
     // ================================================================ screen attach / detach
@@ -474,9 +483,14 @@ object ObdController {
 
     // ================================================================ connecting
 
-    fun connectDemo() {
+    /**
+     * Connect to the simulated car. [bus] picks how it talks: CAN like most 2008 and newer cars (the
+     * default), or an older car's protocol (ISO 9141-2, J1850 VPW, KWP2000) with that protocol's reply
+     * format and slower replies, for trying the app as an older car would show it.
+     */
+    fun connectDemo(bus: DemoLink.Bus = DemoLink.Bus.CAN) {
         Session.isDemo = true
-        runConnect { DemoLink { Session.log(it) } }
+        runConnect { DemoLink(bus) { Session.log(it) } }
     }
 
     fun connectBluetooth(device: BluetoothDevice) = connectBluetooth(device, quiet = false)
@@ -759,8 +773,14 @@ object ObdController {
      */
     private var reconnectPendingGen: Int? = null
 
-    /** Called from the worker thread when the adapter link breaks. */
-    private fun onLinkLost(e: Exception) {
+    /**
+     * Called from the worker thread when the adapter link breaks, or the adapter needs resetting.
+     * @param detail the state detail while it reconnects.
+     * @param isReset the app is resetting an adapter that didn't go back to normal, not recovering from a dropout:
+     *   it reconnects even within 20 s of the last automatic reconnect (that limit is against an adapter that keeps
+     *   dropping out; a reset follows one user action, so it can't loop).
+     */
+    private fun onLinkLost(e: Exception, detail: String = DROPPED_OUT, isReset: Boolean = false) {
         noteVinReadLoss()
         lostLink = Session.link // worker thread: polling skips this link instead of reporting it again
         Session.log("Link lost: ${e.message}")
@@ -771,11 +791,11 @@ object ObdController {
             // a USB cable that was pulled out: nothing to reconnect to (the unplug broadcast often comes later)
             if (target is AdapterTarget.Usb && isUnplugged(target)) { disconnect(USB_UNPLUGGED, false); return@post }
             val canRetry = !Session.isDemo && target != null &&
-                System.currentTimeMillis() - Session.lastAutoReconnect > 20_000
+                (isReset || System.currentTimeMillis() - Session.lastAutoReconnect > 20_000)
             if (target == null || !canRetry) { disconnect("Connection lost. Tap Connect to retry.", false); return@post }
             // Cheap adapters often reboot after a long reply: reconnect by ourselves.
             Session.lastAutoReconnect = System.currentTimeMillis()
-            disconnect("Adapter dropped out. Reconnecting…", keepIds = true)
+            disconnect(detail, keepIds = true)
             Session.log("Reconnecting automatically…")
             // a user Disconnect, another connect or closing the app in the meantime bumps the generation
             val genAtDrop = connectGen
@@ -817,6 +837,7 @@ object ObdController {
         if (Session.bridgeBusy) { codeCheck.cancel(); return } // the laptop has the adapter (and may clear codes)
         val l = Session.link ?: return
         if (l === lostLink) return // already reported; the reconnect or disconnect replaces it
+        if (!formatReady(l, tellUser = false)) return // a message every tick would flood; the reconnect is on its way
         val alertTurn = lastTickWasValue
         lastTickWasValue = false
         if (alertTurn && alertCheckStep(l)) return
@@ -856,10 +877,37 @@ object ObdController {
         true
     }
 
-    /** Report a broken link once, however many ticks run before the disconnect lands. Worker thread. */
-    private fun linkLost(l: ObdLink, e: IOException) {
+    /**
+     * Any thread (the bridge calls it from its own after each change). Once the laptop has gone and the
+     * bridge's restore has run: if it stopped part-way, end the connection like a dropped link, so the
+     * automatic reconnect resets the adapter. Queued on the worker, so it runs after the restore even when
+     * the bridge stopped waiting for it.
+     */
+    private fun checkBridgeRestore() {
+        val l = Session.link ?: return
+        if (Session.bridgeBusy || !l.formatRestorePending) return
+        worker.execute {
+            if (Session.link !== l) return@execute // already replaced by a disconnect or another connection
+            FormatGuard.restoreFailure(l)?.let { linkLost(l, it) }
+        }
+    }
+
+    /**
+     * Guard at the top of every adapter job: false while the bridge's restore is left unfinished, until the
+     * reconnect replaces the link, so nothing is read in the laptop's format. Worker thread.
+     * @param tellUser say so with a message (user actions); false for automatic work.
+     */
+    private fun formatReady(l: ObdLink, tellUser: Boolean = true): Boolean =
+        FormatGuard.ready(l, if (tellUser) { text -> emit { it.onMessage(text) } } else null)
+
+    /**
+     * Report a broken link once, however many ticks run before the disconnect lands. Worker thread.
+     * @param detail the state detail while it reconnects.
+     * @param isReset see [onLinkLost].
+     */
+    private fun linkLost(l: ObdLink, e: IOException, detail: String = DROPPED_OUT, isReset: Boolean = false) {
         if (l === lostLink) return
-        onLinkLost(e)
+        onLinkLost(e, detail, isReset)
         lostLink = l
     }
 
@@ -916,6 +964,7 @@ object ObdController {
         if (bridgeBlocks()) return
         val l = Session.link ?: return
         worker.execute {
+            if (!formatReady(l)) return@execute
             try {
                 runScan(l)
             } catch (e: IOException) {
@@ -941,6 +990,8 @@ object ObdController {
             val pending = of(Dtc.Kind.PENDING)
             val permanent = of(Dtc.Kind.PERMANENT)
             Session.dtcList = list
+            // the engine range now has newer word; the other computers' codes stay as last read
+            Session.computerScan = Session.computerScan?.afterEmissionsScan()
             Session.mil = Triple(mil?.first, stored.size, pending.size)
             Session.codes = Pair(stored, pending)
             Session.permanent = permanent
@@ -961,6 +1012,7 @@ object ObdController {
         val l = Session.link ?: return
         val codesBefore = (Session.codes?.let { it.first + it.second } ?: emptyList()).distinct()
         worker.execute {
+            if (!formatReady(l)) return@execute
             codeCheck.cancel() // readings from before the clear must not be compared with after it
             try {
                 val r = l.send("04", 8000)
@@ -971,6 +1023,8 @@ object ObdController {
                 if (ok) {
                     Session.codes = Pair(emptyList(), emptyList()); Session.freezeFrame = null
                     Session.dtcList = Session.dtcList.filter { it.kind == Dtc.Kind.PERMANENT }
+                    // Mode 04 reaches only the emissions computers: the ABS, airbag… codes stay as last read
+                    Session.computerScan = Session.computerScan?.afterEmissionsScan()
                     applyAlerts(alertMonitor.codesCleared(mil?.first), byUser = true)
                 }
                 Recorder.event("codes cleared", if (ok) "ok" else "refused: ${r.trim()}")
@@ -1004,6 +1058,7 @@ object ObdController {
         if (bridgeBlocks()) return
         val l = Session.link ?: return
         worker.execute {
+            if (!formatReady(l)) return@execute
             try {
                 readBasics(l)
                 emit { it.onVehicleChanged() }
@@ -1034,6 +1089,7 @@ object ObdController {
         val l = Session.link ?: return
         emit { it.onEcuReadRunning(true) }
         worker.execute {
+            if (!formatReady(l)) { emit { it.onEcuReadRunning(false) }; return@execute }
             try { l.engineOnly {
                 val sup9 = ObdParser.supportedPids(l.send("0900"), 0x00, "49")
                 Session.log("Mode 09 supports: ${sup9.sorted().joinToString { "%02X".format(it) }}")
@@ -1043,14 +1099,15 @@ object ObdController {
                 }
                 if (sup9.isEmpty() || 0x02 in sup9) {
                     // same rule as the automatic read: a failed or partial reply leaves the VIN as it was
-                    val vin = VinAutoRead.vinFrom(l.send("0902", VinAutoRead.TIMEOUT_MS))
+                    val vin = LegacyInfo.readVin(l.isCan, l.protocol, checkBytesUsable, VinAutoRead.TIMEOUT_MS,
+                        { cmd, timeout -> l.send(cmd, timeout) }, Session::log)
                     if (vin != null) Session.vin = vin else Session.log("Couldn't read the VIN (no clear answer)")
                     emit { it.onVehicleChanged() }
                     if (vin != null) main.post { if (Session.link === l) matchCar() }
                 }
-                if (0x04 in sup9) ObdParser.parseAscii(l.send("0904", 8000), 0x04, l.isCan)
+                if (0x04 in sup9) readText(l, 0x04)
                     .takeIf { it.isNotEmpty() }?.let { save("Calibration ID", it.joinToString("\n")) }
-                if (0x0A in sup9) ObdParser.parseAscii(l.send("090A", 8000), 0x0A, l.isCan)
+                if (0x0A in sup9) readText(l, 0x0A)
                     .takeIf { it.isNotEmpty() }?.let { save("Computer name", it.joinToString("\n")) }
                 if (sup9.isEmpty() && Session.ecu.isEmpty()) save("Computer IDs", "Not reported by this car")
                 Unit
@@ -1084,6 +1141,7 @@ object ObdController {
     private fun readVinOnce(l: ObdLink, address: String?, gen: Int) {
         if (Session.link !== l || Session.vin != Session.VIN_UNKNOWN) return
         if (Session.bridgeBusy) { main.post { if (gen == connectGen) scheduleVinRead(l, VinAutoRead.BRIDGE_RETRY_MS) }; return }
+        if (!formatReady(l, tellUser = false)) return // the reconnect replaces this link and reads the VIN again
         vinBlame.started(l, address)
         try {
             val vin = l.engineOnly {
@@ -1091,7 +1149,9 @@ object ObdController {
                 checkNotRestarted(support)
                 val sup9 = ObdParser.supportedPids(support, 0x00, "49")
                 if (!VinAutoRead.shouldAskVin(sup9)) Session.VIN_NOT_REPORTED
-                else l.send("0902", VinAutoRead.TIMEOUT_MS).also { checkNotRestarted(it) }.let { VinAutoRead.vinFrom(it) }
+                // every reply checked: an older car whose headers-on reply can't be used is asked twice
+                else LegacyInfo.readVin(l.isCan, l.protocol, checkBytesUsable, VinAutoRead.TIMEOUT_MS,
+                    { cmd, timeout -> l.send(cmd, timeout).also { checkNotRestarted(it) } }, Session::log)
             }
             vinBlame.returned(System.currentTimeMillis())
             if (vin == null) { Session.log("Couldn't read the VIN (no clear answer); it stays unknown"); return }
@@ -1111,6 +1171,10 @@ object ObdController {
             Session.log("Couldn't read the VIN: ${e.message}")
         }
     }
+
+    /** Mode 09 text items ([pid] 04 calibration IDs, 0A ECU name), every module's. Worker thread. */
+    private fun readText(l: ObdLink, pid: Int): List<String> =
+        LegacyInfo.readText(pid, l.isCan, l.protocol, checkBytesUsable, MODE09_TEXT_TIMEOUT_MS, { cmd, timeout -> l.send(cmd, timeout) }, Session::log)
 
     /** Throws if [reply] shows the adapter restarted; a low-voltage reset isn't blamed on the read. */
     private fun checkNotRestarted(reply: String) {
@@ -1140,17 +1204,21 @@ object ObdController {
         try { return block() } finally { l.send("ATH0") }
     }
 
-    /** Which modules answer, and how many PIDs each supports. Worker thread. */
+    /**
+     * Whether this connection's adapter shows usable check bytes with headers on (older cars only; see
+     * [LegacyInfo.checkBytesUsable]). Set by [discoverModules] on every connection; worker thread.
+     */
+    @Volatile private var checkBytesUsable = true
+
+    /** Which modules answer, and how many PIDs each supports; also decides [checkBytesUsable]. Worker thread. */
     private fun discoverModules(l: ObdLink): List<Module> = try {
+        checkBytesUsable = true
         val raw = withHeaders(l) { l.send("0100", 6000) }
-        Diagnostics.messages(raw, l.isCan, l.is29bit)
-            .filter { it.data.size >= 6 && it.data[0] == 0x41 && it.data[1] == 0x00 }
-            .map { m ->
-                val bits = (2 until 6).sumOf { Integer.bitCount(m.data[it]) }
-                Module(m.header, Diagnostics.moduleName(m.header, l.isCan, l.is29bit), bits)
-            }
-            .distinctBy { it.address }
-            .sortedBy { it.address }
+        if (!l.isCan && !LegacyInfo.checkBytesUsable(raw, l.protocol)) {
+            checkBytesUsable = false
+            Session.log("This adapter's lines with headers on can't be checked: the VIN and computer IDs are read with headers off")
+        }
+        Diagnostics.modulesFrom(raw, l.isCan, l.is29bit, l.protocol)
     } catch (e: IOException) { throw e } catch (e: Exception) {
         Session.log("Module discovery failed: ${e.message}"); emptyList()
     }
@@ -1162,29 +1230,94 @@ object ObdController {
     private fun readDtcsByModule(l: ObdLink): List<Dtc> {
         val modes = listOf(Triple("03", 0x43, Dtc.Kind.STORED), Triple("07", 0x47, Dtc.Kind.PENDING),
             Triple("0A", 0x4A, Dtc.Kind.PERMANENT))
-        val out = mutableListOf<Dtc>()
         try {
             val raws = withHeaders(l) { modes.map { l.send(it.first, 6000) } }
-            var understood = false
-            modes.forEachIndexed { i, (_, modeByte, kind) ->
-                for (m in Diagnostics.messages(raws[i], l.isCan, l.is29bit)) {
-                    if (m.data.isEmpty() || m.data[0] != modeByte) continue
-                    understood = true
-                    val module = Diagnostics.moduleName(m.header, l.isCan, l.is29bit)
-                    Diagnostics.dtcsIn(m, modeByte, l.isCan).forEach { out += Dtc(it, kind, module) }
-                }
+            val perMode = modes.mapIndexed { i, (_, modeByte, kind) ->
+                Diagnostics.dtcsFrom(raws[i], modeByte, kind, l.isCan, l.is29bit, l.protocol)
             }
-            if (understood) return out.distinct()
+            // an older car with no permanent-code support refuses 0A: the other two still count
+            if (perMode.any { it != null }) return perMode.flatMap { it.orEmpty() }.distinct()
             Session.log("Tagged code replies not understood; using the plain reader")
         } catch (e: IOException) { throw e } catch (e: Exception) {
             Session.log("Tagged code read failed (${e.message}); using the plain reader")
         }
-        out.clear()
+        val out = mutableListOf<Dtc>()
         for ((cmd, modeByte, kind) in modes) {
             ObdParser.parseDtcs(l.send(cmd, 6000), "%02X".format(modeByte), l.isCan)
                 .forEach { out += Dtc(it, kind, "Unknown module") }
         }
         return out
+    }
+
+    // ================================================================ codes from every computer
+
+    private val readingAllComputers = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    /**
+     * Why the connected car's other computers (ABS, airbags…) can't be read, as a sentence to show; null when they
+     * can (11-bit CAN), or when nothing is connected.
+     */
+    val otherComputersUnavailable: String?
+        get() = Session.link?.let { AllComputers.unavailableReason(it.isCan, it.is29bit) }
+
+    /**
+     * Read the codes of every computer the app knows for this car: the standard range and, by the make from the
+     * VIN (or the saved car's make), its ABS, airbag, body and instrument computers (see [AllComputers]).
+     * Read-only. Live values pause meanwhile (a few seconds). Progress: [ObdView.onScanRunning]; how each
+     * computer answered and its codes go into [Session.computerScan] (not [Session.dtcList], which stays the
+     * emissions scan's) with [ObdView.onCodesChanged], and a one-line result comes as [ObdView.onMessage]. On a
+     * car where this can't be done, only the message (see [otherComputersUnavailable]).
+     */
+    fun scanAllComputers() {
+        if (bridgeBlocks()) return
+        val l = Session.link ?: run { message("Connect to the car first"); return }
+        AllComputers.unavailableReason(l.isCan, l.is29bit)?.let { message(it); return }
+        if (!readingAllComputers.compareAndSet(false, true)) { message("Already reading every computer"); return }
+        val make = if (Session.isDemo) AllComputers.DEMO_MAKE else AllComputers.makeOf(Session.vin, currentCar?.make)
+        emit { it.onScanRunning(true) }
+        worker.execute {
+            try {
+                if (!formatReady(l)) return@execute
+                readAllComputers(l, make)
+            } catch (e: IOException) {
+                Session.log("Reading every computer stopped: ${e.message}")
+                if (Session.link === l) linkLost(l, e) // else the user already let go of this adapter
+            } catch (e: AllComputers.Failed) {
+                // a bug, not the car: say so instead of ending without a word
+                val cause = e.cause ?: e
+                Session.log("Reading every computer failed: ${cause.javaClass.simpleName}: ${cause.message}")
+                message("Reading every computer failed: ${cause.message ?: cause.javaClass.simpleName}. The Log tab has details.")
+                if (!e.restored && Session.link === l) resetAfterAllComputers(l)
+            } catch (e: Exception) {
+                // a bug before the read started (nothing was switched): say so
+                Session.log("Reading every computer failed: ${e.javaClass.simpleName}: ${e.message}")
+                message("Reading every computer failed: ${e.message ?: e.javaClass.simpleName}. The Log tab has details.")
+            } finally {
+                readingAllComputers.set(false)
+                emit { it.onScanRunning(false) } // also on a failure, so the spinner never sticks
+            }
+        }
+    }
+
+    /** The read itself. Worker thread. @throws IOException when the link breaks. */
+    private fun readAllComputers(l: ObdLink, make: DtcDescriptions.Make?) {
+        Session.log("Reading every computer (make: ${make?.label ?: "not known"})")
+        val scan = AllComputers.run(l, AllComputers.computersFor(make), knowsMake = make != null, log = Session::log,
+            stop = { Session.link !== l || Session.bridgeBusy })
+        if (Session.link !== l) return // the user let go of this adapter meanwhile
+        Session.computerScan = scan
+        Recorder.event("all computers read", scan.summary)
+        emit { it.onCodesChanged(); it.onMessage(scan.summary) }
+        if (!scan.restored) resetAfterAllComputers(l)
+    }
+
+    /**
+     * The adapter didn't confirm it's back to every computer with headers off, and live values can't be read
+     * like that: reconnect, which sets it up afresh. The same car, so the read's result is kept. Worker thread.
+     */
+    private fun resetAfterAllComputers(l: ObdLink) {
+        Session.log("The adapter didn't confirm it's back to normal after reading every computer: reconnecting to reset it")
+        linkLost(l, IOException("Resetting the adapter after reading every computer"), RESETTING_ADAPTER, isReset = true)
     }
 
     // ================================================================ Mode 06 test results
@@ -1203,6 +1336,7 @@ object ObdController {
         }
         emit { it.onTestsRunning(true) }
         worker.execute {
+            if (!formatReady(l)) { emit { it.onTestsRunning(false) }; return@execute }
             try {
                 val results = l.engineOnly {
                     withHeaders(l) {
@@ -1271,6 +1405,7 @@ object ObdController {
         emit { it.onMessage("Probing the car: live values and warnings pause for a few minutes") }
         worker.execute {
             try {
+                if (!formatReady(l)) return@execute // finally lets go of the probe flag
                 val started = Date()
                 // a disconnect, or a connection to anything else, replaces Session.link: stop at the next request.
                 // The probe turns headers on and off itself, so a failure putting them back can't lose its results.
@@ -1528,6 +1663,7 @@ object ObdController {
             vin = Session.vin.takeIf { it.length == 17 },
             adapter = l.elmVersion,
             milOn = Session.mil.first,
+            // the emissions scan's codes only: the other computers' (Session.computerScan) aren't saved yet
             dtcs = Session.dtcList,
             readinessComplete = ready?.count { it.state == Readiness.State.COMPLETE },
             readinessTotal = ready?.size,

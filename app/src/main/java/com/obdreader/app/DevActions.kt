@@ -26,8 +26,18 @@ object DevActions {
             "Connect to a Wi-Fi adapter…" to { wifi(a) },
             "Connect to a USB adapter…" to { usb(a) },
             "Scan for Bluetooth LE adapters…" to { ble(a) },
+            "Demo car (older, non-CAN)…" to { legacyDemo(a) },
             "Modules answering" to { info(a, "Modules", modules()) },
             "Codes by module" to { info(a, "Codes by module", codes()) },
+            "Read codes from every computer" to {
+                val why = ctl.otherComputersUnavailable
+                if (why != null) info(a, "Every computer", why)
+                else {
+                    ctl.scanAllComputers()
+                    info(a, "Every computer", "Reading… this takes a few seconds.\nOpen \"Every computer's answers\" afterwards.")
+                }
+            },
+            "Every computer's answers" to { info(a, "Every computer", computers()) },
             "Read test results (Mode 06)" to {
                 ctl.readTests()
                 info(a, "Test results", "Reading… this takes a few seconds.\nOpen \"Show test results\" afterwards.")
@@ -77,9 +87,20 @@ object DevActions {
     private fun codes(): String {
         if (Session.codes == null) return "Scan for codes first (Codes tab)."
         if (Session.dtcList.isEmpty()) return "No codes in any module."
-        return Session.dtcList.groupBy { it.module }.entries.joinToString("\n\n") { (module, list) ->
-            module + "\n" + list.joinToString("\n") { "   ${it.code} · ${it.kind.name.lowercase()} · ${DtcDescriptions.describe(it.code, Session.vin)}" }
+        return codesByModule(Session.dtcList)
+    }
+
+    private fun codesByModule(list: List<Dtc>): String = list.groupBy { it.module }.entries.joinToString("\n\n") { (module, codes) ->
+        module + "\n" + codes.joinToString("\n") { d ->
+            val detail = d.failureType?.let { " -%02X".format(it) }.orEmpty() + if (d.warningLightOn == true) " · light on" else ""
+            "   ${d.code}$detail · ${d.kind.name.lowercase()} · ${DtcDescriptions.describe(d.code, Session.vin)}"
         }
+    }
+
+    private fun computers(): String {
+        val scan = Session.computerScan ?: return "Not read yet: \"Read codes from every computer\" first."
+        val codes = if (scan.codes.isEmpty()) "" else "\n\n" + codesByModule(scan.codes)
+        return scan.summary + "\n\n" + scan.lines().joinToString("\n") + codes
     }
 
     private fun tests(): String {
@@ -201,6 +222,16 @@ object DevActions {
         AlertDialog.Builder(a)
             .setTitle("USB adapter")
             .setItems(found.map { it.name }.toTypedArray()) { _, i -> ctl.connectUsb(found[i].device) }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    /** The demo car talking like a pre-2008 car, to try how the app handles the older protocols (#50). */
+    private fun legacyDemo(a: Activity) {
+        val buses = DemoLink.Bus.entries.filter { !it.isCan }
+        AlertDialog.Builder(a)
+            .setTitle("Demo car (older, non-CAN)")
+            .setItems(buses.map { it.label }.toTypedArray()) { _, i -> ctl.connectDemo(buses[i]) }
             .setNegativeButton("Cancel", null)
             .show()
     }
