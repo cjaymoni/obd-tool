@@ -311,10 +311,11 @@ private fun years(make: String, first: Int?, last: Int?, vararg codes: String) =
  * Chrysler bulletins' first years, and the years each summary document or bulletin covers.
  */
 private val MODEL_YEARS: Map<String, Pair<Int?, Int?>> = FIRST_MODEL_YEAR.mapValues { it.value to null } + listOf(
-    // Ford OBDSM404: 2004 model year only
-    years("FORD", 2004, 2004, "P1131", "P1132", "P1151", "P1152", "P1450", "P1451", "P1400", "P1401", "P1405", "P1406",
-        "P1409", "P1309", "P1289", "P1290", "P1299", "P1233", "P1235", "P1237", "P1380", "P1381", "P1383", "P1385",
-        "P1386", "P1388", "P1351", "P1633", "P1639"),
+    // Ford OBDSM404 codes the 2020–2023 summary gives the same meaning: bridged, 2004–2023
+    years("FORD", 2004, 2023, "P1450", "P1289", "P1290", "P1299", "P1233", "P1235", "P1237"),
+    // the rest of Ford OBDSM404: 2004 model year only
+    years("FORD", 2004, 2004, "P1131", "P1132", "P1151", "P1152", "P1451", "P1400", "P1401", "P1405", "P1406",
+        "P1409", "P1309", "P1380", "P1381", "P1383", "P1385", "P1386", "P1388", "P1351", "P1633", "P1639"),
     // Ford 2020–2023 summary
     years("FORD", 2020, 2023, "P1336", "P1090", "P100F", "P1012", "P1013", "P1015", "P144A", "P144C", "P139A", "P130D", "P1674"),
     // GM 2004file4: 2004 V6s only
@@ -351,6 +352,14 @@ private fun summaryYears(d: DtcDescriptions) {
     check("Ford P1336 (2020–2023 summary) on a 2020 and a 2023 Ford, not a 2019 or 2024",
         listOf(2020, 2023).all { d.info("P1336", withYear(ford, it)).known } &&
             listOf(2019, 2024).none { d.info("P1336", withYear(ford, it)).known })
+    check("a 2010 Ford gets bridged P1450 and P1299 but not 2004-only P1131",
+        d.info("P1450", withYear(ford, 2010)).known && d.info("P1299", withYear(ford, 2010)).known &&
+            !d.info("P1131", withYear(ford, 2010)).known)
+    check("bridged P1235 on a 2004 and a 2023 Ford, not a 2003 or 2024",
+        listOf(2004, 2023).all { d.info("P1235", withYear(ford, it)).known } &&
+            listOf(2003, 2024).none { d.info("P1235", withYear(ford, it)).known })
+    check("a bridged code shows the 2004 summary as its source",
+        d.info("P1450", withYear(ford, 2015)).source?.documentId == "OBDSM404")
     check("a US Ford of any year still gets P1000 (bulletin, not limited)",
         listOf(1999, 2004, 2015).all { d.info("P1000", withYear(ford, it)).known })
     val gm = VIN_OF.getValue(DtcDescriptions.Make.GM)

@@ -21,7 +21,8 @@ import java.time.Year
  * European-only makes (Opel/Vauxhall, Skoda, Seat, Peugeot/Citroën, Renault) have no table and get the
  * fallback; GM's table never applies to Opel/Vauxhall, whose VINs aren't GM's here. Some entries hold only
  * for the model years (VIN position 10) their source covers: Chrysler's from their bulletin's first year,
- * the Ford and GM summary documents' for those documents' years, Kia P1326 for its bulletin's. European-built
+ * the Ford and GM summary documents' for those documents' years (Ford codes in both its 2004 and 2020–2023
+ * summaries with the same meaning for 2004–2023), Kia P1326 for its bulletin's. European-built
  * Fords and older Korean-built Chevrolets keep their make's name but not its table.
  *
  * Pure (no Android). Safe to call from any thread.
@@ -578,15 +579,24 @@ object DtcDescriptions {
         Make.FORD to buildMap {
             from(bulletin("Ford", "17582", "Feb 2004", "10008141", "${NHTSA_FILE}2000-2004.zip", "2026-12-08"),
                 "P1000" to "OBD self-tests not finished yet (normal for a while after codes are cleared)")
-            // The 2004 summary covers 2004 model-year cars only and doesn't say which codes held in other
-            // years, so these hold for 2004 alone. (P1233–P1237, P1289–P1299 and P1450 reappear with the same
-            // meaning in the 2020–2023 summary, but the years between aren't covered by either document.)
+            // Codes in both Ford summaries with the same meaning (checked against each: 2004 OBDSM404 and the
+            // 2020–2023 summary) hold for 2004–2023; the source shown is the 2004 one, whose wording they follow.
+            from(FORD_2004,
+                "P1450" to "Too much vacuum in the EVAP system (purge valve may be stuck open, or a vapour line kinked)",
+                "P1289" to "Cylinder head temperature sensor circuit high",
+                "P1290" to "Cylinder head temperature sensor circuit low",
+                "P1299" to "Engine overheating: fail-safe cooling mode active",
+                "P1233" to "Fuel pump driver module offline",
+                "P1235" to "Fuel pump module isn't getting a valid signal from the engine computer (pump runs at full speed)",
+                "P1237" to "Fuel pump wiring fault on the pump side of the driver module",
+                validFrom = 2004, validUntil = 2023)
+            // The rest of the 2004 summary: it covers 2004 model-year cars only and these codes aren't in the
+            // 2020–2023 summary, so they hold for 2004 alone.
             from(FORD_2004,
                 "P1131" to "Upstream O2 sensor not switching, reads lean (bank 1)",
                 "P1132" to "Upstream O2 sensor not switching, reads rich (bank 1)",
                 "P1151" to "Upstream O2 sensor not switching, reads lean (bank 2)",
                 "P1152" to "Upstream O2 sensor not switching, reads rich (bank 2)",
-                "P1450" to "Too much vacuum in the EVAP system (purge valve may be stuck open, or a vapour line kinked)",
                 "P1451" to "Electrical fault in the EVAP canister vent valve",
                 "P1400" to "EGR pressure (DPFE) sensor circuit low",
                 "P1401" to "EGR pressure (DPFE) sensor circuit high",
@@ -594,12 +604,6 @@ object DtcDescriptions {
                 "P1406" to "EGR pressure (DPFE) sensor: downstream hose disconnected or blocked",
                 "P1409" to "Electrical fault (open or short) in the EGR vacuum regulator circuit",
                 "P1309" to "Ignition timing chip (AICE) communication fault",
-                "P1289" to "Cylinder head temperature sensor circuit high",
-                "P1290" to "Cylinder head temperature sensor circuit low",
-                "P1299" to "Engine overheating: fail-safe cooling mode active",
-                "P1233" to "Fuel pump driver module offline",
-                "P1235" to "Fuel pump module isn't getting a valid signal from the engine computer (pump runs at full speed)",
-                "P1237" to "Fuel pump wiring fault on the pump side of the driver module",
                 "P1380" to "Electrical fault in the camshaft timing control (bank 1)",
                 "P1381" to "Camshaft timing over-advanced (bank 1)",
                 "P1383" to "Camshaft timing over-retarded (bank 1)",
