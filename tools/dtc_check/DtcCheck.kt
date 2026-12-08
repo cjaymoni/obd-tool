@@ -178,7 +178,7 @@ private fun eachMakeLooksUp(d: DtcDescriptions) {
     val lookups = listOf(
         Triple(DtcDescriptions.Make.TOYOTA, "P1604", "Engine hard to start (startability fault)"),
         Triple(DtcDescriptions.Make.HONDA, "P1457", "EVAP leak (canister side)"),
-        Triple(DtcDescriptions.Make.FORD, "P1450", "Too much vacuum in the EVAP system (purge valve may be stuck open, or a vapour line kinked)"),
+        Triple(DtcDescriptions.Make.FORD, "P1450", "Too much vacuum in the EVAP system (purge valve may be stuck open)"),
         Triple(DtcDescriptions.Make.GM, "P1101", "Measured intake air flow doesn't match what the engine expects"),
         Triple(DtcDescriptions.Make.CHRYSLER, "P1607", "Engine computer internal shutdown timer check failed"),
         Triple(DtcDescriptions.Make.HYUNDAI_KIA, "P1326", "Knock sensor detection system (KSDS): possible engine bearing wear, limp-home mode"),

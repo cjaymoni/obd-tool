@@ -582,12 +582,12 @@ object DtcDescriptions {
             // Codes in both Ford summaries with the same meaning (checked against each: 2004 OBDSM404 and the
             // 2020–2023 summary) hold for 2004–2023; the source shown is the 2004 one, whose wording they follow.
             from(FORD_2004,
-                "P1450" to "Too much vacuum in the EVAP system (purge valve may be stuck open, or a vapour line kinked)",
+                "P1450" to "Too much vacuum in the EVAP system (purge valve may be stuck open)",
                 "P1289" to "Cylinder head temperature sensor circuit high",
                 "P1290" to "Cylinder head temperature sensor circuit low",
                 "P1299" to "Engine overheating: fail-safe cooling mode active",
                 "P1233" to "Fuel pump driver module offline",
-                "P1235" to "Fuel pump module isn't getting a valid signal from the engine computer (pump runs at full speed)",
+                "P1235" to "Fuel pump module isn't getting a valid signal from the engine computer",
                 "P1237" to "Fuel pump wiring fault on the pump side of the driver module",
                 validFrom = 2004, validUntil = 2023)
             // The rest of the 2004 summary: it covers 2004 model-year cars only and these codes aren't in the
