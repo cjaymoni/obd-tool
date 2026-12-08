@@ -274,6 +274,29 @@ fun currentCarChecks(): List<CheckRecord> {
     }
 }
 
+/**
+ * A [Screen.shownKey] for the car-status screens (Home, Health, Warning codes): everything they draw from,
+ * as one comparable value, plus [shown]: whatever else a screen shows, in the form it shows it. It's broad
+ * on purpose (a key that misses something leaves a screen stale; one that has too much only redraws).
+ * Raw live numbers are left out; the status levels and notes made from them are in.
+ */
+fun statusKey(a: MainActivity, vararg shown: Any?): List<Any?> = listOf(
+    // the connection and what the app is doing
+    a.ctl.state, Session.isDemo, Session.bridgeBusy, a.ctl.isLive, a.scanning, a.autoConnectFailed, a.ctl.lastAdapterName(),
+    a.ctl.otherComputersUnavailable,
+    // the car on screen
+    a.ctl.currentCar, a.ctl.unsavedCarConnected, a.carName, Session.vin,
+    Vehicles.current(a), Vehicles.colour(a, Vehicles.currentId()), a.ctl.units,
+    // codes, alerts and their history ("Today" becomes "Yesterday" at midnight)
+    Session.mil, Session.codes, Session.permanent, Session.dtcList, Session.computerScan, Session.readiness,
+    Session.alerts, Session.modules, Session.activePids, currentCarChecks(), java.time.LocalDate.now(),
+    // levels made from live readings (not the areas' details: those carry numbers, and only Health shows them)
+    CarStatus.areas().map { it.level }, CarStatus.overallWithOthers(), CarStatus.coolantLevel(), CarStatus.batteryLevel(),
+    CarStatus.batteryNote(), CarStatus.coolantNote(),
+    // the battery reading when it isn't live (updated only by a check), and whether it's live
+    Session.battery, CarStatus.batteryIsLive(),
+) + shown
+
 /** When [code] first showed up in an unbroken run of checks up to the latest one (null = not in the latest). */
 fun firstSeen(code: String, checks: List<CheckRecord>): Long? =
     checks.takeWhile { r -> r.dtcs.any { it.code == code } }.lastOrNull()?.timeMs
@@ -453,6 +476,7 @@ class HomeScreen(a: MainActivity) : Screen(a) {
     private var battery: Pair<ReadingTile, TickBar>? = null
 
     override fun build(): View = with(ui) {
+        // anything read here that can change must be in shownKey() (see statusKey), or the screen goes stale
         val others = CarStatus.otherWarnings()
         // the other computers' codes count too, at the same level as their Health card
         val level = CarStatus.overallWithOthers(others)
@@ -669,6 +693,9 @@ class HomeScreen(a: MainActivity) : Screen(a) {
     override fun refreshesOn(e: Ev) =
         e in setOf(Ev.STATE, Ev.MIL, Ev.CODES, Ev.SCAN, Ev.CLEARED, Ev.VEHICLE, Ev.BRIDGE, Ev.LIVE_PIDS, Ev.ALERTS, Ev.CARS, Ev.HISTORY)
 
+    // the battery and temperature tiles' numbers are left out: onLiveValue updates them in place
+    override fun shownKey(): Any = statusKey(a)
+
     /**
      * The app connects to the last adapter by itself when it opens. Away from the car that can take
      * 20–40 s, so offer Cancel; and if it fails, say so, since nothing else would.
@@ -763,6 +790,7 @@ class HealthScreen(a: MainActivity) : Screen(a) {
     private class Todo(val title: String, val sub: String, val iconRes: Int, val fg: Int, val bg: Int, val dot: Int, val open: () -> Unit)
 
     override fun build(): View = with(ui) {
+        // anything read here that can change must be in shownKey() (see statusKey), or the screen goes stale
         val connected = a.ctl.state == State.CONNECTED
         val checks = currentCarChecks()
         val areas = CarStatus.areas()
@@ -954,6 +982,9 @@ class HealthScreen(a: MainActivity) : Screen(a) {
 
     // battery, temperature and fuel mix come from live readings
     override fun onLiveValue(pid: Pid, value: Double?, extra: String?) { redrawNowAndThen() }
+
+    // plus the areas' details (these carry the battery and temperature tiles' numbers, as shown)
+    override fun shownKey(): Any = statusKey(a, CarStatus.areas())
 }
 
 // Battery ----------------------------------------------------------------------------------------
@@ -1176,6 +1207,7 @@ class CodesScreen(a: MainActivity) : Screen(a) {
     }
 
     override fun build(): View = with(ui) {
+        // anything read here that can change must be in shownKey() (see statusKey), or the screen goes stale
         val connected = a.ctl.state == State.CONNECTED
         val emissions = CarStatus.warningList()
         val list = CarStatus.allWarnings()
@@ -1290,6 +1322,8 @@ class CodesScreen(a: MainActivity) : Screen(a) {
 
     // VEHICLE: the VIN arrives a moment after connecting, and gives maker-specific codes their meaning
     override fun refreshesOn(e: Ev) = e in setOf(Ev.STATE, Ev.CODES, Ev.SCAN, Ev.CLEARED, Ev.MODULES, Ev.VEHICLE, Ev.HISTORY, Ev.CARS)
+
+    override fun shownKey(): Any = statusKey(a)
 }
 
 // Warning detail ---------------------------------------------------------------------------------

@@ -37,7 +37,16 @@ object CarStatus {
      * that stops charging mid-drive must show here the same as in the driving alert.
      */
     fun batteryVolts(): Double? =
-        History.latest(MODULE_VOLTAGE, 120_000) ?: Session.battery.filter { it.isDigit() || it == '.' }.toDoubleOrNull()
+        liveBattery() ?: Session.battery.filter { it.isDigit() || it == '.' }.toDoubleOrNull()
+
+    /** True while [batteryVolts] comes from a live reading (false = the adapter's reading at connect, or none). */
+    fun batteryIsLive(): Boolean = liveBattery() != null
+
+    /** How long a live module-voltage reading counts as current. */
+    private const val LIVE_BATTERY_MS = 120_000L
+
+    /** The live module voltage, if one arrived within [LIVE_BATTERY_MS]; shared so both callers agree. */
+    private fun liveBattery(): Double? = History.latest(MODULE_VOLTAGE, LIVE_BATTERY_MS)
 
     private val engineRunning: Boolean get() = (rpm() ?: 0.0) > 400
 

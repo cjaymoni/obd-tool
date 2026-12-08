@@ -348,7 +348,7 @@ class DashboardScreen(a: MainActivity) : Screen(a), FullBleed {
 
         override fun onAttachedToWindow() {
             super.onAttachedToWindow()
-            (parent as? View)?.setBackgroundColor(ui.color(R.color.dash_bg))   // the host's container, made fresh for each build
+            (parent as? View)?.setBackgroundColor(ui.color(R.color.dash_bg))   // the host's container (reused for this screen's redraws)
             requestApplyInsets()
         }
 

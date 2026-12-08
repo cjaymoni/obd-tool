@@ -45,15 +45,23 @@ abstract class Screen(protected val a: MainActivity) {
     var entering: Motion.Enter = Motion.Enter.NONE
     /** True only when the screen is being opened, so intro animations never replay on a refresh. */
     protected val intro: Boolean get() = entering != Motion.Enter.NONE && Motion.enabled
-    /** When this screen was last built (set by the host). */
-    var builtAt = 0L
+    /** When this screen was last built, or last found unchanged by [redrawNowAndThen] (set by the host). */
+    var checkedAt = 0L
+    /**
+     * A value that changes whenever what the screen draws changes: the data it shows, in the form it
+     * shows it. When it equals the last build's, a data refresh is skipped, since a rebuild would draw
+     * the same page (and restart its looping animations). Null = no key: every refresh rebuilds.
+     * Leave out what the screen updates in place (e.g. Home's live tiles). Changes the screen makes
+     * itself (a chip, a filter) go through [MainActivity.rerender], which always rebuilds.
+     */
+    open fun shownKey(): Any? = null
     /**
      * For screens drawn from live readings (battery, temperature): redraw at most every [everyMs]
      * as new values arrive, so they never freeze on what they showed when opened. True = it redrew.
      */
     protected fun redrawNowAndThen(everyMs: Long = 5_000): Boolean {
-        if (android.os.SystemClock.uptimeMillis() - builtAt <= everyMs) return false
-        a.rerender(); return true
+        if (android.os.SystemClock.uptimeMillis() - checkedAt <= everyMs) return false
+        return a.redrawIfChanged(this)
     }
 }
 
@@ -275,15 +283,28 @@ class MainActivity : Activity(), ObdView {
     override fun onBackPressed() = back()
 
     private var shown: Screen? = null
+    /** The screen [contentHost] was made for: only that screen's redraws reuse it. */
+    private var containerOwner: Screen? = null
+    /** [Screen.shownKey] of the shown screen's last build. */
+    private var lastShownKey: Any? = null
+    /** The tab the nav bar was last built for (-1 = hidden, MIN_VALUE = not built yet). */
+    private var navBuiltFor = Int.MIN_VALUE
 
     fun isShowing(s: Screen) = stack.lastOrNull() === s
 
-    private fun render(keepScroll: Boolean = false, enter: Motion.Enter = Motion.Enter.NONE) {
+    /**
+     * Draws the screen on top. Opening a screen ([enter] set, or [keepScroll] false) makes a new
+     * container at the top of the page. Redrawing the same screen ([keepScroll]) swaps only the
+     * content inside the existing container: the ScrollView keeps its position through the swap, so
+     * no frame is ever drawn scrolled to the top (a posted scrollTo after a new ScrollView drew one).
+     * [key] is the screen's [Screen.shownKey] when the caller already has it.
+     */
+    private fun render(keepScroll: Boolean = false, enter: Motion.Enter = Motion.Enter.NONE, key: Any? = null) {
         val s = stack.lastOrNull() ?: return
         if (s !== shown) { shown?.onLeave(); shown = s }
-        val y = if (keepScroll) scroll?.scrollY ?: 0 else 0
         s.entering = enter
-        s.builtAt = android.os.SystemClock.uptimeMillis()
+        s.checkedAt = android.os.SystemClock.uptimeMillis()
+        lastShownKey = key ?: s.shownKey()
         val content = s.build()
         s.entering = Motion.Enter.NONE
         if (enter != Motion.Enter.NONE) {
@@ -291,20 +312,46 @@ class MainActivity : Activity(), ObdView {
             // sections of the page settle in one after another
             (content.findViewWithTag<View>(PAGE_TAG) as? ViewGroup)?.let { Motion.stagger(it) }
         }
-        val container: ViewGroup = if (s.scrolls) ScrollView(this).apply {
-            isFillViewport = true
-            clipToPadding = false
-            addView(content, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        } else FrameLayout(this).apply {
-            addView(content, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        val reuse = contentHost?.takeIf { keepScroll && enter == Motion.Enter.NONE && containerOwner === s }
+        if (reuse != null) placeContent(reuse, content, s.scrolls)
+        else {
+            val container: ViewGroup = if (s.scrolls) ScrollView(this).apply {
+                isFillViewport = true
+                clipToPadding = false
+            } else FrameLayout(this)
+            placeContent(container, content, s.scrolls)
+            host.removeAllViews()
+            host.addView(container)
+            contentHost = container
+            containerOwner = s
+            scroll = container as? ScrollView
         }
-        host.removeAllViews()
-        host.addView(container)
-        contentHost = container
         applyContentPadding()
-        scroll = container as? ScrollView
-        if (y > 0) scroll?.let { sv -> sv.post { sv.scrollTo(0, y) } }
-        buildNav(s.navTab, animate = enter == Motion.Enter.TAB)
+        // rebuilt only when the highlighted tab changes, or to play the tab-switch pop
+        val animateNav = enter == Motion.Enter.TAB
+        if (s.navTab != navBuiltFor || animateNav) buildNav(s.navTab, animate = animateNav)
+    }
+
+    /** Puts a screen's [content] in its [container], replacing what was there. */
+    private fun placeContent(container: ViewGroup, content: View, scrolls: Boolean) {
+        val height = if (scrolls) ViewGroup.LayoutParams.WRAP_CONTENT else ViewGroup.LayoutParams.MATCH_PARENT
+        container.removeAllViews()
+        container.addView(content, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, height))
+    }
+
+    /**
+     * Redraws [s] in place if it's on top and what it shows changed since its last build (see
+     * [Screen.shownKey]); otherwise only notes that it was checked. True = it redrew.
+     */
+    fun redrawIfChanged(s: Screen): Boolean {
+        if (stack.lastOrNull() !== s) return false
+        val key = s.shownKey()
+        if (key != null && s === shown && key == lastShownKey) {
+            s.checkedAt = android.os.SystemClock.uptimeMillis()
+            return false
+        }
+        render(keepScroll = true, key = key)
+        return true
     }
 
     /** Keeps content clear of the system bars and the floating nav bar. */
@@ -323,10 +370,11 @@ class MainActivity : Activity(), ObdView {
 
     private fun refresh(e: Ev) {
         val s = stack.lastOrNull() ?: return
-        if (s.refreshesOn(e)) render(keepScroll = true)
+        if (s.refreshesOn(e)) redrawIfChanged(s)
     }
 
     private fun buildNav(active: Int, animate: Boolean = false) {
+        navBuiltFor = active
         navHost.removeAllViews()
         if (active < 0) { navHost.visibility = View.GONE; return }
         navHost.visibility = View.VISIBLE
