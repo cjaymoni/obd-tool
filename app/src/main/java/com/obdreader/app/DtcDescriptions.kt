@@ -107,9 +107,11 @@ object DtcDescriptions {
         if (entry != null) {
             return Info(c, entry.text, known = true, manufacturerSpecific = true, make = make.label, source = entry.source)
         }
-        // second tier: the lists, only where no cited entry holds for this car
+        // second tier: the lists, only where no cited entry holds for this car (one outside its own years doesn't)
         val listRows = lists.byMake[make]?.get(c).orEmpty()
-        val row = if (tableCovers) MakerCodeList.meaning(listRows, year, model) else null
+        val wmi = vin.trim().uppercase().take(3)
+        val brandRows = listRows.filter { brandHas(it.brand, wmi) }
+        val row = if (tableCovers) MakerCodeList.meaning(brandRows, listYear(vin, year), model) else null
         if (row != null) {
             return Info(c, row.text, known = true, manufacturerSpecific = true, make = make.label, source = row.source,
                 fromList = true)
@@ -471,6 +473,9 @@ object DtcDescriptions {
         // GM Korea: Daewoo-era Chevrolets (Aveo, Optra, Epica…) used their own computers; GM's own OBD
         // pages list them apart. From 2012 the Korean-built Chevrolets (Sonic, Spark, Trax) use GM's.
         "KL1" to 2012, "KL4" to 2012, "KL7" to 2012, "KL8" to 2012,
+        // Hyundai and Kia built for Europe (Czechia, Slovakia) and India: not the North American cars the
+        // bulletins and lists cover
+        "TMA" to NEVER, "MAL" to NEVER, "U5Y" to NEVER,
     )
 
     /**
@@ -731,6 +736,37 @@ object DtcDescriptions {
 
     // ------------------------------------------------------------------ maker code lists (second tier)
 
+    /**
+     * The model year a list row is checked against: none for a car built in Europe (VIN starting S to Z), whose
+     * 10th character needn't be a year (rows limited by year then don't hold; rows with no limit still do).
+     */
+    private fun listYear(vin: String, year: Int?): Int? = year?.takeIf { vin.trim().uppercase()[0] !in 'S'..'Z' }
+
+    private val ACURA = setOf("JH4", "19U", "5J8", "2HN")
+    private val LEXUS = setOf("JTH", "JTJ", "2T2", "58A")
+    private val INFINITI = setOf("JNK", "JNR", "5N3")
+    private val KIA = setOf("KNA", "KND", "5XY", "3KP", "U5Y")
+
+    /**
+     * Brands that share a make but not their list pages, by the VIN prefixes each builds under: a page in the
+     * "acura" folder holds for Acuras only, one in "honda" for Hondas only. Folders not here (GM's, Chrysler's,
+     * Ford's and Lincoln's, VW's and Audi's) hold for the whole make.
+     */
+    private val BRAND_WMIS: Map<String, Set<String>> by lazy {
+        mapOf(
+            "acura" to ACURA, "honda" to Make.HONDA.wmi.toSet() - ACURA,
+            "lexus" to LEXUS, "toyota" to Make.TOYOTA.wmi.toSet() - LEXUS,
+            "infiniti" to INFINITI, "nissan" to Make.NISSAN.wmi.toSet() - INFINITI,
+            "kia" to KIA, "hyundai" to Make.HYUNDAI_KIA.wmi.toSet() - KIA,
+        )
+    }
+
+    /** Whether a row from [brand]'s pages may describe a code on a car with VIN prefix [wmi]. */
+    private fun brandHas(brand: String?, wmi: String): Boolean = brand == null || BRAND_WMIS[brand]?.contains(wmi) ?: true
+
+    /** The brand folders whose pages are kept to their own VIN prefixes, for the checks. */
+    internal val splitBrands: Map<String, Set<String>> get() = BRAND_WMIS
+
     /** Every source page of a list file. */
     private val ALL_PAGES: (String) -> Boolean = { true }
     private const val MINI_PAGES = "/mini/"
@@ -759,21 +795,41 @@ object DtcDescriptions {
     /** The lists by make and code (rows in file order), and the rows skipped. */
     internal class Lists(val byMake: Map<Make, Map<String, List<MakerCodeList.Row>>>, val problems: List<MakerCodeList.Problem>)
 
-    /** Read once, on first use; skipped rows are logged (on a phone, to logcat as System.err). */
+    /**
+     * When the lists were last changed (the CSVs' last commit): every list source's date read. tools/dtc_check
+     * fails when the CSVs have a later commit.
+     */
+    internal const val LISTS_READ = "2026-12-08"
+
+    /** Where the CSVs are packaged, as Java resources (app/build.gradle.kts copies the maker-codes CSVs there). */
+    private const val LIST_RESOURCES = "/maker-codes/"
+
+    /** Read once, on first use; skipped rows and missing files are logged (on a phone, to logcat as System.err). */
     private val lists: Lists by lazy {
-        loadLists(MakerCodeData.files(), MakerCodeData.READ).also { l ->
+        loadLists(LIST_FILES.keys.map { it to readListResource(it) }, LISTS_READ).also { l ->
             l.problems.forEach { System.err.println("DtcDescriptions: skipped $it") }
         }
     }
 
-    /** Builds [Lists] from list files (name without .csv → text). A file no make uses is a problem, not an error. */
-    internal fun loadLists(files: List<Pair<String, String>>, read: String): Lists {
+    /** One list file's text from the app's resources; null when it isn't packaged. */
+    private fun readListResource(name: String): String? =
+        DtcDescriptions::class.java.getResourceAsStream("$LIST_RESOURCES$name.csv")?.use { it.readBytes().toString(Charsets.UTF_8) }
+
+    /**
+     * Builds [Lists] from list files (name without .csv → text, null = missing). A missing file, or one no make
+     * uses, is a problem, not an error.
+     */
+    internal fun loadLists(files: List<Pair<String, String?>>, read: String): Lists {
         val byMake = HashMap<Make, HashMap<String, MutableList<MakerCodeList.Row>>>()
         val problems = mutableListOf<MakerCodeList.Problem>()
         for ((name, text) in files) {
             val makes = LIST_FILES[name]
             if (makes == null) {
                 problems += MakerCodeList.Problem(name, 0, "no make uses this file (add it to LIST_FILES)")
+                continue
+            }
+            if (text == null) {
+                problems += MakerCodeList.Problem(name, 0, "isn't packaged in the app (see app/build.gradle.kts)")
                 continue
             }
             val parsed = MakerCodeList.parse(name, text, read)
@@ -795,6 +851,9 @@ object DtcDescriptions {
 
     /** The lists the app uses, for the checks. */
     internal val makerLists: Lists get() = lists
+
+    /** The list files the app reads (names without .csv), for the checks. */
+    internal val listFileNames: Set<String> get() = LIST_FILES.keys
 
     /** Listed codes that replace a generated family entry, for the checks (a typo would show up here). */
     internal fun overriddenFamilyCodes(): Set<String> = generated().keys.intersect(LISTED.map { it.first }.toSet())

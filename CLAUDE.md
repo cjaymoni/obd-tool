@@ -239,11 +239,10 @@ BridgeServer.kt       Wi-Fi bridge (TCP 35000)
 Session.kt            state that survives Activity recreation
 DtcDescriptions.kt    fault-code descriptions (generic codes, maker codes per make from the VIN with the maker
                       document each comes from, then the maker code lists, fallbacks)
-MakerCodeList.kt      the maker code lists: reading maker-codes/<maker>.csv, applies_to (years, models), matching a
-                      saved car's model, one meaning or none
-MakerCodeData.kt      generated from maker-codes/ by tools/maker_codes/generate.sh (don't edit; run it after changing
-                      a CSV and commit both; dtc_check fails while they differ)
-maker-codes/          the maker code lists as CSV (one per maker, see its README), mostly from code-lookup sites
+MakerCodeList.kt      the maker code lists: reading maker-codes/<maker>.csv, applies_to (years, models), each source
+                      page's models, years and brand, matching a saved car's model, one meaning or none
+maker-codes/          the maker code lists as CSV (one per maker, see its README), mostly from code-lookup sites;
+                      app/build.gradle.kts packages the CSVs (not the README) as Java resources under maker-codes/
 AndroidManifest.xml   permissions (UI may only touch label/icon/theme attributes)
 MakerProbe.kt         manufacturer-specific data probe (Mode 21/22, read-only requests to the engine and gearbox
                       computers, report + samples to share); developer menu only, for mapping a car's extra values
@@ -257,8 +256,8 @@ tools/                laptop-side scripts; tools/alerts_check, history_check, li
                       and every computer's codes (UDS),
                       the VIN read, the units and Wi-Fi addresses, Bluetooth LE, auto-connect, the ELM327 connection (with
                       fake OBDLink, ELM327 and clone chips), the extra-data probe, the fuel range, and older (non-CAN) cars'
-                      replies and the demo car's non-CAN modes, on the computer; tools/maker_codes/generate.sh
-                      rebuilds MakerCodeData.kt
+                      replies and the demo car's non-CAN modes, on the computer (dtc_check also checks every row of
+                      maker-codes/ and fails on any it can't read)
 ```
 
 ---
@@ -364,12 +363,19 @@ Where no cited entry holds for the car, the description may come from the **make
 cited one (e.g. "From a public code list" next to the source), and `source` is the page it came from
 (`title` the site, e.g. "troublecodes.net", `documentId` the page's path, `url` the page, `read` when the
 lists last changed). The lists add Nissan/Infiniti, Mercedes-Benz, BMW, Mini, Mazda, Mitsubishi and Subaru
-(as `make`) to the makes above. Many list meanings hold only for some model years (from the VIN) or some
-models, so pass the car's saved model too: `describe(code, vin, model)` / `info(code, vin, model)`, with
-`Car.model` of the car the code came from (`currentCar?.model` for the current car, the check's own car for
-a saved check, null when there's none). Without a model, model-limited meanings are skipped; this matters most
-for GM, Chrysler and Honda, where most list codes depend on the model. When the rows that hold disagree, none
-is shown. Other makes (Opel/Vauxhall, Skoda, Seat, Peugeot/Citroën, Renault…) always get the fallback (a
+(as `make`) to the makes above. A list meaning holds only for its source page's era: the years the CSV or the
+page's address gives, else up to model year 2009 for troublecodes.net (almost every row), so newer cars and
+cars whose VIN year can't be read get few or none. A European-built car (VIN starting S to Z) gets no
+year-limited list meaning at all (its VIN's 10th character needn't be a year): of those, only Mercedes-Benz's
+list (another site, no years) applies. A page about some models holds only for those models, and a page of one
+brand only for that brand's VINs (Acura vs Honda, Lexus vs Toyota, Infiniti vs Nissan, Kia vs Hyundai). So
+pass the car's saved model too: `describe(code, vin, model)` / `info(code, vin, model)`, with `Car.model` of
+the car the code came from (`currentCar?.model` for the current car, the check's own car for a saved check,
+null when there's none). The model is matched whole, case, accents, spaces and punctuation aside ("CR-V" =
+"cr v"), plus a few family names ("F-150" is in the F-Series, "1500" a Ram pickup, "ES" any non-hybrid ES):
+"Civic EX" or "Ram ProMaster" don't match "Civic" or "Ram", so a model typed with its trim gets the fallback.
+Without a model, model-limited meanings are skipped, which is most list codes for Toyota, Honda, Nissan, GM
+and Chrysler. When the rows that hold disagree, none is shown. Other makes (Opel/Vauxhall, Skoda, Seat, Peugeot/Citroën, Renault…) always get the fallback (a
 WF0 or older KL… car is still named Ford or GM in `make`, and gets neither table nor list). When the make's
 table or list is off for the car, has the code only for other model years or models, or disagrees on it, the
 fallback says the code isn't in the app's list "for this car".
@@ -416,7 +422,8 @@ result as `onCodesChanged()` and a one-line summary as `onMessage(text)` ("Asked
 not read on this connection), **not** in `Session.dtcList`: `codes: List<Dtc>` (all `source == UDS`), and
 `reports` (one per computer: `computer.name`, `computer.system`, `computer.reply`, and `outcome` ANSWERED /
 REFUSED / BUSY / NO_ANSWER / UNREADABLE / NOT_ASKED, with `text(codeCount)` in words; its codes are the
-`codes` whose `address` is `computer.reply`), `knowsMake` (false = the make isn't known, so only the
+`codes` whose `address` is `computer.reply`), `knowsMake` (false = the app has no addresses for this make's
+other computers, whether the make is unknown or known without them, like Honda or Mercedes-Benz, so only the
 standard engine-range addresses were asked: say the ABS and airbags couldn't be reached) and `summary`
 (about the read as it was made). It's as of that read: a later "scan for codes" or code clear drops the
 engine range's reports and codes (7E0–7E7, which that scan has newer word on, and which a clear wipes) and

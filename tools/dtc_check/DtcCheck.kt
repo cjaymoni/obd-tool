@@ -105,7 +105,9 @@ fun main() {
     }
     check("Canadian Chevrolet (2CN) is GM, not Chrysler", DtcDescriptions.Make.fromVin("2CNDL73F956000001") == DtcDescriptions.Make.GM)
     check("Mexican Honda (3CZ) is Honda, not Chrysler", DtcDescriptions.Make.fromVin("3CZRU6H50GM700001") == DtcDescriptions.Make.HONDA)
-    check("Chrysler's P1607 isn't shown on a Mexican Honda", d.info("P1607", "3CZRU6H50GM700001").let { !it.isCited() && it.make == "Honda/Acura" })
+    check("Chrysler's P1607 isn't shown on a Mexican Honda", d.info("P1607", "3CZRU6H50GM700001").let {
+        !it.isCited() && it.make == "Honda/Acura" &&
+            it.description != d.manufacturerTables.getValue(DtcDescriptions.Make.CHRYSLER).getValue("P1607") })
     check("Hino truck (JHF) isn't taken for a Honda", DtcDescriptions.Make.fromVin("JHFAF04H808000001") == null)
     check("Chevrolet Tahoe (1GN) is GM", DtcDescriptions.Make.fromVin("1GNSKBKC5FR000001") == DtcDescriptions.Make.GM)
     check("older Chrysler (1B3) is detected", DtcDescriptions.Make.fromVin("1B3ES56C35D000001") == DtcDescriptions.Make.CHRYSLER)
@@ -193,7 +195,10 @@ private fun eachMakeLooksUp(d: DtcDescriptions) {
         d.describe("P1381", HONDA_VIN),
         d.describe("P1381", VIN_OF.getValue(DtcDescriptions.Make.GM))).size == 3)
     check("a code from one make's table isn't used for another make",
-        !d.info("P1250", VIN_OF.getValue(DtcDescriptions.Make.AUDI)).isCited() && !d.info("P310B", VIN_OF.getValue(DtcDescriptions.Make.VOLKSWAGEN)).isCited())
+        d.info("P1250", VIN_OF.getValue(DtcDescriptions.Make.AUDI)).let {
+            !it.isCited() && it.description != d.manufacturerTables.getValue(DtcDescriptions.Make.VOLKSWAGEN).getValue("P1250") } &&
+            d.info("P310B", VIN_OF.getValue(DtcDescriptions.Make.VOLKSWAGEN)).let {
+                !it.isCited() && it.description != d.manufacturerTables.getValue(DtcDescriptions.Make.AUDI).getValue("P310B") })
 }
 
 private fun europeanAndRemoved(d: DtcDescriptions) {

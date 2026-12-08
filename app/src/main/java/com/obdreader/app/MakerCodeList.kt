@@ -14,8 +14,9 @@ import java.util.Locale
  * - `applies_to` (see maker-codes/README.md): empty, model years ("1995-2009", "1998"), years and models
  *   ("2001-2009 Camry Hybrid, Prius"), or models only (GM).
  * - Its page: a troublecodes.net page about some models ("/honda/accord-…-civic-…-1998-2008/") limits a row the
- *   CSV gives no models for to those models ([PAGE_MODELS]), and a row with models but no years to the page's
- *   years (from its address, else [PAGE_ERA_END] at the latest: the site's model pages stop at 2008–2009).
+ *   CSV gives no models for to those models ([PAGE_MODELS]). Every troublecodes.net row the CSV gives no years
+ *   for (its model pages and its per-maker lists alike) holds for its page's years only: those in its address,
+ *   else up to [PAGE_ERA_END] (the site covers cars up to 2008–2009). Other sites' rows have no era.
  * - Its brand: a page in a brand's folder ("/acura/…", "/lexuscodes/") is that brand's only ([Row.brand]; the
  *   caller tells brands apart by VIN).
  *
@@ -34,7 +35,8 @@ internal object MakerCodeList {
      * @property years the model years it holds for; null = any year
      * @property models model keys ([modelKeys]) it holds for; null = any model; empty = never used (a limit the
      *   app can't check, or a page about cars a saved model can't name, like a diesel engine)
-     * @property brand the brand folder its page is in ("acura", "lexus"…); null = a page for the whole make
+     * @property brand the brand folder its page is in ("acura", "lexus"…), for a row the CSV names no models for;
+     *   null = the whole make (or the models say which cars)
      */
     class Row(
         val code: String,
@@ -56,7 +58,7 @@ internal object MakerCodeList {
     /** Model years a row may name: OBD-II starts in the 1990s; anything outside this is a typo. */
     private val YEAR_RANGE = 1980..2100
 
-    /** The last model year a troublecodes.net model page covers when its address names none. */
+    /** The last model year a troublecodes.net page covers when its address names none. */
     const val PAGE_ERA_END = 2009
 
     private val CODE = Regex("[PCBU][0-3][0-9A-F]{3}")
@@ -273,9 +275,13 @@ internal object MakerCodeList {
             else -> PAGE_MODELS[source.documentId]?.flatMap { modelKeys(it) }
                 ?: return RowResult.Bad("$code: its page ${source.documentId} is about some models, but isn't in PAGE_MODELS")
         }
-        // a row with models but no years holds for its page's years only, not for every car since
-        val years = scope.years ?: if (scope.models != null && page.isModelPage) page.era ?: YEAR_RANGE.first..PAGE_ERA_END else null
-        return RowResult.Ok(Row(code, text, years, models, page.brand, source))
+        // a row the CSV gives no years for holds for its page's years only, not for every car since: the years in
+        // the page's address, else up to PAGE_ERA_END for troublecodes.net (other sites' lists have no era)
+        val years = scope.years ?: page.era ?: if (source.title == MODEL_PAGES_HOST) YEAR_RANGE.first..PAGE_ERA_END else null
+        // a page's brand limits only rows the CSV gives no models for: named models say which cars by themselves
+        // (the CSV lists every model the meaning was seen for; the link is one of those pages)
+        val brand = if (scope.models == null) page.brand else null
+        return RowResult.Ok(Row(code, text, years, models, brand, source))
     }
 
     /** The source of a row: the site's name as title, the page's path as its id. Null if [url] isn't https. */

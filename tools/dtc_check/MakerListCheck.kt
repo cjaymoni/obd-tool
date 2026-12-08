@@ -1,9 +1,9 @@
-// Checks for the maker code lists (maker-codes/*.csv, shipped as MakerCodeData.kt): the files' format, that the
-// app's copy matches them, and how DtcDescriptions uses them after the cited tables. Called from DtcCheck.kt.
+// Checks for the maker code lists (maker-codes/<maker>.csv, packaged in the app as Java resources): the files'
+// format, that the app reads them all, and how DtcDescriptions uses them after the cited tables. Called from
+// DtcCheck.kt; run.sh puts the repo root on the classpath so the app's resource lookup finds the CSVs.
 
 import com.obdreader.app.DtcDescriptions
 import com.obdreader.app.DtcDescriptions.Make
-import com.obdreader.app.MakerCodeData
 import com.obdreader.app.MakerCodeList
 import java.io.File
 
@@ -21,12 +21,13 @@ internal fun vinFor(wmi: String, year: Int): String {
 
 fun makerListChecks(check: (String, Boolean) -> Unit) {
     val d = DtcDescriptions
-    filesOnDisk(check)
-    loadTime(check)
+    filesAndResources(d, check)
+    loadTime(d)
     malformedRows(check)
     modelNames(check)
     precedence(d, check)
     yearsAndModels(d, check)
+    pagesAndBrands(d, check)
     newMakes(d, check)
     safetyRules(d, check)
     flagsAndSources(d, check)
@@ -40,39 +41,33 @@ private fun diskFiles(): List<Pair<String, String>> {
         .map { it.name.removeSuffix(".csv") to it.readText(Charsets.UTF_8) }
 }
 
-private fun normalised(text: String) = text.replace("\r\n", "\n").removeSuffix("\n")
+private fun allRows(d: DtcDescriptions) = d.makerLists.byMake.values.flatMap { it.values.flatten() }.distinct()
 
-/** Every row of every file is well formed (a bad row fails here; the app would skip it), and the app's copy is current. */
-private fun filesOnDisk(check: (String, Boolean) -> Unit) {
+/** Every row of every file is well formed (a bad row fails here; the app would skip it), and the app reads every file. */
+private fun filesAndResources(d: DtcDescriptions, check: (String, Boolean) -> Unit) {
     val disk = diskFiles()
-    check("maker-codes has the 13 makers' lists", disk.size == 13)
-    val problems = disk.flatMap { (name, text) -> MakerCodeList.parse(name, text, MakerCodeData.READ).problems }
-    check("every list row is well formed (code, description, applies_to, https source)", problems.isEmpty())
+    check("maker-codes has the 13 makers' lists, and the app reads exactly those", disk.map { it.first }.toSet() == d.listFileNames)
+    val problems = disk.flatMap { (name, text) -> MakerCodeList.parse(name, text, d.LISTS_READ).problems }
+    check("every list row is well formed and every page it needs is known", problems.isEmpty())
     problems.take(20).forEach { println("      $it") }
-    val loaded = DtcDescriptions.loadLists(disk, MakerCodeData.READ)
-    check("every list file is used by a make", loaded.problems.none { it.line == 0 })
-    val shipped = MakerCodeData.files().associate { (name, text) -> name to normalised(text) }
-    val onDisk = disk.associate { (name, text) -> name to normalised(text) }
-    check("the app's copy (MakerCodeData.kt) matches maker-codes/*.csv (else run tools/maker_codes/generate.sh)", shipped == onDisk)
-    (shipped.keys + onDisk.keys).filter { shipped[it] != onDisk[it] }.forEach { println("      differs: $it") }
-    check("the lists' date read is an ISO date", Regex("\\d{4}-\\d{2}-\\d{2}").matches(MakerCodeData.READ))
-    check("the app loads the lists with nothing skipped", DtcDescriptions.makerLists.problems.isEmpty())
-    val rows = disk.associate { (name, text) -> name to MakerCodeList.parse(name, text, MakerCodeData.READ).rows.size }
+    check("the app reads every list from its resources with nothing skipped", d.makerLists.problems.isEmpty() &&
+        d.makerLists.byMake.isNotEmpty())
+    d.makerLists.problems.take(5).forEach { println("      $it") }
+    val committed = System.getenv("MAKER_CODES_COMMIT_DATE").orEmpty()
+    if (committed.isEmpty()) println("      (not in git: the lists' date read isn't compared with their last commit)")
+    check("the lists' date read is an ISO date no older than the CSVs' last commit ($committed)",
+        Regex("\\d{4}-\\d{2}-\\d{2}").matches(d.LISTS_READ) && d.LISTS_READ >= committed)
+    val rows = disk.associate { (name, text) -> name to MakerCodeList.parse(name, text, d.LISTS_READ).rows.size }
     println("      (list rows per file: $rows, ${rows.values.sum()} in all)")
-    val longest = disk.flatMap { (name, text) -> MakerCodeList.parse(name, text, MakerCodeData.READ).rows }.maxOf { it.text.length }
-    println("      (longest list description: $longest characters)")
 }
 
-/** The lists are read on the main thread on first use: that must stay quick. */
-private fun loadTime(check: (String, Boolean) -> Unit) {
-    val files = MakerCodeData.files()
-    val cold = System.nanoTime().let { DtcDescriptions.loadLists(files, MakerCodeData.READ); (System.nanoTime() - it) / 1_000_000.0 }
-    val warm = (1..5).minOf {
-        val t = System.nanoTime(); DtcDescriptions.loadLists(MakerCodeData.files(), MakerCodeData.READ); (System.nanoTime() - t) / 1_000_000.0
-    }
-    println("      (reading the lists: %.1f ms first time on this JVM, %.1f ms once warmed up)".format(cold, warm))
-    check("reading the lists takes under 50 ms once warmed up", warm < 50.0)
-    check("reading the lists the first time takes under 500 ms even on a cold JVM", cold < 500.0)
+/** The lists are read once, in the background at start-up: printed for the record, not checked (machines differ). */
+private fun loadTime(d: DtcDescriptions) {
+    val files = diskFiles()
+    fun once() = System.nanoTime().let { d.loadLists(files, d.LISTS_READ); (System.nanoTime() - it) / 1_000_000.0 }
+    val cold = once()
+    val warm = (1..10).minOf { once() }
+    println("      (reading the lists: %.1f ms the first time on this JVM, %.1f ms warmed up)".format(cold, warm))
 }
 
 private fun malformedRows(check: (String, Boolean) -> Unit) {
@@ -89,12 +84,14 @@ private fun malformedRows(check: (String, Boolean) -> Unit) {
         "P1107,Too few fields,https://example.com/",                // 11
         "P1108,\"Quote \"\"never\" closed,,https://example.com/",   // 12: text after a closing quote
         "P1109,Year out of range,1066,https://example.com/",        // 13
-        good.replace("P1100", "P1110"),                             // 14
+        "P1111,Unknown model page,1998-2000,https://www.troublecodes.net/honda/new-model-page-1998-2000/", // 14
+        good.replace("P1100", "P1110"),                             // 15
     ).joinToString("\n")
     val parsed = MakerCodeList.parse("test", text, "2026-01-01")
     check("malformed rows are skipped, good ones kept", parsed.rows.map { it.code } == listOf("P1100", "P1110"))
-    check("each malformed row is reported with its line", parsed.problems.map { it.line } == (3..13).toList())
-    parsed.problems.filter { it.reason.isBlank() }.forEach { println("      no reason: $it") }
+    check("each malformed row is reported with its line", parsed.problems.map { it.line } == (3..14).toList())
+    check("a year-only row from a model page the app doesn't know is a problem, not a row for every car",
+        parsed.problems.single { it.line == 14 }.reason.contains("PAGE_MODELS"))
     check("a quote left open is reported, not read to the end", MakerCodeList.parse("test",
         MakerCodeList.HEADER + "\nP1100,\"never closed,,https://example.com/\n" + good, "2026-01-01").problems.size == 1)
     check("a wrong header skips the file", MakerCodeList.parse("test", "code,text\n$good", "2026-01-01").let {
@@ -102,12 +99,16 @@ private fun malformedRows(check: (String, Boolean) -> Unit) {
     check("quoted commas and doubled quotes are read", MakerCodeList.parse("test",
         MakerCodeList.HEADER + "\nP1100,\"Sensor \"\"A\"\", bank 1\",\"1995-2000 Civic, Accord\",https://example.com/", "2026-01-01")
         .rows.single().let { it.text == "Sensor \"A\", bank 1" && it.models == listOf("civic", "accord") && it.years == 1995..2000 })
+    check("models-only applies_to starting with digits is read", MakerCodeList.parse("test",
+        MakerCodeList.HEADER + "\nP1100,Good,\"300M, Cirrus\",https://example.com/", "2026-01-01").rows.single().models == listOf("300m", "cirrus"))
     check("Windows line ends are fine", MakerCodeList.parse("test", MakerCodeList.HEADER + "\r\n" + good + "\r\n", "2026-01-01")
         .let { it.problems.isEmpty() && it.rows.size == 1 })
     check("ligatures from scans read as plain letters", MakerCodeList.parse("test",
         MakerCodeList.HEADER + "\nP1100,Air injection insuﬃcient,,https://example.com/", "2026-01-01").rows.single().text == "Air injection insufficient")
-    val loaded = DtcDescriptions.loadLists(listOf("no-such-make" to MakerCodeList.HEADER + "\n" + good), "2026-01-01")
-    check("a file no make uses is reported", loaded.problems.single().file == "no-such-make" && loaded.byMake.isEmpty())
+    val unused = DtcDescriptions.loadLists(listOf("no-such-make" to MakerCodeList.HEADER + "\n" + good), "2026-01-01")
+    check("a file no make uses is reported", unused.problems.single().file == "no-such-make" && unused.byMake.isEmpty())
+    val missing = DtcDescriptions.loadLists(listOf("gm" to null), "2026-01-01")
+    check("a list missing from the app is reported", missing.problems.single().let { it.file == "gm" && it.line == 0 })
     check("a note the app can't check makes the row unusable, not malformed", MakerCodeList.parse("test",
         MakerCodeList.HEADER + "\nP1126,Thermostat stuck open,1996-2002 (not 2002 Maxima or Sentra),https://example.com/", "2026-01-01")
         .rows.single().models == emptyList<String>())
@@ -115,17 +116,25 @@ private fun malformedRows(check: (String, Boolean) -> Unit) {
 
 private fun modelNames(check: (String, Boolean) -> Unit) {
     val keys = MakerCodeList::modelKeys
-    check("model key: slashes are other models", keys("Camry/Celica") == listOf("camry", "celica"))
-    check("model key: body words drop out", keys("Ram Truck/Van/Wagon") == listOf("ram") && keys("Sebring Convertible/Sedan") == listOf("sebring"))
-    check("model key: engine sizes and years drop out", keys("Sprinter CDI/3.0L TD/3.5L") == listOf("sprinter") &&
+    check("list model: slashes are other models", keys("Camry/Celica") == listOf("camry", "celica"))
+    check("list model: body words drop out", keys("Ram Truck/Van/Wagon") == listOf("ram") && keys("Sebring Convertible/Sedan") == listOf("sebring"))
+    check("list model: engine sizes and years drop out", keys("Sprinter CDI/3.0L TD/3.5L") == listOf("sprinter") &&
         keys("Town & Country 99-04") == listOf("towncountry") && keys("3.2CL") == listOf("cl"))
-    check("model key: the source's misspellings are fixed", keys("Sratus Sedan") == listOf("stratus") && keys("Ran Truck/Van/Wagon") == listOf("ram"))
-    check("model key: a coupe or hybrid stays its own model", keys("Stratus Coupe") == listOf("stratuscoupe") && keys("Camry Hybrid") == listOf("camryhybrid"))
+    check("list model: the source's misspellings are fixed", keys("Sratus Sedan") == listOf("stratus") && keys("Ran Truck/Van/Wagon") == listOf("ram"))
+    check("list model: a coupe, hybrid or diesel stays its own model", keys("Stratus Coupe") == listOf("stratuscoupe") &&
+        keys("Camry Hybrid") == listOf("camryhybrid") && keys("Ram Truck Turbo Diesel") == listOf("ramdiesel"))
     val saved = MakerCodeList::savedModelKeys
-    check("saved model: case, spaces and dashes don't matter", "crv" in saved("cr v") && "crv" in saved("CR-V"))
-    check("saved model: a trim after the model still matches", "silverado" in saved("Silverado 1500 LT"))
-    check("saved model: a hybrid isn't the plain model", "camry" !in saved("Camry Hybrid") && "camryhybrid" in saved("Camry Hybrid"))
-    check("saved model: F-150 is the F-Series, Ram's 1500 is a Ram", "fseries" in saved("F-150") && "ram" in saved("1500"))
+    check("saved model: case, spaces and dashes don't matter", saved("cr v") == setOf("crv") && saved("CR-V") == setOf("crv"))
+    check("saved model: only the whole name, no shorter start", saved("Silverado 1500 LT") == setOf("silverado1500lt") &&
+        saved("Civic EX") == setOf("civicex"))
+    for ((name, not) in listOf("Ram ProMaster" to "ram", "Mustang Mach-E" to "mustang", "Transit Connect" to "transit",
+            "Camry Solara" to "camry", "Montero Sport" to "montero", "Camry Hybrid" to "camry", "Explorer Sport Trac" to "explorer",
+            "F-150 Lightning" to "fseries", "Ram Van" to "ram")) {
+        check("saved model: \"$name\" isn't taken for $not", not !in saved(name))
+    }
+    check("saved model aliases: F-150/F-250 are the F-Series, 1500/Ram 2500 a Ram pickup, Grand Caravan a Caravan",
+        "fseries" in saved("F-150") && "fseries" in saved("F-250 Super Duty") && "ram" in saved("1500") && "ram" in saved("Ram 2500") &&
+            "caravan" in saved("Grand Caravan") && "silverado" in saved("Silverado 1500"))
     check("saved model: none or blank gives nothing", saved(null).isEmpty() && saved("  ").isEmpty())
 }
 
@@ -133,58 +142,114 @@ private fun modelNames(check: (String, Boolean) -> Unit) {
 private fun precedence(d: DtcDescriptions, check: (String, Boolean) -> Unit) {
     val lists = d.makerLists.byMake
     val both = d.manufacturerEntries.flatMap { (make, t) -> t.keys.filter { lists[make]?.containsKey(it) == true }.map { make to it } }
+    println("      (cited codes that the lists also have: ${both.size})")
     check("some cited codes are also in the lists (so precedence is tested)", both.size >= 20)
     val vins = mapOf(Make.TOYOTA to "JTDBR32E720123456", Make.HONDA to "1HGCM82633A004352", Make.FORD to "1FAFP34P63W123456",
         Make.GM to "1G1ZD5ST0JF000001", Make.CHRYSLER to "1C4RJFAG0SC000001", Make.HYUNDAI_KIA to "KMHDH4AE0FU000001",
         Make.VOLKSWAGEN to "3VWD17AJ0FM000001", Make.AUDI to "WAUFFAFL0CN000001")
-    val lost = both.filter { (make, code) ->
-        val i = d.info(code, vins.getValue(make), "Camry")
+    val models = listOf(null, "Camry", "Civic", "Malibu", "Grand Cherokee", "Neon", "Focus")
+    val lost = both.flatMap { (make, code) -> models.map { Triple(make, code, it) } }.filter { (make, code, model) ->
+        val i = d.info(code, vins.getValue(make), model)
         i.fromList || i.description != d.manufacturerEntries.getValue(make).getValue(code).text
     }
-    check("a cited entry beats the list wherever both have the code", lost.isEmpty())
-    lost.forEach { println("      list won: $it") }
+    check("a cited entry beats the list wherever both have the code and the cited one holds", lost.isEmpty())
+    lost.take(10).forEach { println("      list won: $it") }
     check("Toyota P1349: the cited meaning, not the list's", d.info("P1349", "JTDBR32E720123456", "Camry").let {
-        it.description == "Variable valve timing (VVT-i) system fault" && !it.fromList })
+        it.description == d.manufacturerEntries.getValue(Make.TOYOTA).getValue("P1349").text && !it.fromList })
     // Chrysler's cited P1128 holds from 2014; the list's (two meanings by model) only 2003–2008
-    val neon2005 = vinFor("1B3", 2005)
-    check("2005 Neon P1128: the list's meaning (the cited one starts in 2014)", d.info("P1128", neon2005, "Neon").let {
+    check("2005 Neon P1128: the list's meaning (the cited one starts in 2014)", d.info("P1128", vinFor("1B3", 2005), "Neon").let {
         it.fromList && it.description == "Closed loop fuel control not achieved, bank 1" })
     check("2005 Durango P1128: the other model's meaning", d.describe("P1128", vinFor("1D4", 2005), "Durango") ==
         "Heated oxygen sensor (HO2S) 1, bank 1 signal error")
     check("2015 Jeep P1128: the cited meaning", d.info("P1128", "1C4RJFAG0FC000001", "Neon").let { it.known && !it.fromList })
+    check("a cited code outside its years with no list row for the car: the fallback, not the cited text",
+        d.info("P1128", vinFor("1B3", 2005)).let { !it.known && it.description.endsWith(NOT_LISTED_FOR_THIS_CAR) })
 }
 
 private fun yearsAndModels(d: DtcDescriptions, check: (String, Boolean) -> Unit) {
-    // Subaru P1086: one row, 1995-2008
+    // Subaru P1086: one row, 1995-2008, from the whole line-up page
     check("year-limited row holds inside its years", d.info("P1086", vinFor("JF1", 2005)).let { it.known && it.fromList })
     check("year-limited row doesn't hold after them", d.describe("P1086", vinFor("JF1", 2015)) ==
         "Subaru code for the engine or transmission $NOT_LISTED_FOR_THIS_CAR")
     check("year-limited row doesn't hold when the year can't be read", !d.info("P1086", "JF1ZZZ0ZZ00000001").known)
-    check("a row with no limit holds whatever the year", d.info("P1020", "JA3ZZZ0ZZ00000001").let { it.known && it.fromList })
+    check("a row with no limit (another site's list) holds whatever the year", d.info("P1020", "JA3ZZZ0ZZ00000001").let {
+        it.known && it.fromList && it.source?.title == "blog.myairbags.com" })
+    check("a troublecodes.net list row doesn't hold when the year can't be read", !d.info("P1021", "JA3ZZZ0ZZ00000001").known &&
+        d.info("P1021", vinFor("JA3", 2005)).fromList)
     // Nissan P1031: two meanings, for overlapping model lists
     val nissan2005 = vinFor("1N4", 2005)
     check("model-limited row holds for a listed model", d.describe("P1031", nissan2005, "Maxima") ==
         "Heated oxygen sensor (HO2S) 1, heater circuit fault")
-    check("model-limited row holds for the other model list", d.describe("P1031", vinFor("JNR", 2005), "FX35") ==
-        "Heated oxygen sensor (HO2S), bank 1, heater, voltage low")
     check("two different meanings for the car: neither is shown", d.info("P1031", nissan2005, "Altima").let {
         !it.known && it.description.endsWith(NOT_LISTED_FOR_THIS_CAR) })
     check("model-limited rows are skipped without a saved model", !d.info("P1031", nissan2005).known)
     check("model-limited rows are skipped for a model they don't list", !d.info("P1031", nissan2005, "Leaf").known)
-    check("model matching ignores case and punctuation", d.info("P1031", nissan2005, "  maxima ").known)
-    // GM rows carry models but no years
-    check("GM model-only row holds for its model in any year", d.info("P1011", vinFor("1G1", 2007), "Malibu").let {
+    check("model matching ignores case and spaces", d.info("P1031", nissan2005, "  MAXIMA ").known)
+    // rows with models but no years hold for their page's years only (GM pages name none: up to 2009)
+    check("every troublecodes.net row has years (its page's era)", allRows(d).none { it.source.title == "troublecodes.net" && it.years == null })
+    check("only other sites' rows hold whatever the year", allRows(d).filter { it.years == null }.map { it.source.title }.toSet() ==
+        setOf("mercedesmedic.com", "blog.myairbags.com", "gerritspeek.nl"))
+    check("GM model-only row holds for its model in its page's years", d.info("P1011", vinFor("1G1", 2007), "Malibu").let {
         it.fromList && it.description.startsWith("Intake camshaft position") })
-    check("GM model-only row doesn't hold for another model", !d.info("P1011", vinFor("1G1", 2007), "Corvette").known)
-    // a saved "ES" (as the picker names Lexus models) matches the list's ES300, ES330…
+    check("GM model-only row doesn't hold for a 2023 Malibu", !d.info("P1011", vinFor("1G1", 2023), "Malibu").fromList)
+    val tahoe2023 = d.makerLists.byMake.getValue(Make.GM).keys.count { d.info(it, vinFor("1GN", 2023), "Tahoe").fromList }
+    val tahoe2005 = d.makerLists.byMake.getValue(Make.GM).keys.count { d.info(it, vinFor("1GN", 2005), "Tahoe").fromList }
+    println("      (GM list meanings for a Tahoe: 2005 $tahoe2005, 2023 $tahoe2023)")
+    check("a 2023 Tahoe gets no list meaning (GM's pages and lists stop at 2009)", tahoe2023 == 0 && tahoe2005 > 0)
+    check("a 2023 Grand Cherokee gets no list meaning", d.makerLists.byMake.getValue(Make.CHRYSLER).keys.none {
+        d.info(it, vinFor("1C4", 2023), "Grand Cherokee").fromList })
+    // a saved "ES" (as the picker names Lexus models) matches the list's ES300, ES330…; "ES 300h" doesn't
     check("Lexus ES matches the list's ES300", d.info("P1120", vinFor("JTH", 2004), "ES").known &&
         !d.info("P1120", vinFor("JTH", 2004)).known)
-    // the Sprinter's (Mercedes diesel) page lists P1000 with years only: not for other Chryslers
-    check("a Sprinter-page row isn't shown on a 2005 Dodge with no model", !d.info("P1000", vinFor("1B3", 2005)).known)
-    check("a Sprinter-page row isn't shown on a 2005 Neon", !d.info("P1000", vinFor("1B3", 2005), "Neon").known)
-    check("a Sprinter-page row holds for a Sprinter", d.info("P1000", vinFor("1D7", 2005), "Sprinter").known)
-    check("a hybrid-page row isn't shown on a plain Civic", !d.info("P1433", vinFor("1HG", 2005), "Civic").known ||
-        d.info("P1433", vinFor("1HG", 2005), "Civic").source?.documentId?.contains("hybrid") == false)
+    check("Lexus ES 300h doesn't match the ES300 rows", !d.info("P1120", vinFor("JTH", 2004), "ES 300h").known)
+}
+
+/** Model pages, Cummins diesel pages, and brands that share a make but not their pages. */
+private fun pagesAndBrands(d: DtcDescriptions, check: (String, Boolean) -> Unit) {
+    val modelPage = Regex("https://www\\.troublecodes\\.net/[^/]+/[^/]+/")
+    val brandWide = setOf("/audi/audi-1995-2008/",
+        "/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/",
+        "/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/",
+        "/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/")
+    val unlimited = allRows(d).filter { it.models == null && modelPage.matches(it.source.url) }.map { it.source.documentId }.toSet()
+    check("no row from a model page lacks a model limit (except whole line-up pages)", unlimited.all { it in brandWide })
+    unlimited.filter { it !in brandWide }.forEach { println("      unlimited: $it") }
+
+    // Cummins diesel Ram pages: a saved model never names the engine
+    val chrysler = d.makerLists.byMake.getValue(Make.CHRYSLER)
+    val dieselUsed = chrysler.keys.flatMap { code ->
+        listOf("Ram 1500", "Ram", "1500", "Ram 2500", "Ram 3500", "Dakota").flatMap { m -> (1996..2008).map { y -> Triple(code, m, y) } }
+    }.filter { (code, m, y) -> d.info(code, vinFor("1D7", y), m).source?.documentId?.contains("turbo-diesel") == true }
+    check("no Ram gets a Cummins diesel page's meaning", dieselUsed.isEmpty())
+    dieselUsed.take(5).forEach { println("      diesel meaning: $it") }
+    check("2005 Ram 1500 doesn't get P1451 (diesel particulate filter)", !d.info("P1451", vinFor("1D7", 2005), "Ram 1500").fromList)
+    check("Ram ProMaster gets nothing from the Ram truck rows", chrysler.all { (code, rows) ->
+        val i = d.info(code, vinFor("1D7", 2005), "Ram ProMaster")
+        !i.fromList || rows.none { r -> r.text == i.description && r.models?.contains("ram") == true } })
+
+    // other models' pages and sister brands
+    data class Case(val wmi: String, val year: Int, val model: String?, val page: String)
+    for (c in listOf(Case("1HG", 2000, null, "/acura/"), Case("1HG", 2000, "Civic", "/acura/"), Case("1HG", 2000, "Civic", "/acura/nsx"),
+            Case("JTD", 2004, "Corolla", "/lexus/"), Case("JTD", 1996, "Corolla", "/toyota/land-cruiser"),
+            Case("1N4", 2005, "Altima", "/infiniti/"), Case("KMH", 2000, "Elantra", "/kia/"), Case("KNA", 2000, "Sephia", "/hyundai/"),
+            Case("1FA", 2005, "Focus", "/ford/e-series"), Case("JH4", 2000, "NSX", "/honda/"))) {
+        val make = Make.fromVin(vinFor(c.wmi, c.year))!!
+        val keys = MakerCodeList.savedModelKeys(c.model)
+        // a row whose CSV names the car's model may link any page it was seen on; anything else from that page is wrong
+        val hits = d.makerLists.byMake.getValue(make).filter { (code, rows) ->
+            val i = d.info(code, vinFor(c.wmi, c.year), c.model)
+            i.source?.documentId?.startsWith(c.page) == true &&
+                rows.none { r -> r.source == i.source && r.text == i.description && r.brand == null && r.models.orEmpty().any { it in keys } }
+        }.keys
+        check("${c.year} ${c.model ?: "(no model)"} (${c.wmi}) gets nothing from ${c.page} pages the CSV doesn't name its model for", hits.isEmpty())
+        if (hits.isNotEmpty()) println("      e.g. ${hits.take(3)}")
+    }
+    check("a 2000 NSX (JH4) gets the NSX page", d.makerLists.byMake.getValue(Make.HONDA).keys.any {
+        d.info(it, vinFor("JH4", 2000), "NSX").source?.documentId?.startsWith("/acura/nsx") == true })
+    check("a 2000 Civic gets the Civic pages", d.makerLists.byMake.getValue(Make.HONDA).keys.any {
+        d.info(it, vinFor("1HG", 2000), "Civic").source?.documentId?.startsWith("/honda/accord-2-32") == true })
+    check("split brands' VIN prefixes are their make's", d.splitBrands.all { (_, wmis) -> wmis.all { Make.fromVin(vinFor(it, 2005)) != null } } &&
+        d.splitBrands.getValue("acura").none { it in d.splitBrands.getValue("honda") })
 }
 
 private fun newMakes(d: DtcDescriptions, check: (String, Boolean) -> Unit) {
@@ -193,7 +258,7 @@ private fun newMakes(d: DtcDescriptions, check: (String, Boolean) -> Unit) {
         Triple(vinFor("JA3", 2008), "P1020", "Variable valve timing control performance problem"),
         Triple(vinFor("JF2", 2005), "P1086", "Intake manifold air control actuator position sensor, left, voltage low"),
         Triple(vinFor("JM1", 2005), "C1306", "Steering angle sensor"),
-        Triple(vinFor("WBA", 2010), "P1001", "VVT control circuit fault, no signal, bank 1"),
+        Triple(vinFor("5UX", 2005), "P1001", "VVT control circuit fault, no signal, bank 1"),
     )
     for ((vin, code, text) in samples) {
         val i = d.info(code, vin)
@@ -202,41 +267,48 @@ private fun newMakes(d: DtcDescriptions, check: (String, Boolean) -> Unit) {
     check("new makes' VIN prefixes", listOf("JN1" to Make.NISSAN, "JNK" to Make.NISSAN, "WDB" to Make.MERCEDES, "4JG" to Make.MERCEDES,
         "WBA" to Make.BMW, "5UX" to Make.BMW, "WMW" to Make.MINI, "JM1" to Make.MAZDA, "4F2" to Make.MAZDA,
         "JA4" to Make.MITSUBISHI, "JF1" to Make.SUBARU, "4S4" to Make.SUBARU).all { (wmi, make) -> Make.fromVin(vinFor(wmi, 2005)) == make })
-    // the Mini Cooper page is Mini's, the BMW list BMW's
-    check("Mini page row on a 2005 Mini", d.info("P1540", vinFor("WMW", 2005)).let { it.fromList && it.make == "Mini" })
-    check("Mini page row not on a 2005 BMW", d.info("P1540", vinFor("WBA", 2005)).source?.documentId?.startsWith("/mini/") != true)
+    // European VINs: the 10th character needn't be the year, so rows limited by year don't hold
+    check("a European Mini (WMW) gets no year-limited Mini page row", !d.info("P1540", vinFor("WMW", 2005)).known)
+    check("a US-built X5 (5UX) gets the BMW page for its model and years", d.info("P1500", vinFor("5UX", 2001), "X5").let {
+        !it.known || it.source?.documentId?.startsWith("/bmw/") == true })
+    check("a European BMW gets no troublecodes.net row (they're all limited to years)", !d.info("P1001", vinFor("WBA", 2005)).known)
+    check("a European Mercedes still gets its list (mercedesmedic.com rows have no year limit)", d.info("B1000", vinFor("WDD", 2005)).fromList)
     check("BMW list row not on a Mini", !d.info("P1001", vinFor("WMW", 2005)).known)
-    val audiPage = "/audi/audi-1995-2008/"
     val vwCited = d.manufacturerEntries.getValue(Make.VOLKSWAGEN).keys
     val audiPageCode = d.makerLists.byMake.getValue(Make.VOLKSWAGEN).entries
-        .first { (code, rows) -> code !in vwCited && rows.size == 1 && rows[0].source.documentId == audiPage }.key
-    check("VW gets the Audi page (shared VAG codes): $audiPageCode", listOf("WVW", "WAU").all { wmi ->
-        d.info(audiPageCode, vinFor(wmi, 2005)).let { it.fromList && it.source?.documentId == audiPage } })
+        .first { (code, rows) -> code !in vwCited && rows.size == 1 && rows[0].source.documentId == "/audi/audi-1995-2008/" }.key
+    check("a US-built VW gets the Audi page (shared VAG codes): $audiPageCode", d.info(audiPageCode, vinFor("3VW", 2005)).fromList)
+    check("a European VW or Audi doesn't (its VIN year isn't trusted)", !d.info(audiPageCode, vinFor("WVW", 2005)).known &&
+        !d.info(audiPageCode, vinFor("WAU", 2005)).known)
     check("VW's cited P1250 still beats the VW/Audi list", d.info("P1250", vinFor("WVW", 2005)).let { it.known && !it.fromList })
 }
 
 private fun safetyRules(d: DtcDescriptions, check: (String, Boolean) -> Unit) {
     val ford = d.makerLists.byMake.getValue(Make.FORD).keys
-    val wf0 = vinFor("WF0", 2005)
-    check("European Ford (WF0) gets no list meaning", ford.none { d.info(it, wf0, "Focus").known })
+    check("European Ford (WF0) gets no list meaning", ford.none { d.info(it, vinFor("WF0", 2005), "Focus").known })
     val gm = d.makerLists.byMake.getValue(Make.GM).keys
     check("Daewoo-era Chevrolet (KL1, 2008) gets no list meaning", gm.none { d.info(it, vinFor("KL1", 2008), "Aveo").known })
-    check("2015 Korean-built Chevrolet gets GM's list", gm.any { d.info(it, vinFor("KL1", 2015)).fromList })
+    check("2015 Korean-built Chevrolet gets no GM list row either (past the lists' 2009 era)", gm.none { d.info(it, vinFor("KL1", 2015)).fromList })
+    check("a 2005 US-built Chevrolet does get GM's list", gm.any { d.info(it, vinFor("1G1", 2005)).fromList })
     for (vin in listOf("W0L0AHL3555000001", "W0VBD8EH0LG000001", "VXKUHZKXZL4000001")) {
         check("Opel/Vauxhall ($vin) gets no GM list meaning", gm.none { d.info(it, vin, "Malibu").known })
     }
     for ((name, vin) in listOf("Skoda" to "TMBZZZ1Z0F0000001", "Seat" to "VSSZZZ5FZJR000001")) {
         check("$name gets no VW/Audi list meaning", d.makerLists.byMake.getValue(Make.VOLKSWAGEN).keys.none { d.info(it, vin).known })
     }
+    val hk = d.makerLists.byMake.getValue(Make.HYUNDAI_KIA).keys
+    for (wmi in listOf("TMA", "MAL", "U5Y")) {
+        check("Hyundai/Kia built outside North America ($wmi) gets no list meaning", hk.none { d.info(it, vinFor(wmi, 2005), "Elantra").known })
+    }
+    check("a US-market Hyundai still gets the list", hk.any { d.info(it, vinFor("KMH", 2005)).fromList })
 }
 
 private fun flagsAndSources(d: DtcDescriptions, check: (String, Boolean) -> Unit) {
     val i = d.info("B1000", vinFor("WDD", 2012))
     check("list Info: known, maker-specific, make, fromList", i.known && i.manufacturerSpecific && i.make == "Mercedes-Benz" && i.fromList)
     check("list Info source: site, page path, link, date", i.source == DtcDescriptions.DtcSource("mercedesmedic.com", "/faultcodes/",
-        "https://www.mercedesmedic.com/faultcodes/", MakerCodeData.READ))
-    val all = d.makerLists.byMake.values.flatMap { it.values.flatten() }
-    check("every list row's source is an https page with a site and a path", all.all {
+        "https://www.mercedesmedic.com/faultcodes/", d.LISTS_READ))
+    check("every list row's source is an https page with a site and a path", allRows(d).all {
         it.source.url.startsWith("https://") && it.source.title.isNotBlank() && it.source.documentId.startsWith("/") })
     check("cited Info isn't fromList", !d.info("P1349", "JTDBR32E720123456").fromList)
     check("fallbacks and generic codes aren't fromList", !d.info("P1999", "JTDBR32E720123456").fromList && !d.info("P0420").fromList &&
@@ -245,18 +317,18 @@ private fun flagsAndSources(d: DtcDescriptions, check: (String, Boolean) -> Unit
         "Mercedes-Benz code for the engine or transmission (this code isn't in the app's list)")
 }
 
-/** How many of each make's list codes a car can use, for the report: model year 2005, with and without a model. */
+/** How many of each make's list codes a car can use, for the report: model year 2005, without a saved model. */
 private fun usablePerMake(d: DtcDescriptions) {
     val wmi = mapOf(Make.TOYOTA to "JTD", Make.HONDA to "1HG", Make.FORD to "1FA", Make.GM to "1G1", Make.CHRYSLER to "1B3",
-        Make.HYUNDAI_KIA to "KMH", Make.NISSAN to "1N4", Make.VOLKSWAGEN to "WVW", Make.AUDI to "WAU", Make.MERCEDES to "WDB",
+        Make.HYUNDAI_KIA to "KMH", Make.NISSAN to "1N4", Make.VOLKSWAGEN to "3VW", Make.AUDI to "WAU", Make.MERCEDES to "WDB",
         Make.BMW to "WBA", Make.MINI to "WMW", Make.MAZDA to "JM1", Make.MITSUBISHI to "JA3", Make.SUBARU to "JF1")
     for ((make, codes) in d.makerLists.byMake.toSortedMap()) {
         val vin = vinFor(wmi.getValue(make), 2005)
         val rows = codes.values.sumOf { it.size }
         val noModel = codes.keys.count { d.info(it, vin).fromList }
         val modelOnly = codes.count { (_, r) -> r.all { it.models != null } }
-        val conflicts = codes.count { (_, r) -> r.map { it.text.lowercase() }.distinct().size > 1 }
-        println("      (${make.label}: $rows rows, ${codes.size} codes; a 2005 car with no saved model gets $noModel; " +
-            "$modelOnly codes need a model; $conflicts codes have more than one meaning)")
+        val never = codes.values.flatten().count { it.models?.isEmpty() == true }
+        println("      (${make.label}: $rows rows, ${codes.size} codes; a 2005 ${wmi[make]} car with no saved model gets $noModel; " +
+            "$modelOnly codes need a model; $never rows never used)")
     }
 }
