@@ -1,0 +1,136 @@
+code,description,applies_to,source_url
+P1086,"Intake manifold air control actuator position sensor, left, voltage low",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1087,"Intake manifold air control actuator position sensor, left, voltage high",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1088,"Intake manifold air control actuator position sensor, right, voltage low",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1089,"Intake manifold air control actuator position sensor, right, voltage high",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1090,"Intake manifold air control actuator, right, stuck open",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1091,"Intake manifold air control actuator, right, stuck closed",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1092,"Intake manifold air control actuator, left, stuck open",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1093,"Intake manifold air control actuator, left, stuck closed",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1094,"Intake manifold air control actuator, right, open circuit",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1095,"Intake manifold air control actuator, right, over currenVshort circuit",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1096,"Intake manifold air control actuator, left, open circuit",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1097,"Intake manifold air control actuator, left, over currenVshort circuit",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1100,Starter signal circuit fault,1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1101,Neutral position switch fault (manual transmission),,https://blog.myairbags.com/subaru-factory-dtc-code-definitions
+P1102,MAP/BARO sensor switching valve circuit fault,1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1103,Engine torque control signal 1 circuit fault,1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1104,Traction control signal circuit fault,1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1106,Engine torque control signal 2 circuit fault,1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1107,Secondary air injection (AIR) diagnosis solenoid circuit fault,1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1108,Induction control solenoid valve circuit fault,,https://www.troublecodes.net/subarucodes/
+P1110,"Barometric pressure (BARO) sensor, voltage low",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1111,"Barometric pressure (BARO) sensor, voltage high",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1112,"Barometric pressure (BARO) sensor, reading out of expected range",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1115,"Engine torque control cut signal, voltage high",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1116,"Engine torque control cut signal, voltage low",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1120,"Starter signal, voltage high",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1121,"Park/neutral position (PNP) switch/neutral position (NP) switch, voltage low",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1122,"MAP/BARO sensor switching valve, voltage high",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1124,"Traction control signal, voltage high",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1130,"Heated oxygen sensor (HO2S) 1, open circuit",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1131,"Heated oxygen sensor (HO2S) 1, short circuit",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1132,"Heated oxygen sensor (HO2S) 1, voltage low",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1133,"Heated oxygen sensor (HO2S) 1, voltage high",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1134,Engine control module (ECM),1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1135,Front left oxygen sensor circuit open,,https://www.troublecodes.net/subarucodes/
+P1136,Front left oxygen sensor circuit shorted,,https://www.troublecodes.net/subarucodes/
+P1137,"Heated oxygen sensor (HO2S) 1, reading out of expected range",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1139,"Heated oxygen sensor (HO2S) 1, heater control, reading out of expected range",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1140,"Heated oxygen sensor (HO2S) 1, bank 2, heater, reading out of expected range",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1141,"Mass air flow (MAF) sensor, reading out of expected range voltage high",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1142,"Throttle position (TP) sensor, reading out of expected range voltage low",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1143,"MAP/BARO sensor, reading out of expected range voltage low",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1144,"Manifold absolute pressure (MAP) sensor/barometric pressure (BARO) sensor, reading out of expected range voltage high",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1146,"Manifold absolute pressure (MAP) sensor, reading out of expected range voltage high",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1150,"Heated oxygen sensor (HO2S) 1, heater, voltage high",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1151,"Heated oxygen sensor (HO2S) 2, voltage high",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1152,"Heated oxygen sensor (HO2S) 1, bank 1, reading out of expected range voltage low",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1153,"Heated oxygen sensor (HO2S) 1, bank 1, reading out of expected range voltage high",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1154,"Heated oxygen sensor (HO2S) 1, bank 2, reading out of expected range voltage low",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1155,"Heated oxygen sensor (HO2S) 1, bank 2, reading out of expected range voltage high",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1160,"Throttle actuator control (TAC), return spring failure",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1207,"Injector air control solenoid, voltage low",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1208,"Injector air control solenoid, voltage high",,https://blog.myairbags.com/subaru-factory-dtc-code-definitions
+P1230,Fuel pump (FP) control module circuit fault,1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1244,"Turbocharger (TC) wastegate regulating valve, voltage low",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1245,"Turbocharger (TC) wastegate regulating valve, failsafe",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1301,"Exhaust gas temperature sensor, misfire/fire due to increased temperature",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1312,Exhaust gas temperature sensor,1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1325,"Knock sensor (KS), voltage low",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1400,"Fuel tank vent valve, circuit fault voltage low",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1401,Fuel tank pressure control system fault,1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1402,Fuel level sensor circuit fault,1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1410,"Secondary air injection (AIR) solenoid, stuck open",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1418,Secondary air (AIR) system circuit fault,1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1420,"Fuel tank vent valve, circuit fault voltage high",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1421,"Exhaust gas recirculation (EGR) system, voltage high",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1422,"Evaporative emission (EVAP) canister purge valve, voltage high",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1423,"Evaporative emission (EVAP) canister purge system, vent control voltage high",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1440,"Fuel tank pressure control system, voltage low",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1441,"Fuel tank pressure control system, voltage high",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1442,"Fuel level sensor, reading out of expected range",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1443,"Evaporative emission (EVAP) canister purge valve, vent control fault",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1445,Injector air control solenoid circuit fault,1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1446,"Evaporative emission (EVAP) canister purge valve, voltage low",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1447,"Evaporative emission (EVAP) canister purge valve, voltage high",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1448,"Evaporative emission (EVAP) canister purge valve, reading out of expected range",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1480,"Engine coolant blower motor relay 1, voltage high",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1490,Thermostat fault,1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1491,Positive crankcase ventilation (PCV) fault,1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1492,"Exhaust gas recirculation (EGR) solenoid valve, signal 1, voltage low",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1493,"Exhaust gas recirculation (EGR) solenoid valve, signal 1, voltage high",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1494,"Exhaust gas recirculation (EGR) solenoid valve, signal 2, voltage low",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1495,"Exhaust gas recirculation (EGR) solenoid valve, signal 2, voltage high",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1496,"Exhaust gas recirculation (EGR) solenoid valve, signal 3, voltage low",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1497,"Exhaust gas recirculation (EGR) solenoid valve, signal 3, voltage high",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1498,"Exhaust gas recirculation (EGR) solenoid valve, signal 4, voltage low",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1499,"Exhaust gas recirculation (EGR) solenoid valve, signal 4, voltage high",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1500,Engine coolant blower motor relay 1 circuit fault,1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1501,Radiator fan relay 2 circuit fault,,https://www.troublecodes.net/subarucodes/
+P1502,Engine coolant blower motor fault,1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1504,Vehicle speed sensor CAN fault,,https://www.troublecodes.net/subarucodes/
+P1505,"Idle air (IAC) control valve, voltage high",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1507,Idle air (IAC) control system fault,1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1510,"Idle air (IAC) control valve, circuit 1, voltage low",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1511,"Idle air (IAC) control valve, circuit 1, voltage high",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1512,"Idle air (IAC) control valve, circuit 2, voltage low",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1513,"Idle air (IAC) control valve, circuit 2, voltage high",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1514,"Idle air (IAC) control valve, circuit 3, voltage low",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1515,"Idle air (IAC) control valve, circuit 3, voltage high",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1516,"Idle air (IAC) control valve, circuit 4, voltage low",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1517,"Idle air (IAC) control valve, circuit 4, voltage high",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1518,Starter motor switch circuit fault,1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1520,"Engine coolant blower motor relay 1, voltage high",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1521,Brake switch circuit range,,https://www.troublecodes.net/subarucodes/
+P1540,"Vehicle speed sensor (VSS), fault 2",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1544,"Exhaust gas temperature sensor, increased temperature detected",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1560,"Engine control module (ECM), battery voltage supply",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1570,Immobilizer read coil,1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1571,"Engine control module (ECM), incorrect immobilizer code",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1572,Immobilizer control module/ECM circuit fault,1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1574,"Immobilizer control module, communication error",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1576,"Engine control module (ECM), EEPROM",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1577,"Immobilizer control module, EEPROM error",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1578,"Immobilizer system, incorrect signal",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1590,"Park neutral position (PNP) switch, voltage high",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1591,"Park neutral position (PNP) switch, voltage low",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1592,Park neutral position (PNP) switch circuit fault,1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1594,"Transmission control module (TCM), communication circuit fault",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1595,"Transmission control module (TCM), communication circuit voltage low",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1596,"Transmission control module (TCM), communication circuit voltage high",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1602,"Engine control module (ECM), programming error",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1698,"Engine torque control cut signal, voltage low",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1699,"Engine torque control cut signal, voltage high",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1700,AT- throttle position (TP) sensor circuit fault,1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1701,"Cruise control set signal, AT- circuit fault",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1702,"Automatic transmission diagnosis signal, voltage low",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1703,Shift solenoid (SS) low clutch timing circuit fault,1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1704,Shift solenoid (SS) 2-4 brake timing circuit fault,1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1705,Shift solenoid (SS) 2-4 brake pressure control circuit fault,1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1710,TC turbine speed sensor 2,,https://www.troublecodes.net/subarucodes/
+P1711,Engine torque control signal 1 circuit fault,1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1712,Engine torque control signal 2 circuit fault,1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1718,Automatic transmission CAN communication circuit,,https://www.troublecodes.net/subarucodes/
+P1722,"Automatic transmission diagnosis signal, voltage high",1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/
+P1742,Automatic transmission diagnosis signal circuit fault,1995-2008,https://www.troublecodes.net/subaru/b9-tribeca-3-03-5l-baja-forester-impreza-legacyoutback-1995-2008/

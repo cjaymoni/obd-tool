@@ -1,0 +1,423 @@
+code,description,applies_to,source_url
+P1009,Intake camshaft timing (bank 1): circuit fault or timing over-advanced,1998-2009,https://www.troublecodes.net/acura/3-2cl-mdx-3-5l-rsx-2-0l-2000-2006/
+P1020,"Valve position control circuit, valve stuck off",2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1021,"Valve position control circuit, valve stuck on",2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1024,"Valve position control circuit, valve sticking on",2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1025,"Valve position control circuit, valve sticking off",2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1026,"Valve position control circuit, valve stuck on",2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1077,"Intake manifold air control actuator, high","1996-2009 3.2CL, MDX, RSX, Accord, Civic, Integra / VTEC, Odyssey, Pilot, Ridgeline, RDX, TL, TSX, RL",https://www.troublecodes.net/acura/3-2cl-mdx-3-5l-rsx-2-0l-2000-2006/
+P1077,"Intake manifold tuning valve system fault, low RPM","1998-2008 Accord, Civic, CR-V, Odyssey, S2000",https://www.troublecodes.net/honda/accord-2-32-43-0l-civic-1-72-0l-cr-v-2-4l-odyssey-3-5l-s2000-2-22-2l-1998-2008/
+P1077,"Intake manifold air control valve, stuck in high RPM position","2000-2009 Accord Hybrid, Civic Hybrid, Insight",https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1078,"Intake manifold air control actuator, low RPM","1996-2009 3.2CL, MDX, RSX, Accord, Civic, Accord Hybrid, Civic Hybrid, Insight, Integra / VTEC, Odyssey, Pilot, Ridgeline, RDX, TL, TSX, RL",https://www.troublecodes.net/acura/3-2cl-mdx-3-5l-rsx-2-0l-2000-2006/
+P1078,"Intake manifold tuning valve system fault, high RPM","1998-2008 Accord, Civic, CR-V, Odyssey, S2000",https://www.troublecodes.net/honda/accord-2-32-43-0l-civic-1-72-0l-cr-v-2-4l-odyssey-3-5l-s2000-2-22-2l-1998-2008/
+P1102,"Mass air flow (MAF) sensor, signal higher than expected",1995-1998,https://www.troublecodes.net/acura/2-5tl-1995-1998/
+P1103,"Mass air flow (MAF) sensor, signal higher than expected",1995-1998,https://www.troublecodes.net/acura/2-5tl-1995-1998/
+P1106,"Barometric pressure (BARO) sensor, reading out of expected range","1991-2009 2.2/2.3 CL, 2.5TL, 3.0CL, 3.2CL, MDX, RSX, 3.2TL, 3.5RL, Accord, Odyssey, Civic, CR-V, S2000, Accord Hybrid, Civic Hybrid, Insight, Civic/del Sol SOHC, Integra / VTEC, NSX/NSX-T, Pilot, Prelude",https://www.troublecodes.net/acura/2-22-3-cl-1997-1999/
+P1106,"Manifold absolute pressure (MAP) sensor, circuit/intermittent voltage high","1996-2002 Passport, SLX",https://www.troublecodes.net/acura/slx-3-23-5l-1996-1999/
+P1107,"Barometric pressure (BARO) sensor, circuit voltage low","1991-2009 2.2/2.3 CL, 2.5TL, 3.0CL, 3.2CL, MDX, RSX, 3.2TL, 3.5RL, Accord, Odyssey, Civic, CR-V, S2000, Accord Hybrid, Civic Hybrid, Insight, Civic/del Sol SOHC, Integra / VTEC, NSX/NSX-T, Pilot, Prelude",https://www.troublecodes.net/acura/2-22-3-cl-1997-1999/
+P1107,"Manifold absolute pressure (MAP) sensor, circuit/ intermittent voltage low","1996-2002 Passport, SLX",https://www.troublecodes.net/acura/slx-3-23-5l-1996-1999/
+P1108,"Barometric pressure (BARO) sensor, circuit voltage high",1991-2009,https://www.troublecodes.net/acura/2-22-3-cl-1997-1999/
+P1109,"Barometric pressure (BARO) sensor, reading out of expected range",1991-2009,https://www.troublecodes.net/acura/3-2cl-mdx-3-5l-rsx-2-0l-2000-2006/
+P1111,"Intake air temperature (IAT) sensor, circuit/ intermittent voltage high",,https://www.troublecodes.net/hondacodes/
+P1112,"Intake air temperature (IAT) sensor, circuit fault",1996-2002,https://www.troublecodes.net/honda/passport-3-2l-1996-2002/
+P1114,"Engine coolant temperature (ECT) sensor, circuit/intermittent voltage high",1996-2002,https://www.troublecodes.net/acura/slx-3-23-5l-1996-1999/
+P1115,"Engine coolant temperature (ECT) sensor, circuit/ intermittent voltage high",1996-2002,https://www.troublecodes.net/acura/slx-3-23-5l-1996-1999/
+P1116,"Engine coolant temperature (ECT) sensor, reading out of expected range",1998-2009,https://www.troublecodes.net/acura/3-2cl-mdx-3-5l-rsx-2-0l-2000-2006/
+P1120,Throttle motor position sensor 1 circuit fault,1996-2002,https://www.troublecodes.net/honda/passport-3-2l-1996-2002/
+P1121,"Throttle position (TP) sensor, position lower than expected",1995-2009,https://www.troublecodes.net/acura/2-22-3-cl-1997-1999/
+P1122,"Throttle position (TP) sensor, position higher than expected",1995-2009,https://www.troublecodes.net/acura/2-22-3-cl-1997-1999/
+P1125,"Throttle position (TP) motor, fail safe mode",1996-2002,https://www.troublecodes.net/honda/passport-3-2l-1996-2002/
+P1128,"Manifold absolute pressure (MAP) sensor, pressure lower than expected",1991-2009,https://www.troublecodes.net/acura/2-22-3-cl-1997-1999/
+P1129,"Manifold absolute pressure (MAP) sensor, pressure higher than expected",1991-2009,https://www.troublecodes.net/acura/2-22-3-cl-1997-1999/
+P1130,Heated oxygen sensor (HO2S),1998-2009,https://www.troublecodes.net/honda/accord-2-32-43-0l-civic-1-72-0l-cr-v-2-4l-odyssey-3-5l-s2000-2-22-2l-1998-2008/
+P1131,"Brake system vacuum sensor, signal fault",2004-2009,https://www.troublecodes.net/acura/rdx-2-3l-tl-3-23-5l-tsx-2-4l-2004-2009/
+P1133,"Heated oxygen sensor (HO2S), right front, insufficient switching",1996-2002,https://www.troublecodes.net/acura/slx-3-23-5l-1996-1999/
+P1134,"Heated oxygen sensor (HO2S), right front, slow operation",1996-2002,https://www.troublecodes.net/acura/slx-3-23-5l-1996-1999/
+P1149,"Heated oxygen sensor (HO2S), front, reading out of expected range",1998-2008,https://www.troublecodes.net/honda/accord-2-32-43-0l-civic-1-72-0l-cr-v-2-4l-odyssey-3-5l-s2000-2-22-2l-1998-2008/
+P1153,"Heated oxygen sensor (HO2S), left front, insufficient switching",1996-2002,https://www.troublecodes.net/acura/slx-3-23-5l-1996-1999/
+P1154,"Heated oxygen sensor (HO2S), left front, slow operation",1996-2002,https://www.troublecodes.net/acura/slx-3-23-5l-1996-1999/
+P1157,Heated oxygen sensor (HO2S) circuit fault,"2000-2009 3.2CL, MDX, RSX, CR-V, Element, Fit, RDX, TL, TSX, RL",https://www.troublecodes.net/acura/3-2cl-mdx-3-5l-rsx-2-0l-2000-2006/
+P1157,"Heated oxygen sensor (HO2S), HO2S 1 circuit fault","2005-2009 Accord, Civic",https://www.troublecodes.net/honda/accord-2-43-0l-civic-1-82-0l-2005-2009/
+P1158,"Heated oxygen sensor (HO2S), front, circuit low voltage negative terminal",1998-2009,https://www.troublecodes.net/honda/accord-2-32-43-0l-civic-1-72-0l-cr-v-2-4l-odyssey-3-5l-s2000-2-22-2l-1998-2008/
+P1159,"Heated oxygen sensor (HO2S), front, circuit low voltage positive terminal",1998-2009,https://www.troublecodes.net/honda/accord-2-32-43-0l-civic-1-72-0l-cr-v-2-4l-odyssey-3-5l-s2000-2-22-2l-1998-2008/
+P1162,Air fuel (A/F) sensor 1 circuit fault,1996-2001 Integra / VTEC,https://www.troublecodes.net/acura/integra-1-8l-1-8l-vtec-1996-2001/
+P1162,"Heated oxygen sensor (HO2S), front circuit fault","1996-2009 Accord, Civic, CR-V, Odyssey, S2000, Accord Hybrid, Civic Hybrid, Insight, Civic/del Sol SOHC",https://www.troublecodes.net/honda/accord-2-32-43-0l-civic-1-72-0l-cr-v-2-4l-odyssey-3-5l-s2000-2-22-2l-1998-2008/
+P1162,"Heated oxygen sensor (HO2S) 1, circuit fault","2000-2006 3.2CL, MDX, RSX",https://www.troublecodes.net/acura/3-2cl-mdx-3-5l-rsx-2-0l-2000-2006/
+P1163,"Air fuel (A/F) sensor 1, slow response",1996-2001 Integra / VTEC,https://www.troublecodes.net/acura/integra-1-8l-1-8l-vtec-1996-2001/
+P1163,"Heated oxygen sensor (HO2S), front, circuit/slow response","1996-2009 Accord, Civic, CR-V, Odyssey, S2000, Accord Hybrid, Civic Hybrid, Insight, Civic/del Sol SOHC",https://www.troublecodes.net/honda/accord-2-32-43-0l-civic-1-72-0l-cr-v-2-4l-odyssey-3-5l-s2000-2-22-2l-1998-2008/
+P1163,"Heated oxygen sensor (HO2S) 1, slow response","2000-2006 3.2CL, MDX, RSX",https://www.troublecodes.net/acura/3-2cl-mdx-3-5l-rsx-2-0l-2000-2006/
+P1164,"Air fuel (A/F) sensor 1, reading out of expected range",1996-2001 Integra / VTEC,https://www.troublecodes.net/acura/integra-1-8l-1-8l-vtec-1996-2001/
+P1164,"Heated oxygen sensor (HO2S), front, reading out of expected range","1996-2009 Accord, Civic, CR-V, Odyssey, S2000, Accord Hybrid, Civic Hybrid, Insight, Civic/del Sol SOHC",https://www.troublecodes.net/honda/accord-2-32-43-0l-civic-1-72-0l-cr-v-2-4l-odyssey-3-5l-s2000-2-22-2l-1998-2008/
+P1164,"Heated oxygen sensor (HO2S) 1, reading out of expected range","2000-2006 3.2CL, MDX, RSX",https://www.troublecodes.net/acura/3-2cl-mdx-3-5l-rsx-2-0l-2000-2006/
+P1165,"Heated oxygen sensor (HO2S), front, reading out of expected range",1996-2009,https://www.troublecodes.net/honda/accord-2-32-43-0l-civic-1-72-0l-cr-v-2-4l-odyssey-3-5l-s2000-2-22-2l-1998-2008/
+P1166,"Air fuel (A/F) sensor 1, heater circuit fault",1996-2001 Integra / VTEC,https://www.troublecodes.net/acura/integra-1-8l-1-8l-vtec-1996-2001/
+P1166,"Heated oxygen sensor (HO2S), front, heater circuit problem","1996-2009 Accord, Civic, CR-V, Odyssey, S2000, Accord Hybrid, Civic Hybrid, Insight, Civic/del Sol SOHC",https://www.troublecodes.net/honda/accord-2-32-43-0l-civic-1-72-0l-cr-v-2-4l-odyssey-3-5l-s2000-2-22-2l-1998-2008/
+P1166,"Heated oxygen sensor (HO2S) 1, heater circuit fault","2000-2006 3.2CL, MDX, RSX",https://www.troublecodes.net/acura/3-2cl-mdx-3-5l-rsx-2-0l-2000-2006/
+P1167,"Air fuel (A/F) sensor 1, heater system fault",1996-2001 Integra / VTEC,https://www.troublecodes.net/acura/integra-1-8l-1-8l-vtec-1996-2001/
+P1167,"Fuel trim, bank 1, mixture too rich during deceleration",1996-2002 Passport,https://www.troublecodes.net/honda/passport-3-2l-1996-2002/
+P1167,"Heated oxygen sensor (HO2S), front, heater circuit fault","1996-2009 Accord, Civic, CR-V, Odyssey, S2000, Accord Hybrid, Civic Hybrid, Insight, Civic/del Sol SOHC",https://www.troublecodes.net/honda/accord-2-32-43-0l-civic-1-72-0l-cr-v-2-4l-odyssey-3-5l-s2000-2-22-2l-1998-2008/
+P1167,"Heated oxygen sensor (HO2S) 1, heater system fault","2000-2006 3.2CL, MDX, RSX",https://www.troublecodes.net/acura/3-2cl-mdx-3-5l-rsx-2-0l-2000-2006/
+P1168,"Heated oxygen sensor (HO2S), front, voltage low",1996-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1169,"Fuel trim, bank 2, mixture too rich during deceleration",1996-2002 Passport,https://www.troublecodes.net/honda/passport-3-2l-1996-2002/
+P1169,"Heated oxygen sensor (HO2S), front, voltage high","1996-2009 Accord Hybrid, Civic Hybrid, Insight, Civic/del Sol SOHC",https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1171,"Fuel system, mixture lean under acceleration","1996-2002 Passport, SLX",https://www.troublecodes.net/acura/slx-3-23-5l-1996-1999/
+P1171,Heated oxygen sensor (HO2S) 1 circuit fault,"1998-2008 Accord, Civic, CR-V, Odyssey, S2000",https://www.troublecodes.net/honda/accord-2-32-43-0l-civic-1-72-0l-cr-v-2-4l-odyssey-3-5l-s2000-2-22-2l-1998-2008/
+P1172,"Heated oxygen sensor (HO2S), rear circuit fault","2000-2006 3.2CL, MDX, RSX",https://www.troublecodes.net/acura/3-2cl-mdx-3-5l-rsx-2-0l-2000-2006/
+P1172,Heated oxygen sensor (HO2S) 1 circuit fault,"2003-2009 Accord, Civic, CR-V, Element, Fit, Odyssey, Pilot, Ridgeline, RL, MDX",https://www.troublecodes.net/acura/rl-3-53-7l-mdx-3-7l-2005-2009/
+P1174,"Heated oxygen sensor (HO2S), front circuit fault","2000-2006 3.2CL, MDX, RSX",https://www.troublecodes.net/acura/3-2cl-mdx-3-5l-rsx-2-0l-2000-2006/
+P1174,"Heated oxygen sensor (HO2S) 2, bank 2, out of range, high","2000-2009 Accord Hybrid, Civic Hybrid, Insight",https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1174,"Heated oxygen sensor (HO2S), HO2S 1, bank 2 circuit fault","2004-2009 Accord, Civic, Odyssey, Pilot, Ridgeline, RDX, TL, TSX, RL, MDX",https://www.troublecodes.net/acura/rdx-2-3l-tl-3-23-5l-tsx-2-4l-2004-2009/
+P1182,"Fuel temperature sensor, signal low",1996-2008,https://www.troublecodes.net/honda/accord-2-32-43-0l-civic-1-72-0l-cr-v-2-4l-odyssey-3-5l-s2000-2-22-2l-1998-2008/
+P1183,"Fuel temperature sensor, signal high",1996-2008,https://www.troublecodes.net/honda/accord-2-32-43-0l-civic-1-72-0l-cr-v-2-4l-odyssey-3-5l-s2000-2-22-2l-1998-2008/
+P1187,"Fuel tank temperature sensor, signal low",1996-2009,https://www.troublecodes.net/honda/accord-2-32-43-0l-civic-1-72-0l-cr-v-2-4l-odyssey-3-5l-s2000-2-22-2l-1998-2008/
+P1188,"Fuel tank temperature sensor, signal high",1996-2009,https://www.troublecodes.net/honda/accord-2-32-43-0l-civic-1-72-0l-cr-v-2-4l-odyssey-3-5l-s2000-2-22-2l-1998-2008/
+P1192,"Fuel tank pressure sensor, signal low",1996-2009,https://www.troublecodes.net/honda/accord-2-32-43-0l-civic-1-72-0l-cr-v-2-4l-odyssey-3-5l-s2000-2-22-2l-1998-2008/
+P1193,"Fuel tank pressure sensor, signal high",1996-2009,https://www.troublecodes.net/honda/accord-2-32-43-0l-civic-1-72-0l-cr-v-2-4l-odyssey-3-5l-s2000-2-22-2l-1998-2008/
+P1201,Misfire in cylinder 1,1991-2005,https://www.troublecodes.net/acura/3-2tl-3-5rl-1996-2004/
+P1202,Misfire in cylinder 2,1991-2005,https://www.troublecodes.net/acura/3-2tl-3-5rl-1996-2004/
+P1203,Misfire in cylinder 3,1991-2005,https://www.troublecodes.net/acura/3-2tl-3-5rl-1996-2004/
+P1204,Misfire in cylinder 4,1991-2005,https://www.troublecodes.net/acura/3-2tl-3-5rl-1996-2004/
+P1205,Misfire in cylinder 5,1991-2005,https://www.troublecodes.net/acura/3-2tl-3-5rl-1996-2004/
+P1206,Misfire in cylinder 6,1991-2005,https://www.troublecodes.net/acura/3-2tl-3-5rl-1996-2004/
+P1220,Throttle motor position sensor 2 circuit fault,1996-2002,https://www.troublecodes.net/honda/passport-3-2l-1996-2002/
+P1221,"Throttle motor position sensor 1/2, signal variation",1996-2002,https://www.troublecodes.net/honda/passport-3-2l-1996-2002/
+P1233,"Turbocharger (TC) boost pressure sensor/barometric pressure (BARO) sensor, signal correlation",2004-2009,https://www.troublecodes.net/acura/rdx-2-3l-tl-3-23-5l-tsx-2-4l-2004-2009/
+P1234,"Turbocharger (TC) boost pressure sensor/manifold absolute pressure (MAP) sensor, signal correlation",2004-2009,https://www.troublecodes.net/acura/rdx-2-3l-tl-3-23-5l-tsx-2-4l-2004-2009/
+P1241,"Throttle actuator control (TAC) motor, circuit 1 fault",1991-2005,https://www.troublecodes.net/acura/nsxnsx-t-3-03-2l-1991-2005/
+P1242,"Throttle actuator control (TAC) motor, circuit 2 fault",1991-2005,https://www.troublecodes.net/acura/nsxnsx-t-3-03-2l-1991-2005/
+P1243,"Throttle position (TP), insufficient",1991-2005,https://www.troublecodes.net/acura/nsxnsx-t-3-03-2l-1991-2005/
+P1244,"Closed throttle position (CTP), insufficient",1991-2005,https://www.troublecodes.net/acura/nsxnsx-t-3-03-2l-1991-2005/
+P1246,Accelerator pedal position (APP) sensor 1 circuit fault,1991-2005,https://www.troublecodes.net/acura/nsxnsx-t-3-03-2l-1991-2005/
+P1247,Accelerator pedal position (APP) sensor 2 circuit fault,1991-2005,https://www.troublecodes.net/acura/nsxnsx-t-3-03-2l-1991-2005/
+P1248,Accelerator pedal position (APP) sensor,1991-2005,https://www.troublecodes.net/acura/nsxnsx-t-3-03-2l-1991-2005/
+P1253,VTEC system fault,1995-2008,https://www.troublecodes.net/acura/2-22-3-cl-1997-1999/
+P1257,VTEC system fault,1998-2008,https://www.troublecodes.net/honda/accord-2-32-43-0l-civic-1-72-0l-cr-v-2-4l-odyssey-3-5l-s2000-2-22-2l-1998-2008/
+P1258,VTEC system fault,1998-2008,https://www.troublecodes.net/honda/accord-2-32-43-0l-civic-1-72-0l-cr-v-2-4l-odyssey-3-5l-s2000-2-22-2l-1998-2008/
+P1259,"VTEC control system fault, rear bank",1991-2005 NSX/NSX-T,https://www.troublecodes.net/acura/nsxnsx-t-3-03-2l-1991-2005/
+P1259,VTEC system fault,"1995-2009 2.2/2.3 CL, 3.0CL, 3.2CL, MDX, RSX, 3.2TL, Accord, Odyssey, Civic, CR-V, S2000, Accord Hybrid, Civic Hybrid, Insight, Civic/del Sol SOHC, Integra / VTEC, Pilot, Prelude",https://www.troublecodes.net/acura/2-22-3-cl-1997-1999/
+P1259,Camshaft position (CMP) actuator circuit fault,"1996-2004 3.2TL, 3.5RL",https://www.troublecodes.net/acura/3-2tl-3-5rl-1996-2004/
+P1271,"Accelerator pedal position (APP) sensor 1/2, signal variation",1996-2002,https://www.troublecodes.net/honda/passport-3-2l-1996-2002/
+P1272,"Accelerator pedal position (APP) sensor 2/3, signal variation",1996-2002,https://www.troublecodes.net/honda/passport-3-2l-1996-2002/
+P1273,"Accelerator pedal position (APP) sensor 1/3, signal variation",1996-2002,https://www.troublecodes.net/honda/passport-3-2l-1996-2002/
+P1275,Accelerator pedal position (APP) sensor 1 circuit fault,1996-2002,https://www.troublecodes.net/honda/passport-3-2l-1996-2002/
+P1279,"VTEC control system fault, front bank",1991-2005,https://www.troublecodes.net/acura/nsxnsx-t-3-03-2l-1991-2005/
+P1280,Accelerator pedal position (APP) sensor 2 circuit fault,1996-2002,https://www.troublecodes.net/honda/passport-3-2l-1996-2002/
+P1285,Accelerator pedal position (APP) sensor 3 circuit fault,1996-2002,https://www.troublecodes.net/honda/passport-3-2l-1996-2002/
+P1286,"Oil pressure sensor, rocker arm, signal stuck low",2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1287,"Oil pressure switch, rocker arm, circuit high voltage",2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1288,"Oil pressure switch, rocker arm, circuit low voltage",2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1289,"Oil pressure sensor, rocker arm, signal stuck high",2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P128A,"Valve position control circuit, valve stuck off",2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P128B,Valve position control circuit fault,2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1290,"Throttle position (TP) motor, forced idle mode",1996-2002,https://www.troublecodes.net/honda/passport-3-2l-1996-2002/
+P1295,"Throttle position (TP) motor, power management mode",1996-2002,https://www.troublecodes.net/honda/passport-3-2l-1996-2002/
+P1297,"Electrical load sensor, circuit voltage low",1995-2009,https://www.troublecodes.net/acura/2-22-3-cl-1997-1999/
+P1298,"Electrical load sensor, circuit voltage high",1995-2009,https://www.troublecodes.net/acura/2-22-3-cl-1997-1999/
+P1299,"Throttle position (TP) motor, forced engine shut down mode",1996-2002,https://www.troublecodes.net/honda/passport-3-2l-1996-2002/
+P1300,Random misfire,1991-2006,https://www.troublecodes.net/acura/3-0cl-1997-1999/
+P1301,Misfire in cylinder 1,1991-2005,https://www.troublecodes.net/acura/3-2tl-3-5rl-1996-2004/
+P1302,Misfire in cylinder 2,1991-2005,https://www.troublecodes.net/acura/3-2tl-3-5rl-1996-2004/
+P1303,Misfire in cylinder 3,1991-2005,https://www.troublecodes.net/acura/3-2tl-3-5rl-1996-2004/
+P1304,Misfire in cylinder 4,1991-2005,https://www.troublecodes.net/acura/3-2tl-3-5rl-1996-2004/
+P1305,Misfire in cylinder 5,1991-2005,https://www.troublecodes.net/acura/3-2tl-3-5rl-1996-2004/
+P1306,Misfire in cylinder 6,1991-2005,https://www.troublecodes.net/acura/3-2tl-3-5rl-1996-2004/
+P1310,"Ignition control module (ICM), diagnosis",1996-2002,https://www.troublecodes.net/honda/passport-3-2l-1996-2002/
+P1311,"Ignition control module (ICM), ignitioncoil secondary coil signal, circuit 1",1996-2002,https://www.troublecodes.net/honda/passport-3-2l-1996-2002/
+P1312,"Ignition control module (ICM), ignition coil secondary coil signal, circuit 2",1996-2002,https://www.troublecodes.net/honda/passport-3-2l-1996-2002/
+P1316,"Spark plug voltage detection, front bank circuit fault",1991-2005 NSX/NSX-T,https://www.troublecodes.net/acura/nsxnsx-t-3-03-2l-1991-2005/
+P1316,"Spark plug voltage detection, left bank circuit fault","1996-2004 3.2TL, 3.5RL",https://www.troublecodes.net/acura/3-2tl-3-5rl-1996-2004/
+P1317,"Spark plug voltage detection, rear bank circuit fault",1991-2005 NSX/NSX-T,https://www.troublecodes.net/acura/nsxnsx-t-3-03-2l-1991-2005/
+P1317,"Spark plug voltage detection, right bank circuit fault","1996-2004 3.2TL, 3.5RL",https://www.troublecodes.net/acura/3-2tl-3-5rl-1996-2004/
+P1318,"Spark plug voltage detection module reset, front bank, reset circuit fault",1991-2005 NSX/NSX-T,https://www.troublecodes.net/acura/nsxnsx-t-3-03-2l-1991-2005/
+P1318,"Spark plug voltage detection module reset, left bank, reset circuit fault","1996-2004 3.2TL, 3.5RL",https://www.troublecodes.net/acura/3-2tl-3-5rl-1996-2004/
+P1319,"Spark plug voltage detection module reset, rear bank, reset circuit fault",1991-2005 NSX/NSX-T,https://www.troublecodes.net/acura/nsxnsx-t-3-03-2l-1991-2005/
+P1319,"Spark plug voltage detection module reset, right bank, reset circuit fault","1996-2004 3.2TL, 3.5RL",https://www.troublecodes.net/acura/3-2tl-3-5rl-1996-2004/
+P1324,"Knock sensor (KS), circuiVvoltage low",1998-2008,https://www.troublecodes.net/honda/accord-2-32-43-0l-civic-1-72-0l-cr-v-2-4l-odyssey-3-5l-s2000-2-22-2l-1998-2008/
+P1326,"Ignition control module (ICM), combustion quality input signal",1996-2002,https://www.troublecodes.net/honda/passport-3-2l-1996-2002/
+P1336,"Crankshaft position (CKP) sensor 2, intermittent signal",1991-2006,https://www.troublecodes.net/acura/2-5tl-1995-1998/
+P1337,"Crankshaft position (CKP) sensor 2, no signal",1991-2006,https://www.troublecodes.net/acura/2-5tl-1995-1998/
+P1340,"Ignition control module (ICM), cylinder identification/syncronization",1996-2002,https://www.troublecodes.net/honda/passport-3-2l-1996-2002/
+P1355,"Intake side ignition coil, power supply circuit fault",2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1356,"Exhaust side ignition coil, power supply circuit fault",2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1359,"Crankshaft position (CKP) sensor, connector disconnection",1995-2008,https://www.troublecodes.net/acura/2-22-3-cl-1997-1999/
+P1361,"Engine speed (RPM) sensor, intermittent signal","1995-2001 2.2/2.3 CL, 2.5TL, CR-V",https://www.troublecodes.net/acura/2-22-3-cl-1997-1999/
+P1361,"Crankshaft position (CKP) sensor 1, intermittent signal","1995-2009 3.0CL, 3.2CL, MDX, RSX, 3.2TL, 3.5RL, Accord, Odyssey, Civic, CR-V, S2000, Accord Hybrid, Civic Hybrid, Insight, Civic/del Sol SOHC, Integra / VTEC, Prelude",https://www.troublecodes.net/acura/3-0cl-1997-1999/
+P1362,"Engine speed (RPM) sensor, no signal","1995-2001 2.2/2.3 CL, 2.5TL, CR-V",https://www.troublecodes.net/acura/2-22-3-cl-1997-1999/
+P1362,"Crankshaft position (CKP) sensor 1, no signal","1995-2009 3.0CL, 3.2CL, MDX, RSX, 3.2TL, 3.5RL, Accord, Odyssey, Civic, CR-V, S2000, Accord Hybrid, Civic Hybrid, Insight, Civic/del Sol SOHC, Integra / VTEC, Prelude",https://www.troublecodes.net/acura/3-0cl-1997-1999/
+P1366,"Crankshaft position (CKP) sensor 2, intermittent signal","1996-2006 3.2CL, MDX, RSX, 3.2TL, Integra / VTEC",https://www.troublecodes.net/acura/3-2cl-mdx-3-5l-rsx-2-0l-2000-2006/
+P1366,"Camshaft position (CMP) sensor, top dead center sensor 2, intermittent signal","1996-2008 3.0CL, 3.2TL, 3.5RL, Accord, Civic, CR-V, Odyssey, S2000",https://www.troublecodes.net/acura/3-0cl-1997-1999/
+P1366,Camshaft position (CMP) sensor B/TDC,"2000-2009 Accord Hybrid, Civic Hybrid, Insight",https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1367,"Crankshaft position (CKP) sensor 2, no signal","1996-2006 3.2CL, MDX, RSX, 3.2TL, Integra / VTEC",https://www.troublecodes.net/acura/3-2cl-mdx-3-5l-rsx-2-0l-2000-2006/
+P1367,"Camshaft position (CMP) sensor 2, no signal","1996-2008 3.0CL, 3.2TL, 3.5RL, Accord, Civic, CR-V, Odyssey, S2000",https://www.troublecodes.net/acura/3-0cl-1997-1999/
+P1367,Camshaft position (CMP) sensor B/TDC,"2000-2009 Accord Hybrid, Civic Hybrid, Insight",https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1380,"Engine control module (ECM)/ABS control module, rough road signal, communication fault",1996-2002,https://www.troublecodes.net/honda/passport-3-2l-1996-2002/
+P1381,"Camshaft position (CMP) sensor, intermittent signal","1995-2008 2.2/2.3 CL, 2.5TL, 3.2CL, MDX, RSX, Accord, Odyssey, Civic, CR-V, S2000, Civic/del Sol SOHC, Integra / VTEC, Prelude",https://www.troublecodes.net/acura/2-22-3-cl-1997-1999/
+P1381,"Engine control module (ECM)/ABS control module, communication fault",1996-2002 Passport,https://www.troublecodes.net/honda/passport-3-2l-1996-2002/
+P1382,"Camshaft position (CMP) sensor, no signal",1991-2008,https://www.troublecodes.net/acura/2-22-3-cl-1997-1999/
+P1386,"Camshaft position (CMP) sensor 2, intermittent signal",1991-2005,https://www.troublecodes.net/acura/nsxnsx-t-3-03-2l-1991-2005/
+P1387,Camshaft position (CMP) sensor 2 fault,1991-2005,https://www.troublecodes.net/acura/3-2tl-3-5rl-1996-2004/
+P1390,"G-force sensor, intermittent voltage low",1996-2002,https://www.troublecodes.net/acura/slx-3-23-5l-1996-1999/
+P1391,"G-force sensor, performance",1996-2002,https://www.troublecodes.net/acura/slx-3-23-5l-1996-1999/
+P1392,"G-force sensor, voltage low",1996-2002,https://www.troublecodes.net/acura/slx-3-23-5l-1996-1999/
+P1393,"G-force sensor, voltage high",1996-2002,https://www.troublecodes.net/acura/slx-3-23-5l-1996-1999/
+P1394,"G-force sensor, intermittent voltage high",1996-2002,https://www.troublecodes.net/acura/slx-3-23-5l-1996-1999/
+P1399,Random misfire,1996-2006,https://www.troublecodes.net/acura/3-2cl-mdx-3-5l-rsx-2-0l-2000-2006/
+P1404,"Exhaust gas recirculation (EGR) valve, valve closed",1996-2002,https://www.troublecodes.net/honda/passport-3-2l-1996-2002/
+P1406,"Exhaust gas recirculation (EGR) valve position sensor, circuit problem",1996-2002,https://www.troublecodes.net/acura/slx-3-23-5l-1996-1999/
+P1410,Secondary air injection (AIR),1991-2008,https://www.troublecodes.net/acura/nsxnsx-t-3-03-2l-1991-2005/
+P1415,"AIR pump electrical current sensor, open/ short circuit",1991-2005 NSX/NSX-T,https://www.troublecodes.net/acura/nsxnsx-t-3-03-2l-1991-2005/
+P1415,"AIR pump electrical current sensor, circuit low","1998-2008 Accord, Civic, CR-V, Odyssey, S2000",https://www.troublecodes.net/honda/accord-2-32-43-0l-civic-1-72-0l-cr-v-2-4l-odyssey-3-5l-s2000-2-22-2l-1998-2008/
+P1416,"AIR pump electrical current sensor, open circuit",1991-2005 NSX/NSX-T,https://www.troublecodes.net/acura/nsxnsx-t-3-03-2l-1991-2005/
+P1416,"AIR pump electrical current sensor, circuit high","1998-2008 Accord, Civic, CR-V, Odyssey, S2000",https://www.troublecodes.net/honda/accord-2-32-43-0l-civic-1-72-0l-cr-v-2-4l-odyssey-3-5l-s2000-2-22-2l-1998-2008/
+P1419,Secondary air injection (AIR) system fault,1991-2005,https://www.troublecodes.net/acura/nsxnsx-t-3-03-2l-1991-2005/
+P1420,"NOx adsorptive catalyst system, efficiency below limit",1998-2009,https://www.troublecodes.net/honda/accord-2-32-43-0l-civic-1-72-0l-cr-v-2-4l-odyssey-3-5l-s2000-2-22-2l-1998-2008/
+P1429,"Motor driver module, overheating signal circuit problem",2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1430,"Motor driver module, short circuit sensor fault",2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1431,"Hybrid battery pack, overheating",2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1432,"Battery cell, overheating",2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1433,"Hybrid battery pack, deterioration",2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1434,"Voltage converter module, high voltage",2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1435,Charge/discharge balance problem,2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1436,"Motor power inverter module, overheating",2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1437,"Motor power inverter module, short circuit",2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1438,"Motor driver module, overheating",2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1439,"Motor driver module, short circuit sensor fault",2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1440,"Motor power inverter module, output circuit fault",2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1441,"Evaporative emission (EVAP) canister purge system, flow detected",1996-2002,https://www.troublecodes.net/acura/slx-3-23-5l-1996-1999/
+P1442,"Evaporative emission (EVAP) canister purge system, vacuum switch fault",1996-1999,https://www.troublecodes.net/acura/slx-3-23-5l-1996-1999/
+P1443,"High voltage contactor/bypass contactor, contactor stays activated",2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1444,High voltage short circuit,2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1445,Bypass contactor fault,2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1446,"Hybrid battery pack, individual voltage input deviation",2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1447,Hybrid battery pack deviation,2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1448,Hybrid battery pack cooling fault,2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1450,"Evaporative emission (EVAP) two way valve, bypass valve, voltage low",2000-2006,https://www.troublecodes.net/acura/3-2cl-mdx-3-5l-rsx-2-0l-2000-2006/
+P1451,"Evaporative emission (EVAP) two way valve, bypass valve, voltage high",2000-2006,https://www.troublecodes.net/acura/3-2cl-mdx-3-5l-rsx-2-0l-2000-2006/
+P1454,"Fuel tank pressure sensor, reading out of expected range",1998-2009,https://www.troublecodes.net/acura/3-2cl-mdx-3-5l-rsx-2-0l-2000-2006/
+P1456,"Evaporative emission (EVAP) canister purge system (fuel tank system), leak detected",1991-2009,https://www.troublecodes.net/acura/2-22-3-cl-1997-1999/
+P1457,"Evaporative emission (EVAP) canister purge system (canister system), leak detected",1991-2009,https://www.troublecodes.net/acura/2-22-3-cl-1997-1999/
+P1459,"Evaporative emission (EVAP) canister purge system, switch fault",1991-2005,https://www.troublecodes.net/acura/2-22-3-cl-1997-1999/
+P145A,"Evaporative emission (EVAP) canister purge system, incorrect flow",2004-2009,https://www.troublecodes.net/acura/rdx-2-3l-tl-3-23-5l-tsx-2-4l-2004-2009/
+P145B,"Evaporative emission (EVAP) canister purge system, non-return valve stuck open",2004-2009,https://www.troublecodes.net/acura/rdx-2-3l-tl-3-23-5l-tsx-2-4l-2004-2009/
+P145C,"Evaporative emission (EVAP) canister purge system, incorrect flow",2003-2009,https://www.troublecodes.net/acura/rdx-2-3l-tl-3-23-5l-tsx-2-4l-2004-2009/
+P145D,"Evaporative emission (EVAP) canister purge system, incorrect flow",2004-2009,https://www.troublecodes.net/acura/rdx-2-3l-tl-3-23-5l-tsx-2-4l-2004-2009/
+P1460,"Fuel gauge tank sensor, supply circuit",2000-2006,https://www.troublecodes.net/acura/3-2cl-mdx-3-5l-rsx-2-0l-2000-2006/
+P1486,"Thermostat, reading out of expected range",1991-2008,https://www.troublecodes.net/acura/3-2tl-1999-2003/
+P1491,"Exhaust gas recirculation (EGR) system, valve lift insufficient",1991-2009,https://www.troublecodes.net/acura/2-22-3-cl-1997-1999/
+P1498,"Exhaust gas recirculation (EGR) valve position sensor, voltage high",1991-2009,https://www.troublecodes.net/acura/2-22-3-cl-1997-1999/
+P1505,Positive crankcase ventilation (PCV) system fault,"1998-2008 Accord, Civic, CR-V, Odyssey, S2000",https://www.troublecodes.net/honda/accord-2-32-43-0l-civic-1-72-0l-cr-v-2-4l-odyssey-3-5l-s2000-2-22-2l-1998-2008/
+P1505,"Intake system, leak detected","2000-2009 Accord Hybrid, Civic Hybrid, Insight",https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1508,"Idle air control (IAC) valve, circuit failure",1995-2006,https://www.troublecodes.net/acura/2-22-3-cl-1997-1999/
+P1509,"Idle air control (IAC) system, high RPM",1996-2002,https://www.troublecodes.net/acura/slx-3-23-5l-1996-1999/
+P1514,Throttle position (TP) sensor/mass air flow,1996-2002,https://www.troublecodes.net/honda/passport-3-2l-1996-2002/
+P1515,"Throttle command/actual throttle position, signal variation",1996-2002,https://www.troublecodes.net/honda/passport-3-2l-1996-2002/
+P1516,"Throttle position motor, position performance",1996-2002,https://www.troublecodes.net/honda/passport-3-2l-1996-2002/
+P1519,"Idle air control (IAC) valve, circuit failure","1995-2009 2.2/2.3 CL, 3.0CL, 3.2TL, 3.5RL, Accord, Odyssey, Civic, CR-V, S2000, Accord Hybrid, Civic Hybrid, Insight, Pilot",https://www.troublecodes.net/acura/2-22-3-cl-1997-1999/
+P1519,Idle control system fault,"1996-2006 3.2CL, MDX, RSX, 3.2TL, Integra / VTEC",https://www.troublecodes.net/acura/3-2cl-mdx-3-5l-rsx-2-0l-2000-2006/
+P1522,"Brake booster pressure sensor, circuit fault, low voltage",2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1523,"Throttle position motor, closed position performance",1996-2002 Passport,https://www.troublecodes.net/honda/passport-3-2l-1996-2002/
+P1523,"Brake booster pressure sensor, circuit fault, high voltage","2000-2009 Accord Hybrid, Civic Hybrid, Insight",https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1524,"Brake booster pressure sensor, range/ performance fault",,https://www.troublecodes.net/hondacodes/
+P1541,"Passenger compartment heater standby signal circuit, signal low",2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1542,"Passenger compartment heater standby signal circuit, signal high",2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1549,"Generator system, high voltage",1998-2009,https://www.troublecodes.net/acura/3-2cl-mdx-3-5l-rsx-2-0l-2000-2006/
+P1553,"Hybrid battery pack temperature sensor 1, signal circuit signal low",2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1554,"Hybrid battery pack temperature sensor 1, signal circuit signal high",2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1555,"Hybrid battery pack temperature sensor 2, signal circuit signal low",2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1556,"Hybrid battery pack temperature sensor 2, signal circuit signal high",2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1557,"Hybrid battery pack temperature sensor 3, signal circuit lowinput",2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1558,"Hybrid battery pack temperature sensor 3, signal circuit highinput",2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1559,"Motor commutation sensor A, circuit signal low",2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1560,"Motor commutation sensor A, circuit signal high",2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1561,"Motor commutation sensor B, circuit signal low",2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1562,"Motor commutation sensor B, circuit signal high",2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1563,"Motor commutation sensor C, circuit signal low",2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1564,"Motor commutation sensor C, circuit signal high",2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1565,Motor commutation signal problem,2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1566,"Motor commutation sensor, signal problem",2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1567,Cylinder position signal circuit problem,2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1569,"Battery cell, temperature signal circuit fault",2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1570,"Hybrid battery pack, individual voltage problem",2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1571,"Brake pedal position (BPP) switch, no operation",1996-2002 Passport,https://www.troublecodes.net/honda/passport-3-2l-1996-2002/
+P1571,"Motor commutation sensor, voltage input problem","2000-2009 Accord Hybrid, Civic Hybrid, Insight",https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1572,"Motor driver module, temperature signal circuit low or high",2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1573,"DC-DC converter, temperature signal circuit signal high",2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1574,"Hybrid battery pack, temperature signal circuit fault",2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1575,"Motor power inverter module, voltage fault",2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1576,"Motor driver module, voltage signal circuit, signal high",2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1577,"High voltage detection signal, circuit problem",2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1580,Battery current sensor circuit fault,2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1581,"Motor power inverter module, current signal circuit signal low",2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1582,"Motor current U phase signal circuit, low or signal high",2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1583,"Motor current V phase signal circuit, low or signal high",2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1587,"Motor power inverter module, current signal circuit signal low",2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1588,"Motor power inverter module, current signal circuit signal high",2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1589,"Motor power inverter module, current signal problem","2000-2009 Accord Hybrid, Civic Hybrid, Insight",https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1589,"Brake booster pressure sensor, signal fault","2004-2009 RDX, TL, TSX",https://www.troublecodes.net/acura/rdx-2-3l-tl-3-23-5l-tsx-2-4l-2004-2009/
+P1590,"Motor current U phase signal circuit, signal low",2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1591,"Motor current U phase signal circuit, signal high",2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1592,"Motor current V phase signal circuit, signal low",2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1593,"Motor current V phase signal circuit, signal high",2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1594,"Motor current W phase signal circuit, signal low",2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1595,"Motor current W phase signal circuit, signal high",2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P15A1,"Motor driver module, temperature signal circuit high",2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P15A2,"Motor driver module, voltage signal circuit, signal low",2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P15A3,"Motor driver module, voltage signal circuit, signal high",2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P15A4,"A/C compressor driver, relay stays activated",2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P15A5,Motor current sensor circuit fault,2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P15A6,U phase motor current sensor circuit fault,2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P15A7,V phase motor current sensor circuit fault,2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P15A8,W phase motor current sensor circuit fault,2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P15AA,"Motor rotor, position not learned",2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P15AB,"Engine mounting control module, power supply circuit, low voltage",2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P15AC,"Engine mounting control module, internal circuit fault",2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P15AD,"Engine mounting control module, internal circuit fault",2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P15AE,Cylinder pause signal fault,"2000-2009 Accord Hybrid, Civic Hybrid, Insight",https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P15AE,"Engine mounting control module, cylinder cut-out system, signal fault","2005-2009 Odyssey, Pilot, Ridgeline",https://www.troublecodes.net/honda/odyssey-3-5l-pilot-3-5l-ridgeline-3-5l-2005-2009/
+P15AF,"Camshaft position (CMP) sensor, signal fault","2000-2009 Accord Hybrid, Civic Hybrid, Insight",https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P15AF,"Engine mounting control module, camshaft position (CMP) sensor, signal fault","2005-2009 Odyssey, Pilot, Ridgeline",https://www.troublecodes.net/honda/odyssey-3-5l-pilot-3-5l-ridgeline-3-5l-2005-2009/
+P15B1,"Camshaft position (CMP) sensor/crankshaft position (CKP) sensor, signal correlation","2000-2009 Accord Hybrid, Civic Hybrid, Insight",https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P15B1,"Engine mounting control module, crankshaft position (CKP) sensor/camshaft position (CMP) sensor, implausible signal","2005-2009 Odyssey, Pilot, Ridgeline",https://www.troublecodes.net/honda/odyssey-3-5l-pilot-3-5l-ridgeline-3-5l-2005-2009/
+P15B2,"Brake fluid pressure sensor A, circuit low voltage",2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P15B3,"Brake fluid pressure sensor A, circuit reading out of expected range",2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P15BA,"Brake booster pressure sensor, no vacuum",2004-2009,https://www.troublecodes.net/acura/rdx-2-3l-tl-3-23-5l-tsx-2-4l-2004-2009/
+P15BB,"Brake booster pressure sensor, leak detected",2004-2009,https://www.troublecodes.net/acura/rdx-2-3l-tl-3-23-5l-tsx-2-4l-2004-2009/
+P15BC,"Brake booster vacuum pump, stuck ON",2004-2009,https://www.troublecodes.net/acura/rdx-2-3l-tl-3-23-5l-tsx-2-4l-2004-2009/
+P1600,Integrated motor assist system fault,2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1601,"Integrated motor assist, system fault",2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1605,CAN data bus,2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1606,Integrated motor assist controller area network fault,2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1607,"Engine control module (ECM), internal circuit failure",1991-2009,https://www.troublecodes.net/acura/2-22-3-cl-1997-1999/
+P1608,"Engine control module (ECM), internal circuit failure 8",1991-2005 NSX/NSX-T,https://www.troublecodes.net/acura/nsxnsx-t-3-03-2l-1991-2005/
+P1608,"ECM, internal integrated motor assist controller area network, communication circuit fault","2000-2009 Accord Hybrid, Civic Hybrid, Insight",https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1618,"Engine control module (ECM), internal fault",1996-2002,https://www.troublecodes.net/acura/slx-3-23-5l-1996-1999/
+P1625,"Engine control module (ECM), unexpected reset",1996-2002,https://www.troublecodes.net/honda/passport-3-2l-1996-2002/
+P1629,Battery current sensor circuit fault,2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1630,Transmission control module,1998-2008,https://www.troublecodes.net/honda/accord-2-32-43-0l-civic-1-72-0l-cr-v-2-4l-odyssey-3-5l-s2000-2-22-2l-1998-2008/
+P1633,Engine control module (ECM) circuit problem,2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1634,"Motor power inverter module, signal circuit fault",2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1635,"Sensor supply voltage, circuit 1 fault",1996-2002 Passport,https://www.troublecodes.net/honda/passport-3-2l-1996-2002/
+P1635,Battery condition monitor module fault,"2000-2009 Accord Hybrid, Civic Hybrid, Insight",https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1636,"Motor power inverter module, internal circuit fault",2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1637,"Motor control module (MCM), internal circuit fault",2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1638,"Motor control module (MCM), internal circuit fault",2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1639,"Sensor supply voltage, circuit 2 fault",1996-2002 Passport,https://www.troublecodes.net/honda/passport-3-2l-1996-2002/
+P1639,"Motor control module (MCM), signal circuit fault","2000-2009 Accord Hybrid, Civic Hybrid, Insight",https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1640,"Engine control module (ECM), internal fault","1996-2002 Passport, SLX",https://www.troublecodes.net/acura/slx-3-23-5l-1996-1999/
+P1640,"Motor torque signal circuit, signal low","2000-2009 Accord Hybrid, Civic Hybrid, Insight",https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1641,"Motor torque signal circuit, signal high",2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1642,"Battery signal circuit, signal low",2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1643,"Battery signal circuit, signal high",2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1644,"Motor control module (MCM), signal fault",2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1645,"Motor control module (MCM), signal fault",2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1646,"Sensor supply voltage, circuit C fault",1996-2002 Passport,https://www.troublecodes.net/honda/passport-3-2l-1996-2002/
+P1646,"Motor control module (MCM), signal fault","2000-2009 Accord Hybrid, Civic Hybrid, Insight",https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1650,Engine control module quad driver/output driver,1996-2002,https://www.troublecodes.net/honda/passport-3-2l-1996-2002/
+P1655,"AT/CVT to ECM signal, failure",1996-2000 Civic/del Sol SOHC,https://www.troublecodes.net/honda/civicdel-sol-1-6l-sohc-1996-2000/
+P1655,"Automatic transmission, signal failure","1996-2009 3.0CL, Accord Hybrid, Civic Hybrid, Insight, Prelude",https://www.troublecodes.net/acura/3-0cl-1997-1999/
+P1656,"Electronic stability programme (ESP) control module, communication fault",1996-2006,https://www.troublecodes.net/acura/3-2cl-mdx-3-5l-rsx-2-0l-2000-2006/
+P1658,"Electronic throttle system (ETS) control relay, on fault",2000-2009,https://www.troublecodes.net/acura/rdx-2-3l-tl-3-23-5l-tsx-2-4l-2004-2009/
+P1659,"Electronic throttle system (ETS) control relay, off fault",2000-2009,https://www.troublecodes.net/acura/rdx-2-3l-tl-3-23-5l-tsx-2-4l-2004-2009/
+P165B,Electronic throttle system (ETS) relay fault,2005-2009,https://www.troublecodes.net/honda/accord-2-43-0l-civic-1-82-0l-2005-2009/
+P1660,"Automatic transmission to ECM, data line failure, V6","1995-1998 2.5TL, Accord, Odyssey",https://www.troublecodes.net/acura/2-5tl-1995-1998/
+P1660,"Automatic transmission to ECM, signal failure","1996-2006 3.2CL, MDX, RSX, Integra / VTEC",https://www.troublecodes.net/acura/3-2cl-mdx-3-5l-rsx-2-0l-2000-2006/
+P1671,"Automatic transmission to ECM signal, no signal",1991-2005,https://www.troublecodes.net/acura/nsxnsx-t-3-03-2l-1991-2005/
+P1672,"Automatic transmission to ECM signal, signal failure",1991-2005,https://www.troublecodes.net/acura/nsxnsx-t-3-03-2l-1991-2005/
+P1673,"Motor control module (MCM), relay stays activated",2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1676,"ECM to traction control system signal, no signal",1991-2005 NSX/NSX-T,https://www.troublecodes.net/acura/nsxnsx-t-3-03-2l-1991-2005/
+P1676,"ABS/TCS control module, communication fault","1996-2008 3.2CL, MDX, RSX, 3.2TL, 3.5RL, Accord, Civic, CR-V, Odyssey, S2000, Integra / VTEC",https://www.troublecodes.net/acura/3-2cl-mdx-3-5l-rsx-2-0l-2000-2006/
+P1677,"ECM to traction control system signal, signal failure",1991-2005,https://www.troublecodes.net/acura/nsxnsx-t-3-03-2l-1991-2005/
+P1678,"ABS/TCS control module, communication fault",1996-2008,https://www.troublecodes.net/acura/3-2cl-mdx-3-5l-rsx-2-0l-2000-2006/
+P1679,RSCD signal circuit fault,,https://www.troublecodes.net/hondacodes/
+P1681,"Automatic transmission to ECM, signal A, voltage low",1995-2006,https://www.troublecodes.net/acura/2-5tl-1995-1998/
+P1682,"Automatic transmission to ECM, signal A, voltage high",1995-2006,https://www.troublecodes.net/acura/2-5tl-1995-1998/
+P1683,"Throttle motor, default position spring performance fault",1998-2009,https://www.troublecodes.net/acura/3-2cl-mdx-3-5l-rsx-2-0l-2000-2006/
+P1684,"Throttle motor, return spring performance fault",1998-2009,https://www.troublecodes.net/acura/3-2cl-mdx-3-5l-rsx-2-0l-2000-2006/
+P1685,"Engine torque signal, circuit signal low",2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1686,"Automatic transmission to ECM, signal B, voltage low","1995-2006 2.5TL, 3.2CL, MDX, RSX, Accord, Odyssey, Integra / VTEC",https://www.troublecodes.net/acura/2-5tl-1995-1998/
+P1686,"Engine torque signal, circuit signal high","2000-2009 Accord Hybrid, Civic Hybrid, Insight",https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P1687,"Automatic transmission to ECM, signal B, voltage high",1995-2006,https://www.troublecodes.net/acura/2-5tl-1995-1998/
+P1688,"Generator system, low voltage",2003-2009,https://www.troublecodes.net/honda/cr-v-2-4l-element-2-4l-fit-1-5l-2003-2009/
+P1689,Mode signal circuit 2,2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P168C,"Generator system, low voltage",2003-2009,https://www.troublecodes.net/honda/cr-v-2-4l-element-2-4l-fit-1-5l-2003-2009/
+P1690,"Traction control system, circuit failure",1996-2004,https://www.troublecodes.net/acura/3-2tl-3-5rl-1996-2004/
+P1696,"Traction control system, voltage low",1996-2004,https://www.troublecodes.net/acura/3-2tl-3-5rl-1996-2004/
+P1697,"Traction control system, voltage high",1996-2004,https://www.troublecodes.net/acura/3-2tl-3-5rl-1996-2004/
+P16B3,"Power command signaf circuit, signal low",2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P16B4,"Power command signal circuit, signal high",2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P16B7,"Mode signal circuit 1, signal low",2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P16B8,"Mode signal circuit 1, signal high",2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P16BA,"Battery cell, signal high",2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P16BB,"Generator system, low voltage",1998-2009,https://www.troublecodes.net/acura/3-2cl-mdx-3-5l-rsx-2-0l-2000-2006/
+P16BC,"Generator system, low voltage",1998-2009,https://www.troublecodes.net/acura/3-2cl-mdx-3-5l-rsx-2-0l-2000-2006/
+P16BD,Starter motor relay 2 fault,2004-2009,https://www.troublecodes.net/acura/rdx-2-3l-tl-3-23-5l-tsx-2-4l-2004-2009/
+P16BE,Starter motor relay 1 fault,2004-2009,https://www.troublecodes.net/acura/rdx-2-3l-tl-3-23-5l-tsx-2-4l-2004-2009/
+P16BF,Starter motor relays 1/2 circuit fault,2004-2009,https://www.troublecodes.net/acura/rdx-2-3l-tl-3-23-5l-tsx-2-4l-2004-2009/
+P16C0,"ECM, programming error",,https://www.troublecodes.net/hondacodes/
+P16C1,"Motor control module (MCM), program not installed, battery condition monitor module program",2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P16C3,DC-DC converter temperature sensor circuit fault,2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P16C4,"Engine mounting control actuator, engine mounting control power supply circuit, stuck off","2000-2009 Accord Hybrid, Civic Hybrid, Insight",https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P16C4,Engine mounting control relay circuit fault,"2005-2009 Odyssey, Pilot, Ridgeline",https://www.troublecodes.net/honda/odyssey-3-5l-pilot-3-5l-ridgeline-3-5l-2005-2009/
+P16C5,"Engine mounting control actuator, engine mounting control power supply circuit, stuck on","2000-2009 Accord Hybrid, Civic Hybrid, Insight",https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P16C5,Engine mounting control relay circuit fault,"2005-2009 Odyssey, Pilot, Ridgeline",https://www.troublecodes.net/honda/odyssey-3-5l-pilot-3-5l-ridgeline-3-5l-2005-2009/
+P16C6,"Engine mounting control actuator, high voltage during function test",2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P16C7,"Rear engine mounting actuator control circuit, control circuit high current","2000-2009 Accord Hybrid, Civic Hybrid, Insight",https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P16C7,Rear engine mounting control solenoid circuit fault,"2005-2009 Odyssey, Pilot, Ridgeline",https://www.troublecodes.net/honda/odyssey-3-5l-pilot-3-5l-ridgeline-3-5l-2005-2009/
+P16C8,"Front engine mounting actuator control circuit, control circuit high current","2000-2009 Accord Hybrid, Civic Hybrid, Insight",https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P16C8,Front engine mounting control solenoid circuit fault,"2005-2009 Odyssey, Pilot, Ridgeline",https://www.troublecodes.net/honda/odyssey-3-5l-pilot-3-5l-ridgeline-3-5l-2005-2009/
+P16C9,"Engine mounting control module, internal circuit fault",2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P16D5,CAN data bus,2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P16D6,Integrated motor assist controller area network fault,2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P16D7,"ECM, CAN data bus, communication circuit fault",2000-2009,https://www.troublecodes.net/honda/accord-hybrid-3-0l-civic-hybrid-1-3l-insight-1-0l-2000-2009/
+P16D9,"Engine control module (ECM), internal circuit failure",2004-2009,https://www.troublecodes.net/acura/rdx-2-3l-tl-3-23-5l-tsx-2-4l-2004-2009/
+P16DA,"Brake booster vacuum pump relay 1, stuck",2004-2009,https://www.troublecodes.net/acura/rdx-2-3l-tl-3-23-5l-tsx-2-4l-2004-2009/
+P16DB,Brake booster vacuum pump relay 1/2 circuit fault,2004-2009,https://www.troublecodes.net/acura/rdx-2-3l-tl-3-23-5l-tsx-2-4l-2004-2009/
+P16DC,"Brake booster vacuum pump relay 2, stuck ON",2004-2009,https://www.troublecodes.net/acura/rdx-2-3l-tl-3-23-5l-tsx-2-4l-2004-2009/
+P16DD,"Brake booster vacuum pump relay 1, stuck ON",2004-2009,https://www.troublecodes.net/acura/rdx-2-3l-tl-3-23-5l-tsx-2-4l-2004-2009/
+P1709,"Automatic transmission, Sport shift mode fault",1996-2002 Prelude,https://www.troublecodes.net/honda/prelude-2-22-3l-1996-2002/
+P1709,"Automatic transmission, range position switch","1996-2004 3.2TL, 3.5RL",https://www.troublecodes.net/acura/3-2tl-3-5rl-1996-2004/
+P1710,"Automatic transmission, 1st gear hold switch",1996-2006,https://www.troublecodes.net/acura/3-2cl-mdx-3-5l-rsx-2-0l-2000-2006/
+P1717,"Transmission range (TR) switch, open circuit",2003-2009,https://www.troublecodes.net/acura/rdx-2-3l-tl-3-23-5l-tsx-2-4l-2004-2009/
+P1738,"Automatic transmission, 2nd clutch pressure switch",1999-2003,https://www.troublecodes.net/acura/3-2tl-1999-2003/
+P1739,"Automatic transmission, 3rd clutch pressure switch",1996-2006,https://www.troublecodes.net/acura/3-2cl-mdx-3-5l-rsx-2-0l-2000-2006/
+P1740,"Automatic transmission, 4th clutch pressure switch",1996-2008,https://www.troublecodes.net/acura/3-2cl-mdx-3-5l-rsx-2-0l-2000-2006/
+P1750,"Automatic transmission, hydraulic system mechanical fault",1996-2008,https://www.troublecodes.net/acura/3-2cl-mdx-3-5l-rsx-2-0l-2000-2006/
+P1751,"Automatic transmission, hydraulic system mechanical fault",1996-2008,https://www.troublecodes.net/acura/3-2cl-mdx-3-5l-rsx-2-0l-2000-2006/
+P1753,"Automatic transmission, lock-up control solenoid A- circuit failure",1996-2000,https://www.troublecodes.net/honda/civicdel-sol-1-6l-sohc-1996-2000/
+P1768,Shift solenoid (SS) A,1999-2006,https://www.troublecodes.net/acura/3-2cl-mdx-3-5l-rsx-2-0l-2000-2006/
+P1773,Shift solenoid (SS) B,1996-2006,https://www.troublecodes.net/acura/3-2cl-mdx-3-5l-rsx-2-0l-2000-2006/
+P1778,Shift solenoid (SS) C,1996-2006,https://www.troublecodes.net/acura/3-2cl-mdx-3-5l-rsx-2-0l-2000-2006/
+P1787,"Automatic transmission, lock-up clutch fault",1995-1998,https://www.troublecodes.net/acura/2-5tl-1995-1998/
+P1790,"Engine control module (ECM), Automatic transmission ROM",1996-2002,https://www.troublecodes.net/acura/slx-3-23-5l-1996-1999/
+P1792,"Automatic transmission, engine control module (ECM)",1996-1999 SLX,https://www.troublecodes.net/acura/slx-3-23-5l-1996-1999/
+P1792,Automatic transmission EEPROM checksum error,1996-2002 Passport,https://www.troublecodes.net/honda/passport-3-2l-1996-2002/
+P1794,"Automatic transmission, BARO signal",1995-2006,https://www.troublecodes.net/acura/2-5tl-1995-1998/
+P1835,"Automatic transmission, kick-down switch always ON",1996-2002,https://www.troublecodes.net/acura/slx-3-23-5l-1996-1999/
+P1850,"Automatic transmission, brake band solenoid fault",1996-2002,https://www.troublecodes.net/acura/slx-3-23-5l-1996-1999/
+P1860,"Automatic transmission, torque converter clutch (TCC) solenoid circuit",1996-2002,https://www.troublecodes.net/acura/slx-3-23-5l-1996-1999/
+P1870,Transmission slip,1996-1999 SLX,https://www.troublecodes.net/acura/slx-3-23-5l-1996-1999/
+P1870,"Automatic transmission, component slipping",1996-2002 Passport,https://www.troublecodes.net/honda/passport-3-2l-1996-2002/
+P1870,"CVT, poor acceleration","1996-2008 Accord, Civic, CR-V, Odyssey, S2000, Civic/del Sol SOHC",https://www.troublecodes.net/honda/accord-2-32-43-0l-civic-1-72-0l-cr-v-2-4l-odyssey-3-5l-s2000-2-22-2l-1998-2008/
+P1873,"CVT, poor acceleration",1996-2008,https://www.troublecodes.net/honda/accord-2-32-43-0l-civic-1-72-0l-cr-v-2-4l-odyssey-3-5l-s2000-2-22-2l-1998-2008/
+P1876,"CVT, poor acceleration",1998-2008,https://www.troublecodes.net/honda/accord-2-32-43-0l-civic-1-72-0l-cr-v-2-4l-odyssey-3-5l-s2000-2-22-2l-1998-2008/
+P1877,"CVT, poor acceleration",1998-2008,https://www.troublecodes.net/honda/accord-2-32-43-0l-civic-1-72-0l-cr-v-2-4l-odyssey-3-5l-s2000-2-22-2l-1998-2008/
+P1878,"CVT, poor acceleration",1998-2008,https://www.troublecodes.net/honda/accord-2-32-43-0l-civic-1-72-0l-cr-v-2-4l-odyssey-3-5l-s2000-2-22-2l-1998-2008/
+P1879,"CVT, poor acceleration",1996-2008,https://www.troublecodes.net/honda/accord-2-32-43-0l-civic-1-72-0l-cr-v-2-4l-odyssey-3-5l-s2000-2-22-2l-1998-2008/
+P1880,"CVT, poor acceleration",1998-2008,https://www.troublecodes.net/honda/accord-2-32-43-0l-civic-1-72-0l-cr-v-2-4l-odyssey-3-5l-s2000-2-22-2l-1998-2008/
+P1881,"CVT, poor acceleration",1998-2008,https://www.troublecodes.net/honda/accord-2-32-43-0l-civic-1-72-0l-cr-v-2-4l-odyssey-3-5l-s2000-2-22-2l-1998-2008/
+P1882,Constantly variable transmission (CVT),1996-2008,https://www.troublecodes.net/honda/accord-2-32-43-0l-civic-1-72-0l-cr-v-2-4l-odyssey-3-5l-s2000-2-22-2l-1998-2008/
+P1884,Secondary gear speed sensor 2 circuit fault,,https://www.troublecodes.net/hondacodes/
+P1885,"CVT, poor acceleration",1996-2008,https://www.troublecodes.net/honda/accord-2-32-43-0l-civic-1-72-0l-cr-v-2-4l-odyssey-3-5l-s2000-2-22-2l-1998-2008/
+P1886,"CVT, poor acceleration",1996-2008,https://www.troublecodes.net/honda/accord-2-32-43-0l-civic-1-72-0l-cr-v-2-4l-odyssey-3-5l-s2000-2-22-2l-1998-2008/
+P1888,"CVT, poor acceleration",1996-2008,https://www.troublecodes.net/honda/accord-2-32-43-0l-civic-1-72-0l-cr-v-2-4l-odyssey-3-5l-s2000-2-22-2l-1998-2008/
+P1889,"CVT, poor acceleration",1998-2008,https://www.troublecodes.net/honda/accord-2-32-43-0l-civic-1-72-0l-cr-v-2-4l-odyssey-3-5l-s2000-2-22-2l-1998-2008/
+P1890,"CVT, poor acceleration",1996-2008,https://www.troublecodes.net/honda/accord-2-32-43-0l-civic-1-72-0l-cr-v-2-4l-odyssey-3-5l-s2000-2-22-2l-1998-2008/
+P1891,"CVT, poor acceleration",1996-2008,https://www.troublecodes.net/honda/accord-2-32-43-0l-civic-1-72-0l-cr-v-2-4l-odyssey-3-5l-s2000-2-22-2l-1998-2008/
+P1892,"CVT, poor acceleration",1998-2008,https://www.troublecodes.net/honda/accord-2-32-43-0l-civic-1-72-0l-cr-v-2-4l-odyssey-3-5l-s2000-2-22-2l-1998-2008/
+P1893,"CVT, poor acceleration",1998-2008,https://www.troublecodes.net/honda/accord-2-32-43-0l-civic-1-72-0l-cr-v-2-4l-odyssey-3-5l-s2000-2-22-2l-1998-2008/
+P1894,"CVT, poor acceleration",1998-2008,https://www.troublecodes.net/honda/accord-2-32-43-0l-civic-1-72-0l-cr-v-2-4l-odyssey-3-5l-s2000-2-22-2l-1998-2008/
+P1895,"CVT, poor acceleration",1998-2008,https://www.troublecodes.net/honda/accord-2-32-43-0l-civic-1-72-0l-cr-v-2-4l-odyssey-3-5l-s2000-2-22-2l-1998-2008/
+P1896,"CVT, poor acceleration",1998-2008,https://www.troublecodes.net/honda/accord-2-32-43-0l-civic-1-72-0l-cr-v-2-4l-odyssey-3-5l-s2000-2-22-2l-1998-2008/
+P1897,"CVT, poor acceleration",1998-2008,https://www.troublecodes.net/honda/accord-2-32-43-0l-civic-1-72-0l-cr-v-2-4l-odyssey-3-5l-s2000-2-22-2l-1998-2008/
+P1898,"CVT, poor acceleration",1998-2008,https://www.troublecodes.net/honda/accord-2-32-43-0l-civic-1-72-0l-cr-v-2-4l-odyssey-3-5l-s2000-2-22-2l-1998-2008/
+P1899,"CVT, poor acceleration",1998-2008,https://www.troublecodes.net/honda/accord-2-32-43-0l-civic-1-72-0l-cr-v-2-4l-odyssey-3-5l-s2000-2-22-2l-1998-2008/

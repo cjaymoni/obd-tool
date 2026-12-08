@@ -1,0 +1,245 @@
+code,description,applies_to,source_url
+P1031,"Heated oxygen sensor (HO2S) 1, heater circuit fault","1996-2008 200SX, 240SX, Altima, Frontier, Pick-up, Sentra, Xterra, 350Z, Armada, Maxima, Murano, Pathfinder, Quest, Titan, Versa",https://www.troublecodes.net/nissan/200sx-240sx-altima-frontier-pick-up-sentra-xterra-1996-2004/
+P1031,"Heated oxygen sensor (HO2S), bank 1, heater, voltage low","2002-2008 Altima, Frontier, Pathfinder, Rogue, Sentra, Xterra, FX35, FX45, G35, G37, M35, M45, QX56",https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1032,"Heated oxygen sensor (HO2S) 1, heater circuit fault","1996-2004 200SX, 240SX, Altima, Frontier, Pick-up, Sentra, Xterra",https://www.troublecodes.net/nissan/200sx-240sx-altima-frontier-pick-up-sentra-xterra-1996-2004/
+P1032,"Heated oxygen sensor (HO2S), bank 1, heater, voltage high","2002-2008 350Z, Armada, Maxima, Murano, Pathfinder, Quest, Titan, Versa, Altima, Frontier, Rogue, Sentra, Xterra, FX35, FX45, G35, G37, M35, M45, QX56",https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1051,"Heated oxygen sensor (HO2S), bank 2, heater, voltage low",2002-2008,https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1052,"Heated oxygen sensor (HO2S), bank 2, heater, voltage high",2002-2008,https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1065,"Engine control module (ECM), battery voltage supply",1996-2008,https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1078,"Exhaust valve timing control position sensor, bank 1 circuit fault","2002-2008 350Z, Armada, Maxima, Murano, Pathfinder, Quest, Titan, Versa, Altima, Frontier, Rogue, Sentra, Xterra",https://www.troublecodes.net/nissan/350z-armada-maxima-murano-pathfinder-quest-titan-versa-2002-2008/
+P1078,"Camshaft position (CMP) sensor, exhaust, low voltage","2003-2008 FX35, FX45, G35, G37, M35, M45, QX56",https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1084,"Exhaust valve timing control position sensor, bank 2 circuit fault","2002-2008 350Z, Armada, Maxima, Murano, Pathfinder, Quest, Titan, Versa, Altima, Frontier, Rogue, Sentra, Xterra",https://www.troublecodes.net/nissan/350z-armada-maxima-murano-pathfinder-quest-titan-versa-2002-2008/
+P1084,"Camshaft position (CMP) sensor, exhaust, high voltage","2003-2008 FX35, FX45, G35, G37, M35, M45, QX56",https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1087,VVEL small event angle fault bank 1,,https://www.troublecodes.net/nissancodes/
+P1088,VVEL small event angle fault bank 2,,https://www.troublecodes.net/nissancodes/
+P1089,VVEL control shaft position sensor bank 1 circuit,,https://www.troublecodes.net/nissancodes/
+P1090,VVEL actuator motor bank 1,,https://www.troublecodes.net/nissancodes/
+P1091,VVEL actuator motor relay circuit,,https://www.troublecodes.net/nissancodes/
+P1092,VVEL control shaft position sensor bank 2 circuit,,https://www.troublecodes.net/nissancodes/
+P1093,VVEL actuator motor bank 2,,https://www.troublecodes.net/nissancodes/
+P1102,Manifold absolute pressure (MAP) sensor circuit fault,"1996-2004 200SX, 240SX, Altima, Frontier, Pick-up, Sentra, Xterra",https://www.troublecodes.net/nissan/200sx-240sx-altima-frontier-pick-up-sentra-xterra-1996-2004/
+P1102,"Mass air flow (MAF) sensor, reading out of expected range","2002-2008 350Z, Armada, Maxima, Murano, Pathfinder, Quest, Titan, Versa, Altima, Frontier, Rogue, Sentra, Xterra, I35, Q45, QX4",https://www.troublecodes.net/infiniti/i35-q45-qx4-2002-2006/
+P1102,"MAF sensor, performance fault","2003-2008 FX35, FX45, G35, G37, M35, M45, QX56",https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1103,Manifold absolute pressure (MAP) sensor circuit fault,1996-2004,https://www.troublecodes.net/nissan/200sx-240sx-altima-frontier-pick-up-sentra-xterra-1996-2004/
+P1104,Manifold absolute pressure (MAP) sensor circuit fault,1996-2004,https://www.troublecodes.net/nissan/200sx-240sx-altima-frontier-pick-up-sentra-xterra-1996-2004/
+P1105,MAP/BARO switching valve circuit fault,1994-2004,https://www.troublecodes.net/infiniti/g20-i30-j30-qx4-1994-2000/
+P1108,Manifold absolute pressure (MAP) sensor circuit fault,1996-2004,https://www.troublecodes.net/nissan/200sx-240sx-altima-frontier-pick-up-sentra-xterra-1996-2004/
+P1110,Camshaft position (CMP) actuator circuit fault,"1996-2008 200SX, 240SX, Altima, Frontier, Pick-up, Sentra, Xterra, 300ZX / Turbo, Maxima, Pathfinder, Quest, Rogue, G20, I30, QX4, Q45",https://www.troublecodes.net/infiniti/g20-i30-qx4-1999-2002/
+P1110,"Intake valve timing control solenoid, bank 1 fault","2002-2006 I35, Q45, QX4",https://www.troublecodes.net/infiniti/i35-q45-qx4-2002-2006/
+P1111,"Camshaft position (CMP) actuator, intake circuit fault","1996-2004 200SX, 240SX, Altima, Frontier, Pick-up, Sentra, Xterra",https://www.troublecodes.net/nissan/200sx-240sx-altima-frontier-pick-up-sentra-xterra-1996-2004/
+P1111,"Camshaft position (CMP) actuator, intake, bank 1 circuit fault","1999-2002 G20, I30, QX4",https://www.troublecodes.net/infiniti/g20-i30-qx4-1999-2002/
+P1111,"Intake valve timing control solenoid, bank 1 circuit fault","2002-2008 350Z, Armada, Maxima, Murano, Pathfinder, Quest, Titan, Versa, FX35, FX45, G35, G37, M35, M45, QX56, I35, Q45, QX4",https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1111,"Camshaft position (CMP) actuator, bank 1 fault","2002-2008 Altima, Frontier, Pathfinder, Rogue, Sentra, Xterra",https://www.troublecodes.net/nissan/altima-frontier-pathfinder-rogue-sentra-xterra-2002-2008/
+P1119,Engine coolant temperature (ECT),2002-2008,https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1120,Throttle position (TP) sensor 2 circuit fault,1996-2001,https://www.troublecodes.net/infiniti/q45-4-14-5l-1996-2001/
+P1121,Throttle motor fault,1996-2008,https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1122,Throttle motor circuit fault,"1996-2008 200SX, 240SX, Altima, Frontier, Pick-up, Sentra, Xterra, 300ZX / Turbo, Maxima, Pathfinder, Quest, FX35, FX45, G35, G37, M35, M45, QX56, I35, Q45, QX4",https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1122,"Throttle valve position motor, reading out of expected range","2002-2008 350Z, Armada, Maxima, Murano, Pathfinder, Quest, Titan, Versa, Altima, Frontier, Rogue, Sentra, Xterra",https://www.troublecodes.net/nissan/350z-armada-maxima-murano-pathfinder-quest-titan-versa-2002-2008/
+P1123,Throttle motor relay circuit fault,2002-2006,https://www.troublecodes.net/infiniti/i35-q45-qx4-2002-2006/
+P1124,"Throttle motor, short circuit","1996-2008 200SX, 240SX, Altima, Frontier, Pick-up, Sentra, Xterra, 300ZX / Turbo, Maxima, Pathfinder, Quest, FX35, FX45, G35, G37, M35, M45, QX56, I35, Q45, QX4",https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1124,"Throttle valve position motor relay, short circuit","2002-2008 350Z, Armada, Maxima, Murano, Pathfinder, Quest, Titan, Versa, Altima, Frontier, Rogue, Sentra, Xterra",https://www.troublecodes.net/nissan/350z-armada-maxima-murano-pathfinder-quest-titan-versa-2002-2008/
+P1125,"Throttle position (TP) sensor 1 & 2, signal fault",1996-2001,https://www.troublecodes.net/infiniti/q45-4-14-5l-1996-2001/
+P1126,Thermostat stuck open,1996-2002 (not 2002 Maxima or Sentra),https://www.troublecodes.net/infiniti/g20-i30-qx4-1999-2002/
+P1126,"Throttle valve position motor relay, open circuit","2002-2008 350Z, Armada, Maxima, Murano, Pathfinder, Quest, Titan, Versa, Altima, Frontier, Rogue, Sentra, Xterra, FX35, FX45, G35, G37, M35, M45, QX56",https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1128,"Throttle motor, short circuit",1996-2008,https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1130,Intake manifold air control solenoid fault,1994-2008,https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1131,Intake manifold air control solenoid fault,1996-2008,https://www.troublecodes.net/infiniti/i35-q45-qx4-2002-2006/
+P1132,Intake manifold air control solenoid circuit fault,1996-2008,https://www.troublecodes.net/nissan/200sx-240sx-altima-frontier-pick-up-sentra-xterra-1996-2004/
+P1135,Camshaft position (CMP) actuator right fault,1996-2001 Q45,https://www.troublecodes.net/infiniti/q45-4-14-5l-1996-2001/
+P1135,"Camshaft position (CMP) actuator, intake, bank 2","1999-2002 G20, I30, QX4",https://www.troublecodes.net/infiniti/g20-i30-qx4-1999-2002/
+P1135,"Intake valve timing control solenoid, bank 2 fault","2002-2006 I35, Q45, QX4",https://www.troublecodes.net/infiniti/i35-q45-qx4-2002-2006/
+P1135,"Camshaft position (CMP) actuator, bank 1 circuit fault","2002-2008 Altima, Frontier, Pathfinder, Rogue, Sentra, Xterra",https://www.troublecodes.net/nissan/altima-frontier-pathfinder-rogue-sentra-xterra-2002-2008/
+P1136,"Camshaft position (CMP) actuator, intake, bank 2 circuit fault","1999-2002 G20, I30, QX4",https://www.troublecodes.net/infiniti/g20-i30-qx4-1999-2002/
+P1136,"Intake valve timing control solenoid, bank 2 circuit fault","2002-2008 350Z, Armada, Maxima, Murano, Pathfinder, Quest, Titan, Versa, FX35, FX45, G35, G37, M35, M45, QX56, I35, Q45, QX4",https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1136,"Camshaft position (CMP) actuator, bank 2 fault","2002-2008 Altima, Frontier, Pathfinder, Rogue, Sentra, Xterra",https://www.troublecodes.net/nissan/altima-frontier-pathfinder-rogue-sentra-xterra-2002-2008/
+P1137,Intake manifold air control actuator position sensor circuit fault,1996-2008,https://www.troublecodes.net/nissan/200sx-240sx-altima-frontier-pick-up-sentra-xterra-1996-2004/
+P1138,Intake manifold air control solenoid circuit fault,1996-2008,https://www.troublecodes.net/nissan/200sx-240sx-altima-frontier-pick-up-sentra-xterra-1996-2004/
+P1140,Camshaft position (CMP) actuator left circuit fault,"1996-2006 I35, Q45, QX4",https://www.troublecodes.net/infiniti/i35-q45-qx4-2002-2006/
+P1140,"Intake valve timing control position sensor, bank 1 circuit fault","1996-2008 200SX, 240SX, Altima, Frontier, Pick-up, Sentra, Xterra, 350Z, Armada, Maxima, Murano, Pathfinder, Quest, Titan, Versa, FX35, FX45, G35, G37, M35, M45, QX56",https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1140,"Camshaft position (CMP) actuator position sensor, intake, bank 2 circuit fault","1999-2002 G20, I30, QX4",https://www.troublecodes.net/infiniti/g20-i30-qx4-1999-2002/
+P1140,"Camshaft variable valve timing sensor, bank 1, reading out of expected range","2002-2008 Altima, Frontier, Pathfinder, Rogue, Sentra, Xterra",https://www.troublecodes.net/nissan/altima-frontier-pathfinder-rogue-sentra-xterra-2002-2008/
+P1143,"Heated oxygen sensor (HO2S) 1, bank 1, voltage low","1996-2008 200SX, 240SX, Altima, Frontier, Pick-up, Sentra, Xterra, 300ZX / Turbo, Maxima, Pathfinder, Quest, 350Z, Armada, Murano, Titan, Versa, FX35, FX45, G35, G37, M35, M45, QX56, I35, Q45, QX4",https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1143,"Heated oxygen sensor (HO2S) 1, bank 1, lean shift monitoring","2002-2008 Altima, Frontier, Pathfinder, Rogue, Sentra, Xterra",https://www.troublecodes.net/nissan/altima-frontier-pathfinder-rogue-sentra-xterra-2002-2008/
+P1144,"Heated oxygen sensor (HO2S) 1, bank 1, voltage high","1996-2008 200SX, 240SX, Altima, Frontier, Pick-up, Sentra, Xterra, 300ZX / Turbo, Maxima, Pathfinder, Quest, 350Z, Armada, Murano, Titan, Versa, FX35, FX45, G35, G37, M35, M45, QX56, I35, Q45, QX4",https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1144,"Heated oxygen sensor (HO2S) 1, bank 1, rich shift monitoring","2002-2008 Altima, Frontier, Pathfinder, Rogue, Sentra, Xterra",https://www.troublecodes.net/nissan/altima-frontier-pathfinder-rogue-sentra-xterra-2002-2008/
+P1145,Camshaft position (CMP) actuator right circuit fault,"1996-2006 I35, Q45, QX4",https://www.troublecodes.net/infiniti/i35-q45-qx4-2002-2006/
+P1145,"Camshaft position (CMP) actuator position sensor, intake, bank 2 circuit fault","1999-2002 G20, I30, QX4",https://www.troublecodes.net/infiniti/g20-i30-qx4-1999-2002/
+P1145,"Intake valve timing control position sensor, bank 2 circuit fault","2002-2008 350Z, Armada, Maxima, Murano, Pathfinder, Quest, Titan, Versa, FX35, FX45, G35, G37, M35, M45, QX56",https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1145,"Camshaft variable valve timing sensor, bank 2, reading out of expected range","2002-2008 Altima, Frontier, Pathfinder, Rogue, Sentra, Xterra",https://www.troublecodes.net/nissan/altima-frontier-pathfinder-rogue-sentra-xterra-2002-2008/
+P1146,"Heated oxygen sensor (HO2S) 2, voltage low","1996-2004 200SX, 240SX, Altima, Frontier, Pick-up, Sentra, Xterra, 300ZX / Turbo, Maxima, Pathfinder, Quest",https://www.troublecodes.net/nissan/200sx-240sx-altima-frontier-pick-up-sentra-xterra-1996-2004/
+P1146,"Heated oxygen sensor (HO2S) 2, bank 1, minimum voltage monitoring","2002-2008 350Z, Armada, Maxima, Murano, Pathfinder, Quest, Titan, Versa, Altima, Frontier, Rogue, Sentra, Xterra",https://www.troublecodes.net/nissan/350z-armada-maxima-murano-pathfinder-quest-titan-versa-2002-2008/
+P1146,"Heated oxygen sensor (HO2S) 2, bank 1, voltage low","2002-2008 FX35, FX45, G35, G37, M35, M45, QX56, I35, Q45, QX4",https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1147,"Heated oxygen sensor (HO2S) 2, voltage low","1996-2004 200SX, 240SX, Altima, Frontier, Pick-up, Sentra, Xterra, 300ZX / Turbo, Maxima, Pathfinder, Quest",https://www.troublecodes.net/nissan/200sx-240sx-altima-frontier-pick-up-sentra-xterra-1996-2004/
+P1147,"Heated oxygen sensor (HO2S) 2, bank 1, maximum voltage monitoring","2002-2008 350Z, Armada, Maxima, Murano, Pathfinder, Quest, Titan, Versa, Altima, Frontier, Rogue, Sentra, Xterra",https://www.troublecodes.net/nissan/350z-armada-maxima-murano-pathfinder-quest-titan-versa-2002-2008/
+P1147,"Heated oxygen sensor (HO2S) 2, bank 1, voltage low or high","2002-2008 FX35, FX45, G35, G37, M35, M45, QX56, I35, Q45, QX4",https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1148,"Closed loop control left, inoperative","1994-2000 G20, I30, J30, QX4",https://www.troublecodes.net/infiniti/g20-i30-j30-qx4-1994-2000/
+P1148,"Closed loop control, bank 1, inoperative","1996-2008 200SX, 240SX, Altima, Frontier, Pick-up, Sentra, Xterra, 350Z, Armada, Maxima, Murano, Pathfinder, Quest, Titan, Versa, Rogue, FX35, FX45, G35, G37, M35, M45, QX56, G20, I30, QX4, I35, Q45, 300ZX / Turbo",https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1150,"Turbocharger (TC) wastegate regulating valve, left circuit fault",1996-2004,https://www.troublecodes.net/nissan/300zx-turbo-frontier-maxima-pathfinder-quest-xterra-1996-2004/
+P1155,"Turbocharger (TC) wastegate regulating valve, right circuit fault",1996-2004,https://www.troublecodes.net/nissan/300zx-turbo-frontier-maxima-pathfinder-quest-xterra-1996-2004/
+P1160,Turbocharger (TC) wastegate pressure sensor circuit fault,1996-2004,https://www.troublecodes.net/nissan/300zx-turbo-frontier-maxima-pathfinder-quest-xterra-1996-2004/
+P1163,Heated oxygen sensor (HO2S),"1996-2008 200SX, 240SX, Altima, Frontier, Pick-up, Sentra, Xterra, 300ZX / Turbo, Maxima, Pathfinder, Quest, 350Z, Armada, Murano, Titan, Versa, FX35, FX45, G35, G37, M35, M45, QX56, I35, Q45, QX4",https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1163,"Heated oxygen sensor (HO2S) 1, bank 2, lean shift monitoring","2002-2008 Altima, Frontier, Pathfinder, Rogue, Sentra, Xterra",https://www.troublecodes.net/nissan/altima-frontier-pathfinder-rogue-sentra-xterra-2002-2008/
+P1164,"Heated oxygen sensor (HO2S), voltage high","1996-2004 200SX, 240SX, Altima, Frontier, Pick-up, Sentra, Xterra, 300ZX / Turbo, Maxima, Pathfinder, Quest",https://www.troublecodes.net/nissan/200sx-240sx-altima-frontier-pick-up-sentra-xterra-1996-2004/
+P1164,"Heated oxygen sensor (HO2S) 1, bank 2, voltage high","2002-2008 350Z, Armada, Maxima, Murano, Pathfinder, Quest, Titan, Versa, FX35, FX45, G35, G37, M35, M45, QX56, I35, Q45, QX4",https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1164,"Heated oxygen sensor (HO2S) 1, bank 2, rich shift monitoring","2002-2008 Altima, Frontier, Pathfinder, Rogue, Sentra, Xterra",https://www.troublecodes.net/nissan/altima-frontier-pathfinder-rogue-sentra-xterra-2002-2008/
+P1165,"Intake manifold air control system, vacuum check switch circuit fault",1994-2008,https://www.troublecodes.net/infiniti/g20-i30-j30-qx4-1994-2000/
+P1166,"Heated oxygen sensor (HO2S) 2, bank 2, voltage high","1996-2008 200SX, 240SX, Altima, Frontier, Pick-up, Sentra, Xterra, 300ZX / Turbo, Maxima, Pathfinder, Quest, FX35, FX45, G35, G37, M35, M45, QX56, I35, Q45, QX4",https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1166,"Heated oxygen sensor (HO2S) 2, bank 2, minimum voltage monitoring","2002-2008 350Z, Armada, Maxima, Murano, Pathfinder, Quest, Titan, Versa, Altima, Frontier, Rogue, Sentra, Xterra",https://www.troublecodes.net/nissan/350z-armada-maxima-murano-pathfinder-quest-titan-versa-2002-2008/
+P1167,"Heated oxygen sensor (HO2S) 2, voltage low","1996-2008 200SX, 240SX, Altima, Frontier, Pick-up, Sentra, Xterra, 300ZX / Turbo, Maxima, Pathfinder, Quest, FX35, FX45, G35, G37, M35, M45, QX56, I35, Q45, QX4",https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1167,"Heated oxygen sensor (HO2S) 2, bank 2, maximum voltage monitoring","2002-2008 350Z, Armada, Maxima, Murano, Pathfinder, Quest, Titan, Versa, Altima, Frontier, Rogue, Sentra, Xterra",https://www.troublecodes.net/nissan/350z-armada-maxima-murano-pathfinder-quest-titan-versa-2002-2008/
+P1168,"Closed loop control right, inoperative","1994-2000 G20, I30, J30, QX4",https://www.troublecodes.net/infiniti/g20-i30-j30-qx4-1994-2000/
+P1168,"Closed loop control left, inoperative","1996-2006 300ZX / Turbo, Frontier, Maxima, Pathfinder, Quest, Xterra, I35, Q45, QX4",https://www.troublecodes.net/infiniti/i35-q45-qx4-2002-2006/
+P1168,"Closed loop control, bank 2, inoperative","1996-2008 200SX, 240SX, Altima, Frontier, Pick-up, Sentra, Xterra, 350Z, Armada, Maxima, Murano, Pathfinder, Quest, Titan, Versa, Rogue, FX35, FX45, G35, G37, M35, M45, QX56, G20, I30, QX4",https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1169,"Heated oxygen sensor (HO2S) 3, voltage low",1996-2004,https://www.troublecodes.net/nissan/200sx-240sx-altima-frontier-pick-up-sentra-xterra-1996-2004/
+P1170,"Heated oxygen sensor (HO2S) 3, voltage low",1996-2004,https://www.troublecodes.net/nissan/200sx-240sx-altima-frontier-pick-up-sentra-xterra-1996-2004/
+P1195,Engine does not start,,https://www.troublecodes.net/nissancodes/
+P1196,Poor engine power,,https://www.troublecodes.net/nissancodes/
+P1197,Low input from fuel level sensor,,https://www.troublecodes.net/nissancodes/
+P1210,Traction control system fault,1996-2001,https://www.troublecodes.net/infiniti/q45-4-14-5l-1996-2001/
+P1211,"ABS/TCS control module, communication fault","1996-2008 300ZX / Turbo, Frontier, Maxima, Pathfinder, Quest, Xterra, 350Z, Armada, Murano, Titan, Versa, Altima, Rogue, Sentra, FX35, FX45, G35, G37, M35, M45, QX56, I35, Q45, QX4",https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1211,TCS function fault,"1999-2002 G20, I30, QX4",https://www.troublecodes.net/infiniti/g20-i30-qx4-1999-2002/
+P1212,"ABS control module/traction control module, communication failure","1996-2008 300ZX / Turbo, Frontier, Maxima, Pathfinder, Quest, Xterra, 350Z, Armada, Murano, Titan, Versa, Altima, Rogue, Sentra, FX35, FX45, G35, G37, M35, M45, QX56, I35, Q45, QX4",https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1212,TCS communication circuit fault,"1999-2002 G20, I30, QX4",https://www.troublecodes.net/infiniti/g20-i30-qx4-1999-2002/
+P1217,Engine over temperature,"1996-2008 200SX, 240SX, Altima, Frontier, Pick-up, Sentra, Xterra, 300ZX / Turbo, Maxima, Pathfinder, Quest, 350Z, Armada, Murano, Titan, Versa, Rogue, FX35, FX45, G35, G37, M35, M45, QX56, I35, Q45, QX4",https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1217,Engine overheating,"1999-2002 G20, I30, QX4",https://www.troublecodes.net/infiniti/g20-i30-qx4-1999-2002/
+P1220,Fuel pump control module circuit fault,1994-2008,https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1223,"Throttle position (TP) sensor 2, voltage low",1996-2008,https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1224,"Throttle position (TP) sensor 2, voltage high",1996-2008,https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1225,"Throttle motor position sensor, learning problem, voltage low","1996-2008 200SX, 240SX, Altima, Frontier, Pick-up, Sentra, Xterra, 300ZX / Turbo, Maxima, Pathfinder, Quest, 350Z, Armada, Murano, Titan, Versa, Rogue, I35, Q45, QX4",https://www.troublecodes.net/infiniti/i35-q45-qx4-2002-2006/
+P1225,"Throttle motor position sensor, learning problem, voltage low, bank 1","2003-2008 FX35, FX45, G35, G37, M35, M45, QX56",https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1226,"Throttle motor position sensor, learning problem",1996-2008,https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1227,"Accelerator pedal position (APP) sensor 2, voltage low",1996-2008,https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1228,"Accelerator pedal position (APP) sensor 2, voltage high",1996-2008,https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1229,"Engine control module (ECM), sensor supply voltage low/high","1996-2008 200SX, 240SX, Altima, Frontier, Pick-up, Sentra, Xterra, 300ZX / Turbo, Maxima, Pathfinder, Quest, FX35, FX45, G35, G37, M35, M45, QX56, I35, Q45, QX4",https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1229,"Sensor supply voltage, short circuit","2002-2008 350Z, Armada, Maxima, Murano, Pathfinder, Quest, Titan, Versa, Altima, Frontier, Rogue, Sentra, Xterra",https://www.troublecodes.net/nissan/350z-armada-maxima-murano-pathfinder-quest-titan-versa-2002-2008/
+P1233,"Electronic throttle control, performance",2002-2008,https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1234,"Throttle motor position sensor, learning problem, voltage low, bank 2",2002-2008,https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1235,"Throttle motor position sensor, learning problem, bank 2",2002-2008,https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1236,"Throttle control motor, short circuit",2002-2008,https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1238,Throttle control motor fault,2002-2008,https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1239,"Throttle position (TP), performance",2002-2008,https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1243,Supercharger (SC) bypass valve circuit fault,1996-2004,https://www.troublecodes.net/nissan/300zx-turbo-frontier-maxima-pathfinder-quest-xterra-1996-2004/
+P1271,"Heated oxygen sensor (HO2S), bank 1, voltage low",1996-2008,https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1272,"Heated oxygen sensor (HO2S), bank 1, voltage high",1996-2008,https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1273,"Heated oxygen sensor (HO2S), bank 1, lean mixture",1996-2008,https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1274,"Heated oxygen sensor (HO2S), bank 1, rich mixture",1996-2008,https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1275,"Heated oxygen sensor (HO2S) 1, response time",1996-2004,https://www.troublecodes.net/nissan/200sx-240sx-altima-frontier-pick-up-sentra-xterra-1996-2004/
+P1276,"Heated oxygen sensor (HO2S), bank 1, activity",1996-2008,https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1277,"Heated oxygen sensor (HO2S) 1, slow response",1996-2004,https://www.troublecodes.net/nissan/200sx-240sx-altima-frontier-pick-up-sentra-xterra-1996-2004/
+P1278,"Heated oxygen sensor (HO2S), bank 1, slow response",1996-2008,https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1279,"Heated oxygen sensor (HO2S), bank 1, slow response",1996-2008,https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1281,"Heated oxygen sensor (HO2S), bank 2, voltage low",2002-2008,https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1282,"Heated oxygen sensor (HO2S), bank 2, voltage high",2002-2008,https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1283,"Heated oxygen sensor (HO2S), bank 2, lean mixture",2002-2008,https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1284,"Heated oxygen sensor (HO2S), bank 2, rich mixture",2002-2008,https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1286,"Heated oxygen sensor (HO2S), bank 2, activity",2002-2008,https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1288,"Heated oxygen sensor (HO2S), bank 2, slow response",2002-2008,https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1289,"Heated oxygen sensor (HO2S), bank 2, slow response",2002-2008,https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1290,"Throttle control motor relay, voltage low",2002-2008,https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1320,Ignition signal circuit fault,1994-2006,https://www.troublecodes.net/infiniti/g20-i30-j30-qx4-1994-2000/
+P1335,Crankshaft position (CKP) sensor circuit fault,1994-2008,https://www.troublecodes.net/infiniti/g20-i30-j30-qx4-1994-2000/
+P1336,"Crankshaft position (CKP) sensor 1, rotor teeth damage",1994-2008,https://www.troublecodes.net/infiniti/g20-i30-j30-qx4-1994-2000/
+P1400,"Exhaust gas recirculation (EGR) valve, voltage incorrect","1994-2001 G20, I30, J30, QX4, Q45",https://www.troublecodes.net/infiniti/g20-i30-j30-qx4-1994-2000/
+P1400,"Exhaust gas recirculation (EGR) system/ evaporative emission (EVAP) canister purge system, valve fault","1996-2008 200SX, 240SX, Altima, Frontier, Pick-up, Sentra, Xterra, 300ZX / Turbo, Maxima, Pathfinder, Quest, Rogue",https://www.troublecodes.net/nissan/200sx-240sx-altima-frontier-pick-up-sentra-xterra-1996-2004/
+P1401,Exhaust gas recirculation (EGR) temperature sensor circuit fault,1994-2004,https://www.troublecodes.net/infiniti/g20-i30-j30-qx4-1994-2000/
+P1402,"Exhaust gas recirculation (EGR) system, excessive flow",1994-2008,https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1421,Cold start emission control fault,2002-2008,https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1440,"Evaporative emission (EVAP) canister purge system, leaking/fault",1994-2006,https://www.troublecodes.net/infiniti/g20-i30-j30-qx4-1994-2000/
+P1441,"Evaporative emission (EVAP) canister purge control system, small leak","1996-2002 G20, I30, QX4, Q45",https://www.troublecodes.net/infiniti/g20-i30-qx4-1999-2002/
+P1441,"Evaporative emission (EVAP) canister purge system, bypass vacuum cut valve fault","1996-2004 200SX, 240SX, Altima, Frontier, Pick-up, Sentra, Xterra, 300ZX / Turbo, Maxima, Pathfinder, Quest",https://www.troublecodes.net/nissan/200sx-240sx-altima-frontier-pick-up-sentra-xterra-1996-2004/
+P1442,"Evaporative emission (EVAP) canister purge system, small leak",1996-2008,https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1443,Evaporative emission (EVAP) canister purge control system circuit fault,1994-2004,https://www.troublecodes.net/infiniti/g20-i30-j30-qx4-1994-2000/
+P1444,"Evaporative emission (EVAP) canister purge system, control valve fault",1994-2008,https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1445,EVAP canister purge volume control valve fault,1996-1997,https://www.troublecodes.net/infiniti/g20-i30-j30-qx4-1994-2000/
+P1446,"Evaporative emission (EVAP) canister purge system, vent control valve fault",1994-2008,https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1447,Evaporative emission (EVAP) canister purge control system fault,1994-2006,https://www.troublecodes.net/infiniti/g20-i30-j30-qx4-1994-2000/
+P1448,"Evaporative emission (EVAP) canister purge system, vent control valve fault",1994-2008,https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1456,"Evaporative emission (EVAP) canister purge system, very small leak",1996-2008,https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1464,"Fuel gauge tank sensor, voltage high",1996-2008,https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1480,Engine coolant blower motor control circuit fault,2002-2008,https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1490,"Evaporative emission (EVAP) canister purge system, bypass vacuum valve fault",1994-2008,https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1491,"Evaporative emission (EVAP) canister purge system, bypass vacuum valve fault",1994-2008,https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1492,EVAP canister purge control valve fault,1998,https://www.troublecodes.net/infiniti/g20-i30-j30-qx4-1994-2000/
+P1493,"Evaporative emission (EVAP) canister purge system, control valve fault",1994-2004,https://www.troublecodes.net/infiniti/g20-i30-j30-qx4-1994-2000/
+P1550,"Torque converter clutch solenoid, voltage low",1996-1997,https://www.troublecodes.net/nissan/200sx-240sx-altima-frontier-pick-up-sentra-xterra-1996-2004/
+P1550,Battery condition sensor fault,"2002-2008 350Z, Armada, Maxima, Murano, Pathfinder, Quest, Titan, Versa, FX35, FX45, G35, G37, M35, M45, QX56",https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1550,Electrical load sensor circuit fault,"2002-2008 Altima, Frontier, Pathfinder, Rogue, Sentra, Xterra",https://www.troublecodes.net/nissan/altima-frontier-pathfinder-rogue-sentra-xterra-2002-2008/
+P1551,"Battery condition sensor, low voltage","2002-2008 350Z, Armada, Maxima, Murano, Pathfinder, Quest, Titan, Versa, FX35, FX45, G35, G37, M35, M45, QX56",https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1551,"Electrical load sensor, circuit low","2002-2008 Altima, Frontier, Pathfinder, Rogue, Sentra, Xterra",https://www.troublecodes.net/nissan/altima-frontier-pathfinder-rogue-sentra-xterra-2002-2008/
+P1552,"Battery condition sensor, high voltage","2002-2008 350Z, Armada, Maxima, Murano, Pathfinder, Quest, Titan, Versa, FX35, FX45, G35, G37, M35, M45, QX56",https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1552,"Electrical load sensor, circuit high","2002-2008 Altima, Frontier, Pathfinder, Rogue, Sentra, Xterra",https://www.troublecodes.net/nissan/altima-frontier-pathfinder-rogue-sentra-xterra-2002-2008/
+P1553,"Battery condition sensor, signal too high","2002-2008 350Z, Armada, Maxima, Murano, Pathfinder, Quest, Titan, Versa, FX35, FX45, G35, G37, M35, M45, QX56",https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1553,Electrical load sensor circuit fault,"2002-2008 Altima, Frontier, Pathfinder, Rogue, Sentra, Xterra",https://www.troublecodes.net/nissan/altima-frontier-pathfinder-rogue-sentra-xterra-2002-2008/
+P1554,"Battery condition sensor, signal too low","2002-2008 350Z, Armada, Maxima, Murano, Pathfinder, Quest, Titan, Versa, FX35, FX45, G35, G37, M35, M45, QX56",https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1554,Electrical load sensor circuit fault,"2002-2008 Altima, Frontier, Pathfinder, Rogue, Sentra, Xterra",https://www.troublecodes.net/nissan/altima-frontier-pathfinder-rogue-sentra-xterra-2002-2008/
+P1564,Cruise control master switch circuit fault,1996-2008,https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1568,"Cruise control master switch, signal out of specification",2002-2008,https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1572,Cruise control brake pedal switch circuit fault,1996-2008,https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1574,"Cruise control vehicle speed sensor, signal fault",1996-2008,https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1605,"Automatic transmission diagnosis communication, signal failure","1994-2006 G20, I30, J30, QX4, I35, Q45",https://www.troublecodes.net/infiniti/g20-i30-j30-qx4-1994-2000/
+P1605,TCM diagnosis communication line fault,"1996-2008 200SX, 240SX, Altima, Frontier, Pick-up, Sentra, Xterra, 300ZX / Turbo, Maxima, Pathfinder, Quest, Rogue",https://www.troublecodes.net/nissan/200sx-240sx-altima-frontier-pick-up-sentra-xterra-1996-2004/
+P1610,Ignition key/engine control module (ECM) fault,"1996-2008 200SX, 240SX, Altima, Frontier, Pick-up, Sentra, Xterra, 300ZX / Turbo, Maxima, Pathfinder, Quest, 350Z, Armada, Murano, Titan, Versa, Rogue, FX35, FX45, G35, G37, M35, M45, QX56, I35, Q45, QX4",https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1610,Immobilizer fault,"1999-2002 G20, I30, QX4",https://www.troublecodes.net/infiniti/g20-i30-qx4-1999-2002/
+P1611,"Immobilizer control module/engine control module (ECM), coding",1996-2008,https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1612,Immobilizer control module/engine control module (ECM) communication fault,1996-2008,https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1613,"Engine control module (ECM), immobilizer function, internal failure",1996-2008,https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1614,"Immobilizer control module/module coding plug communication, no signal",1996-2008,https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1615,Ignition key/immobilizer control module communication fault,"1996-2008 200SX, 240SX, Altima, Frontier, Pick-up, Sentra, Xterra, 300ZX / Turbo, Maxima, Pathfinder, Quest, 350Z, Armada, Murano, Titan, Versa, Rogue, FX35, FX45, G35, G37, M35, M45, QX56, I35, Q45, QX4",https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1615,Immobilizer fault,"1999-2002 G20, I30, QX4",https://www.troublecodes.net/infiniti/g20-i30-qx4-1999-2002/
+P1700,CVT shift control fault,2002-2008,https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1701,Transmission control module power supply,,https://www.troublecodes.net/nissancodes/
+P1702,Transmission control module RAM,,https://www.troublecodes.net/nissancodes/
+P1703,Transmission control module ROM,,https://www.troublecodes.net/nissancodes/
+P1704,Transmission control module,,https://www.troublecodes.net/nissancodes/
+P1705,"AT- throttle position (TP) sensor, voltage high or low",1994-2008,https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1706,Park/neutral position (PNP) switch circuit fault,1994-2008,https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1710,Automatic transmission fluid temperature sensor circuit,,https://www.troublecodes.net/nissancodes/
+P1715,Automatic transmission turbine shaft speed,2002-2008,https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1716,Automatic transmission turbine revolution sensor circuit fault,2002-2008,https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1720,"Vehicle speed sensor (VSS), signal variation",2002-2008,https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1721,Vehicle speed sensor MTR,,https://www.troublecodes.net/nissancodes/
+P1722,Estimated vehicle speed signal,,https://www.troublecodes.net/nissancodes/
+P1726,Electric throttle control system,,https://www.troublecodes.net/nissancodes/
+P1730,Automatic transmission fail safe function circuit fault,2002-2008,https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1731,A/T 1st engine brake,,https://www.troublecodes.net/nissancodes/
+P1740,CVT lock-up select solenoid valve fault,2002-2008,https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1752,"Automatic transmission input clutch, solenoid valve fault",2002-2008,https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1754,"Automatic transmission input clutch, solenoid valve fault",2002-2008,https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1757,"Automatic transmission front brake, solenoid valve fault",2002-2008,https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1759,"Automatic transmission front brake, solenoid valve fault",2002-2008,https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1760,"AT- overrun clutch solenoid, voltage low",1994-2008,https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1762,"Automatic transmission direct clutch, solenoid valve fault",2002-2008,https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1764,"Automatic transmission direct clutch, solenoid valve fault",2002-2008,https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1767,"Automatic transmission high/low reverse, solenoid valve fault",2002-2008,https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1769,"Automatic transmission high/low reverse, solenoid valve fault",2002-2008,https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1772,"Automatic transmission low coast brake, solenoid valve fault",2002-2008,https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1774,"Automatic transmission low coast brake, solenoid valve fault",2002-2008,https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1775,"Torque converter clutch solenoid, voltage low",1998,https://www.troublecodes.net/nissan/200sx-240sx-altima-frontier-pick-up-sentra-xterra-1996-2004/
+P1776,"Torque converter clutch solenoid, converter slip during lock condition",1996-2004,https://www.troublecodes.net/nissan/200sx-240sx-altima-frontier-pick-up-sentra-xterra-1996-2004/
+P1777,CVT step motor circuit fault,2002-2008,https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1778,"CVT step motor, mechanical fault",2002-2008,https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1780,"AT- shift change, signal fault","2002-2006 I35, Q45, QX4",https://www.troublecodes.net/infiniti/i35-q45-qx4-2002-2006/
+P1780,"Automatic transmission shift change, signal fault","2002-2008 350Z, Armada, Maxima, Murano, Pathfinder, Quest, Titan, Versa, Altima, Frontier, Rogue, Sentra, Xterra, FX35, FX45, G35, G37, M35, M45, QX56",https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1800,Intake manifold air control solenoid circuit fault,"1996-2008 300ZX / Turbo, Frontier, Maxima, Pathfinder, Quest, Xterra, Altima, Rogue, Sentra, FX35, FX45, G35, G37, M35, M45, QX56, I35, Q45, QX4",https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1800,VIAS control solenoid circuit fault,"2002-2008 350Z, Armada, Maxima, Murano, Pathfinder, Quest, Titan, Versa",https://www.troublecodes.net/nissan/350z-armada-maxima-murano-pathfinder-quest-titan-versa-2002-2008/
+P1801,Variable intake Air system control solenoid valve 2,,https://www.troublecodes.net/nissancodes/
+P1805,Brake pedal position (BPP) switch circuit fault,1996-2008,https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+P1807,Vehicle speed sensor A/T,,https://www.troublecodes.net/nissancodes/
+P1808,Vehicle speed sensor ABS,,https://www.troublecodes.net/nissancodes/
+P1810,4LO (four-wheel-drive low) switch fault,,https://www.troublecodes.net/nissancodes/
+P1813,4WD shift switch,,https://www.troublecodes.net/nissancodes/
+P1814,Wait detection switch,,https://www.troublecodes.net/nissancodes/
+P1815,Manual mode switch,,https://www.troublecodes.net/nissancodes/
+P1816,Park/neutral position switch,,https://www.troublecodes.net/nissancodes/
+P1817,Actuator motor,,https://www.troublecodes.net/nissancodes/
+P1818,Actuator position switch,,https://www.troublecodes.net/nissancodes/
+P1819,Transfer control device,,https://www.troublecodes.net/nissancodes/
+P1820,Engine speed signal,,https://www.troublecodes.net/nissancodes/
+P1841,Automatic transmission fluid pressure switch 1,,https://www.troublecodes.net/nissancodes/
+P1843,Automatic transmission fluid pressure switch 3,,https://www.troublecodes.net/nissancodes/
+P1845,Automatic transmission fluid pressure switch 5,,https://www.troublecodes.net/nissancodes/
+P1846,Automatic transmission fluid pressure switch 6,,https://www.troublecodes.net/nissancodes/
+P1900,Engine coolant blower motor circuit fault,1994-2004,https://www.troublecodes.net/infiniti/g20-i30-j30-qx4-1994-2000/
+U1000,"CAN communication line, signal fault",2002-2008,https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+U1001,"CAN communication line, signal fault",2002-2008,https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
+U1010,"CAN communication line, initialization fault",2002-2008,https://www.troublecodes.net/infiniti/fx35-fx45-g35-g37-m35-m45-qx56-2003-2008/
