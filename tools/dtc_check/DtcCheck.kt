@@ -112,6 +112,9 @@ fun main() {
     check("make from VIN", DtcDescriptions.Make.fromVin(HONDA_VIN) == DtcDescriptions.Make.HONDA &&
         DtcDescriptions.Make.fromVin(TOYOTA_VIN) == DtcDescriptions.Make.TOYOTA && DtcDescriptions.Make.fromVin(null) == null)
 
+    // codes from every computer (UDS service 19)
+    allComputersChecks(::check)
+
     println(if (failures == 0) "ALL PASSED" else "$failures FAILED")
     if (failures > 0) kotlin.system.exitProcess(1)
 }

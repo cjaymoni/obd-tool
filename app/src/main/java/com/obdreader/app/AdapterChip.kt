@@ -80,7 +80,7 @@ object AdapterChip {
     const val DEVICE_ID = "STDI"
     /** Activity monitor count: read-only, prints a hex byte; only ELM327 v2.0 and later have it. */
     const val ACTIVITY_COUNT = "ATAMC"
-    /** Back to receiving every address after [EngineTarget.filter] (v1.2). */
+    /** Back to receiving every address after [CanTarget.filter] (v1.2). */
     const val ALL_ADDRESSES = "ATAR"
     /** Clears the receive filter too (v1.4b): tried when [ALL_ADDRESSES] doesn't take. */
     const val FILTER_RESET = "ATCRA"
@@ -277,8 +277,8 @@ object AdapterChip {
         return signs
     }
 
-    /** Where engine-only requests go on CAN, and the commands to switch there and back. */
-    data class EngineTarget(val header: String, val filter: String, val broadcast: String)
+    /** Where requests to one computer go on CAN (the engine, or another for [canTarget]), and the commands to switch there and back. */
+    data class CanTarget(val header: String, val filter: String, val broadcast: String)
 
     /**
      * Engine-only addressing: a physical request to the engine computer (ISO 15765-4: 7E0 on 11-bit,
@@ -286,7 +286,26 @@ object AdapterChip {
      * engine to answer, so an adapter that refuses ATCRA still reads the engine on its own; the filter
      * only keeps out frames other computers send unasked.
      */
-    fun engineTarget(is29bit: Boolean): EngineTarget =
-        if (is29bit) EngineTarget("ATSHDA10F1", "ATCRA18DAF110", "ATSHDB33F1")
-        else EngineTarget("ATSH7E0", "ATCRA7E8", "ATSH7DF")
+    fun engineTarget(is29bit: Boolean): CanTarget =
+        if (is29bit) CanTarget("ATSHDA10F1", "ATCRA18DAF110", "ATSHDB33F1")
+        else CanTarget("ATSH7E0", "ATCRA7E8", "ATSH7DF")
+
+    /**
+     * Requests to the 11-bit CAN computer at [request] (e.g. "7B0"), listening to its [reply] address ("7B8"),
+     * and back to broadcast (7DF) afterwards.
+     * @throws IllegalArgumentException unless both are 3 hex digits from 000 to 7FF (11-bit ids), so nothing
+     *   else can reach the adapter as part of the command.
+     */
+    fun canTarget(request: String, reply: String): CanTarget {
+        val to = request.uppercase()
+        val from = reply.uppercase()
+        require(isCan11BitId(to) && isCan11BitId(from)) { "Not 11-bit CAN ids: $request → $reply" }
+        return CanTarget("ATSH$to", "ATCRA$from", "ATSH7DF")
+    }
+
+    private fun isCan11BitId(id: String): Boolean =
+        id.length == CAN_11BIT_DIGITS && id.all(ObdParser::isHex) && id.toInt(16) <= CAN_11BIT_MAX
+
+    private const val CAN_11BIT_DIGITS = 3
+    private const val CAN_11BIT_MAX = 0x7FF
 }

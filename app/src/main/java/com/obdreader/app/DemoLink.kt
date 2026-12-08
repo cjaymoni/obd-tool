@@ -28,6 +28,13 @@ interface ObdLink {
      * request at once, cheap clone adapters can overflow and reboot.
      */
     fun <T> engineOnly(block: () -> T): T = block()
+    /**
+     * Run [block] with requests sent to one 11-bit CAN computer ([target], see [AdapterChip.canTarget]) and only
+     * its replies accepted, then back to every computer. [block] gets true when the adapter confirmed the
+     * switch; false means requests would not reach that computer, so it shouldn't send any. The default (and
+     * any link not on 11-bit CAN) switches nothing and passes false.
+     */
+    fun <T> toComputer(target: AdapterChip.CanTarget, block: (addressed: Boolean) -> T): T = block(false)
     fun close()
 }
 
@@ -77,11 +84,17 @@ class DemoLink(
     private enum class Ecu(val canHeader: String, val legacyAddress: Int) {
         ENGINE("7E8", 0x10),
         GEARBOX("7E9", 0x18),
+        /** CAN only (UDS): the older-bus address (SAE J2178-1's brakes range) is never used. */
+        ABS("7B8", 0x28),
+        /** CAN only (UDS): the older-bus address is never used. */
+        AIRBAG("788", 0x58),
     }
 
     private var open = true
     private var cleared = false
     private val t0 = clock()
+    /** How many times the airbag computer was asked for its codes: it's busy the first time. */
+    private var airbagAsked = 0
     /** An older bus has been woken up (5-baud or fast init) since the adapter was reset. */
     private var busAwake = false
 
@@ -142,6 +155,12 @@ class DemoLink(
         try { return block() } finally { send("ATAR"); send("ATSH7DF") }
     }
 
+    override fun <T> toComputer(target: AdapterChip.CanTarget, block: (addressed: Boolean) -> T): T {
+        if (!bus.isCan) return block(false)
+        send(target.header); send(target.filter)
+        try { return block(true) } finally { send("ATAR"); send(target.broadcast) }
+    }
+
     // ------------------------------------------------------------------ AT commands
 
     private fun atCommand(c: String): String {
@@ -174,6 +193,8 @@ class DemoLink(
         // manufacturer data the probe could map (the app asks neither of an older car)
         if (req.startsWith("06")) return if (bus.isCan) mode06(req) else NO_DATA
         if (req.startsWith("21") || req.startsWith("22")) return if (bus.isCan) maker(req) else NO_DATA
+        // UDS read-codes requests reach one computer at its own address, which only a CAN car has
+        if (req.startsWith(UDS_READ_CODES)) return if (bus.isCan) udsCodes() else NO_DATA
         val data = obdData(req) ?: return NO_DATA
         val reply = format(data)
         if (onlyEngine) return reply
@@ -211,6 +232,40 @@ class DemoLink(
                     hex1(if (sin(t / 4.0) > -0.6) 0x0D else 0x00) + "00000000", Ecu.GEARBOX)
                 "22F190" -> format("62F190" + ascii(VIN), Ecu.GEARBOX)
                 else -> refuse("31", Ecu.GEARBOX)
+            }
+            else -> NO_DATA
+        }
+    }
+
+    /**
+     * UDS service 19 (read codes), answered at Toyota-style addresses ([AllComputers.DEMO_MAKE]):
+     * - engine (7E0 → 7E8): the same codes as Mode 03 / 07, each with its status byte;
+     * - gearbox (7E1 → 7E9): refuses, "service not supported" (7F 19 11), like a gearbox that only speaks OBD;
+     * - ABS (7B0 → 7B8): stored C0035 (warning light on) and U0100, pending C0040; a code clear (Mode 04)
+     *   doesn't touch them, as on a real car;
+     * - airbag (780 → 788): "busy, the answer follows" (7F 19 78) the first time it's asked, no codes after;
+     * - instruments (7C0) and everything else: no answer.
+     * Nothing answers a broadcast.
+     */
+    private fun udsCodes(): String {
+        val t = (clock() - t0) / 1000.0
+        fun record(code: String, failureType: Int, status: Int) = code + hex1(failureType) + hex1(status)
+        fun answer(records: List<String>) = UDS_CODES_REPLY + hex1(UDS_STATUS_AVAILABILITY) + records.joinToString("")
+        val refusal = "7F" + UDS_READ_CODES.take(2)
+        return when (requestTo) {
+            "7E0" -> format(answer(listOfNotNull(
+                record("0301", 0, UDS_STORED).takeIf { !cleared },
+                record("0420", 0, UDS_STORED).takeIf { !cleared },
+                record("0171", 0, UDS_PENDING).takeIf { !cleared },
+                record("0302", 0, UDS_PENDING).takeIf { t >= NEW_CODE_AFTER_S },
+            )))
+            "7E1" -> format(refusal + UDS_NOT_SUPPORTED, Ecu.GEARBOX)
+            // C0035 and C0040 are 40 35 / 40 40 (01 in the top two bits is C), U0100 is C1 00
+            "7B0" -> format(answer(listOf(record("4035", 0x1C, UDS_STORED or UDS_WARNING), record("4040", 0x29, UDS_PENDING),
+                record("C100", 0x87, UDS_STORED))), Ecu.ABS)
+            "780" -> {
+                airbagAsked++
+                if (airbagAsked == 1) format(refusal + UDS_RESPONSE_PENDING, Ecu.AIRBAG) else format(answer(emptyList()), Ecu.AIRBAG)
             }
             else -> NO_DATA
         }
@@ -457,5 +512,17 @@ class DemoLink(
         private val NOT_CHARGING_S = 360.0..540.0 // 3 min: the alert needs 2 min below 12.3 V
         /** When the new pending code P0302 shows up, in seconds after connecting. */
         const val NEW_CODE_AFTER_S = 90.0
+        /** UDS read DTC information, report by status mask (the mask byte follows). */
+        private const val UDS_READ_CODES = "1902"
+        private const val UDS_CODES_REPLY = "5902"
+        private const val UDS_NOT_SUPPORTED = "11"
+        private const val UDS_RESPONSE_PENDING = "78"
+        /** Status bits the demo computers support: test failed, this cycle, pending, confirmed, warning light. */
+        private const val UDS_STATUS_AVAILABILITY = 0x8F
+        /** ISO 14229-1 status: test failed + confirmed. */
+        private const val UDS_STORED = 0x09
+        /** ISO 14229-1 status: test failed this operation cycle + pending. */
+        private const val UDS_PENDING = 0x06
+        private const val UDS_WARNING = 0x80
     }
 }
