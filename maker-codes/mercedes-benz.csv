@@ -1,0 +1,254 @@
+code,description,applies_to,source_url
+B1000,Headlamp range adjustment: control unit supply voltage fault,,https://www.mercedesmedic.com/faultcodes/
+B1004,Lower control panel: control unit doesn't match vehicle type,,https://www.mercedesmedic.com/faultcodes/
+B1056,Automatic climate control: CAN communication problem,,https://www.mercedesmedic.com/faultcodes/
+B1128,Heater core temperature sensor (B10/1) fault,,https://www.mercedesmedic.com/faultcodes/
+B1201,Front left power seat: height Hall sensor fault,,https://www.mercedesmedic.com/faultcodes/
+B1213,Exterior left mirror voltage fault (with seat memory),,https://www.mercedesmedic.com/faultcodes/
+B1214,Exterior right mirror voltage fault (with seat memory),,https://www.mercedesmedic.com/faultcodes/
+B1226,In-car temperature sensor (B10/4) fault,,https://www.mercedesmedic.com/faultcodes/
+B1227,Outside temperature sensor fault,,https://www.mercedesmedic.com/faultcodes/
+B1229,Heater core temperature sensor (B10/1) fault,,https://www.mercedesmedic.com/faultcodes/
+B1230,Evaporator temperature sensor (B10/6) fault,,https://www.mercedesmedic.com/faultcodes/
+B1231,Coolant temperature sensor (B11/4) fault (climate control),,https://www.mercedesmedic.com/faultcodes/
+B1232,Refrigerant pressure sensor (B12) fault,,https://www.mercedesmedic.com/faultcodes/
+B1233,Refrigerant temperature sensor (B12/1) fault,,https://www.mercedesmedic.com/faultcodes/
+B1234,Sun sensor (B32) fault,,https://www.mercedesmedic.com/faultcodes/
+B1235,Air quality (emissions) sensor (B31) fault,,https://www.mercedesmedic.com/faultcodes/
+B1246,Parktronic: front bumper left outer sensor (A42b1) fault,,https://www.mercedesmedic.com/faultcodes/
+B1310,Left window airbag sensor faulty,,https://www.mercedesmedic.com/faultcodes/
+B1315,Front passenger child seat recognition fault,,https://www.mercedesmedic.com/faultcodes/
+B1416,Coolant circulation pump (M13) fault,,https://www.mercedesmedic.com/faultcodes/
+B1417,Left heater duovalve (Y21y1) fault,,https://www.mercedesmedic.com/faultcodes/
+B1418,Right heater duovalve (Y21y2) fault,,https://www.mercedesmedic.com/faultcodes/
+B1419,A/C compressor electromagnetic clutch (A9k1) fault,,https://www.mercedesmedic.com/faultcodes/
+B1420,Idle speed increase (climate control request) fault,,https://www.mercedesmedic.com/faultcodes/
+B1422,Climate control serial link (K1) to instrument cluster (A1) fault,,https://www.mercedesmedic.com/faultcodes/
+B1423,Climate control switchover valve block (Y11) fault,,https://www.mercedesmedic.com/faultcodes/
+B1424,"Activated charcoal filter actuator (A32m2) fault, open position",,https://www.mercedesmedic.com/faultcodes/
+B1425,"Activated charcoal filter actuator (A32m2) fault, closed position",,https://www.mercedesmedic.com/faultcodes/
+B1459,Climate control serial link (K2) to instrument cluster (A1) fault,,https://www.mercedesmedic.com/faultcodes/
+B1462,Wide open throttle (WOT) signal fault (diesel engines),,https://www.mercedesmedic.com/faultcodes/
+B1476,Airbag warning lamp faulty,,https://www.mercedesmedic.com/faultcodes/
+B1481,Headlamp range adjustment: right motor (E2m1) short circuit,,https://www.mercedesmedic.com/faultcodes/
+B1489,Headlamp range adjustment: right motor (E2m1) open circuit,,https://www.mercedesmedic.com/faultcodes/
+B1492,Headlamp range adjustment: left motor (E1m1) short circuit,,https://www.mercedesmedic.com/faultcodes/
+B1617,Left license plate lamp (E19/1) faulty,,https://www.mercedesmedic.com/faultcodes/
+B1618,Right license plate lamp (E19/2) faulty,,https://www.mercedesmedic.com/faultcodes/
+B1628,Right front turn signal lamp (E2e5) faulty,,https://www.mercedesmedic.com/faultcodes/
+B1703,Immobilizer (AAM module): intermittent no-start,,https://www.mercedesmedic.com/faultcodes/
+B1729,Pneumatic door lock (PSE) control module (A37) fault,,https://www.mercedesmedic.com/faultcodes/
+B1773,Headlamp range adjustment: zero position not yet programmed,,https://www.mercedesmedic.com/faultcodes/
+B1850,Front right power seat: CAN communication interrupted,,https://www.mercedesmedic.com/faultcodes/
+C1000,Traction control module fault,,https://www.mercedesmedic.com/faultcodes/
+C1010,Battery voltage low (ABS/traction control),,https://www.mercedesmedic.com/faultcodes/
+C1011,Traction control (ASR/ETS/ESP) circuit open or shorted,,https://www.mercedesmedic.com/faultcodes/
+C1012,Battery voltage high (ABS/traction control),,https://www.mercedesmedic.com/faultcodes/
+C1020,CAN communication fault (ABS/traction control),,https://www.mercedesmedic.com/faultcodes/
+C1021,CAN communication with cruise/idle control module interrupted,,https://www.mercedesmedic.com/faultcodes/
+C1024,CAN communication with engine control module interrupted,,https://www.mercedesmedic.com/faultcodes/
+C1025,CAN communication between Brake Assist (BAS) and ESP faulty,,https://www.mercedesmedic.com/faultcodes/
+C1100,Front left wheel speed sensor circuit fault,,https://www.mercedesmedic.com/faultcodes/
+C1101,Front right wheel speed sensor circuit fault,,https://www.mercedesmedic.com/faultcodes/
+C1102,"Rear left wheel speed sensor circuit fault (ETS/ASR, ABS)",,https://www.mercedesmedic.com/faultcodes/
+C1103,Rear right wheel speed sensor circuit fault,,https://www.mercedesmedic.com/faultcodes/
+C1121,AIRmatic suspension: acceleration sensor (B24/3) fault,,https://www.mercedesmedic.com/faultcodes/
+C1122,AIRmatic suspension: acceleration sensor (B24/4) fault,,https://www.mercedesmedic.com/faultcodes/
+C1123,AIRmatic suspension: acceleration sensor (B24/6) fault,,https://www.mercedesmedic.com/faultcodes/
+C1132,AIRmatic suspension: level sensor (B22/8) fault,,https://www.mercedesmedic.com/faultcodes/
+C1133,AIRmatic suspension: level sensor (B22/9) fault,,https://www.mercedesmedic.com/faultcodes/
+C1135,AIRmatic suspension: level sensor (B22/3) fault,,https://www.mercedesmedic.com/faultcodes/
+C1140,Brake Assist (BAS) light: play in steering column upsets the steering angle sensor,,https://www.mercedesmedic.com/faultcodes/
+C1142,ABS lateral acceleration sensor open or shorted,,https://www.mercedesmedic.com/faultcodes/
+C1144,AIRmatic suspension: pressure sensor (B7) fault,,https://www.mercedesmedic.com/faultcodes/
+C1185,Brake Assist (BAS) diaphragm travel sensor faulty,,https://www.mercedesmedic.com/faultcodes/
+C1200,"Brake light switch open, shorted or implausible",,https://www.mercedesmedic.com/faultcodes/
+C1300,Front left hold solenoid valve (A7/3y6) open or shorted (ABS),,https://www.mercedesmedic.com/faultcodes/
+C1303,Front right hold solenoid valve open or shorted (ABS),,https://www.mercedesmedic.com/faultcodes/
+C1311,Release switchover solenoid valve open or shorted (ABS),,https://www.mercedesmedic.com/faultcodes/
+C1312,Master cylinder switchover valve fault,,https://www.mercedesmedic.com/faultcodes/
+C1401,ABS high-pressure return pump circuit open/shorted or won't switch off,,https://www.mercedesmedic.com/faultcodes/
+C1504,Brake Assist (BAS) light: play in steering column upsets the steering angle sensor,,https://www.mercedesmedic.com/faultcodes/
+C1512,Brakes overheated,,https://www.mercedesmedic.com/faultcodes/
+P1000,Electronic gear selector module (N15/5) fault,,https://www.mercedesmedic.com/faultcodes/
+P1031,"Front oxygen sensors before the catalytic converter swapped left/right (G3/3, G3/4)",,https://www.mercedesmedic.com/faultcodes/
+P1032,"Upstream oxygen sensors mixed up (G3/3, G3/4)",,https://www.mercedesmedic.com/faultcodes/
+P1105,Atmospheric (altitude) pressure sensor reading too high or too low,,https://www.mercedesmedic.com/faultcodes/
+P1146,Left air mass (hot-film) sensor (B2/6) fault,,https://www.mercedesmedic.com/faultcodes/
+P1147,Left coolant temperature sensor (B11/9) fault,,https://www.mercedesmedic.com/faultcodes/
+P1148,Left intake air temperature sensor (B17/5) fault,,https://www.mercedesmedic.com/faultcodes/
+P1149,Left pressure sensor (B28/1) fault,,https://www.mercedesmedic.com/faultcodes/
+P1176,Engine oil sensor fault,,https://www.mercedesmedic.com/faultcodes/
+P1177,Engine oil sensor: oil temperature implausible,,https://www.mercedesmedic.com/faultcodes/
+P1179,Engine oil sensor: oil quality implausible,,https://www.mercedesmedic.com/faultcodes/
+P1180,Engine oil sensor: oil temperature too high,,https://www.mercedesmedic.com/faultcodes/
+P1181,Electric engine/A/C suction fan (M4/3) speed fault,,https://www.mercedesmedic.com/faultcodes/
+P1183,Right cylinder shut-off output stage fault,,https://www.mercedesmedic.com/faultcodes/
+P1184,Left cylinder shut-off output stage fault,,https://www.mercedesmedic.com/faultcodes/
+P1185,Engine oil sensor: water in engine oil,,https://www.mercedesmedic.com/faultcodes/
+P1186,Safety fuel shut-off,,https://www.mercedesmedic.com/faultcodes/
+P1187,Fuel rail pressure monitoring fault (pressure control or leak),,https://www.mercedesmedic.com/faultcodes/
+P1189,Intake port shut-off flaps (M55) fault: open/short circuit or flaps stuck,,https://www.mercedesmedic.com/faultcodes/
+P1190,Fuel pressure control valve fault: open or short circuit,,https://www.mercedesmedic.com/faultcodes/
+P1192,"Engine oil sensor (B40: level, temperature and quality) fault",,https://www.mercedesmedic.com/faultcodes/
+P1220,Fuel metering control (Y23/1) fault (diesel injection pump),,https://www.mercedesmedic.com/faultcodes/
+P1221,CAN signal from traction control (ASR/ETS/ESP) faulty,,https://www.mercedesmedic.com/faultcodes/
+P1222,"Accelerator pedal sensor (B37), sensor 1 fault",,https://www.mercedesmedic.com/faultcodes/
+P1224,Fuel metering control fault (diesel injection pump),,https://www.mercedesmedic.com/faultcodes/
+P1225,Intake manifold switchover (resonance) valve (Y77) fault,,https://www.mercedesmedic.com/faultcodes/
+P1226,Injection pump cam ring position sensor (Y23/2) fault,,https://www.mercedesmedic.com/faultcodes/
+P1227,Injection pump distributor shaft position sensor (Y23/2) fault,,https://www.mercedesmedic.com/faultcodes/
+P1228,Injection pump quantity stop fault,,https://www.mercedesmedic.com/faultcodes/
+P1229,Injection pump balancing resistor (Y23/2r2) fault,,https://www.mercedesmedic.com/faultcodes/
+P1230,Injection pump cam ring position sensor (Y23/2) fault,,https://www.mercedesmedic.com/faultcodes/
+P1233,"Throttle valve actuator (M16/6) jammed, for example iced up",,https://www.mercedesmedic.com/faultcodes/
+P1234,"Accelerator pedal sensor (B37), sensor 2 fault",,https://www.mercedesmedic.com/faultcodes/
+P1235,Recirculated air flap output stage fault,,https://www.mercedesmedic.com/faultcodes/
+P1236,A/C compressor magnetic clutch output stage fault,,https://www.mercedesmedic.com/faultcodes/
+P1237,Traction control system has stored a fault; read its fault memory,,https://www.mercedesmedic.com/faultcodes/
+P1300,Left crankshaft position sensor (L5/4) fault,,https://www.mercedesmedic.com/faultcodes/
+P1330,"Starter control fault: open or short circuit, or start attempt without terminal 50 signal",,https://www.mercedesmedic.com/faultcodes/
+P1335,Crankshaft position sensor (L5) signal implausible,,https://www.mercedesmedic.com/faultcodes/
+P1350,Injection timing advance solenoid valve fault,,https://www.mercedesmedic.com/faultcodes/
+P1351,Start of fuel delivery (injection timing) control loop fault,,https://www.mercedesmedic.com/faultcodes/
+P1352,Injector needle lift sensor (B27) fault,,https://www.mercedesmedic.com/faultcodes/
+P1353,Working (idle) speed control fault,,https://www.mercedesmedic.com/faultcodes/
+P1354,Crankshaft and camshaft signals out of sync,,https://www.mercedesmedic.com/faultcodes/
+P1355,Right cylinder shut-off valve (Y80) can't switch off during cylinder cut-off,,https://www.mercedesmedic.com/faultcodes/
+P1356,Left cylinder shut-off valve (Y81) can't switch off during cylinder cut-off,,https://www.mercedesmedic.com/faultcodes/
+P1358,Cylinder 5 exhaust valve not working during cylinder cut-off,,https://www.mercedesmedic.com/faultcodes/
+P1359,Cylinder 2 exhaust valve not working during cylinder cut-off,,https://www.mercedesmedic.com/faultcodes/
+P1360,Cylinder 3 exhaust valve not working during cylinder cut-off,,https://www.mercedesmedic.com/faultcodes/
+P1361,Cylinder 8 exhaust valve not working during cylinder cut-off,,https://www.mercedesmedic.com/faultcodes/
+P1366,Exhaust valve switch-over valve (Y93) fault,,https://www.mercedesmedic.com/faultcodes/
+P1380,Intake valve not working during cylinder cut-off,,https://www.mercedesmedic.com/faultcodes/
+P1384,Front left knock sensor fault,,https://www.mercedesmedic.com/faultcodes/
+P1385,Rear left knock sensor fault,,https://www.mercedesmedic.com/faultcodes/
+P1386,Knock control fault,,https://www.mercedesmedic.com/faultcodes/
+P1397,Left camshaft Hall sensor (B6/2) fault,,https://www.mercedesmedic.com/faultcodes/
+P1400,Exhaust gas recirculation (EGR) output stage (Y12) fault,,https://www.mercedesmedic.com/faultcodes/
+P1401,EGR valve lift sensor (B28/3) fault,,https://www.mercedesmedic.com/faultcodes/
+P1402,Exhaust gas recirculation (EGR) control fault,,https://www.mercedesmedic.com/faultcodes/
+P1403,Exhaust gas recirculation (EGR) flow or control fault,,https://www.mercedesmedic.com/faultcodes/
+P1404,Exhaust gas recirculation (EGR) closed-loop control fault,,https://www.mercedesmedic.com/faultcodes/
+P1411,EGR valve lift sensor fault,,https://www.mercedesmedic.com/faultcodes/
+P1420,Air pump switchover valve (Y32) fault,,https://www.mercedesmedic.com/faultcodes/
+P1437,Right catalytic converter temperature sensor (B16/5) fault,,https://www.mercedesmedic.com/faultcodes/
+P1444,Left catalytic converter temperature sensor (B16/4) fault,,https://www.mercedesmedic.com/faultcodes/
+P1453,Air pump relay (K17) fault,,https://www.mercedesmedic.com/faultcodes/
+P1460,Switchover valve 1 (Y22/7) fault,,https://www.mercedesmedic.com/faultcodes/
+P1461,Switchover valve 2 (Y22/6) fault,,https://www.mercedesmedic.com/faultcodes/
+P1465,Boost pressure control vacuum transducer fault,,https://www.mercedesmedic.com/faultcodes/
+P1470,Boost (charge) pressure control fault: open/short circuit or pressure too high or too low,,https://www.mercedesmedic.com/faultcodes/
+P1475,Intake manifold resonance switchover valve (Y22/6) fault,,https://www.mercedesmedic.com/faultcodes/
+P1476,Intake manifold resonance flap (Y22/7) fault,,https://www.mercedesmedic.com/faultcodes/
+P1480,Glow plug (pre-heating) indicator or control fault,,https://www.mercedesmedic.com/faultcodes/
+P1481,Glow plug failure,,https://www.mercedesmedic.com/faultcodes/
+P1482,Glow plug output stage (N14/2) fault,,https://www.mercedesmedic.com/faultcodes/
+P1490,Left EGR switch-over valve (Y58/2) fault,,https://www.mercedesmedic.com/faultcodes/
+P1491,Refrigerant pressure in A/C system too high,,https://www.mercedesmedic.com/faultcodes/
+P1492,Exhaust flap fault (ignore if not fitted),,https://www.mercedesmedic.com/faultcodes/
+P1493,Exhaust flap output stage fault (ignore if not fitted),,https://www.mercedesmedic.com/faultcodes/
+P1515,Maximum speed limiter fault,,https://www.mercedesmedic.com/faultcodes/
+P1520,Cruise control switch (S40) fault,,https://www.mercedesmedic.com/faultcodes/
+P1533,Right camshaft timing solenoid valve (Y49/1) fault,,https://www.mercedesmedic.com/faultcodes/
+P1542,Pedal value sensor (B71) fault,,https://www.mercedesmedic.com/faultcodes/
+P1551,A/C compressor shut-off output stage fault,,https://www.mercedesmedic.com/faultcodes/
+P1570,Immobilizer (DAS) to engine control module fault: engine may not start,,https://www.mercedesmedic.com/faultcodes/
+P1581,Left throttle actuator (M16/4) fault,,https://www.mercedesmedic.com/faultcodes/
+P1584,Brake light switch (S9/1) fault,,https://www.mercedesmedic.com/faultcodes/
+P1587,Left engine control module (N3/11) voltage fault,,https://www.mercedesmedic.com/faultcodes/
+P1588,Left engine control module (N3/11) CAN link to immobilizer faulty,,https://www.mercedesmedic.com/faultcodes/
+P1590,Safety fuel cut-off detected,,https://www.mercedesmedic.com/faultcodes/
+P1592,ACS memory read error,,https://www.mercedesmedic.com/faultcodes/
+P1603,CAN link to electronic ignition switch (EIS) fault,,https://www.mercedesmedic.com/faultcodes/
+P1604,CAN link to automatic air conditioning fault,,https://www.mercedesmedic.com/faultcodes/
+P1605,ABS wheel speed signal for rough-road detection (over CAN) fault,,https://www.mercedesmedic.com/faultcodes/
+P1610,Supply voltage relay (holding relay) fault,,https://www.mercedesmedic.com/faultcodes/
+P1611,Diesel engine control module (N3/9): sensor supply voltage 1 fault,,https://www.mercedesmedic.com/faultcodes/
+P1612,Terminal 15 (ignition on) voltage signal fault,,https://www.mercedesmedic.com/faultcodes/
+P1613,Diesel engine control module (N3/9): internal voltage stabilization fault,,https://www.mercedesmedic.com/faultcodes/
+P1614,Diesel engine control module (N3/9) internal fault,,https://www.mercedesmedic.com/faultcodes/
+P1615,Engine control module supply voltage too high or too low,,https://www.mercedesmedic.com/faultcodes/
+P1616,Engine control module fault,,https://www.mercedesmedic.com/faultcodes/
+P1617,Engine control module not coded or wrongly coded,,https://www.mercedesmedic.com/faultcodes/
+P1618,Engine control module fault,,https://www.mercedesmedic.com/faultcodes/
+P1619,Engine control module fault or not coded,,https://www.mercedesmedic.com/faultcodes/
+P1622,Injection pump shut-off valve (Y75) fault,,https://www.mercedesmedic.com/faultcodes/
+P1625,Diesel (EDC) warning lamp fault,,https://www.mercedesmedic.com/faultcodes/
+P1626,Engine mount fault,,https://www.mercedesmedic.com/faultcodes/
+P1630,Drive authorization (immobilizer) signal fault,,https://www.mercedesmedic.com/faultcodes/
+P1631,Slip detection signal fault,,https://www.mercedesmedic.com/faultcodes/
+P1632,Left engine control module (N3/11) fault,,https://www.mercedesmedic.com/faultcodes/
+P1636,Electric engine/A/C suction fan (M4/3) fault: open or short circuit,,https://www.mercedesmedic.com/faultcodes/
+P1642,Engine control module wrongly coded: set as manual but car is automatic,,https://www.mercedesmedic.com/faultcodes/
+P1643,Engine control module wrongly coded: set as automatic but car is manual,,https://www.mercedesmedic.com/faultcodes/
+P1644,Transmission control module undervoltage,,https://www.mercedesmedic.com/faultcodes/
+P1650,Starter circuit fault: short or open circuit,,https://www.mercedesmedic.com/faultcodes/
+P1661,Injector voltage 1 (injectors 1 and 4) fault,,https://www.mercedesmedic.com/faultcodes/
+P1662,Injector voltage 2 (injectors 2 and 3) fault,,https://www.mercedesmedic.com/faultcodes/
+P1663,Fuel pressure regulator valve (Y74) signal voltage too high or too low,,https://www.mercedesmedic.com/faultcodes/
+P1664,Electric booster heater fault,,https://www.mercedesmedic.com/faultcodes/
+P1666,Cylinder shut-off control fault,,https://www.mercedesmedic.com/faultcodes/
+P1673,Electric engine/A/C suction fan (M4/3) short circuit,,https://www.mercedesmedic.com/faultcodes/
+P1681,Airbag crash signal to engine control module implausible or faulty,,https://www.mercedesmedic.com/faultcodes/
+P1698,A/C compressor shut-off fault,,https://www.mercedesmedic.com/faultcodes/
+P1699,Engine start/stop unsuccessful or implausible,,https://www.mercedesmedic.com/faultcodes/
+P1705,Clutch switch or park/neutral position signal fault,,https://www.mercedesmedic.com/faultcodes/
+P1706,Transmission neutral switch fault,,https://www.mercedesmedic.com/faultcodes/
+P1747,CAN signal fault from transmission control (EGS) or gear selector module,,https://www.mercedesmedic.com/faultcodes/
+P1750,Gear selector module supply voltage too low,,https://www.mercedesmedic.com/faultcodes/
+P1780,Modulating pressure switchover valve (Y3/4) fault,,https://www.mercedesmedic.com/faultcodes/
+P1781,Upshift delay switchover valve (Y3/5) fault,,https://www.mercedesmedic.com/faultcodes/
+P1813,Clutch switch (S40/3) open circuit or short to ground,,https://www.mercedesmedic.com/faultcodes/
+P1817,Reversing light switch (S16/10s1) fault,,https://www.mercedesmedic.com/faultcodes/
+P1819,Reverse/park lock contact switch fault,,https://www.mercedesmedic.com/faultcodes/
+P1822,Kickdown switch (S16/6) fault,,https://www.mercedesmedic.com/faultcodes/
+P1832,Gear selector module (N15/5) output stage short circuit,,https://www.mercedesmedic.com/faultcodes/
+P1840,Transmission 1-4 shift solenoid valve (Y3/7y1) fault,,https://www.mercedesmedic.com/faultcodes/
+P1841,Transmission 3 shift solenoid valve (Y3/7y2) fault,,https://www.mercedesmedic.com/faultcodes/
+P1842,Transmission 2-5-R shift solenoid valve (Y3/7y3) fault,,https://www.mercedesmedic.com/faultcodes/
+P1843,Torque converter lockup clutch solenoid (Y3/7y4) fault,,https://www.mercedesmedic.com/faultcodes/
+P1844,Shift pressure control solenoid valve (Y3/7y5) fault,,https://www.mercedesmedic.com/faultcodes/
+P1849,Transmission speed sensors supply voltage below 4 V,,https://www.mercedesmedic.com/faultcodes/
+P1850,Transmission speed sensor (Y3/7n1) fault,,https://www.mercedesmedic.com/faultcodes/
+P1857,Transmission oil temperature sensor (Y3/7b1) fault,,https://www.mercedesmedic.com/faultcodes/
+P1858,Starter lockout contact (Y3/7s1) short circuit,,https://www.mercedesmedic.com/faultcodes/
+P1859,Transmission control supply voltage below 8.5 V or above 17 V,,https://www.mercedesmedic.com/faultcodes/
+P1860,Rear right wheel speed from traction system implausible (CAN),,https://www.mercedesmedic.com/faultcodes/
+P1861,Rear left wheel speed from traction system implausible (CAN),,https://www.mercedesmedic.com/faultcodes/
+P1862,Front right wheel speed from traction system implausible (CAN),,https://www.mercedesmedic.com/faultcodes/
+P1863,Front left wheel speed from traction system implausible (CAN),,https://www.mercedesmedic.com/faultcodes/
+P1864,Accelerator pedal value from engine electronics implausible (CAN),,https://www.mercedesmedic.com/faultcodes/
+P1865,Set engine torque from engine electronics implausible (CAN),,https://www.mercedesmedic.com/faultcodes/
+P1866,Engine speed from engine electronics implausible (CAN),,https://www.mercedesmedic.com/faultcodes/
+P1867,Engine torque from engine electronics implausible (CAN),,https://www.mercedesmedic.com/faultcodes/
+P1868,Altitude factor from engine electronics implausible (CAN),,https://www.mercedesmedic.com/faultcodes/
+P1869,Maximum engine torque from engine electronics implausible (CAN),,https://www.mercedesmedic.com/faultcodes/
+P1871,Throttle valve value from engine electronics implausible (CAN),,https://www.mercedesmedic.com/faultcodes/
+P1872,CAN communication fault with gear selector module,,https://www.mercedesmedic.com/faultcodes/
+P1873,CAN communication fault with traction system,,https://www.mercedesmedic.com/faultcodes/
+P1874,Engine oil temperature from engine electronics implausible (CAN),,https://www.mercedesmedic.com/faultcodes/
+P1875,CAN communication fault (instrument cluster),,https://www.mercedesmedic.com/faultcodes/
+P1876,CAN communication fault with traction system,,https://www.mercedesmedic.com/faultcodes/
+P1877,CAN communication fault with engine electronics,,https://www.mercedesmedic.com/faultcodes/
+P1878,CAN communication fault with air conditioning,,https://www.mercedesmedic.com/faultcodes/
+P1886,"1-4/-3 downshift PWM valve pressure too low, or 2-5-R pressure fault",,https://www.mercedesmedic.com/faultcodes/
+P1887,"1-4 or 2-5 shift valve stuck in pressure position, shift pressure too high",,https://www.mercedesmedic.com/faultcodes/
+P1888,1-4 or 2-5 shift valve stuck in basic position,,https://www.mercedesmedic.com/faultcodes/
+P1889,"2-5-R downshift PWM valve pressure too low, transmission slip",,https://www.mercedesmedic.com/faultcodes/
+P1890,Torque converter lockup clutch closing when it shouldn't,,https://www.mercedesmedic.com/faultcodes/
+P1891,Torque converter lockup clutch overloaded (high power input),,https://www.mercedesmedic.com/faultcodes/
+P1892,Transmission protection feedback not received,,https://www.mercedesmedic.com/faultcodes/
+P1893,1-4/-3 downshift PWM valve pressure too high,,https://www.mercedesmedic.com/faultcodes/
+P1894,Transmission control module not coded or wrongly coded,,https://www.mercedesmedic.com/faultcodes/
+P1895,Transmission control module (N15/7) fault,,https://www.mercedesmedic.com/faultcodes/
+P1896,Transmission control module (N15/7) fault,,https://www.mercedesmedic.com/faultcodes/
+P1897,Transmission control module (N15/7) fault,,https://www.mercedesmedic.com/faultcodes/
+P1898,Transmission control module (N15/7) fault,,https://www.mercedesmedic.com/faultcodes/
+P1899,Transmission control module (N15/7) fault,,https://www.mercedesmedic.com/faultcodes/
+P1900,Transmission control module (N15/7) fault,,https://www.mercedesmedic.com/faultcodes/
+P1901,Transmission control module (N15/7) fault,,https://www.mercedesmedic.com/faultcodes/
+P1902,Transmission control module (N15/7) fault,,https://www.mercedesmedic.com/faultcodes/
+P1903,Transmission control module (N15/7) fault,,https://www.mercedesmedic.com/faultcodes/
+P1910,Gear selector module overvoltage,,https://www.mercedesmedic.com/faultcodes/

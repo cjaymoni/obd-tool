@@ -1,0 +1,813 @@
+code,description,applies_to,source_url
+P1001,"VVT control circuit fault, no signal, bank 1",,https://www.troublecodes.net/bmwcodes/
+P1002,"VVT sensor circuit, solenoid loss, bank 1",,https://www.troublecodes.net/bmwcodes/
+P1003,"VVT sensor circuit fault, no input, bank 1",,https://www.troublecodes.net/bmwcodes/
+P1004,"VVT supply voltage circuit fault, signal high, bank 1",,https://www.troublecodes.net/bmwcodes/
+P1005,"VVT self-test, bank 1, adaptive learning, positions not stored",,https://www.troublecodes.net/bmwcodes/
+P1006,"VVT self-test, out of range, bank 1",,https://www.troublecodes.net/bmwcodes/
+P1007,"VVT self-test, out of range, bank 1",,https://www.troublecodes.net/bmwcodes/
+P1008,"VVT control circuit, bank 1, diagnostic fault",,https://www.troublecodes.net/bmwcodes/
+P1009,"VVT sensor circuit, bank 1, diagnostic fault",,https://www.troublecodes.net/bmwcodes/
+P100A,"Fuel pressure, too low",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P100B,"Fuel pressure, too high",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1010,"VVT control motor, bank 1, position circuit fault",,https://www.troublecodes.net/bmwcodes/
+P1011,"VVT control circuit, current too high",,https://www.troublecodes.net/bmwcodes/
+P1012,"VVT control circuit, bank 1, signal high",,https://www.troublecodes.net/bmwcodes/
+P1013,"VVT control circuit, bank 1, signal low",,https://www.troublecodes.net/bmwcodes/
+P1014,"VVT control motor, bank 1, supply voltage signal high",,https://www.troublecodes.net/bmwcodes/
+P1015,"VVT control motor, bank 1, supply voltage signal low",,https://www.troublecodes.net/bmwcodes/
+P1016,Fuel flow control valve fault,2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1017,"VVT control module, internal fault, current too high",,https://www.troublecodes.net/bmwcodes/
+P1018,"VVT control module, internal fault, voltage low",,https://www.troublecodes.net/bmwcodes/
+P1019,"VVT starting position/rest position comparison, circuit fault, bank 1",,https://www.troublecodes.net/bmwcodes/
+P101A,"VVT overload protection, signal high, bank 1",,https://www.troublecodes.net/bmwcodes/
+P101F,"Outside air temperature sensor, intake air temperature (IAT) sensor, correlation",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1020,"VVT overload protection, control motor, current high, bank 1",,https://www.troublecodes.net/bmwcodes/
+P1021,"VVT overload protection, control motor current too high",,https://www.troublecodes.net/bmwcodes/
+P1022,"VVT overload protection, control motor temperature too high",,https://www.troublecodes.net/bmwcodes/
+P1023,Fuel control mixture lean bank 1 sensor 1,,https://www.troublecodes.net/bmwcodes/
+P1024,Fuel control mixture lean bank 2 sensor 1,,https://www.troublecodes.net/bmwcodes/
+P1025,Fuel control mixture rich bank 2 sensor 1,,https://www.troublecodes.net/bmwcodes/
+P1026,O2 sensor circuit slow response in lean control range bank 1 sensor 1,,https://www.troublecodes.net/bmwcodes/
+P1027,O2 sensor circuit slow response in rich control range bank 1 sensor 1,,https://www.troublecodes.net/bmwcodes/
+P1028,Pre-catalyst fuel trim too rich bank 1,,https://www.troublecodes.net/bmwcodes/
+P102C,Pre-catalyst fuel trim too lean bank 2,,https://www.troublecodes.net/bmwcodes/
+P102D,"Camshaft position (CMP) actuator, mechanical fault",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P102E,"Fuel rail pressure (FRP)/high-pressure fuel system, fuel pressure variation",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1030,O2 sensor circuit slow response in rich control range bank 2 sensor 1,,https://www.troublecodes.net/bmwcodes/
+P1031,O2 sensor circuit slow switching from lean to rich bank 1 sensor 1,,https://www.troublecodes.net/bmwcodes/
+P1033,O2 sensor circuit slow switching from lean to rich bank 2 sensor 1,,https://www.troublecodes.net/bmwcodes/
+P1034,O2 sensor circuit slow response after coast down fuel cutoff bank 1 sensor 1,,https://www.troublecodes.net/bmwcodes/
+P1036,O2 sensor circuit slow response after coast down fuel cutoff bank 2 sensor 2,,https://www.troublecodes.net/bmwcodes/
+P1037,"Throttle position sensor (TPS), sensor A and B, reading out of expected range",,https://www.troublecodes.net/bmwcodes/
+P1039,"Manifold differential pressure (MOP) sensor, bank 1, pressure above upper limit",,https://www.troublecodes.net/bmwcodes/
+P103A,"Manifold differential pressure (MOP) sensor, bank 1, pressure below lower limit",,https://www.troublecodes.net/bmwcodes/
+P103C,"Camshaft position (CMP) actuator, over-temperature condition",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P103E,"Camshaft position (CMP) actuator, over-temperature condition",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1040,"Camshaft position (CMP) actuator, over-temperature condition",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1041,Mass or volume Air flow circuit signal low bank 2,,https://www.troublecodes.net/bmwcodes/
+P1042,Mass or volume Air flow circuit signal high bank 2,,https://www.troublecodes.net/bmwcodes/
+P1043,"Intake air temperature (IAT) sensor 1, bank 1, maximum temperature implausible",,https://www.troublecodes.net/bmwcodes/
+P1044,"Intake air temperature (IAT) sensor 1, bank 1, minimum temperature implausible",,https://www.troublecodes.net/bmwcodes/
+P1045,"Heated oxygen sensor (HO2S) 1, bank 2, open circuit",,https://www.troublecodes.net/bmwcodes/
+P1046,Pedal position 1 reading out of expected range,,https://www.troublecodes.net/bmwcodes/
+P1047,Pedal position 1 signal high,,https://www.troublecodes.net/bmwcodes/
+P1048,"Heated oxygen sensor (HO2S) 1, bank 1, open circuit",,https://www.troublecodes.net/bmwcodes/
+P1049,"Heated oxygen sensor (HO2S) 2, bank 2, dynamic test fault",,https://www.troublecodes.net/bmwcodes/
+P104A,"Camshaft position (CMP) actuator, signal low",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P104B,"Camshaft position (CMP) actuator, signal high",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P104C,"Camshaft position (CMP) actuator, open circuit",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1050,O2 sensor heater control circuit bank 1 sensor 1,,https://www.troublecodes.net/bmwcodes/
+P1051,O2 sensor heater circuit signal intermittent bank 1 sensor 2,,https://www.troublecodes.net/bmwcodes/
+P1052,O2 sensor heater circuit low voltage bank 1 sensor 1,,https://www.troublecodes.net/bmwcodes/
+P1053,O2 sensor heater circuit high voltage bank 1 sensor 1,,https://www.troublecodes.net/bmwcodes/
+P1054,O2 sensor heater circuit signal intermittent bank 1 sensor 2,,https://www.troublecodes.net/bmwcodes/
+P1055,O2 sensor heater circuit high voltage bank 1 sensor 2,,https://www.troublecodes.net/bmwcodes/
+P1056,Solenoid valve running losses control circuit electrical,,https://www.troublecodes.net/bmwcodes/
+P1057,"Post catalytic convertor fuel trim (FT), bank 1, too lean",,https://www.troublecodes.net/bmwcodes/
+P1058,"Post catalytic convertor fuel trim (FT), bank 2, too rich",,https://www.troublecodes.net/bmwcodes/
+P1059,"Post catalytic convertor fuel trim (FT), bank 2, too lean",,https://www.troublecodes.net/bmwcodes/
+P105A,"Mass air flow (MAF) sensor, defective",,https://www.troublecodes.net/bmwcodes/
+P105B,O2 sensor heater circuit signal intermittent bank 2 sensor 1,,https://www.troublecodes.net/bmwcodes/
+P105D,"Intake air temperature (IAT) sensor, voltage too low",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1060,O2 sensor heater circuit low voltage bank 2 sensor 1,,https://www.troublecodes.net/bmwcodes/
+P1061,O2 sensor heater circuit high voltage bank 2 sensor 1,,https://www.troublecodes.net/bmwcodes/
+P1062,O2 sensor heater circuit low voltage bank 2 sensor 2,,https://www.troublecodes.net/bmwcodes/
+P1063,O2 sensor heater circuit high voltage bank 2 sensor 2,,https://www.troublecodes.net/bmwcodes/
+P1064,"Mass air flow (MAF) sensor, defective",,https://www.troublecodes.net/bmwcodes/
+P1068,Fuel trim additve bank 2 low,,https://www.troublecodes.net/bmwcodes/
+P1069,"Engine oil temperature (EOT) sensor, reading out of expected range",,https://www.troublecodes.net/bmwcodes/
+P1070,Fuel trim additve per ignition bank 1 low,,https://www.troublecodes.net/bmwcodes/
+P1071,Fuel trim additve per ignition bank 1 high,,https://www.troublecodes.net/bmwcodes/
+P1072,Fuel trim additve per ignition bank 2 low,,https://www.troublecodes.net/bmwcodes/
+P1075,"Mass air flow (MAF) sensor, range/ performance",,https://www.troublecodes.net/bmwcodes/
+P1076,Ambient pressure sensor learned value error,,https://www.troublecodes.net/bmwcodes/
+P1077,Ambient pressure sensor rationality check,,https://www.troublecodes.net/bmwcodes/
+P1078,"Fuel trim (FT), Bank 1, reading out of expected range",,https://www.troublecodes.net/bmwcodes/
+P1079,Fuel trim adaptation additve bank 2 fault,,https://www.troublecodes.net/bmwcodes/
+P107A,"Heated oxygen sensor (HO2S) 1, Bank 1, slow response",,https://www.troublecodes.net/bmwcodes/
+P107B,O2 sensor slow response bank 2,,https://www.troublecodes.net/bmwcodes/
+P107C,O2 sensor signal circuit slow switching from rich to lean bank 1 sensor 1,,https://www.troublecodes.net/bmwcodes/
+P1080,O2 sensor signal circuit slow switching from rich to lean bank 2 sensor 1,,https://www.troublecodes.net/bmwcodes/
+P1081,O2 sensor signal circuit slow switching from rich to lean bank 1 sensor 2,,https://www.troublecodes.net/bmwcodes/
+P1082,O2 sensor signal circuit slow switching from rich to lean bank 2 sensor 2,,https://www.troublecodes.net/bmwcodes/
+P1083,"Heated oxygen sensor (HO2S) 1, reading out of expected range",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1084,"Heated oxygen sensor (HO2S) 1, reading out of expected range",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1085,"Heated oxygen sensor (HO2S) 2, Bank 2, heater circuit fault",,https://www.troublecodes.net/bmwcodes/
+P1086,O2 sensor heater control circuit bank 2 sensor 2,,https://www.troublecodes.net/bmwcodes/
+P1087,"Heated oxygen sensor (HO2S) 1, lean shift monitoring, slow response",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1088,"Heated oxygen sensor (HO2S) 1, rich shift monitoring, slow response",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1090,"Pre-catalytic converter fuel trim (FT), incorrect value",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1091,Pre-catalyst fuel trim system bank 2,,https://www.troublecodes.net/bmwcodes/
+P1092,"Pre-catalytic converter fuel trim (FT), incorrect value",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1093,Post-catalyst fuel trim system bank 2,,https://www.troublecodes.net/bmwcodes/
+P1094,"Manifold differential pressure (MOP) sensor, bank 1, signal high",,https://www.troublecodes.net/bmwcodes/
+P1095,"Heated oxygen sensor (HO2S) 1, insufficient switching",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1096,"Fuel pump, speed too high",,https://www.troublecodes.net/bmwcodes/
+P1097,"Heated oxygen sensor (HO2S) 2, mixture shift monitoring, slow response",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1098,"Heated oxygen sensor (HO2S) 2, mixture shift monitoring, slow response",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P10A5,"Injectors, initialization error",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P10A6,"Injectors, open circuit",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P10A7,"Injectors, discharge error",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P10AA,"Injectors, discharge error",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1100,"Heated oxygen sensor (HO2S) 1, slow response after fuel cut-off",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1101,"Heated oxygen sensor (HO2S) 2, slow response after fuel cut-off",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1102,"Idle speed control (ISC) actuator, signal low",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1103,"Idle speed control (ISC) actuator, signal high",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1104,Differential intake manifold pressure (DPF),2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1105,Differential intake manifold pressure (DPF),2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1106,"Manifold absolute pressure (MAP) sensor, signal too low at engine stop",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1107,"Manifold absolute pressure (MAP) sensor, signal too low at idle",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1108,"Manifold absolute pressure (MAP) sensor, signal at low engine RPM too low at full load",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1109,"Manifold absolute pressure (MAP) sensor, signal too high under deceleration",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P110D,"Throttle position (TP) sensor AlB, reading out of expected range",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P110F,"Outside air temperature sensor, CAN data bus fault",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1111,"Engine coolant temperature (ECT) sensor, radiator outlet fault",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1112,"Engine coolant temperature (ECT) sensor, radiator outlet fault",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1115,Outside air temperature sensor circuit fault,2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1116,Charge Air pressure actuator short circuit to ground,,https://www.troublecodes.net/bmwcodes/
+P1117,Engine torque difference Bank 1 to 2 fault,,https://www.troublecodes.net/bmwcodes/
+P1118,Ambient Air pressure sensor electrical,,https://www.troublecodes.net/bmwcodes/
+P1119,"Heated oxygen sensor (HO2S) 1, insufficient switching",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P111A,"Mass air flow (MAF) sensor/volume air flow (VAF) sensor, heated oxygen sensor (HO2S), correlation",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P111B,"Mass air flow (MAF) sensor/volume air flow (VAF) sensor, heated oxygen sensor (HO2S), correlation",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P111E,"Intake air temperature (IAT) sensor 1, maximum temperature incorrect",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P111F,"Intake air temperature (IAT) sensor 1, minimum temperature incorrect",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1120,Accelerator pedal position (APP) sensor circuit fault,2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1121,Accelerator pedal position (APP) sensor 1 circuit fault,2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1122,"Accelerator pedal position (APP) sensor 1, signal low",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1123,"Accelerator pedal position (APP) sensor 1, signal high",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1124,Differential intake manifold pressure (DPF),2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1125,"Throttle motor position sensor, AlB, small reading out of expected range",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1126,"Throttle motor position sensor, AlB, large reading out of expected range",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1127,"Engine oil level sensor, implausible signal",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1129,"Engine oil level sensor, low oil level",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P112A,"Engine coolant temperature (ECT) sensor 1, maximum temperature incorrect",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P112B,"Ignition system diagnostic monitor, cylinder 3, duration too short",,https://www.troublecodes.net/bmwcodes/
+P112C,Heated oxygen sensor (HO2S) 1 circuit fault,2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P112E,"Intake manifold pressure/throttle angle, signal correlation, low",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P112F,"Intake manifold pressure/throttle angle, signal correlation, high",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1130,"Heated oxygen sensor (HO2S) 2, dynamic test fault",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1131,'A' camshaft position plausibility,,https://www.troublecodes.net/bmwcodes/
+P1132,"Heated oxygen sensor (HO2S) 1, heater circuit fault",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1134,"Heated oxygen sensor (HO2S) 1, signal fault",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1135,"Heated oxygen sensor (HO2S) 1, low voltage",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1136,"Heated oxygen sensor (HO2S) 1, high voltage",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1137,"Heated oxygen sensor (HO2S) 2, signal fault",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1139,"Heated oxygen sensor (HO2S) 2, high voltage",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P113A,Mass air flow (MAF) sensor/volume air flow,2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P113B,Misfire during start cylinder 1,,https://www.troublecodes.net/bmwcodes/
+P113C,"Intake air temperature (IAT) sensor 2, implausible signal",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P113D,Intake air temperature (IAT) sensor 2 circuit fault,2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P113F,Engine coolant temperature (ECT) sensor 1 circuit fault,2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1140,Mass air flow (MAF) sensor/throttle position,1992-2008,https://www.troublecodes.net/bmw/3-seriescompact-e36-e46-5-series-e39-7-series-e38-8-series-e31-x5-4-4l-e53-z3-1992-2002/
+P1141,Throttle position (TP) sensor 2/mass air flow,2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1142,Throttle position (TP) sensor 1/mass air flow,2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1143,"Heated oxygen sensor (HO2S) 2, signal too high",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1144,"Heated oxygen sensor (HO2S) 2, signal too low",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1145,Misfire during start cylinder 2,,https://www.troublecodes.net/bmwcodes/
+P114A,"Post catalytic converter fuel trim (FT), incorrect value",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P114B,"Post catalytic converter fuel trim (FT), incorrect value",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P114C,Misfire cylinder 3 with fuel cut-off,,https://www.troublecodes.net/bmwcodes/
+P114D,Misfire during start cylinder 4,,https://www.troublecodes.net/bmwcodes/
+P114F,Misfire cylinder 4 with fuel cut-off,,https://www.troublecodes.net/bmwcodes/
+P1150,Misfire during start cylinder 5,,https://www.troublecodes.net/bmwcodes/
+P1151,Misfire cylinder 5 with fuel cut-off,,https://www.troublecodes.net/bmwcodes/
+P1152,Misfire during start cylinder 6,,https://www.troublecodes.net/bmwcodes/
+P1153,Misfire cylinder 6 with fuel cut-off,,https://www.troublecodes.net/bmwcodes/
+P1159,"Fuel trim (FT), reading out of expected range",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P115A,Mass air flow (MAF) sensor/volume air flow,2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P115B,"Knock sensor (KS) 2, bank 1, reading out of expected range",,https://www.troublecodes.net/bmwcodes/
+P115C,Mass air flow (MAF) sensor/volume air flow,2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P115D,Mass air flow (MAF) sensor/volume air flow,2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P115E,"Intake air temperature (IAT) sensor 1, implausible signal",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P115F,"Throttle position (TP) sensor NB, correlation",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1160,Misfire cylinder 10 with fuel cut-off,,https://www.troublecodes.net/bmwcodes/
+P1161,"Fuel trim (FT), reading out of expected range",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1162,Misfire cylinder 11 with fuel cut-off,,https://www.troublecodes.net/bmwcodes/
+P1163,Misfire during start cylinder 12,,https://www.troublecodes.net/bmwcodes/
+P1164,Misfire cylinder 12 with fuel cut-off,,https://www.troublecodes.net/bmwcodes/
+P1165,"Ignition system diagnostic monitor, electrical fault",,https://www.troublecodes.net/bmwcodes/
+P1166,"Heated oxygen sensor (HO2S), signals transposed",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1167,"Heated oxygen sensor (HO2S) 1, signal too high",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1168,"Post catalytic converter fuel trim (FT), incorrect value",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P116A,Mass air flow (MAF) sensor/volume air flow,2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P116B,Mass air flow (MAF) sensor/volume air flow,2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P116C,"Mass air flow (MAF) sensor, reading out of expected range",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P116D,"Mass air flow (MAF) sensor, signal fault",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P116E,"Mass air flow (MAF) sensor, signal fault",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1171,"Barometric pressure (BARO) sensor, adaptive learning",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1172,"Barometric pressure (BARO) sensor, adaptive learning",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1173,"Barometric pressure (BARO) sensor, adaptive learning",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1174,"Fuel trim (FT), bank 1, reading out of expected range",1992-2008,https://www.troublecodes.net/bmw/3-seriescompact-e36-e46-5-series-e39-7-series-e38-8-series-e31-x5-4-4l-e53-z3-1992-2002/
+P1175,Heated catalyst current too high during heating bank 1,,https://www.troublecodes.net/bmwcodes/
+P1176,"Heated oxygen sensor (HO2S) 1, bank 1, slow response",1992-2008,https://www.troublecodes.net/bmw/3-seriescompact-e36-e46-5-series-e39-7-series-e38-8-series-e31-x5-4-4l-e53-z3-1992-2002/
+P1177,Carbon canister shut off valve control circuit electrical,,https://www.troublecodes.net/bmwcodes/
+P1178,"Heated oxygen sensor (HO2S) 1, insufficient switching",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1179,Heated catalyst power switch over temperature condition bank 2,,https://www.troublecodes.net/bmwcodes/
+P1180,"Heated oxygen sensor (HO2S) 2, slow response",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1181,"Fuel level signal, 1, incorrect value",,https://www.troublecodes.net/bmwcodes/
+P1182,"Fuel level signal, 2, incorrect value",,https://www.troublecodes.net/bmwcodes/
+P1183,"Secondary air injection (AIR), bank 1, bank 2, insufficient flow detected",,https://www.troublecodes.net/bmwcodes/
+P1184,"Heated oxygen sensor (HO2S) 1, no activity detected",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1185,"Heated oxygen sensor (HO2S) 1, no activity detected",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1186,"Heated oxygen sensor (HO2S) 2, bank 2, heater circuit fault",1992-2008,https://www.troublecodes.net/bmw/3-seriescompact-e36-e46-5-series-e39-7-series-e38-8-series-e31-x5-4-4l-e53-z3-1992-2002/
+P1187,"Secondary air injection (AIR), pump relay, signal low",,https://www.troublecodes.net/bmwcodes/
+P1188,"Fuel trim (FT), bank 1, reading out of expected range",1992-2008,https://www.troublecodes.net/bmw/3-seriescompact-e36-e46-5-series-e39-7-series-e38-8-series-e31-x5-4-4l-e53-z3-1992-2002/
+P1189,"Mass air flow (MAF)/vane air flow (VAF), flow too low",,https://www.troublecodes.net/bmwcodes/
+P1190,"Pre-catalytic converter fuel trim (FT), incorrect value",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1191,Secondary Air valve or the tube blocked,,https://www.troublecodes.net/bmwcodes/
+P1192,"Pre-catalytic converter fuel trim,(FT), incorrect value",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1193,Secondary Air valve control circuit electrical,,https://www.troublecodes.net/bmwcodes/
+P1197,Differential intake manifold pressure (DPF),2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1198,Differential intake manifold pressure (DPF),2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1199,Differential intake manifold pressure (DPF),2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P119A,"Manifold absolute pressure (MAP) sensor, signal high",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P119B,"Manifold absolute pressure (MAP) sensor, signal low",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P119D,"Fuel trim (FT), adaptation value too high",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P11A1,"Throttle position (TP) sensor, signal high",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P11A2,"Throttle position (TP) sensor, signal low",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P11A5,"Throttle position (TP) sensor, signal high",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P11A6,"Throttle position (TP) sensor, signal low",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1200,"Fuel trim (FT) upper adaptation, reading out of expected range",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1201,"Fuel trim (FT) upper adaptation, reading out of expected range",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1204,Heated oxygen sensor (HO2S) 2 circuit fault,2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1208,"Brake servo vacuum pump, open circuit",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1209,"Brake servo vacuum pump, implausible signal",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P120A,"PCV system diagnostic valve, signal high",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P120B,"PCV system diagnostic valve, signal low",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P120C,"PCV system diagnostic valve, open circuit",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P120D,"PCV hose, bank 1, defective/disconnected",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P120E,"Brake servo vacuum pump, circuit high",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P120F,"Brake servo vacuum pump, circuit low",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1215,"Catalyst temperature sensor, wrong code",,https://www.troublecodes.net/bmwcodes/
+P1216,"Fuel pump (FP), in emergency mode",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1217,"Catalyst temperature sensor, correlation error",,https://www.troublecodes.net/bmwcodes/
+P121C,Nitrogen oxides (NOx) sensor circuit fault,2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1221,"Accelerator pedal position (APP) sensor 2, reading out of expected range",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1222,"Accelerator pedal position (APP) sensor, track 2, signal low",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1223,"Accelerator pedal position (APP) sensor, track 2, signal high",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1224,"Accelerator pedal position (APP) sensor, reading out of expected range",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1226,Electronic throttle system (ETS) fault,2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1229,"Throttle motor position sensor, adaptation failure",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P122E,"Nitrogen oxides (NOx) sensor, open circuit",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P122F,"Nitrogen oxides (NOx) sensor, short circuit",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1230,Leakage diagnostic pump control circuit signal low,,https://www.troublecodes.net/bmwcodes/
+P1234,"Fuel pump (FP) relay, primary circuit, signal low",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1236,"Fuel pump (FP) relay, primary circuit, signal high",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1237,"Manifold absolute pressure (MAP) sensor 2, signal low",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1238,"Manifold absolute pressure (MAP) sensor 2, signal high",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1239,"Manifold absolute pressure (MAP) sensor 2, signal too low at engine stop",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1240,"Manifold absolute pressure (MAP) sensor 2, signal too low at idle",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1241,"Manifold absolute pressure (MAP) sensor 2, signal at low engine RPM too low at full load",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1242,"Manifold absolute pressure (MAP) sensor 2, pressure too high under deceleration",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1244,Diagnostic module tank leakage pump control circuit signal low,,https://www.troublecodes.net/bmwcodes/
+P1247,"Barometric pressure, signal fault",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1249,"Fuel pressure regulator control solenoid, open circuit",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P124C,"Nitrogen oxides (NOx) sensor, no signal on starting",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P124D,"Nitrogen oxides (NOx) sensor, no signal",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1250,Manifold absolute pressure too high,2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1252,"Fuel tank leakage diagnostic module, pump current too high",,https://www.troublecodes.net/bmwcodes/
+P1255,Manifold absolute pressure too low,2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1258,"Nitrogen oxides (NOx) sensor, heater output too low",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P125C,"Nitrogen oxides (NOx) sensor, heater supply voltage",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P126E,"Nitrogen oxides (NOx) sensor, incorrect signal",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1270,Engine torque difference bank 1 to 2 fault,1992-2002,https://www.troublecodes.net/bmw/3-seriescompact-e36-e46-5-series-e39-7-series-e38-8-series-e31-x5-4-4l-e53-z3-1992-2002/
+P1271,"Fuel tank leakage diagnostic module, pump current too high",,https://www.troublecodes.net/bmwcodes/
+P1280,Air assisted injector system circuit fault,2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1283,Air assisted injector air control valve circuit fault,2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1284,Diagnostic module tank leakage switching solenoid control circuit signal low,,https://www.troublecodes.net/bmwcodes/
+P1285,Diagnostic module tank leakage switching solenoid control circuit signal high,,https://www.troublecodes.net/bmwcodes/
+P1287,"Secondary air injection (AIR), pump relay, signal low",,https://www.troublecodes.net/bmwcodes/
+P1288,Secondary Air injection pump with series resistor control circuit electrical,,https://www.troublecodes.net/bmwcodes/
+P1289,Heated catalyst heater power switch temperature sensor electrical bank 1,,https://www.troublecodes.net/bmwcodes/
+P128E,Nitrogen oxides (NOx) sensor circuit fault,2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P129B,"Manifold absolute pressure (MAP) sensor, reading out of expected range",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P129D,"Intake manifold pressure, maximum pressure incorrect",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P129E,"Intake manifold pressure, minimum pressure incorrect",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1300,"Camshaft position (CMP) sensor A, timing error",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1301,"Ignition system diagnostic monitor, cylinder 1, duration too short",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1302,"Ignition system diagnostic monitor, cylinder 2, duration too short",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1303,"Ignition system diagnostic monitor, cylinder 3, duration too short",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1304,"Ignition system diagnostic monitor, cylinder 4, duration too short",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1305,Heated catalyst battery temperature sensor 2 electrical,,https://www.troublecodes.net/bmwcodes/
+P1306,Heated catalyst battery temperature sensor 1 or 2 plausibility,,https://www.troublecodes.net/bmwcodes/
+P130A,"Camshaft position (CMP) sensor B, timing error",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1313,"Camshaft position (CMP) actuator, implausible signal",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1314,"Fuel trim (mixture), deviation with low fuel level",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1315,"Camshaft position (CMP) sensor A, signal fault",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1316,"Camshaft position (CMP) sensor A, signal fault",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1317,"Camshaft position (CMP) actuator B, reading out of expected range",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1318,"Camshaft position (CMP) sensor B, signal fault",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1319,"Camshaft position (CMP) sensor B, signal fault",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1320,"Flywheel adaptation for misfire detection, range",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1321,"Flywheel adaptation for misfire detection, performance fault",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1326,"Camshaft position (CMP) sensor A, timing reference, out of range",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1327,"Knock sensor (KS) 2, signal low",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1328,"Knock sensor (KS) 2, signal high",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1329,Leakage diagnostic pump reed switch did not open,,https://www.troublecodes.net/bmwcodes/
+P1330,Evaporative emissions system leak detected,,https://www.troublecodes.net/bmwcodes/
+P1331,"Camshaft position (CMP) sensor B, timing reference, out of range",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1332,Brake boost vacuum system mechanical failure,,https://www.troublecodes.net/bmwcodes/
+P1333,Downstream throttle Air leak,,https://www.troublecodes.net/bmwcodes/
+P1338,"Camshaft position (CMP) sensor A, phase position fault",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1339,"Camshaft position (CMP) sensor B, phase position fault",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1340,Multiple cylinder (s) misfire during start,2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1341,Multiple cylinder (s) misfire with fuel cut-off,2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1342,"Misfire detected during start-up, cylinder 1",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1343,"Cylinder misfire with fuel cut-off, cylinder 1",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1344,"Misfire detected during start-up, cylinder 2",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1345,"Cylinder misfire with fuel cut-off, cylinder 2",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1346,"Misfire detected during start-up, cylinder 3",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1347,"Cylinder misfire with fuel cut-off, cylinder 3",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1348,"Misfire detected during start-up, cylinder 4",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1349,"Cylinder misfire with fuel cut-off, cylinder 4",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1350,Idle speed control valve closing solenoid control circuit signal high or low,,https://www.troublecodes.net/bmwcodes/
+P1351,Idle speed control valve closing solenoid control circuit signal low,,https://www.troublecodes.net/bmwcodes/
+P1352,Idle speed control valve closing solenoid control open circuit,,https://www.troublecodes.net/bmwcodes/
+P1353,Idle speed control valve closing solenoid control circuit electrial,,https://www.troublecodes.net/bmwcodes/
+P1354,Idle speed control valve open solenoid control circuit signal high,,https://www.troublecodes.net/bmwcodes/
+P1355,Idle speed control valve open solenoid control circuit signal low,,https://www.troublecodes.net/bmwcodes/
+P1356,Idle speed control valve opening solenoid control open circuit,,https://www.troublecodes.net/bmwcodes/
+P1357,Idle speed control (ISC) actuator fault,,https://www.troublecodes.net/bmwcodes/
+P1358,"Battery temperature sensor circuit, electrical fault",,https://www.troublecodes.net/bmwcodes/
+P1359,"Battery temperature sensor circuit, electrical fault",,https://www.troublecodes.net/bmwcodes/
+P135B,"Knock sensor (KS) 2, reading out of expected range",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P135C,Knock sensor (KS) 2 circuit fault,2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1360,"Battery temperature sensor circuit, current error",,https://www.troublecodes.net/bmwcodes/
+P1361,Idle speed control valve stuck,,https://www.troublecodes.net/bmwcodes/
+P1362,"Manifold differential pressure circuit, electrical fault",,https://www.troublecodes.net/bmwcodes/
+P1363,"Manifold differential pressure circuit, signal low",,https://www.troublecodes.net/bmwcodes/
+P1364,"Manifold differential pressure circuit, signal high",,https://www.troublecodes.net/bmwcodes/
+P1365,"Engine off timer, implausible signal",,https://www.troublecodes.net/bmwcodes/
+P1366,"Ignition coil A, primary/secondary, signal low",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1367,"Ignition coil B, primary/secondary, signal low",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P136D,"Ignition coil 1, ionization current fault",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P136E,"Ignition coil 2, ionization current fault",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P136F,"Ignition coil 3, ionization current fault",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1376,"Ignition coil 4, ionization current fault",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1377,"MS40/41/42/46/M5. 2: Inlet camshaft control system, end position, plausibility",,https://www.troublecodes.net/bmwcodes/
+P1381,"ECM self-test, knock control fault",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1382,"ECM self-test, knock control fault",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1383,Ignition circuit fault,1992-2008,https://www.troublecodes.net/bmw/3-seriescompact-e36-e46-5-series-e39-7-series-e38-8-series-e31-x5-4-4l-e53-z3-1992-2002/
+P1384,"Oil quality sensor, communication error",,https://www.troublecodes.net/bmwcodes/
+P1385,"Inlet camshaft control system, camshaft position, plausibility",,https://www.troublecodes.net/bmwcodes/
+P1386,Knock sensor (s) (KS) circuit fault,1992-2008,https://www.troublecodes.net/bmw/3-seriescompact-e36-e46-5-series-e39-7-series-e38-8-series-e31-x5-4-4l-e53-z3-1992-2002/
+P1396,"Crankshaft position (CKP) sensor/engine speed (RPM) sensor 1 & 2, faulty signal",1992-2008,https://www.troublecodes.net/bmw/3-seriescompact-e36-e46-5-series-e39-7-series-e38-8-series-e31-x5-4-4l-e53-z3-1992-2002/
+P1397,Camshaft position (CMP) sensor 2 circuit fault,2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P139C,"Crankshaft position (CKP) sensor, signal error",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P139D,"Timing reference, high resolution signal A, intermittent/erratic pulses",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P139E,"Timing reference, high resolution signal A fault",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1401,Camshaft position actuator 'A' control circuit signal high bank 1,,https://www.troublecodes.net/bmwcodes/
+P1402,"Camshaft position (CMP) actuator, exhaust camshaft, ECM output stage",,https://www.troublecodes.net/bmwcodes/
+P1403,Idle Air control actuator 2 target position fault,,https://www.troublecodes.net/bmwcodes/
+P1404,Camshaft position actuator 'B' control open circuit bank 1,,https://www.troublecodes.net/bmwcodes/
+P1405,Camshaft position actuator 'B' control open circuit bank 2,,https://www.troublecodes.net/bmwcodes/
+P1406,Camshaft position actuator 'B' control circuit signal low bank 2,,https://www.troublecodes.net/bmwcodes/
+P1407,"Fuel level, signal fault",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1408,"Fuel level, signal fault",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1409,"Fuel level 1, CAN data bus fault",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P140A,"Secondary air injection (AIR) system, insufficient flow detected",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P140B,"Secondary air injection (AIR) system, insufficient flow detected",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P140C,"Secondary air injection (AIR) system, insufficient flow detected",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P140D,Secondary air injection (AIR) solenoid circuit fault,2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P140E,"Injection cut-off, fuel level too low",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1410,"Fuel level, implausible signal",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1411,Secondary air injection (AIR) pump fault,2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1412,"Secondary air injection (AIR) pump/secondary air injection (AIR) solenoid, mechanical fault",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1413,"Secondary air injection (AIR) pump relay, signal low",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1414,"Secondary air injection (AIR) pump relay, signal high",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1415,Mass air flow (MAF) sensor/volume air flow,2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1416,"Secondary air injection (AIR) solenoid, performance fault or solenoid stuck off",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1417,Throttle control system,2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1418,Secondary air injection (AIR) solenoid fault,2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1419,Mass air flow (MAF) sensor 2 circuit fault,2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1420,Secondary air injection (AIR) solenoid circuit fault,2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1421,"Engine position system B, bank 1, performance",,https://www.troublecodes.net/bmwcodes/
+P1422,"Engine position system A, bank 1, performance",,https://www.troublecodes.net/bmwcodes/
+P1423,"Secondary air injection (AIR) system, bank 1, insufficient flow detected",1992-2008,https://www.troublecodes.net/bmw/3-seriescompact-e36-e46-5-series-e39-7-series-e38-8-series-e31-x5-4-4l-e53-z3-1992-2002/
+P1424,Mass air flow (MAF) sensor/volume air flow,2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1429,"Fuel tank leakage diagnostic module, heater",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P142E,"Injection cut-off, fuel pressure too low in high pressure system",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P142F,"Injection cut-off, fuel pressure too low in low pressure system",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1430,"Fuel tank leakage diagnostic module, heater output too low",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1431,"Fuel tank leakage diagnostic module, heater output too high",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1432,"Secondary air injection (AIR) system, incorrect flow detected",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1433,"Fuel level 2, CAN data bus fault",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1434,Fuel tank leakage diagnostic module,2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1436,"Fuel system leak detection pump, open circuit",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1437,"Fuel system leak detection pump, reading out of expected range",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1438,"Evaporative emission (EVAP) canister purge valve, open circuit",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1439,Control module selection,,https://www.troublecodes.net/bmwcodes/
+P143A,Direct ozone reduction catalytic converter temperature sensor fault,2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P143B,Direct ozone reduction catalytic converter temperature sensor fault,2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P143C,"Direct ozone reduction catalytic converter temperature sensor/engine coolant temperature (ECT) sensor, radiator outlet, correlation",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P143E,"Direct ozone reduction catalytic converter temperature sensor, signal error",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1440,"Cruise control signal, interface fault",,https://www.troublecodes.net/bmwcodes/
+P1441,"Fuel tank leakage diagnostic module, open circuit",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1442,"Fuel tank leakage diagnostic module, pump control signal low",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1443,"Fuel tank leakage diagnostic module, pump control signal high",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1444,"Fuel tank leakage diagnostic module, open circuit",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1445,"Fuel tank leakage diagnostic module, pump control signal low",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1446,"Fuel tank leakage diagnostic module, pump control signal high",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1447,"Fuel tank leakage diagnostic module, pump current too high during test",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1448,"Fuel tank leakage diagnostic module, pump current too low",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1449,"Fuel tank leakage diagnostic module, pump current too high",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P144A,"Fuel level/fuel tank capacity, correlation",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P144B,"Fuel level/fuel consumption, correlation",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1450,"Fuel tank leakage diagnostic module, solenoid control open circuit",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1451,"Fuel tank leakage diagnostic module, solenoid control signal low",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1452,"Fuel tank leakage diagnostic module, solenoid control signal high",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1453,"Secondary air injection (AIR) system, bank 1, electrical fault",1992-2008,https://www.troublecodes.net/bmw/3-seriescompact-e36-e46-5-series-e39-7-series-e38-8-series-e31-x5-4-4l-e53-z3-1992-2002/
+P1454,"Secondary air injection (AIR) system, electrical fault",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1456,"Heated catalyst heater, supply voltage circuit fault",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1457,"Heated catalyst heater temperature sensor, signal fault",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1459,"Charging system, battery discharged/disconnected",,https://www.troublecodes.net/bmwcodes/
+P1460,"Charging system, battery discharged",,https://www.troublecodes.net/bmwcodes/
+P1461,"Heated catalyst heater, signal too low",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1462,"Heated catalyst heater control module, EEPROM error",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1463,Heated catalyst battery temperature sensor 1 circuit fault,2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1464,Heated catalyst battery temperature sensor 2 circuit fault,2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1465,"Heated catalyst battery temperature sensor 1/2, implausible signal",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1466,"Heated catalyst battery temperature sensor, signal voltage fault",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1467,"Heated catalyst battery temperature sensor, voltage fault",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1468,"Throttle valve adaptation, limp home position incorrect",,https://www.troublecodes.net/bmwcodes/
+P1470,"Evaporative emission (EVAP) canister purge valve, ECM output stage",1992-2008,https://www.troublecodes.net/bmw/3-seriescompact-e36-e46-5-series-e39-7-series-e38-8-series-e31-x5-4-4l-e53-z3-1992-2002/
+P1471,"Fuel system leak detection pump, open circuit",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1472,Fuel tank leakage diagnostic module circuit fault,2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1473,"Fuel tank leakage diagnostic module, implausible signal",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1475,Evaporative emission (EVAP) system fault,1992-2008,https://www.troublecodes.net/bmw/3-seriescompact-e36-e46-5-series-e39-7-series-e38-8-series-e31-x5-4-4l-e53-z3-1992-2002/
+P1476,Evaporative emission (EVAP) system fault,2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1477,Evaporative emission (EVAP) system circuit fault,2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1478,Evaporative emission (EVAP) system fault,2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1479,"Accelerator pedal position (APP) sensor, supply voltage 1, electrical fault",,https://www.troublecodes.net/bmwcodes/
+P1497,Intake air leak,2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1498,"Cruise control module self-test, internal fault",,https://www.troublecodes.net/bmwcodes/
+P14A3,Pressure of diesel particulate filter implausible to atmospheric pressure or boost pressure,,https://www.troublecodes.net/bmwcodes/
+P14C0,Cruise control signal fault,,https://www.troublecodes.net/bmwcodes/
+P14C1,"Cruise control signal, implausible signal",,https://www.troublecodes.net/bmwcodes/
+P14C2,"ECM, internal fault",,https://www.troublecodes.net/bmwcodes/
+P14C3,"Throttle valve actuator, start test, adaptive learning not complete",,https://www.troublecodes.net/bmwcodes/
+P14C4,Check-engine light circuit fault,,https://www.troublecodes.net/bmwcodes/
+P14C5,"Throttle valve adaptation, limp home position failed",,https://www.troublecodes.net/bmwcodes/
+P14C6,"ECM, internal fault",,https://www.troublecodes.net/bmwcodes/
+P1500,"Idle speed control (ISC) actuator, actuator stuck open",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1501,"Idle speed control (ISC) actuator, actuator stuck closed",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1502,"Idle speed control (ISC) actuator, closing coil, signal high",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1503,"Idle speed control (ISC) actuator, closing coil, signal low",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1504,"Idle speed control (ISC) actuator, closing coil, open circuit",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1505,"ECM self-test, throttle position (TP) monitoring fault",,https://www.troublecodes.net/bmwcodes/
+P1506,"Idle speed control (ISC) actuator, opening coil, signal high",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1507,"Idle speed control (ISC) actuator, opening coil, signal low",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1508,"Idle speed control (ISC) actuator, opening coil, open circuit",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1509,Idle speed control (ISC) actuator fault,1992-2008,https://www.troublecodes.net/bmw/3-seriescompact-e36-e46-5-series-e39-7-series-e38-8-series-e31-x5-4-4l-e53-z3-1992-2002/
+P150A,"ECM self-test, cruise control distance monitoring fault",,https://www.troublecodes.net/bmwcodes/
+P150B,"ECM self-test, torque converter clutch (TCC) monitoring fault",,https://www.troublecodes.net/bmwcodes/
+P150C,"ECM self-test, torque loss monitoring fault",,https://www.troublecodes.net/bmwcodes/
+P150D,"ECM self-test, electronic stability program (ESP) monitoring",,https://www.troublecodes.net/bmwcodes/
+P150E,"ECM self-test, speed limitation monitoring fault",,https://www.troublecodes.net/bmwcodes/
+P150F,CAN interface time out,,https://www.troublecodes.net/bmwcodes/
+P1510,"Idle speed control (ISC) actuator, actuator stuck",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1511,Intake manifold air control solenoid circuit fault,1992-2008,https://www.troublecodes.net/bmw/3-seriescompact-e36-e46-5-series-e39-7-series-e38-8-series-e31-x5-4-4l-e53-z3-1992-2002/
+P1512,"Intake manifold air control system, signal low",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1513,"Intake manifold air control system, signal high",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1515,Internal engine off timer performance,2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1516,"Heater control thermostat circuit, reading out of expected range",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1519,"Inlet camshaft control system, plausibility",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P151A,"VVT control circuit fault, implausible sensor data, bank 1",,https://www.troublecodes.net/bmwcodes/
+P151B,"VVT control circuit, reset fault, bank 2",,https://www.troublecodes.net/bmwcodes/
+P151C,"VVT control circuit fault, implausible sensor data, bank 2",,https://www.troublecodes.net/bmwcodes/
+P151F,"CAN data bus, vehicle speed sensor (VSS), time out",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1520,"Exhaust camshaft control system, end position, plausibility",1992-2008,https://www.troublecodes.net/bmw/3-seriescompact-e36-e46-5-series-e39-7-series-e38-8-series-e31-x5-4-4l-e53-z3-1992-2002/
+P1521,"VVT sensor circuit fault, implausible sensor data, bank 1",,https://www.troublecodes.net/bmwcodes/
+P1523,"Exhaust camshaft control system, camshaft position, plausibility",1992-2008,https://www.troublecodes.net/bmw/3-seriescompact-e36-e46-5-series-e39-7-series-e38-8-series-e31-x5-4-4l-e53-z3-1992-2002/
+P1524,"Camshaft position (CMP) actuator A, signal high",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1525,"Camshaft position (CMP) actuator, inlet camshaft, ECM output stage",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1526,"Inlet camshaft control system, bank 2, ECM",1992-2002,https://www.troublecodes.net/bmw/3-seriescompact-e36-e46-5-series-e39-7-series-e38-8-series-e31-x5-4-4l-e53-z3-1992-2002/
+P1527,"VVT supply voltage circuit fault, signal low, bank 2",,https://www.troublecodes.net/bmwcodes/
+P1528,"VVT self-test, out of range, bank 1",,https://www.troublecodes.net/bmwcodes/
+P1529,"Camshaft position (CMP) actuator, exhaust camshaft, ECM output stage",1992-2008,https://www.troublecodes.net/bmw/3-seriescompact-e36-e46-5-series-e39-7-series-e38-8-series-e31-x5-4-4l-e53-z3-1992-2002/
+P152A,"Vehicle speed sensor (VSS), vehicle speed too low compared to reference value",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P152B,"Vehicle speed sensor (VSS), vehicle speed too low compared to reference value",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P152C,"Idle speed control (ISC) actuator, incorrect signal",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P152D,"Idle speed control (ISC) actuator, signal fault",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P152E,"Idle speed control (ISC) actuator, signal correlation",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P152F,"Idle speed control (ISC) actuator, reset error",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1530,"Camshaft position (CMP) actuator B, signal high",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1531,"Camshaft position (CMP) actuator B, open circuit",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1532,"VVT control motor, bank 1, position circuit fault",,https://www.troublecodes.net/bmwcodes/
+P1533,"VVT actuator, bank 1, direction of rotation fault",,https://www.troublecodes.net/bmwcodes/
+P1534,"VVT control motor, bank 2, position circuit fault",,https://www.troublecodes.net/bmwcodes/
+P153E,"Idle speed control (ISC) actuator, signal correlation",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P153F,"Idle speed control (ISC) actuator, reset error",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1540,"Throttle valve a¥tuator, signal fault",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1541,"VVT CAN time out, bank 1",,https://www.troublecodes.net/bmwcodes/
+P1542,Accelerator pedal position (APP) sensor circuit fault,2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1543,"Throttle position (TP) sensor 1, signal low",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1544,"Throttle position (TP) sensor 1, signal high",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1545,"Throttle position (TP) sensor 1, implausible signal",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1546,"ECM, internal fault, checksum error",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1547,"ECM, internal fault, CAN data bus signal not received in time",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P154C,"Throttle valve actuator, incorrect signal",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P154E,"Throttle valve actuator, signal correlation",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P154F,"Throttle valve actuator, reset error",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1550,Idle speed control (ISC) actuator fault,1992-2008,https://www.troublecodes.net/bmw/3-seriescompact-e36-e46-5-series-e39-7-series-e38-8-series-e31-x5-4-4l-e53-z3-1992-2002/
+P1551,"ECM, internal fault, time out",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1552,"Camshaft position (CMP) actuator A, open circuit",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1553,"Engine position system 8, bank 1, performance",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1554,"Engine position system A, bank 1, performance",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1556,"AIC compressor, signal low",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1558,Throttle valve actuator circuit fault,2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P155A,"VVT control circuit, bank 1 circuit fault",,https://www.troublecodes.net/bmwcodes/
+P1560,"Camshaft position (CMP) actuator B, open circuit",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1561,"Idle air control (IAC) system, bank 1, engine rpm too low after cold start",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1562,"Idle air control (IAC) system, bank 1, engine rpm too high after cold start",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1563,"VVT control motor, bank 1, supply voltage signal low",,https://www.troublecodes.net/bmwcodes/
+P1564,"ECM, programming error",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1565,"Multifunction steering wheel, interface fault",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1569,"VVT control motor, bank 2, supply voltage signal low",,https://www.troublecodes.net/bmwcodes/
+P156A,"Throttle valve adaptation, signal monitoring fault",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P156B,"Throttle valve adaptation, adaptation failure",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P156C,"Throttle valve adaptation, control deviation",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P156D,"Throttle valve, enable line signal low",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P156E,"Throttle valve, enable line signal high",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P156F,"Throttle valve, open circuit",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1570,"Engine control module (ECM), sensor supply circuit A, low output",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1571,"Engine control module (ECM), sensor supply circuit A, high output",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1572,"Engine control module (ECM), sensor supply circuit A, signal fault",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1573,"Engine control module (ECM), sensor supply circuit B, low output",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1574,"Engine control module (ECM), sensor supply circuit 8, high output",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1575,"Engine control module (ECM), sensor supply circuit B, signal fault",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1576,"VVT control motor, bank 2 supply voltage circuit fault",,https://www.troublecodes.net/bmwcodes/
+P1577,"VVT limp home mode, bank 1 circuit fault",,https://www.troublecodes.net/bmwcodes/
+P1578,"VVT limp home mode, bank 1, full stroke position not reached",,https://www.troublecodes.net/bmwcodes/
+P1580,"Throttle valve actuator, mechanical fault",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1581,"ECM, ignition switch supply voltage, supply voltage low",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1582,"VVT limp home mode, bank 1, mass air flow (MAF) signal fault",,https://www.troublecodes.net/bmwcodes/
+P1583,"VVT starting position/rest position comparison, circuit fault, bank 1",,https://www.troublecodes.net/bmwcodes/
+P1584,"VVT sensor circuit, reset fault, bank 2",,https://www.troublecodes.net/bmwcodes/
+P1585,"Random/multiple cylinder (s), misfire detected",1992-2008,https://www.troublecodes.net/bmw/3-seriescompact-e36-e46-5-series-e39-7-series-e38-8-series-e31-x5-4-4l-e53-z3-1992-2002/
+P1586,"VVT control module, bank 1, internal fault",,https://www.troublecodes.net/bmwcodes/
+P1587,"VVT control module, bank 2, internal fault",,https://www.troublecodes.net/bmwcodes/
+P1588,"VVT overload protection, signal high, bank 1",,https://www.troublecodes.net/bmwcodes/
+P1589,Knock sensor (s) (KS) circuit fault,1992-2008,https://www.troublecodes.net/bmw/3-seriescompact-e36-e46-5-series-e39-7-series-e38-8-series-e31-x5-4-4l-e53-z3-1992-2002/
+P158A,"Idle speed control (ISC) actuator, fail safe mode",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P158B,"Idle speed control (ISC) actuator, diagnostic error",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P158C,"Idle speed control (ISC) actuator, adaptation failure",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P158D,"Idle speed control (ISC) actuator, control position error",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1590,"Throttle position (TP) sensor 2, signal low",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1591,"Throttle position (TP) sensor 2, signal high",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1592,"Throttle position (TP) sensor 2, implausible signal",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1593,"Intake manifold air control solenoid, ECM",1992-2008,https://www.troublecodes.net/bmw/3-seriescompact-e36-e46-5-series-e39-7-series-e38-8-series-e31-x5-4-4l-e53-z3-1992-2002/
+P1598,"VVT overload protection, control motor, current high, bank 1",,https://www.troublecodes.net/bmwcodes/
+P1599,"CAN data bus, transmission control module",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P159D,"Idle speed control (ISC) actuator, control position error",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P15A1,"VVT overload protection, signal high, bank 2",,https://www.troublecodes.net/bmwcodes/
+P15A2,"VVT overload protection, ECU temperature, signal high, bank 2",,https://www.troublecodes.net/bmwcodes/
+P15A3,"VVT overload protection, control motor temperature, signal high, bank 2",,https://www.troublecodes.net/bmwcodes/
+P15A6,"VVT overload protection, control motor, current high, bank 2",,https://www.troublecodes.net/bmwcodes/
+P15A7,"Manifold differential pressure (MDP) sensor, bank 1, pressure above upper limit",,https://www.troublecodes.net/bmwcodes/
+P15B9,Check valve (intake manifold) leak detected,,https://www.troublecodes.net/bmwcodes/
+P1600,"Engine control module (ECM), RAM error",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1602,ECM self-test fault,2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1603,"ECM self-test, torque monitoring",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1604,"ECM self-test, engine speed monitoring",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1605,"ECM, torque limitation request",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1606,"ECM, memory fault, internal fault",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1607,CAN data bus version,2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1608,"ECM, serial communication error",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1609,"Voltage regulation, serial communication error",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P160A,"Manifold differential pressure (MOP) sensor, bank 1, pressure above upper limit",,https://www.troublecodes.net/bmwcodes/
+P160C,"Voltage regulation, system voltage high",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P160D,"Voltage regulation, system voltage low",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P160E,Voltage regulation circuit fault,2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P160F,"Mass air flow (MAF)/volume air flow (VAF), 1, incorrect signal",,https://www.troublecodes.net/bmwcodes/
+P1610,"Heated catalyst heater control module, communication fault",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1611,"Transmission control module (TCM), communication fault",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1612,"Instrument panel, communication fault",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1613,"CAN data bus, automatic stability control",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1614,"Mass air flow (MAF)/volume air flow (VAF), A, above upper limit",,https://www.troublecodes.net/bmwcodes/
+P1615,"Engine control module (ECM), processor fault, SPI-bus failure",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1616,"Engine control module (ECM), coding memory, memory checksum error",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1617,"Engine control module (ECM), controller fault",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1619,"Engine coolant thermostat control circuit, signal low",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P161A,"Fuel tank vent valve, signal high",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P161C,"Fuel tank vent valve, open circuit",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1620,"Engine coolant thermostat control circuit, signal high",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1622,"Engine coolant temperature (ECT) sensor, ECM controlled cooling system, ECM output stage",1992-2008,https://www.troublecodes.net/bmw/3-seriescompact-e36-e46-5-series-e39-7-series-e38-8-series-e31-x5-4-4l-e53-z3-1992-2002/
+P1623,Accelerator pedal position (APP) sensor circuit fault,2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1624,Accelerator pedal position (APP) sensor 1 circuit fault,2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1625,Accelerator pedal position (APP) sensor 2 circuit fault,2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1628,"Throttle valve actuator, return spring test fault",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1629,"Throttle valve actuator, return spring test fault",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P162D,"Throttle position control, throttle valve stuck permanently",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1630,"ECM, voltage cut-off detected",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1631,"Throttle valve actuator, return spring test fault",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1632,"Throttle valve, adaptation failure",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1633,"Throttle valve adaptation, limp-home position incorrect",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1634,"Throttle valve adaptation, return spring test failed",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1635,"Throttle valve adaptation, mechanical stop not adapted",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1636,Throttle valve control circuit fault,2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1637,"Throttle position control, control deviation",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1638,"Throttle position control, throttle valve stuck temporarily",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1639,"Throttle position control, throttle valve stuck permanently",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P163A,ECM internal temperature too low,2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P163B,"Throttle valve adaptation, adaptation failure",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P163C,"ECM, voltage too high",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P163E,"ECM, communication fault",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P163F,"ECM, ND conversion monitoring, implausible signal",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1640,"Engine control module (ECM), RAM/ROM",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1641,"Battery temperature sensor circuit, electrical fault",,https://www.troublecodes.net/bmwcodes/
+P1642,Battery temperature sensor circuit,,https://www.troublecodes.net/bmwcodes/
+P1643,"Throttle valve actuator, implausible signal",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1644,"Throttle valve adaptation, mechanical stop not adapted",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1645,"Manifold differential pressure circuit, electrical fault",,https://www.troublecodes.net/bmwcodes/
+P1648,"Engine control (EC) relay, voltage too high",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1649,"Manifold differential pressure circuit, signal low",,https://www.troublecodes.net/bmwcodes/
+P164A,"Engine control (EC) relay, voltage too low",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P164C,Accelerator pedal position (APP) sensor 1 circuit fault,2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1650,"Battery temperature sensor circuit, electrical fault",,https://www.troublecodes.net/bmwcodes/
+P1653,"Transmission torque, incorrect signal",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1654,"CAN data bus signal, time out",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P165F,"Heated oxygen sensor (HO2S) 1, signal fault",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1663,"Immobilizer control module, incorrect coding",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P166A,Battery temperature sensor circuit,,https://www.troublecodes.net/bmwcodes/
+P166B,"Oil quality sensor, communication error",,https://www.troublecodes.net/bmwcodes/
+P166C,"Oil quality sensor, communication error",,https://www.troublecodes.net/bmwcodes/
+P166F,"Vehicle speed sensor (VSS), speed too low compared to reference value",,https://www.troublecodes.net/bmwcodes/
+P1670,"Transmission control, incorrect signal",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1675,"Throttle valve actuator, start test, adaptation required",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1676,"Engine off timer, time out",,https://www.troublecodes.net/bmwcodes/
+P1677,"Cold start idle air control (IAC) system, RPM higher then expected",,https://www.troublecodes.net/bmwcodes/
+P1678,"Cold start idle air control (IAC) system, RPM lower then expected",,https://www.troublecodes.net/bmwcodes/
+P1679,"Electronic throttle system (ETS), monitor level 2/3, low engine torque detected",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P167E,"ECM, internal error, reference voltage too high",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P167F,"ECM, internal error, reference voltage too low",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1680,"ETC monitor, processor fault",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1681,"ETC monitor, engine speed calculation error",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1682,"Electronic throttle system (ETS), monitor level 2/3, idle speed fault",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1684,"Electronic throttle system (ETS), monitor level 2/3 fault",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1685,"Electronic throttle system (ETS), monitor level 2/3 fault",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1686,"ETC monitor, pedal position sensor, diagnostic error",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1687,"Electronic throttle system (ETS), monitor level 2/3, throttle motor position sensor diagnostic error",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1689,"Electronic throttle system (ETS), monitor level 2/3, incorrect engine torque",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P168D,"Throttle valve actuator, limp-home position incorrect",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1690,Check-engine light circuit fault,1992-2008,https://www.troublecodes.net/bmw/3-seriescompact-e36-e46-5-series-e39-7-series-e38-8-series-e31-x5-4-4l-e53-z3-1992-2002/
+P1691,"Electronic throttle system (ETS), monitor level",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1692,"Electronic throttle system (ETS), monitor level",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1693,"Electronic throttle system (ETS), monitor level",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1694,"Throttle valve actuator, start test, return spring test and limp-home position failed",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1696,"Engine control (EC) relay, control circuit, signal low",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1697,"Engine control (EC) relay, control circuit, signal high",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1698,"Transmission control module, control error",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P1699,"Transmission control module, checksum error",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P169A,"Throttle valve actuator, limp-home position incorrect",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P16A0,"Charging system, battery discharged/ disconnected",,https://www.troublecodes.net/bmwcodes/
+P16A1,"ECM, internal fault, checksum error",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P16A2,"ECM, internal fault, checksum error",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P16A3,"ECM, internal fault, memory error",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P16A4,"ECM, internal fault, knock sensor (KS) bus",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P16A5,"ECM, internal fault, output stage bus",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P16A6,"ECM self-test, cruise control monitoring",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P16A7,"ECM self-test, MAF sensor monitoring",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P16A8,"ECM self-test, throttle position monitoring",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P16A9,"ECM self-test, vehicle speed signal",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P16B0,"Engine control module (ECM), incorrect voltage",,https://www.troublecodes.net/bmwcodes/
+P16B1,"ECM self-test, idle air control (IAC) system fault",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P16B2,"ECM self-test, idle air control (IAC) system fault",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P16B3,"Throttle valve adaptation, aborted",,https://www.troublecodes.net/bmwcodes/
+P16B4,"ECM self-test, cruise control distance monitoring",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P16B5,"ECM self-test, sequential mechanical gearbox monitoring",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P16B6,"ECM self-test, ETC monitoring",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P16B7,"ECM self-test, torque converter clutch (TCC)",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P16B8,"Engine control module (ECM), RAM fault",,https://www.troublecodes.net/bmwcodes/
+P16B9,"ECM self-test, torque loss monitoring",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P16C0,"Starter request circuit, engine start request while engine is running",,https://www.troublecodes.net/bmwcodes/
+P16C1,"ECM self-test, torque monitoring",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P16C2,"ECM self-test, engine speed limitation monitoring",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P16C3,"ECM self-test, engine speed limitation reset",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P16C5,Engine control (EC) relay circuit fault,2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P16C6,"Throttle position (TP) control circuit, internal fault",,https://www.troublecodes.net/bmwcodes/
+P16C8,"Throttle position (TP) control circuit, speed ratio error",,https://www.troublecodes.net/bmwcodes/
+P1732,"ECM, knock sensor (KS) control, internal failure",,https://www.troublecodes.net/bmwcodes/
+P1770,"CAN data bus monitoring, ETC time out",,https://www.troublecodes.net/bmwcodes/
+P3000,"Fuel rail pressure (FRP) sensor, signal higher than expected",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P3001,"Fuel rail pressure (FRP) sensor, signal lower than expected",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P3002,"Fuel rail pressure (FRP), flow rate control, pressure too low",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P3003,"Fuel rail pressure (FRP), flow rate control, pressure too high",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P3004,"Fuel rail pressure (FRP), flow rate control, maximum pressure exceeded",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P3005,"Fuel rail pressure (FRP), pressure control, pressure too low",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P3006,"Fuel rail pressure (FRP), pressure control, pressure too high",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P3007,"Fuel rail pressure (FRP), pressure control, maximum pressure exceeded",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P3008,"Heated oxygen sensor (HO2S) 1, signal low after cold start",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P3010,"Heated oxygen sensor (HO2S) 2, signal low after cold start",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P3012,"Heated oxygen sensor (HO2S) 1, adaptation value too high",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P3014,"Heated oxygen sensor (HO2S) 1, voltage fault",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P3016,"Heated oxygen sensor (HO2S) 1, calibration fault",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P3018,"Heated oxygen sensor (HO2S) 1, lambda control fault",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P3020,"Heated oxygen sensor (HO2S) 1, signal voltage fault",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P3022,"Heated oxygen sensor (HO2S) 1, communication fault",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P3024,"Heated oxygen sensor (HO2S) 1, initialization failure",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P3026,"Heated oxygen sensor (HO2S) 1, operating temperature fault",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P3028,"Heated oxygen sensor (HO2S) 1, no activity",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P3030,"Heated oxygen sensor (HO2S) 1, adaptation value too high",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P3032,"Heated oxygen sensor (HO2S) 1, implausible signal",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P3034,"Heated oxygen sensor (HO2S) 1, signal too low",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P3036,"Heated oxygen sensor (HO2S) 1, lean shift monitoring/rich shift monitoring",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P3038,"Heated oxygen sensor (HO2S) 1, lean shift monitoring/rich shift monitoring",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P3040,"Heated oxygen sensor (HO2S) 2, lean shift monitoring/rich shift monitoring",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P3090,"Fuel rail pressure (FRP), flow rate control, minimum pressure incorrect",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P3091,"Fuel rail pressure (FRP), pressure control, minimum pressure incorrect",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P316A,"Engine coolant temperature, signal fault",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P316B,"Engine coolant temperature, signal voltage low",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P316C,"Engine coolant temperature (ECT) sensor, radiator outlet, implausible signal",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P3196,"Engine coolant temperature (ECT) sensor, radiator outlet, signal high",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P3197,"Engine coolant temperature (ECT) sensor, radiator outlet fault",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P3198,Engine coolant temperature (ECT) sensor fault,2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P3199,"Engine coolant temperature (ECT) sensor, signal stuck",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P3203,CAN data bus fault,2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P3204,CAN data bus fault,2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P3205,CAN data bus fault,2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P320D,"CAN data bus monitoring, ETC time out",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P3213,"CAN data bus monitoring, ETC self-test fault",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P3214,"CAN data bus monitoring, ETC self-test fault",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P3216,"CAN data bus, fault, CAN data bus signal not received in time",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P3217,"CAN data bus monitoring, implausible signal",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P3218,"CAN data bus monitoring, signal fault",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P321D,CAN data bus monitoring fault,2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P321E,"Barometric pressure (BARO) sensor, maximum pressure incorrect",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P321F,"Barometric pressure (BARO) sensor, minimum pressure incorrect",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P3229,"Load sensor monitoring, VVT plausibility",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P322A,"Barometric pressure (BARO) sensor, open circuit",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P322B,"Barometric pressure (BARO) sensor, signal fault",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P3230,"Load sensor monitoring, pressure sensor plausibility",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P3231,"Control module monitoring, error response plausibility",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P3232,"Control module monitoring, ignition timing plausibility",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P3233,"Control module monitoring, charging system plausibility",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P3234,"Control module monitoring, throttle valve stop test plausibility",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P3235,"Control module monitoring, version coding plausibility",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P3236,"Control module monitoring, injection duration/fuel quantity plausibility",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P3237,"Control module monitoring, fuel trim (FT)",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P3238,"ECM self-test, time processor unit (TPU)",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P323C,Barometric pressure (BARO) sensor circuit fault,2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P323D,"Control module monitoring, air volume plausibility",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P323F,"Control module monitoring, air volume/lambda control value, signal correlation",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P3240,"Engine coolant thermostat control circuit, open circuit",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P3241,"Engine coolant thermostat control circuit, signal low",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P3242,"Engine coolant thermostat control circuit, signal high",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P3248,"Torque management request, signal too high",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P3258,"Engine control module (ECM), internal error",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P3259,"Control module monitoring, fuel quantity/air volume/lambda control value, signal correlation",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P3263,EML frequently illuminating,,https://www.troublecodes.net/bmwcodes/
+P3269,"Mass air flow (MAF) sensor, signal high",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P3270,"Mass air flow (MAF) sensor, signal low",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P3283,"Fuel rail pressure (FRP) sensor, fuel volume signal out of range",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P3284,"Fuel rail pressure (FRP) sensor, implausible signal",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+P3337,"Lambda control, implausible signal",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+U1101,"Outside air temperature sensor, communication error",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+U110E,"Electronic traction control (ETC) module, message monitoring, torque reduction signal, self-test fault",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+U110F,"Electronic traction control (ETC) module, no communication, torque reduction signal",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+U1110,"Electronic traction control (ETC) module, message monitoring, torque reduction signal, checksum error",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+U1121,"Power management mode, battery voltage, no communication",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+U1125,"Electronic stability program (ESP) control module, message monitoring, self-test",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+U1126,"Electronic stability program (ESP) control module, no communication",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+U1127,"Electronic stability program (ESP) control module:- message monitoring, checksum error",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+U112A,"Instrumentation control module, message monitoring, self-test",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+U112B,"Instrumentation control module, no communication",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+U112E,"Accelerator pedal position (APP) sensor, no communication",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+U1131,"Multifunction control module, no communication",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+U1136,"Idle speed control (ISC) actuator, no communication",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+U1137,"Idle speed control (ISC) actuator, message monitoring, self-test",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+U1138,"Idle speed control (ISC) actuator, message monitoring, internal memory failure",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+U1139,"Idle speed control (ISC) actuator/sequential manual transmission control module, communication fault",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+U1140,"Throttle valve, communication fault",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+U1141,"Throttle valve actuator, no communication",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+U1142,"Throttle valve actuator, message monitoring, self-test",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+U1143,"Throttle valve actuator, message monitoring, internal memory failure",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+U1144,"Nitrogen oxides (NOx) sensor, no communication",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+U1149,"Multifunction control module, message monitoring, self-test",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+U114A,"Engine torque control1, message monitoring, self-test",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+U114B,"Engine torque control 1, no communication",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+U114C,"Engine torque control 1, message monitoring, checksum error",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+U114D,"Engine torque control 2, message monitoring, self-test",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+U114E,"Engine torque control 2, no communication",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+U114F,"Engine torque control 2, message monitoring, checksum error",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+U1150,"Multifunction control module, message monitoring, checksum error",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+U1157,"Engine torque control 1, message monitoring, plausibility",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+U1158,"Engine torque control 2, message monitoring, plausibility",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+U1159,"Engine torque control 3, message monitoring, plausibility",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+U115A,"Engine torque control 3, message monitoring, self-test",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+U115B,"Engine torque control 3, no communication",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+U115C,"Engine torque control 3, message monitoring, checksum error",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+U115D,"Engine control module (ECM), message monitoring, self-test",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+U115E,"Engine control module (ECM), no communication",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+U115F,"Engine control module (ECM), message monitoring, checksum error",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+U1163,"Engine control module (ECM), message monitoring, self-test",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+U1164,"Engine control module (ECM), message monitoring, checksum error",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+U1167,"Direct ozone reduction catalytic converter temperature sensor, message monitoring",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+U1168,"Direct ozone reduction catalytic converter temperature sensor, message monitoring, checksum error",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+U116A,"Cruise control module, message monitoring, self-test",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+U116B,"Cruise control module, no communication",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+U116C,"Cruise control module, message monitoring, checksum error",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+U116D,"Wheel speed sensor, no communication",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/
+U116E,"Electronic stability program (ESP) control module, no communication",2002-2008,https://www.troublecodes.net/mini/cooper-1-6l-cooper-convertible-1-6l-cooper-s-1-6l-cooper-s-convertible-1-6l-2002-2008/

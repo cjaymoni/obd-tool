@@ -1,0 +1,442 @@
+code,description,applies_to,source_url
+P1000,"Ignition coil, 2, primary circuit reading out of expected range",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1001,"Ignition coil, 5, primary circuit high",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1002,"Ignition coil, 5, primary circuit low",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1003,"Ignition coil, 5, primary circuit open",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1004,"Ignition coil, 5, primary circuit reading out of expected range",2003-2007 Sprinter CDI/3.0L TD/3.5L,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1004,"Intake manifold air control valve (short runner), performance","2003-2008 300, Aspen, Concorde, Crossfire, Pacifica, PT Cruiser, Sebring Convertible/Sedan, Avenger, Caliber, Intrepid, Neon, Sratus Sedan, Caravan, Charger, Dakota, Durango, Magnum, Nitro, Ram Truck",https://www.troublecodes.net/chrysler/300-aspen-concorde-crossfire-pacifica-pt-cruiser-sebring-convertiblesedan/
+P1005,"Intake manifold air valve control, performance","300, Aspen, Concorde, Crossfire, Pacifica, PT Cruiser, Sebring Convertible/Sedan",https://www.troublecodes.net/chrysler/300-aspen-concorde-crossfire-pacifica-pt-cruiser-sebring-convertiblesedan/
+P1011,Fuel pump delivery pressure too low,,https://www.troublecodes.net/chryslercodes/
+P1012,Fuel pump delivery pressure too high,,https://www.troublecodes.net/chryslercodes/
+P1013,"Ignition coil, 1, secondary circuit high",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1014,"Ignition coil, 1, secondary circuit low",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1015,"Ignition coil, 1, secondary reading out of expected range",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1016,"Ignition coil, 1, secondary circuit open",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1017,"Ignition coil, 4, secondary circuit high",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1018,"Ignition coil, 4, secondary circuit low",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1019,"Ignition coil, 4, secondary reading out of expected range",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1023,"Ignition coil, 3, secondary reading out of expected range",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1024,"Ignition coil, 3, secondary circuit open",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1025,"Ignition coil, 6, secondary circuit high",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1026,"Ignition coil, 6, secondary circuit low",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1027,"Ignition coil, 6, secondary reading out of expected range",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1028,"Ignition coil, 6, secondary circuit open",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1029,"Ignition coil, 2, secondary circuit high",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1030,"Ignition coil, 2, secondary circuit low",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1031,"Ignition coil, 2, secondary reading out of expected range",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1032,"Ignition coil, 2, secondary circuit open",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1033,"Ignition coil, 5, secondary circuit high",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1034,"Ignition coil, 5, secondary circuit low",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1035,"Ignition coil, 5, secondary reading out of expected range",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1036,"Ignition coil, 5, secondary circuit open",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1045,"Heated oxygen sensor (HO2S) 1, bank 1 system too rich",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1046,"Heated oxygen sensor (HO2S) 1, bank 1 system too lean",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1047,"Heated oxygen sensor (HO2S) 1, bank 1 inactive",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1048,"Heated oxygen sensor (HO2S) 1, bank 1range/performance",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1049,"Heated oxygen sensor (HO2S) 2, bank 1 system too rich",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1050,"Heated oxygen sensor (HO2S) 2, bank 1 system too lean",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1051,"Heated oxygen sensor (HO2S) 2, bank 1 inactive",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1052,"Heated oxygen sensor (HO2S) 2, bank 1range/performance",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1053,"Heated oxygen sensor (HO2S) 1, bank 1 circuit high",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1057,"Heated oxygen sensor (HO2S) 2, bank 1 circuit high",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1065,"AIR pump relay, circuit high",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1066,"AIR pump relay, circuit low",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1067,"AIR pump relay, circuit open",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1069,AIR switching valve circuit fault,2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1070,AIR switching valve circuit fault,2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1071,AIR switching valve circuit fault,2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1073,"Intake manifold air control valve, circuit high",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1074,"Intake manifold air control valve, circuit low",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1075,"Intake manifold air control valve, circuit open",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1077,"EVAP canister purge system, performance",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1078,"EVAP canister purge system, performance",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1081,"EVAP canister purge system, leak",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1085,"EVAP canister purge system, leak",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1089,"EVAP canister purge system, leak",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1097,"EVAP canister purge system, performance",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1101,"Ambient air temperature sensor, circuit high",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1102,Viscous/cabin heater relay circuit,,https://www.troublecodes.net/chryslercodes/
+P1103,Turbocharger (TC) wastegate actuator fault,1996-2005,https://www.troublecodes.net/dodge/stealth-3-03-0l-turbo-stratus-coupe-2-43-0l-1996-2001-2005/
+P1104,Turbocharger (TC) wastegate regulating valve circuit fault,1996-2005,https://www.troublecodes.net/dodge/stealth-3-03-0l-turbo-stratus-coupe-2-43-0l-1996-2001-2005/
+P1105,Fuel pressure regulator control solenoid circuit fault,"1996-2005 Stealth Turbo, Stratus Coupe (1996, 2001, 2005)",https://www.troublecodes.net/dodge/stealth-3-03-0l-turbo-stratus-coupe-2-43-0l-1996-2001-2005/
+P1105,Turbocharger (TC) boost pressure actuator circuit fault,"2003-2008 300, Aspen, Concorde, Crossfire, Pacifica, PT Cruiser, Sebring Convertible/Sedan, Avenger, Caliber, Intrepid, Neon, Sratus Sedan, Charger, Dakota, Durango, Magnum, Nitro, Ram Truck",https://www.troublecodes.net/chrysler/300-aspen-concorde-crossfire-pacifica-pt-cruiser-sebring-convertiblesedan/
+P1105,Tables Barometric pressure (BARO) read solenoid circuit fault,"300M, Cirrus, Concorde, LHS, Prowler, PT Cruiser, Sebring Convertible / Sedan",https://www.troublecodes.net/chrysler/300m-cirrus-concorde-lhs-prowler-pt-cruiser-sebring-convertible-sedan/
+P1106,"Main relay, control circuit low",2003-2007 Sprinter CDI/3.0L TD/3.5L,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1106,Turbocharger (TC) boost pressure actuator reading out of expected range,"2003-2008 300, Aspen, Concorde, Crossfire, Pacifica, PT Cruiser, Sebring Convertible/Sedan, Avenger, Caliber, Intrepid, Neon, Sratus Sedan",https://www.troublecodes.net/chrysler/300-aspen-concorde-crossfire-pacifica-pt-cruiser-sebring-convertiblesedan/
+P1107,BARO solenoid performance,,https://www.troublecodes.net/chryslercodes/
+P1108,"Main relay, control circuit open",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1110,"Decreased engine performance, high intake air temperature",1999-2003,https://www.troublecodes.net/dodge/dakota-durango-ran-truckvanwagon-1999-2003/
+P1112,Intake Air temperature sensor circuit intermittent low voltage,,https://www.troublecodes.net/chryslercodes/
+P1115,"Engine coolant temperature (ECT) sensor/ intake air temperature (IAT) sensor/outside air temperature sensor, signal variation",2003-2008,https://www.troublecodes.net/chrysler/300-aspen-concorde-crossfire-pacifica-pt-cruiser-sebring-convertiblesedan/
+P1117,"ECM, internal fault",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1118,"ECM, internal fault",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1119,"ECM, internal fault",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1128,"Closed loop fuel control not achieved, bank 1","2003-2008 300, Aspen, Concorde, Crossfire, Pacifica, PT Cruiser, Sebring Convertible/Sedan, Avenger, Caliber, Intrepid, Neon, Sratus Sedan, Caravan, Cherokee, Compass, Grand Cherokee, Liberty, Patriot, Wrangler, Town & Country, Voyager",https://www.troublecodes.net/chrysler/300-aspen-concorde-crossfire-pacifica-pt-cruiser-sebring-convertiblesedan/
+P1128,"Heated oxygen sensor (HO2S) 1, bank 1 signal error","2003-2008 Charger, Dakota, Durango, Magnum, Nitro, Ram Truck",https://www.troublecodes.net/dodge/charger-dakota-durango-magnum-nitro-ram-truck-2003-2008/
+P1129,"Closed loop fuel control not achieved, bank 2","2003-2008 300, Aspen, Concorde, Crossfire, Pacifica, PT Cruiser, Sebring Convertible/Sedan, Avenger, Caliber, Intrepid, Neon, Sratus Sedan, Caravan, Cherokee, Compass, Grand Cherokee, Liberty, Patriot, Wrangler, Town & Country, Voyager",https://www.troublecodes.net/chrysler/300-aspen-concorde-crossfire-pacifica-pt-cruiser-sebring-convertiblesedan/
+P1129,"Heated oxygen sensor (HO2S) 1, bank 2 signal error","2003-2008 Charger, Dakota, Durango, Magnum, Nitro, Ram Truck",https://www.troublecodes.net/dodge/charger-dakota-durango-magnum-nitro-ram-truck-2003-2008/
+P1131,Glow plug control module internal fault-voltage supply concern,,https://www.troublecodes.net/chryslercodes/
+P1135,Glow plug control module voltage supply concern,,https://www.troublecodes.net/chryslercodes/
+P113C,"Oxygen sensor (O2S), control module",2003-2008,https://www.troublecodes.net/dodge/ram-truck-5-96-7l-turbo-diesel-2003-2008/
+P1140,Vacuum reservoir solenoid circuit,,https://www.troublecodes.net/chryslercodes/
+P1142,Fuel pressure solenoid circuit,,https://www.troublecodes.net/chryslercodes/
+P1143,Fuel rail pressure fault positive pressure deviation,,https://www.troublecodes.net/chryslercodes/
+P1144,Fuel rail pressure fault positive volume deviation,,https://www.troublecodes.net/chryslercodes/
+P1148,Fuel rail pressure fault pressure drop in over-run,,https://www.troublecodes.net/chryslercodes/
+P1151,Fuel rail pressure fault maximum positive deviation,,https://www.troublecodes.net/chryslercodes/
+P1152,Fuel rail pressure fault positive deviation fuel pressure solenoid setpoint,,https://www.troublecodes.net/chryslercodes/
+P1153,Fuel rail pressure fault negative deviation fuel pressure solenoid setpoint,,https://www.troublecodes.net/chryslercodes/
+P1154,Fuel rail pressure fault rail pressure is too low,,https://www.troublecodes.net/chryslercodes/
+P1155,Fuel rail pressure fault rail pressure is too high,,https://www.troublecodes.net/chryslercodes/
+P1156,Fuel rail pressure fault plausibility,,https://www.troublecodes.net/chryslercodes/
+P1159,Improper start attempt,,https://www.troublecodes.net/chryslercodes/
+P1160,Ignition voltage,,https://www.troublecodes.net/chryslercodes/
+P1167,Capacitor voltage 1,,https://www.troublecodes.net/chryslercodes/
+P1169,ECM A/D converter error,,https://www.troublecodes.net/chryslercodes/
+P1180,"Decreased engine performance, high injection pump fuel temperature",1999-2002,https://www.troublecodes.net/dodge/ram-truck-5-9l-turbo-diesel-1999-2002/
+P1185,"Intake manifold air control valve, circuit high",2003-2007 Sprinter CDI/3.0L TD/3.5L,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1185,Turbocharger (TC) boost pressure sensor/MAPsensor/BARO sensor correlation,"2003-2008 Avenger, Caliber, Intrepid, Neon, Sratus Sedan",https://www.troublecodes.net/dodge/avenger-caliber-intrepid-neon-sratus-sedan-2003-2008/
+P1186,"Intake manifold air control valve, circuit high",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1187,Turbocharger (TC) boost pressure sensor reading out of expected range,"300, Aspen, Concorde, Crossfire, Pacifica, PT Cruiser, Sebring Convertible/Sedan",https://www.troublecodes.net/chrysler/300-aspen-concorde-crossfire-pacifica-pt-cruiser-sebring-convertiblesedan/
+P1188,3rd piston cut-off solenoid fault,2003-2007 Sprinter CDI/3.0L TD/3.5L,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1188,Turbocharger (TC) boost pressure sensor reading out of expected range,"2003-2008 300, Aspen, Concorde, Crossfire, Pacifica, PT Cruiser, Sebring Convertible/Sedan, Avenger, Caliber, Intrepid, Neon, Sratus Sedan",https://www.troublecodes.net/chrysler/300-aspen-concorde-crossfire-pacifica-pt-cruiser-sebring-convertiblesedan/
+P1189,Turbocharger (TC) boost pressure sensor-voltage low,2003-2008,https://www.troublecodes.net/chrysler/300-aspen-concorde-crossfire-pacifica-pt-cruiser-sebring-convertiblesedan/
+P1190,Fuel pressure control solenoid fault,2003-2007 Sprinter CDI/3.0L TD/3.5L,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1190,Turbocharger (TC) boost pressure sensor voltage high,"2003-2008 300, Aspen, Concorde, Crossfire, Pacifica, PT Cruiser, Sebring Convertible/Sedan, Avenger, Caliber, Intrepid, Neon, Sratus Sedan",https://www.troublecodes.net/chrysler/300-aspen-concorde-crossfire-pacifica-pt-cruiser-sebring-convertiblesedan/
+P1192,"Intake air temperature (IAT) sensor, voltage low","1999-2004 300M, Cirrus, Concorde, LHS, Prowler, PT Cruiser, Sebring Convertible / Sedan, Caravan, Cherokee, Compass, Grand Cherokee, Liberty, Patriot, Wrangler, Dakota, Durango, Ran Truck/Van/Wagon, Intrepid, Neon, Stratus Sedan, Ram Truck Turbo Diesel, Town & Country 99-04, Voyager",https://www.troublecodes.net/chrysler/300m-cirrus-concorde-lhs-prowler-pt-cruiser-sebring-convertible-sedan/
+P1192,Engine oil sehsor module fault,2003-2007 Sprinter CDI/3.0L TD/3.5L,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1193,"Intake air temperature (IAT) sensor, voltage high",1999-2004,https://www.troublecodes.net/chrysler/300m-cirrus-concorde-lhs-prowler-pt-cruiser-sebring-convertible-sedan/
+P1194,"Heated oxygen sensor (HO2S), heater control circuit fault",1999-2003,https://www.troublecodes.net/dodge/dakota-durango-ran-truckvanwagon-1999-2003/
+P1195,"Heated oxygen sensor (HO2S) 1, bank 1 slow response",1998-2004,https://www.troublecodes.net/chrysler/300m-cirrus-concorde-lhs-prowler-pt-cruiser-sebring-convertible-sedan/
+P1196,"Heated oxygen sensor (HO2S) 1, bank 2 slow response",1998-2004,https://www.troublecodes.net/chrysler/300m-cirrus-concorde-lhs-prowler-pt-cruiser-sebring-convertible-sedan/
+P1197,"Heated oxygen sensor (HO2S) 2, bank 1 slow response","1998-2004 300M, Cirrus, Concorde, LHS, Prowler, PT Cruiser, Sebring Convertible / Sedan, Cherokee, Compass, Grand Cherokee, Liberty, Patriot, Wrangler, Dakota, Durango, Ram Truck/Van/Wagon (1998), Ran Truck/Van/Wagon, Intrepid, Neon, Stratus Sedan",https://www.troublecodes.net/chrysler/300m-cirrus-concorde-lhs-prowler-pt-cruiser-sebring-convertible-sedan/
+P1197,"Crankshaft position (CKP) sensor/camshaft position (CMP) sensor 1, bank 2range/performance",2003-2007 Sprinter CDI/3.0L TD/3.5L,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1198,"Crankshaft position (CKP) sensor/camshaft position (CMP) sensor 1, bank 2 reading out of expected range",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1199,"Crankshaft position (CKP) sensor/camshaft position (CMP) sensor 1, bank 2 reading out of expected range",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1200,"Crankshaft position (CKP) sensor/camshaft position (CMP) sensor 1, bank 2 reading out of expected range",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1201,"Crankshaft position (CKP) sensor/camshaft position (CMP) sensor 2, bank 2range/performance",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1202,"Crankshaft position (CKP) sensor/camshaft position (CMP) sensor 2, bank 2range/performance",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1203,"Crankshaft position (CKP) sensor/camshaft position (CMP) sensor 2, bank 2 reading out of expected range",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1204,"Crankshaft position (CKP) sensor/camshaft position (CMP) sensor 2, bank 2range/performance",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1205,"Crankshaft position (CKP) sensor/camshaft position (CMP) sensor 1, bank 1 reading out of expected range",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1206,"Crankshaft position (CKP) sensor/camshaft position (CMP) sensor 1, bank 1range/performance",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1207,"Crankshaft position (CKP) sensor/camshaft position (CMP) sensor 1, bank 1 reading out of expected range",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1208,"Crankshaft position (CKP) sensor/camshaft position (CMP) sensor 1, bank 1 reading out of expected range",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1209,"Crankshaft position (CKP) sensor/camshaft position (CMP) sensor 2, bank 1range/performance",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1210,"Crankshaft position (CKP) sensor/camshaft position (CMP) sensor 2, bank 1 reading out of expected range",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1211,"Crankshaft position (CKP) sensor/camshaft position (CMP) sensor 2, bank 1 reading out of expected range",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1212,"Crankshaft position (CKP) sensor/camshaft position (CMP) sensor 2, bank 1range/performance",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1221,"CAN data bus, rcs fault",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1222,Accelerator pedal position (APP) sensor 1 fault,2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1234,Accelerator pedal position (APP) sensor 2 fault,2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1239,"Engine oil temperature (EOT), temperature too low",2003-2008,https://www.troublecodes.net/chrysler/300-aspen-concorde-crossfire-pacifica-pt-cruiser-sebring-convertiblesedan/
+P1250,Vacuum reservoir solenoid open circuit,,https://www.troublecodes.net/chryslercodes/
+P1251,Vacuum Reservoir Solenoid short to ground,,https://www.troublecodes.net/chryslercodes/
+P1252,Vacuum reservoir solenoid short circuit,,https://www.troublecodes.net/chryslercodes/
+P125A,"Power enable control circuit, voltage low",2003-2008,https://www.troublecodes.net/dodge/ram-truck-5-96-7l-turbo-diesel-2003-2008/
+P125B,"Power enable control circuit, voltage high",2003-2008,https://www.troublecodes.net/dodge/ram-truck-5-96-7l-turbo-diesel-2003-2008/
+P1260,"Engine control module, output driver, open circuit",2003-2008,https://www.troublecodes.net/dodge/charger-dakota-durango-magnum-nitro-ram-truck-2003-2008/
+P126B,"Engine control module, output driver, short to ground",2003-2008,https://www.troublecodes.net/dodge/charger-dakota-durango-magnum-nitro-ram-truck-2003-2008/
+P126C,"Engine control module, output driver, short to positive",2003-2008,https://www.troublecodes.net/dodge/charger-dakota-durango-magnum-nitro-ram-truck-2003-2008/
+P126E,"Engine control module, output driver excessive current draw",2003-2008,https://www.troublecodes.net/dodge/charger-dakota-durango-magnum-nitro-ram-truck-2003-2008/
+P1270,"Intake manifold air control, performance","Cherokee, Compass, Grand Cherokee, Liberty, Patriot, Wrangler",https://www.troublecodes.net/jeep/cherokee-2-54-0l-compass-2-4l-grand-cherokee-liberty-patriot-wrangler/
+P1272,A/C compressor clutch control circuit 2 voltage low,"2003-2008 300, Aspen, Concorde, Crossfire, Pacifica, PT Cruiser, Sebring Convertible/Sedan, Ram Truck Turbo Diesel",https://www.troublecodes.net/chrysler/300-aspen-concorde-crossfire-pacifica-pt-cruiser-sebring-convertiblesedan/
+P1272,"A/C compressor clutch, circuit 2, voltage low","2003-2008 Charger, Dakota, Durango, Magnum, Nitro, Ram Truck",https://www.troublecodes.net/dodge/charger-dakota-durango-magnum-nitro-ram-truck-2003-2008/
+P1273,A/C compressor clutch control circuit 2 voltage high,2003-2008,https://www.troublecodes.net/chrysler/300-aspen-concorde-crossfire-pacifica-pt-cruiser-sebring-convertiblesedan/
+P1274,"A/C compressor clutch, circuit 2, open circuit",2003-2008,https://www.troublecodes.net/chrysler/300-aspen-concorde-crossfire-pacifica-pt-cruiser-sebring-convertiblesedan/
+P1275,A/C compressor clutch control circuit 2 circuit fault,2003-2008,https://www.troublecodes.net/chrysler/300-aspen-concorde-crossfire-pacifica-pt-cruiser-sebring-convertiblesedan/
+P1277,"Starter motor control circuit, voltage low","2003-2008 300, Aspen, Concorde, Crossfire, Pacifica, PT Cruiser, Sebring Convertible/Sedan, Avenger, Caliber, Intrepid, Neon, Sratus Sedan, Charger, Dakota, Durango, Magnum, Nitro, Ram Truck",https://www.troublecodes.net/chrysler/300-aspen-concorde-crossfire-pacifica-pt-cruiser-sebring-convertiblesedan/
+P1277,Starter control circuit 2 voltage low,2003-2008 Ram Truck Turbo Diesel,https://www.troublecodes.net/dodge/ram-truck-5-96-7l-turbo-diesel-2003-2008/
+P1277,"Starter control circuit 2 (PCM), short circuit to ground","Cherokee, Compass, Grand Cherokee, Liberty, Patriot, Wrangler",https://www.troublecodes.net/jeep/cherokee-2-54-0l-compass-2-4l-grand-cherokee-liberty-patriot-wrangler/
+P1278,"Starter motor control circuit, voltage high","2003-2008 300, Aspen, Concorde, Crossfire, Pacifica, PT Cruiser, Sebring Convertible/Sedan, Avenger, Caliber, Intrepid, Neon, Sratus Sedan, Charger, Dakota, Durango, Magnum, Nitro, Ram Truck",https://www.troublecodes.net/chrysler/300-aspen-concorde-crossfire-pacifica-pt-cruiser-sebring-convertiblesedan/
+P1278,"Starter control circuit 2, voltage high",2003-2008 Ram Truck Turbo Diesel,https://www.troublecodes.net/dodge/ram-truck-5-96-7l-turbo-diesel-2003-2008/
+P1278,"Starter control circuit 2 (PCM), short circuit to positive","Cherokee, Compass, Grand Cherokee, Liberty, Patriot, Wrangler",https://www.troublecodes.net/jeep/cherokee-2-54-0l-compass-2-4l-grand-cherokee-liberty-patriot-wrangler/
+P1279,"Starter motor control circuit, open circuit","2003-2008 300, Aspen, Concorde, Crossfire, Pacifica, PT Cruiser, Sebring Convertible/Sedan, Avenger, Caliber, Intrepid, Neon, Sratus Sedan, Charger, Dakota, Durango, Magnum, Nitro, Ram Truck",https://www.troublecodes.net/chrysler/300-aspen-concorde-crossfire-pacifica-pt-cruiser-sebring-convertiblesedan/
+P1279,"Starter control circuit 2 (PCM), open circuit","2003-2008 Cherokee, Compass, Grand Cherokee, Liberty, Patriot, Wrangler, Ram Truck Turbo Diesel",https://www.troublecodes.net/dodge/ram-truck-5-96-7l-turbo-diesel-2003-2008/
+P127A,Starter motor control circuit fault,"2003-2008 300, Aspen, Concorde, Crossfire, Pacifica, PT Cruiser, Sebring Convertible/Sedan, Avenger, Caliber, Intrepid, Neon, Sratus Sedan, Charger, Dakota, Durango, Magnum, Nitro, Ram Truck, Ram Truck Turbo Diesel",https://www.troublecodes.net/chrysler/300-aspen-concorde-crossfire-pacifica-pt-cruiser-sebring-convertiblesedan/
+P127A,Starter control circuit 2 (PCM) over-current,"Cherokee, Compass, Grand Cherokee, Liberty, Patriot, Wrangler",https://www.troublecodes.net/jeep/cherokee-2-54-0l-compass-2-4l-grand-cherokee-liberty-patriot-wrangler/
+P127C,"Fuel pump control circuit, voltage low","2003-2008 300, Aspen, Concorde, Crossfire, Pacifica, PT Cruiser, Sebring Convertible/Sedan, Avenger, Caliber, Intrepid, Neon, Sratus Sedan",https://www.troublecodes.net/chrysler/300-aspen-concorde-crossfire-pacifica-pt-cruiser-sebring-convertiblesedan/
+P127C,"Fuel pump, circuit 2, voltage low","2003-2008 Charger, Dakota, Durango, Magnum, Nitro, Ram Truck, Ram Truck Turbo Diesel",https://www.troublecodes.net/dodge/charger-dakota-durango-magnum-nitro-ram-truck-2003-2008/
+P127C,"Fuel pump control circuit 2 (PCM), short circuit to ground","Cherokee, Compass, Grand Cherokee, Liberty, Patriot, Wrangler",https://www.troublecodes.net/jeep/cherokee-2-54-0l-compass-2-4l-grand-cherokee-liberty-patriot-wrangler/
+P127D,"Fuel pump control circuit, voltage high","2003-2008 300, Aspen, Concorde, Crossfire, Pacifica, PT Cruiser, Sebring Convertible/Sedan, Avenger, Caliber, Intrepid, Neon, Sratus Sedan",https://www.troublecodes.net/chrysler/300-aspen-concorde-crossfire-pacifica-pt-cruiser-sebring-convertiblesedan/
+P127D,"Fuel pump, circuit 2, voltage high","2003-2008 Charger, Dakota, Durango, Magnum, Nitro, Ram Truck, Ram Truck Turbo Diesel",https://www.troublecodes.net/dodge/charger-dakota-durango-magnum-nitro-ram-truck-2003-2008/
+P127D,"Fuel pump control circuit 2 (PCM), short circuit topower","Cherokee, Compass, Grand Cherokee, Liberty, Patriot, Wrangler",https://www.troublecodes.net/jeep/cherokee-2-54-0l-compass-2-4l-grand-cherokee-liberty-patriot-wrangler/
+P127E,"Fuel pump control circuit, open circuit","2003-2008 300, Aspen, Concorde, Crossfire, Pacifica, PT Cruiser, Sebring Convertible/Sedan, Avenger, Caliber, Intrepid, Neon, Sratus Sedan",https://www.troublecodes.net/chrysler/300-aspen-concorde-crossfire-pacifica-pt-cruiser-sebring-convertiblesedan/
+P127E,"Fuel pump, circuit 2, open circuit","2003-2008 Charger, Dakota, Durango, Magnum, Nitro, Ram Truck, Cherokee, Compass, Grand Cherokee, Liberty, Patriot, Wrangler, Ram Truck Turbo Diesel",https://www.troublecodes.net/dodge/charger-dakota-durango-magnum-nitro-ram-truck-2003-2008/
+P127F,Fuel pump control circuit fault,2003-2008,https://www.troublecodes.net/chrysler/300-aspen-concorde-crossfire-pacifica-pt-cruiser-sebring-convertiblesedan/
+P1280,Fuel pump relay circuit fault,1999-2003,https://www.troublecodes.net/dodge/dakota-durango-ran-truckvanwagon-1999-2003/
+P1281,"Engine temperature, low for long period",1998-2004,https://www.troublecodes.net/chrysler/300m-cirrus-concorde-lhs-prowler-pt-cruiser-sebring-convertible-sedan/
+P1282,Fuel pump relay,1998-2004,https://www.troublecodes.net/chrysler/300m-cirrus-concorde-lhs-prowler-pt-cruiser-sebring-convertible-sedan/
+P1283,"Engine control module (ECM) 1, idle signal fault",1999-2002,https://www.troublecodes.net/dodge/ram-truck-5-9l-turbo-diesel-1999-2002/
+P1284,"Injection pump control module, battery voltage out of range",1999-2002,https://www.troublecodes.net/dodge/ram-truck-5-9l-turbo-diesel-1999-2002/
+P1285,Injection pump control module relay circuit fault,1999-2002,https://www.troublecodes.net/dodge/ram-truck-5-9l-turbo-diesel-1999-2002/
+P1286,"Accelerator pedal position (APP) sensor, highinput",1999-2002,https://www.troublecodes.net/dodge/ram-truck-5-9l-turbo-diesel-1999-2002/
+P1287,"Injection pump control module/engine control module (ECM) 1, supply voltage low",1999-2002,https://www.troublecodes.net/dodge/ram-truck-5-9l-turbo-diesel-1999-2002/
+P1288,Intake manifold air control solenoid (short runner),"1999-2004 300M, Cirrus, Concorde, LHS, Prowler, PT Cruiser, Sebring Convertible / Sedan, Intrepid, Neon, Stratus Sedan",https://www.troublecodes.net/chrysler/300m-cirrus-concorde-lhs-prowler-pt-cruiser-sebring-convertible-sedan/
+P1288,"Intake manifold air control solenoid (short runner), wiring open/short circuit","Cherokee, Compass, Grand Cherokee, Liberty, Patriot, Wrangler",https://www.troublecodes.net/jeep/cherokee-2-54-0l-compass-2-4l-grand-cherokee-liberty-patriot-wrangler/
+P1289,Intake manifold air control solenoid,"1996-2004 300M, Cirrus, Concorde, LHS, Prowler, PT Cruiser, Sebring Convertible / Sedan, Cirrus/2.5L, Concorde/3.2L, Sebring Convertible, New Yorker, Intrepid, Neon, Stratus (1998), Stratus, Stratus Sedan",https://www.troublecodes.net/chrysler/300m-cirrus-concorde-lhs-prowler-pt-cruiser-sebring-convertible-sedan/
+P1289,"Intake manifold air control solenoid, wiring open/short circuit","Cherokee, Compass, Grand Cherokee, Liberty, Patriot, Wrangler",https://www.troublecodes.net/jeep/cherokee-2-54-0l-compass-2-4l-grand-cherokee-liberty-patriot-wrangler/
+P1290,Compressed natural gas pressure sensor pressure high,1996-2004,https://www.troublecodes.net/chrysler/town-country-3-33-8l-1998/
+P1291,"Intake manifold heaters, no temperature rise",1999-2002,https://www.troublecodes.net/dodge/ram-truck-5-9l-turbo-diesel-1999-2002/
+P1292,Compressed natural gas pressure sensor voltage high,1999-2004,https://www.troublecodes.net/chrysler/town-country-3-33-8l-99-04-voyager-2-43-3l/
+P1293,Compressed natural gas pressure sensor voltage low,1999-2004,https://www.troublecodes.net/chrysler/town-country-3-33-8l-99-04-voyager-2-43-3l/
+P1294,"Idle speed control (ISC) system, rpm lower/ higher than expected",1995-2004,https://www.troublecodes.net/chrysler/300m-cirrus-concorde-lhs-prowler-pt-cruiser-sebring-convertible-sedan/
+P1295,"Throttle position (TP) sensor, no 5 volt supply","1995-2004 300M, Cirrus, Concorde, LHS, Prowler, PT Cruiser, Sebring Convertible / Sedan, Avenger, Caravan, Cherokee, Compass, Grand Cherokee, Liberty, Patriot, Wrangler, Dakota, Durango, Ran Truck/Van/Wagon, Intrepid, Neon, Stratus Sedan, Sebring 2.0/2.5/Convertible, Sebring, Town & Country 99-04, Voyager",https://www.troublecodes.net/chrysler/300m-cirrus-concorde-lhs-prowler-pt-cruiser-sebring-convertible-sedan/
+P1295,"Accelerator pedal position (APP) sensor, signal low",1999-2002 Ram Truck Turbo Diesel,https://www.troublecodes.net/dodge/ram-truck-5-9l-turbo-diesel-1999-2002/
+P1296,Manifold absolute pressure (MAP) sensor no 5 volt supply,1995-2004,https://www.troublecodes.net/chrysler/300m-cirrus-concorde-lhs-prowler-pt-cruiser-sebring-convertible-sedan/
+P1297,Manifold absolute pressure (MAP) sensor,1995-2004,https://www.troublecodes.net/chrysler/300m-cirrus-concorde-lhs-prowler-pt-cruiser-sebring-convertible-sedan/
+P1298,"System too lean, at prolonged wide open throttle",1999-2004,https://www.troublecodes.net/chrysler/300m-cirrus-concorde-lhs-prowler-pt-cruiser-sebring-convertible-sedan/
+P1299,Manifold absolute pressure (MAP) sensor/ throttle position (TP) sensor,1996-2004,https://www.troublecodes.net/chrysler/300m-cirrus-concorde-lhs-prowler-pt-cruiser-sebring-convertible-sedan/
+P129C,"Powertrain control module (PCM), inverter control, circuit 2 high",2003-2008,https://www.troublecodes.net/dodge/charger-dakota-durango-magnum-nitro-ram-truck-2003-2008/
+P129E,"Powertrain control module (PCM), inverter control-circuit 2 over-current",2003-2008,https://www.troublecodes.net/dodge/charger-dakota-durango-magnum-nitro-ram-truck-2003-2008/
+P1300,Ignition timing adjustment,1996-2005,https://www.troublecodes.net/dodge/stealth-3-03-0l-turbo-stratus-coupe-2-43-0l-1996-2001-2005/
+P1305,"Power assisted steering, control circuit high",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1306,"Power assisted steering, control circuit low",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1307,"Power assisted steering, control circuit fault",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1313,"Electronic throttle system, throttle valve movement restricted",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1314,"Electronic throttle system, throttle valve movement restricted",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1315,"Electronic throttle system, throttle valve movement restricted",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1330,Starter control fault,2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1335,Crankshaft position (CKP) sensor fault,2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1345,Mass air flow (MAF) sensor reading out of expected range,2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1346,Mass air flow (MAF) sensor reading out of expected range,2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1347,Mass air flow (MAF) sensor reading out of expected range,2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1349,"Mass air flow (MAF) sensor/throttle position sensor (TPS), correlation",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1350,Mass air flow (MAF) sensor reading out of expected range,2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1351,"Mass air flow (MAF) sensor, circuit performance",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1352,"Mass air flow (MAF) sensor, circuit performance",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1354,"Crankshaft position (CKP) sensor/camshaft position (CMP) sensor, implausible signal",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1360,"Oxygen sensors, downstream, signal mismatch",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1386,"Engine control module (ECM), knock control, defective","300, Aspen, Concorde, Crossfire, Pacifica, PT Cruiser, Sebring Convertible/Sedan",https://www.troublecodes.net/chrysler/300-aspen-concorde-crossfire-pacifica-pt-cruiser-sebring-convertiblesedan/
+P1388,Engine control relay,1998-2004,https://www.troublecodes.net/chrysler/300m-cirrus-concorde-lhs-prowler-pt-cruiser-sebring-convertible-sedan/
+P1389,Engine control relay,"1998-2004 300M, Cirrus, Concorde, LHS, Prowler, PT Cruiser, Sebring Convertible / Sedan, Caravan, Cherokee, Compass, Grand Cherokee, Liberty, Patriot, Wrangler, Cirrus/2.5L, Concorde/3.2L, Sebring Convertible, Dakota, Durango, Ram Truck/Van/Wagon (1998), Ran Truck/Van/Wagon, Intrepid, Neon, Stratus (1998), Stratus Sedan, Ram Truck Turbo Diesel (1998), Ram Truck Turbo Diesel, Town & Country 99-04, Voyager",https://www.troublecodes.net/chrysler/300m-cirrus-concorde-lhs-prowler-pt-cruiser-sebring-convertible-sedan/
+P1389,"AIR system, flow excessively high or low",2003-2007 Sprinter CDI/3.0L TD/3.5L,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1390,Timing belt jumped 1 tooth or more,"1995-2000 Avenger, Cirrus/2.5L, Concorde/3.2L, Sebring Convertible, Concorde, LHS, New Yorker, Intrepid, Neon, Stratus (1998), Stratus, Sebring 2.0/2.5/Convertible, Sebring",https://www.troublecodes.net/chrysler/cirrus-2-4l2-5l-concorde-2-7l3-2l-sebring-convertible-2-4l/
+P1390,"Crankshaft position (CKP) sensor/camshaft position (CMP) sensor, signal synchronisation","1999-2004 300M, Cirrus, Concorde, LHS, Prowler, PT Cruiser, Sebring Convertible / Sedan, Caravan, Cherokee, Compass, Grand Cherokee, Liberty, Patriot, Wrangler, Intrepid, Neon, Stratus Sedan, Town & Country 99-04, Voyager",https://www.troublecodes.net/chrysler/300m-cirrus-concorde-lhs-prowler-pt-cruiser-sebring-convertible-sedan/
+P1390,"AIR system, flow excessively high or low",2003-2007 Sprinter CDI/3.0L TD/3.5L,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1391,"Crankshaft position (CKP) sensor/camshaft position (CMP) sensor, intermittent signal",1995-2004,https://www.troublecodes.net/chrysler/300m-cirrus-concorde-lhs-prowler-pt-cruiser-sebring-convertible-sedan/
+P1392,"AIR system, flow excessively high or low",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1398,"Engine control module (ECM), misfire detection limit reached",1996-2004,https://www.troublecodes.net/chrysler/300m-cirrus-concorde-lhs-prowler-pt-cruiser-sebring-convertible-sedan/
+P1399,Glow plug warning lamp circuit fault,1999-2002,https://www.troublecodes.net/dodge/ram-truck-5-9l-turbo-diesel-1999-2002/
+P1400,"Manifold differential pressure (MOP) sensor,exhaust gas recirculation (EGR) system circuit fault",1996-2005,https://www.troublecodes.net/chrysler/sebring-coupe-2-43-0l/
+P1403,Exhaust gas recirculation (EGR) valve position sensor no 5 volt supply,"1999-2004 300M, Cirrus, Concorde, LHS, Prowler, PT Cruiser, Sebring Convertible / Sedan, Cherokee, Compass, Grand Cherokee, Liberty, Patriot, Wrangler, Intrepid, Neon, Stratus Sedan",https://www.troublecodes.net/chrysler/300m-cirrus-concorde-lhs-prowler-pt-cruiser-sebring-convertible-sedan/
+P1403,Exhaust gas recirculation (EGR) system fault,2003-2007 Sprinter CDI/3.0L TD/3.5L,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1404,Exhaust gas recirculation (EGR) valve position sensor fault,2003-2008,https://www.troublecodes.net/chrysler/300-aspen-concorde-crossfire-pacifica-pt-cruiser-sebring-convertiblesedan/
+P1411,Cylinder cut-out solenoid 1 fault,2003-2008,https://www.troublecodes.net/chrysler/300-aspen-concorde-crossfire-pacifica-pt-cruiser-sebring-convertiblesedan/
+P1414,Cylinder cut-out solenoid 4 fault,2003-2008,https://www.troublecodes.net/chrysler/300-aspen-concorde-crossfire-pacifica-pt-cruiser-sebring-convertiblesedan/
+P1416,Cylinder cut-out solenoid 6 fault,2003-2008,https://www.troublecodes.net/chrysler/300-aspen-concorde-crossfire-pacifica-pt-cruiser-sebring-convertiblesedan/
+P1417,Cylinder cut-out solenoid 7 fault,2003-2008,https://www.troublecodes.net/chrysler/300-aspen-concorde-crossfire-pacifica-pt-cruiser-sebring-convertiblesedan/
+P141A,"Exhaust gas temperature (EGT) sensor 1 & 2, interchanged",2003-2008,https://www.troublecodes.net/dodge/ram-truck-5-96-7l-turbo-diesel-2003-2008/
+P1436,"Exhaust gas temperature sensor 1, bank 1 voltage reading out of expected range",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1437,"Exhaust gas temperature sensor 1, bank 2 voltage reading out of expected range",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P144E,"Exhaust gas recirculation (EGR), circuit voltage low",2003-2008,https://www.troublecodes.net/dodge/ram-truck-5-96-7l-turbo-diesel-2003-2008/
+P144F,"Exhaust gas recirculation (EGR), circuit voltage high",2003-2008,https://www.troublecodes.net/dodge/ram-truck-5-96-7l-turbo-diesel-2003-2008/
+P1451,"Diesel particulate filter (DPF), performance",2003-2008,https://www.troublecodes.net/dodge/ram-truck-5-96-7l-turbo-diesel-2003-2008/
+P1452,Diesel particulate filter (DPF) pressure differential sensor hose performance,"Cherokee, Compass, Grand Cherokee, Liberty, Patriot, Wrangler",https://www.troublecodes.net/jeep/cherokee-2-54-0l-compass-2-4l-grand-cherokee-liberty-patriot-wrangler/
+P1453,"Diesel particulate filter (DPF) pressure differential sensor, hose blocked","Cherokee, Compass, Grand Cherokee, Liberty, Patriot, Wrangler",https://www.troublecodes.net/jeep/cherokee-2-54-0l-compass-2-4l-grand-cherokee-liberty-patriot-wrangler/
+P1454,"Diesel particulate filter (DPF) pressure differential sensor, flow too high","Cherokee, Compass, Grand Cherokee, Liberty, Patriot, Wrangler",https://www.troublecodes.net/jeep/cherokee-2-54-0l-compass-2-4l-grand-cherokee-liberty-patriot-wrangler/
+P1461,Engine coolant temperature (ECT) sensor implausible signal,2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1462,Engine coolant temperature (ECT) sensorimplausible signal,2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1463,Engine coolant temperature (ECT) sensorimplausible signal,2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1464,Engine coolant temperature (ECT) sensor implausible signal,2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1470,Turbocharger (TC) boost pressure too low/high,2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1475,"Engine control module (ECM) 1, auxiliary 5 volt output high",1999-2002 Ram Truck Turbo Diesel,https://www.troublecodes.net/dodge/ram-truck-5-9l-turbo-diesel-1999-2002/
+P1475,"Engine control module (EeM), auxiliary 5 volt output high","1999-2003 Cherokee, Compass, Grand Cherokee, Liberty, Patriot, Wrangler, Dakota, Durango, Ran Truck/Van/Wagon",https://www.troublecodes.net/dodge/dakota-durango-ran-truckvanwagon-1999-2003/
+P1476,"Secondary air injection (AIR) system, insufficientflow detected",1999-2003,https://www.troublecodes.net/dodge/dakota-durango-ran-truckvanwagon-1999-2003/
+P1477,"Secondary air injection (AIR) system, excessive flow detected",1999-2003,https://www.troublecodes.net/dodge/dakota-durango-ran-truckvanwagon-1999-2003/
+P1478,Ambient/battery temperature sensor,"1998-2004 300M, Cirrus, Concorde, LHS, Prowler, PT Cruiser, Sebring Convertible / Sedan, Caravan, Cirrus/2.5L, Concorde/3.2L, Sebring Convertible, Dakota, Durango, Ran Truck/Van/Wagon, Intrepid, Neon, Stratus (1998), Stratus Sedan, Town & Country 99-04, Voyager",https://www.troublecodes.net/chrysler/300m-cirrus-concorde-lhs-prowler-pt-cruiser-sebring-convertible-sedan/
+P1478,"AmbienUbattery temperature sensor, range/ performance fault",1999-2002 Ram Truck Turbo Diesel,https://www.troublecodes.net/dodge/ram-truck-5-9l-turbo-diesel-1999-2002/
+P1479,Transmission cooling fan relay circuit fault,1999-2003,https://www.troublecodes.net/chrysler/300m-cirrus-concorde-lhs-prowler-pt-cruiser-sebring-convertible-sedan/
+P1480,"Glow plug control module, voltage supply fault",2003-2007 Sprinter CDI/3.0L TD/3.5L,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1480,"Positive crankcase ventilation (PCV) solenoid, wiring open/short circuit","Cherokee, Compass, Grand Cherokee, Liberty, Patriot, Wrangler",https://www.troublecodes.net/jeep/cherokee-2-54-0l-compass-2-4l-grand-cherokee-liberty-patriot-wrangler/
+P1481,"Glow plug (s), defective",2003-2007 Sprinter CDI/3.0L TD/3.5L,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1481,"Transmission control module (TCM), misfire detection","Cherokee, Compass, Grand Cherokee, Liberty, Patriot, Wrangler",https://www.troublecodes.net/jeep/cherokee-2-54-0l-compass-2-4l-grand-cherokee-liberty-patriot-wrangler/
+P1482,"Glow plug control module, output stage",2003-2007 Sprinter CDI/3.0L TD/3.5L,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1482,"Catalytic converter temperature sensor, signal low","Cherokee, Compass, Grand Cherokee, Liberty, Patriot, Wrangler",https://www.troublecodes.net/jeep/cherokee-2-54-0l-compass-2-4l-grand-cherokee-liberty-patriot-wrangler/
+P1483,"Catalytic converter temperature sensor, signal high, wiring short circuit to positive","Cherokee, Compass, Grand Cherokee, Liberty, Patriot, Wrangler",https://www.troublecodes.net/jeep/cherokee-2-54-0l-compass-2-4l-grand-cherokee-liberty-patriot-wrangler/
+P1484,Diesel particulate filter (DPF) temperature too high,2003-2008 Ram Truck Turbo Diesel,https://www.troublecodes.net/dodge/ram-truck-5-96-7l-turbo-diesel-2003-2008/
+P1484,"Catalytic converter, overheating","Cherokee, Compass, Grand Cherokee, Liberty, Patriot, Wrangler",https://www.troublecodes.net/jeep/cherokee-2-54-0l-compass-2-4l-grand-cherokee-liberty-patriot-wrangler/
+P1485,Secondary air injection (AIR) solenoid circuit fault,"Cherokee, Compass, Grand Cherokee, Liberty, Patriot, Wrangler",https://www.troublecodes.net/jeep/cherokee-2-54-0l-compass-2-4l-grand-cherokee-liberty-patriot-wrangler/
+P1486,Evaporative emission (EVAP) system blockage detected,1995-2004,https://www.troublecodes.net/chrysler/300m-cirrus-concorde-lhs-prowler-pt-cruiser-sebring-convertible-sedan/
+P1487,"Engine coolant blower motor relay, high speed circuit fault","1995-2000 Avenger, Sebring 2.0/2.5/Convertible, Sebring",https://www.troublecodes.net/chrysler/sebring-2-02-5convertible-2-5l/
+P1487,"Engine coolant blower motor relay, high speed, wiring open/short circuit","Cherokee, Compass, Grand Cherokee, Liberty, Patriot, Wrangler",https://www.troublecodes.net/jeep/cherokee-2-54-0l-compass-2-4l-grand-cherokee-liberty-patriot-wrangler/
+P1488,"Engine control module (ECM) 1, auxiliary 5 volt output low",1999-2002 Ram Truck Turbo Diesel,https://www.troublecodes.net/dodge/ram-truck-5-9l-turbo-diesel-1999-2002/
+P1488,"Engine control module (ECM), auxiliary 5 volt output low","1999-2004 300M, Cirrus, Concorde, LHS, Prowler, PT Cruiser, Sebring Convertible / Sedan, Caravan, Cherokee, Compass, Grand Cherokee, Liberty, Patriot, Wrangler, Dakota, Durango, Ran Truck/Van/Wagon, Intrepid, Neon, Stratus Sedan, Town & Country 99-04, Voyager",https://www.troublecodes.net/chrysler/300m-cirrus-concorde-lhs-prowler-pt-cruiser-sebring-convertible-sedan/
+P1489,"A/C condenser blower motor relay, high speed","1995-1996 Avenger, Sebring",https://www.troublecodes.net/chrysler/sebring-2-02-5l/
+P1489,"Engine coolant blower motor relay, high speed","1996-2004 300M, Cirrus, Concorde, LHS, Prowler, PT Cruiser, Sebring Convertible / Sedan, Avenger, Caravan, Cirrus/2.5L, Concorde/3.2L, Sebring Convertible, New Yorker, Intrepid, Neon, Stratus (1998), Stratus, Stratus Sedan, Sebring 2.0/2.5/Convertible, Town & Country 99-04, Voyager",https://www.troublecodes.net/chrysler/300m-cirrus-concorde-lhs-prowler-pt-cruiser-sebring-convertible-sedan/
+P1489,"A/C condenser blower motor relay, high speed, wiring open/short circuit","Cherokee, Compass, Grand Cherokee, Liberty, Patriot, Wrangler",https://www.troublecodes.net/jeep/cherokee-2-54-0l-compass-2-4l-grand-cherokee-liberty-patriot-wrangler/
+P1490,"Engine coolant blower motor relay, low speed",1995-2004,https://www.troublecodes.net/chrysler/300m-cirrus-concorde-lhs-prowler-pt-cruiser-sebring-convertible-sedan/
+P1491,Engine coolant blower motor relay circuit fault,1996-2004,https://www.troublecodes.net/chrysler/300m-cirrus-concorde-lhs-prowler-pt-cruiser-sebring-convertible-sedan/
+P1492,"Ambient/battery temperature sensor, voltage high","1995-2004 300M, Cirrus, Concorde, LHS, Prowler, PT Cruiser, Sebring Convertible / Sedan, Avenger, Caravan, Caravan (1998), Cherokee, Compass, Grand Cherokee, Liberty, Patriot, Wrangler, Cirrus/2.5L, Concorde/3.2L, Sebring Convertible, New Yorker, Dakota, Durango, Ram Truck/Van/Wagon (1998), Ran Truck/Van/Wagon, Intrepid, Neon, Stratus (1998), Stratus Sedan, Ram Truck Turbo Diesel, Ram Truck Turbo Diesel (1998), Sebring 2.0/2.5/Convertible, Sebring, Town & Country, Town & Country 1998, Town & Country 99-04, Voyager",https://www.troublecodes.net/chrysler/300m-cirrus-concorde-lhs-prowler-pt-cruiser-sebring-convertible-sedan/
+P1492,"Ambientlbattery temperature sensor, voltage high","1996-2002 Dakota, Ram Truck/Van/Wagon, Intrepid, Neon, Stratus, Ram Truck Turbo Diesel",https://www.troublecodes.net/dodge/dakota-ram-truckvanwagon-1996-1997/
+P1493,"Ambient/battery temperature sensor, voltage low","1995-2004 300M, Cirrus, Concorde, LHS, Prowler, PT Cruiser, Sebring Convertible / Sedan, Avenger, Caravan, Caravan (1998), Cherokee, Compass, Grand Cherokee, Liberty, Patriot, Wrangler, Cirrus/2.5L, Concorde/3.2L, Sebring Convertible, New Yorker, Dakota, Durango, Ram Truck/Van/Wagon (1998), Ran Truck/Van/Wagon, Intrepid, Neon, Stratus (1998), Stratus, Stratus Sedan, Ram Truck Turbo Diesel, Ram Truck Turbo Diesel (1998), Sebring 2.0/2.5/Convertible, Sebring, Town & Country, Town & Country 99-04, Voyager",https://www.troublecodes.net/chrysler/300m-cirrus-concorde-lhs-prowler-pt-cruiser-sebring-convertible-sedan/
+P1493,"AmbienUbattery temperature sensor, voltage low","1996-2002 Dakota, Ram Truck/Van/Wagon, Ram Truck Turbo Diesel, Town & Country 1998",https://www.troublecodes.net/chrysler/town-country-3-33-8l-1998/
+P1494,"Evaporative emission (EVAP) leak detection pump, pressure switch",1995-2004,https://www.troublecodes.net/chrysler/300m-cirrus-concorde-lhs-prowler-pt-cruiser-sebring-convertible-sedan/
+P1495,Evaporative emission (EVAP) leak detection pump solenoid,1995-2004,https://www.troublecodes.net/chrysler/300m-cirrus-concorde-lhs-prowler-pt-cruiser-sebring-convertible-sedan/
+P1496,Manifold absolute pressure (MAP) sensor 5 volt output low,"1995-2000 Avenger, Sebring 2.0/2.5/Convertible, Sebring",https://www.troublecodes.net/chrysler/sebring-2-02-5convertible-2-5l/
+P1496,Engine control module (ECM) -5 volt output low,"1996-2004 300M, Cirrus, Concorde, LHS, Prowler, PT Cruiser, Sebring Convertible / Sedan, Caravan, Caravan (1998), Cherokee, Compass, Grand Cherokee, Liberty, Patriot, Wrangler, Cirrus/2.5L, Concorde/3.2L, Sebring Convertible, Dakota, Durango, Ran Truck/Van/Wagon, Ram Truck/Van/Wagon, Intrepid, Neon, Stratus (1998), Stratus Sedan, Ram Truck Turbo Diesel, Ram Truck Turbo Diesel (1998), Town & Country, Town & Country 1998, Town & Country 99-04, Voyager",https://www.troublecodes.net/chrysler/300m-cirrus-concorde-lhs-prowler-pt-cruiser-sebring-convertible-sedan/
+P1496,Engine control module (ECM) 1 -5 volt output low,1999-2002 Ram Truck Turbo Diesel,https://www.troublecodes.net/dodge/ram-truck-5-9l-turbo-diesel-1999-2002/
+P1498,"Engine coolant blower motor relay, high speed 3, wiring open/short circuit","Cherokee, Compass, Grand Cherokee, Liberty, Patriot, Wrangler",https://www.troublecodes.net/jeep/cherokee-2-54-0l-compass-2-4l-grand-cherokee-liberty-patriot-wrangler/
+P1499,"Engine coolant blower coupling solenoid, wiring open/short circuit","Cherokee, Compass, Grand Cherokee, Liberty, Patriot, Wrangler",https://www.troublecodes.net/jeep/cherokee-2-54-0l-compass-2-4l-grand-cherokee-liberty-patriot-wrangler/
+P1500,Alternator circuit fault,1996-2005,https://www.troublecodes.net/chrysler/sebring-coupe-2-43-0l/
+P1501,"Vehicle over-speed condition, rear axle speed greater than front axle",2003-2008,https://www.troublecodes.net/chrysler/300-aspen-concorde-crossfire-pacifica-pt-cruiser-sebring-convertiblesedan/
+P1502,"Vehicle over-speed condition, front axle speed greater than rear axle",2003-2008,https://www.troublecodes.net/chrysler/300-aspen-concorde-crossfire-pacifica-pt-cruiser-sebring-convertiblesedan/
+P1505,Vehicle speed output circuit high,,https://www.troublecodes.net/chryslercodes/
+P1506,Crankcase pressure sensor reading out of expected range,2003-2008,https://www.troublecodes.net/dodge/ram-truck-5-96-7l-turbo-diesel-2003-2008/
+P1507,Crankcase pressure sensor reading out of expected range,2003-2008,https://www.troublecodes.net/dodge/ram-truck-5-96-7l-turbo-diesel-2003-2008/
+P1508,Crankcase pressure sensor reading out of expected range,2003-2008,https://www.troublecodes.net/dodge/ram-truck-5-96-7l-turbo-diesel-2003-2008/
+P150D,"Cold start emission control, irregular idle speed",2003-2008,https://www.troublecodes.net/chrysler/300-aspen-concorde-crossfire-pacifica-pt-cruiser-sebring-convertiblesedan/
+P1513,"Starter request circuit, switch stuck",2003-2008,https://www.troublecodes.net/chrysler/300-aspen-concorde-crossfire-pacifica-pt-cruiser-sebring-convertiblesedan/
+P1519,Cruise control front distance sensor lens cracked missing,,https://www.troublecodes.net/chryslercodes/
+P1520,Cruise control master switch fault,2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1521,Engine oil sensor module fault,2003-2008,https://www.troublecodes.net/chrysler/300-aspen-concorde-crossfire-pacifica-pt-cruiser-sebring-convertiblesedan/
+P1524,Oil pressure out of range camshaft advance / retard disable,,https://www.troublecodes.net/chryslercodes/
+P1572,Brake pedal position (BPP) switch circuit fault,2003-2008,https://www.troublecodes.net/chrysler/300-aspen-concorde-crossfire-pacifica-pt-cruiser-sebring-convertiblesedan/
+P1573,Brake pedal position (BPP) switch circuit fault,2003-2008,https://www.troublecodes.net/chrysler/300-aspen-concorde-crossfire-pacifica-pt-cruiser-sebring-convertiblesedan/
+P1593,"Cruise control system, multi-function input Acircuit stuck",2003-2008,https://www.troublecodes.net/chrysler/300-aspen-concorde-crossfire-pacifica-pt-cruiser-sebring-convertiblesedan/
+P1594,"Alternator, voltage high",1998-2004,https://www.troublecodes.net/chrysler/300m-cirrus-concorde-lhs-prowler-pt-cruiser-sebring-convertible-sedan/
+P1595,Cruise control,1998-2004,https://www.troublecodes.net/chrysler/300m-cirrus-concorde-lhs-prowler-pt-cruiser-sebring-convertible-sedan/
+P1596,"Cruise control master switch, high voltage",1998-2004,https://www.troublecodes.net/chrysler/300m-cirrus-concorde-lhs-prowler-pt-cruiser-sebring-convertible-sedan/
+P1597,"Cruise control master switch, low voltage",1998-2004,https://www.troublecodes.net/chrysler/300m-cirrus-concorde-lhs-prowler-pt-cruiser-sebring-convertible-sedan/
+P1598,"A/C refrigerant pressure sensor, signal high",1998-2004,https://www.troublecodes.net/chrysler/300m-cirrus-concorde-lhs-prowler-pt-cruiser-sebring-convertible-sedan/
+P1599,"A/C refrigerant pressure sensor, signal low","1998-2004 300M, Cirrus, Concorde, LHS, Prowler, PT Cruiser, Sebring Convertible / Sedan, Caravan, Cherokee, Compass, Grand Cherokee, Liberty, Patriot, Wrangler, Cirrus/2.5L, Concorde/3.2L, Sebring Convertible, Dakota, Durango, Ran Truck/Van/Wagon, Intrepid, Neon, Stratus (1998), Stratus Sedan, Town & Country 99-04, Voyager",https://www.troublecodes.net/chrysler/300m-cirrus-concorde-lhs-prowler-pt-cruiser-sebring-convertible-sedan/
+P1599,"Ambient air temperature sensor, signal low",2003-2007 Sprinter CDI/3.0L TD/3.5L,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1600,"Ambient air temperature sensor, signal high",2003-2007 Sprinter CDI/3.0L TD/3.5L,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1600,"CAN data bus, rough road signal, signal error","300, Aspen, Concorde, Crossfire, Pacifica, PT Cruiser, Sebring Convertible/Sedan",https://www.troublecodes.net/chrysler/300-aspen-concorde-crossfire-pacifica-pt-cruiser-sebring-convertiblesedan/
+P1602,Engine control module (ECM) not programmed,1999-2008,https://www.troublecodes.net/chrysler/300-aspen-concorde-crossfire-pacifica-pt-cruiser-sebring-convertiblesedan/
+P1603,"Engine control module (ECM), battery supply voltage","1996-2005 Sebring Coupe, Stealth Turbo, Stratus Coupe (1996, 2001, 2005)",https://www.troublecodes.net/chrysler/sebring-coupe-2-43-0l/
+P1603,"Engine control module (ECM), RAM link error","1999-2008 300, Aspen, Concorde, Crossfire, Pacifica, PT Cruiser, Sebring Convertible/Sedan, 300M, Cirrus, LHS, Prowler, Sebring Convertible / Sedan, Avenger, Caliber, Intrepid, Neon, Sratus Sedan, Caravan, Charger, Dakota, Durango, Magnum, Nitro, Ram Truck, Cherokee, Compass, Grand Cherokee, Liberty, Patriot, Wrangler, Commander (2006-08), Stratus Sedan, Town & Country 99-04, Voyager, Town & Country",https://www.troublecodes.net/chrysler/300-aspen-concorde-crossfire-pacifica-pt-cruiser-sebring-convertiblesedan/
+P1604,"Engine control module (ECM), RAM read/write error",1999-2008,https://www.troublecodes.net/chrysler/300-aspen-concorde-crossfire-pacifica-pt-cruiser-sebring-convertiblesedan/
+P1607,"Engine control module (ECM), shut down timer error",1999-2008,https://www.troublecodes.net/chrysler/300-aspen-concorde-crossfire-pacifica-pt-cruiser-sebring-convertiblesedan/
+P1610,Immobilizer control module circuit fault,"1996-2005 Sebring Coupe, Stealth Turbo, Stratus Coupe (1996, 2001, 2005)",https://www.troublecodes.net/chrysler/sebring-coupe-2-43-0l/
+P1610,"Engine control relay, defective",2003-2007 Sprinter CDI/3.0L TD/3.5L,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1611,Engine control module (ECM) -5 volt output erratic,2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1612,"Engine control module (ECM), supply voltage",2003-2007 Sprinter CDI/3.0L TD/3.5L,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1612,Throttle position (TP) control module fault,"300, Aspen, Concorde, Crossfire, Pacifica, PT Cruiser, Sebring Convertible/Sedan",https://www.troublecodes.net/chrysler/300-aspen-concorde-crossfire-pacifica-pt-cruiser-sebring-convertiblesedan/
+P1613,"Engine control module (ECM), internal fault",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1614,"Engine control module (ECM), internal fault",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1615,"Engine control module (ECM), supply voltage",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1617,"Engine control module (ECM), EPROM error",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1618,"Engine control module (ECM), primary 5 volt output erratic",2003-2008,https://www.troublecodes.net/chrysler/300-aspen-concorde-crossfire-pacifica-pt-cruiser-sebring-convertiblesedan/
+P1628,"Engine control module (ECM), auxiliary 5 volt output erratic",2003-2008,https://www.troublecodes.net/chrysler/300-aspen-concorde-crossfire-pacifica-pt-cruiser-sebring-convertiblesedan/
+P1630,Immobilizer control module fault,2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1631,TCM internal processor clock performance,,https://www.troublecodes.net/chryslercodes/
+P1639,TCM internal CAN 2 RAM performance,,https://www.troublecodes.net/chryslercodes/
+P1646,Engine coolant hydraulic blower motor solenoid/circuit high,2006-2006,https://www.troublecodes.net/jeep/cherokee-2-54-0l-compass-2-4l-grand-cherokee-liberty-patriot-wrangler/
+P1647,Engine coolant hydraulic blower motor solenoid/circuit low,2006-2006,https://www.troublecodes.net/jeep/cherokee-2-54-0l-compass-2-4l-grand-cherokee-liberty-patriot-wrangler/
+P1648,Glow plug control module/supply circuit fault,2006-2006,https://www.troublecodes.net/jeep/cherokee-2-54-0l-compass-2-4l-grand-cherokee-liberty-patriot-wrangler/
+P1649,Glow plug control module/supply circuit fault,"Cherokee, Compass, Grand Cherokee, Liberty, Patriot, Wrangler",https://www.troublecodes.net/jeep/cherokee-2-54-0l-compass-2-4l-grand-cherokee-liberty-patriot-wrangler/
+P1652,"CAN data bus, short circuit to ground","1999-2008 300, Aspen, Concorde, Crossfire, Pacifica, PT Cruiser, Sebring Convertible/Sedan, 300M, Cirrus, LHS, Prowler, Sebring Convertible / Sedan, Avenger, Caliber, Intrepid, Neon, Sratus Sedan, Charger, Dakota, Durango, Magnum, Nitro, Ram Truck, Stratus Sedan, Ram Truck Turbo Diesel",https://www.troublecodes.net/chrysler/300-aspen-concorde-crossfire-pacifica-pt-cruiser-sebring-convertiblesedan/
+P1652,"Data bus, engine control module (ECM)/transmission control module (TCM), no communication","Cherokee, Compass, Grand Cherokee, Liberty, Patriot, Wrangler",https://www.troublecodes.net/jeep/cherokee-2-54-0l-compass-2-4l-grand-cherokee-liberty-patriot-wrangler/
+P1653,"CAN data bus, short circuit to ground","300, Aspen, Concorde, Crossfire, Pacifica, PT Cruiser, Sebring Convertible/Sedan",https://www.troublecodes.net/chrysler/300-aspen-concorde-crossfire-pacifica-pt-cruiser-sebring-convertiblesedan/
+P1661,"Injectors, voltage low/high",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1663,"Fuel pressure control solenoid, defective",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1666,"Engine control module (ECM), engine shut-off control",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1680,Clutch pedal position (CPP) switch circuit fault,1999-2003,https://www.troublecodes.net/chrysler/300m-cirrus-concorde-lhs-prowler-pt-cruiser-sebring-convertible-sedan/
+P1681,"CAN data bus, instrumentation, no signal","1999-2008 300, Aspen, Concorde, Crossfire, Pacifica, PT Cruiser, Sebring Convertible/Sedan, 300M, Cirrus, LHS, Prowler, Sebring Convertible / Sedan, Avenger, Caliber, Intrepid, Neon, Sratus Sedan, Caravan, Cherokee, Compass, Grand Cherokee, Liberty, Patriot, Wrangler, Stratus Sedan, Town & Country 99-04, Voyager, Town & Country",https://www.troublecodes.net/chrysler/300-aspen-concorde-crossfire-pacifica-pt-cruiser-sebring-convertiblesedan/
+P1681,"CAN data bus, SRS control module fault",2003-2007 Sprinter CDI/3.0L TD/3.5L,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1682,"Alternator, voltage low",1998-2004,https://www.troublecodes.net/chrysler/300m-cirrus-concorde-lhs-prowler-pt-cruiser-sebring-convertible-sedan/
+P1683,Cruise control,1998-2004,https://www.troublecodes.net/chrysler/300m-cirrus-concorde-lhs-prowler-pt-cruiser-sebring-convertible-sedan/
+P1684,"Engine control module (ECM), supply voltage disconnected within last 50 ignition switch ON-OFF cycles","1999-2008 300M, Cirrus, Concorde, LHS, Prowler, PT Cruiser, Sebring Convertible / Sedan, Caravan, Charger, Dakota, Durango, Magnum, Nitro, Ram Truck, Cherokee, Compass, Grand Cherokee, Liberty, Patriot, Wrangler, Ran Truck/Van/Wagon, Intrepid, Neon, Stratus Sedan, Ram Truck Turbo Diesel, Town & Country 99-04, Voyager",https://www.troublecodes.net/chrysler/300m-cirrus-concorde-lhs-prowler-pt-cruiser-sebring-convertible-sedan/
+P1684,"Engine control module (ECM), supply voltage","2003-2008 300, Aspen, Concorde, Crossfire, Pacifica, PT Cruiser, Sebring Convertible/Sedan, Avenger, Caliber, Intrepid, Neon, Sratus Sedan",https://www.troublecodes.net/chrysler/300-aspen-concorde-crossfire-pacifica-pt-cruiser-sebring-convertiblesedan/
+P1685,Key not programmed into immobilizer control module,1998-2004,https://www.troublecodes.net/chrysler/300m-cirrus-concorde-lhs-prowler-pt-cruiser-sebring-convertible-sedan/
+P1686,"CAN data bus, immobilizer control module no signal",1998-2008,https://www.troublecodes.net/chrysler/300-aspen-concorde-crossfire-pacifica-pt-cruiser-sebring-convertiblesedan/
+P1687,"CAN data bus, instrumentation, no signal",1998-2008,https://www.troublecodes.net/chrysler/300-aspen-concorde-crossfire-pacifica-pt-cruiser-sebring-convertiblesedan/
+P1688,"Injection pump/injection pump control module, intemal fault",1999-2002,https://www.troublecodes.net/dodge/ram-truck-5-9l-turbo-diesel-1999-2002/
+P1689,Injection pump control module communication to engine control module (ECM) 1 fault,1999-2002,https://www.troublecodes.net/dodge/ram-truck-5-9l-turbo-diesel-1999-2002/
+P1690,"Crankshaft position/injection pump camshaft position sensor, correlation",1999-2002,https://www.troublecodes.net/dodge/ram-truck-5-9l-turbo-diesel-1999-2002/
+P1691,"Injection pump, intemal fault",1999-2002,https://www.troublecodes.net/dodge/ram-truck-5-9l-turbo-diesel-1999-2002/
+P1692,Fault detected in engine control module (ECM),"Cherokee, Compass, Grand Cherokee, Liberty, Patriot, Wrangler",https://www.troublecodes.net/jeep/cherokee-2-54-0l-compass-2-4l-grand-cherokee-liberty-patriot-wrangler/
+P1693,Engine control module (ECM),1998-2003,https://www.troublecodes.net/dodge/dakota-durango-ram-truckvanwagon-1998/
+P1694,"CAN data bus, engine control module (ECM) no signal",1998-2008,https://www.troublecodes.net/chrysler/300-aspen-concorde-crossfire-pacifica-pt-cruiser-sebring-convertiblesedan/
+P1695,"CAN data bus, body control module (BCM) no signal",1998-2008,https://www.troublecodes.net/chrysler/300-aspen-concorde-crossfire-pacifica-pt-cruiser-sebring-convertiblesedan/
+P1696,"Engine control module (ECM), EEPROM error",1995-2008,https://www.troublecodes.net/chrysler/300-aspen-concorde-crossfire-pacifica-pt-cruiser-sebring-convertiblesedan/
+P1697,"Engine control module (ECM), EEPROM error",1995-2008,https://www.troublecodes.net/chrysler/300-aspen-concorde-crossfire-pacifica-pt-cruiser-sebring-convertiblesedan/
+P1698,"CAN data bus, transmission control module (TCM), no signal","1995-2008 300, Aspen, Concorde, Crossfire, Pacifica, PT Cruiser, Sebring Convertible/Sedan, 300M, Cirrus, LHS, Prowler, Sebring Convertible / Sedan, Avenger, Caliber, Intrepid, Neon, Sratus Sedan, Caravan, Caravan (1998), Cherokee, Compass, Grand Cherokee, Liberty, Patriot, Wrangler, Cirrus/2.5L, Concorde/3.2L, Sebring Convertible, New Yorker, Dakota, Durango, Ran Truck/Van/Wagon, Stratus (1998), Stratus, Stratus Sedan, Ram Truck Turbo Diesel, Sebring 2.0/2.5/Convertible, Sebring, Town & Country, Town & Country 1998, Town & Country 99-04, Voyager",https://www.troublecodes.net/chrysler/300-aspen-concorde-crossfire-pacifica-pt-cruiser-sebring-convertiblesedan/
+P1698,"Engine control module (ECM), EEPROM error","1996-1997 Cherokee, Grand Cherokee, Wrangler",https://www.troublecodes.net/jeep/cherokee-2-54-0l-grand-cherokee-4-05-2l-wrangler-2-54-0l-1996-1997/
+P1699,"CAN data bus, A/C control module, no signal","Cherokee, Compass, Grand Cherokee, Liberty, Patriot, Wrangler",https://www.troublecodes.net/jeep/cherokee-2-54-0l-compass-2-4l-grand-cherokee-liberty-patriot-wrangler/
+P1715,Transmission speed sensor AlB circuit fault,"1996-2005 Stealth Turbo, Stratus Coupe (1996, 2001, 2005)",https://www.troublecodes.net/dodge/stealth-3-03-0l-turbo-stratus-coupe-2-43-0l-1996-2001-2005/
+P1715,Restricted port in T3 range,"2003-2008 Charger, Dakota, Durango, Magnum, Nitro, Ram Truck, Cherokee, Compass, Grand Cherokee, Liberty, Patriot, Wrangler",https://www.troublecodes.net/dodge/charger-dakota-durango-magnum-nitro-ram-truck-2003-2008/
+P1719,Skip shift solenoid circuit fault,1999-2003,https://www.troublecodes.net/dodge/dakota-durango-ran-truckvanwagon-1999-2003/
+P1736,"Transmission, gear/input speed/output speed ratio error",2003-2008,https://www.troublecodes.net/dodge/charger-dakota-durango-magnum-nitro-ram-truck-2003-2008/
+P1740,Torque converter clutch (TCC)/overdrive solenoid-performance fault,1999-2008,https://www.troublecodes.net/dodge/dakota-durango-ran-truckvanwagon-1999-2003/
+P1750,Torque converter clutch (TCC) solenoid/ transmission shift control valve/transmission pressure control solenoid circuit fault,1996-2005,https://www.troublecodes.net/dodge/stealth-3-03-0l-turbo-stratus-coupe-2-43-0l-1996-2001-2005/
+P1751,Transmission system relay circuit fault,1996-2005,https://www.troublecodes.net/chrysler/sebring-coupe-2-43-0l/
+P1753,Transmission throttle valve mechanical performance,,https://www.troublecodes.net/chryslercodes/
+P1755,Intermediate speed sensor mmalfunction,,https://www.troublecodes.net/chryslercodes/
+P1756,"Governor pressure not equal to target (15-20 PSI), mid pressure fault",1996-2008,https://www.troublecodes.net/dodge/dakota-durango-ram-truckvanwagon-1998/
+P1757,"Governor pressure not equal to target, low pressure fault",1996-2008,https://www.troublecodes.net/dodge/dakota-durango-ram-truckvanwagon-1998/
+P1762,"Govemor pressure sensor, incorrect signal","1996-2002 Cherokee, Compass, Grand Cherokee, Liberty, Patriot, Wrangler, Ram Truck Turbo Diesel",https://www.troublecodes.net/dodge/ram-truck-5-9l-turbo-diesel-1996-1997/
+P1762,"Governor pressure sensor, incorrect signal","1996-2008 Dakota, Durango, Ram Truck/Van/Wagon (1998), Ran Truck/Van/Wagon, Ram Truck/Van/Wagon, Ram Truck Turbo Diesel, Ram Truck Turbo Diesel (1998)",https://www.troublecodes.net/dodge/dakota-durango-ram-truckvanwagon-1998/
+P1763,"Govemor pressure sensor, signal high","1996-1997 Cherokee, Compass, Grand Cherokee, Liberty, Patriot, Wrangler",https://www.troublecodes.net/jeep/cherokee-2-54-0l-compass-2-4l-grand-cherokee-liberty-patriot-wrangler/
+P1763,"Governor pressure sensor, signal high","1996-2008 Cherokee, Grand Cherokee, Wrangler, Dakota, Durango, Ram Truck/Van/Wagon (1998), Ran Truck/Van/Wagon, Ram Truck/Van/Wagon, Ram Truck Turbo Diesel, Ram Truck Turbo Diesel (1998)",https://www.troublecodes.net/dodge/dakota-durango-ram-truckvanwagon-1998/
+P1764,"Governor pressure sensor, signal low","1996-2003 Cherokee, Compass, Grand Cherokee, Liberty, Patriot, Wrangler, Dakota, Durango, Ram Truck/Van/Wagon (1998), Ran Truck/Van/Wagon, Ram Truck/Van/Wagon, Ram Truck Turbo Diesel, Ram Truck Turbo Diesel (1998)",https://www.troublecodes.net/dodge/dakota-durango-ram-truckvanwagon-1998/
+P1764,"Govemor pressure sensor, signal low","1996-2008 Cherokee, Grand Cherokee, Wrangler, Ram Truck Turbo Diesel",https://www.troublecodes.net/dodge/ram-truck-5-96-7l-turbo-diesel-2003-2008/
+P1765,Transmission system relay,1996-2008,https://www.troublecodes.net/chrysler/300m-cirrus-concorde-lhs-prowler-pt-cruiser-sebring-convertible-sedan/
+P1775,Solenoid switch valve locked in TCC (torque converter clutch) position,1999-2008,https://www.troublecodes.net/chrysler/300-aspen-concorde-crossfire-pacifica-pt-cruiser-sebring-convertiblesedan/
+P1776,Solenoid switch valve locked in UR (low/reverse) position,1999-2008,https://www.troublecodes.net/chrysler/300-aspen-concorde-crossfire-pacifica-pt-cruiser-sebring-convertiblesedan/
+P1781,Over drive pressure switch sense circuit,,https://www.troublecodes.net/chryslercodes/
+P1782,2/4-OD pressure switch circuit,,https://www.troublecodes.net/chryslercodes/
+P1787,OD hydraulic pressure test failure,,https://www.troublecodes.net/chryslercodes/
+P1790,Fault immediately after shift,1999-2008,https://www.troublecodes.net/chrysler/300-aspen-concorde-crossfire-pacifica-pt-cruiser-sebring-convertiblesedan/
+P1793,Torque reduction communication error,1999-2008,https://www.troublecodes.net/chrysler/300-aspen-concorde-crossfire-pacifica-pt-cruiser-sebring-convertiblesedan/
+P1794,"Transmission speed sensor, ground circuit",1999-2008,https://www.troublecodes.net/chrysler/300-aspen-concorde-crossfire-pacifica-pt-cruiser-sebring-convertiblesedan/
+P1795,Throttle position (TP) sensor circuit fault,1996-2005,https://www.troublecodes.net/chrysler/sebring-coupe-2-43-0l/
+P1797,Manual shift overheat,1999-2008,https://www.troublecodes.net/chrysler/300-aspen-concorde-crossfire-pacifica-pt-cruiser-sebring-convertiblesedan/
+P1830,Clutch pedal position (CPP) switch override relay-circuit fault,"Cherokee, Compass, Grand Cherokee, Liberty, Patriot, Wrangler",https://www.troublecodes.net/jeep/cherokee-2-54-0l-compass-2-4l-grand-cherokee-liberty-patriot-wrangler/
+P1854,Manifold absolute pressure (MAP) sensor/ turbocharger (TC) boost pressure sensor reading out of expected range,2003-2008,https://www.troublecodes.net/chrysler/300-aspen-concorde-crossfire-pacifica-pt-cruiser-sebring-convertiblesedan/
+P1861,"Fuel,level, variation between tank levels","2003-2008 300, Aspen, Concorde, Crossfire, Pacifica, PT Cruiser, Sebring Convertible/Sedan, Avenger, Caliber, Intrepid, Neon, Sratus Sedan",https://www.troublecodes.net/chrysler/300-aspen-concorde-crossfire-pacifica-pt-cruiser-sebring-convertiblesedan/
+P1861,Transfer tube disconnected,"Cherokee, Compass, Grand Cherokee, Liberty, Patriot, Wrangler",https://www.troublecodes.net/jeep/cherokee-2-54-0l-compass-2-4l-grand-cherokee-liberty-patriot-wrangler/
+P1897,"Engine control module (ECM), communication fault","2003-2008 300, Aspen, Concorde, Crossfire, Pacifica, PT Cruiser, Sebring Convertible/Sedan, Avenger, Caliber, Intrepid, Neon, Sratus Sedan, Charger, Dakota, Durango, Magnum, Nitro, Ram Truck",https://www.troublecodes.net/chrysler/300-aspen-concorde-crossfire-pacifica-pt-cruiser-sebring-convertiblesedan/
+P1897,Engine speed calculation error,"Cherokee, Compass, Grand Cherokee, Liberty, Patriot, Wrangler",https://www.troublecodes.net/jeep/cherokee-2-54-0l-compass-2-4l-grand-cherokee-liberty-patriot-wrangler/
+P1899,"Park/neutral position (PNP) switch, input circuit fault",1995-2004,https://www.troublecodes.net/chrysler/300m-cirrus-concorde-lhs-prowler-pt-cruiser-sebring-convertible-sedan/
+P1901,Engine oil pressure sensor reading out of expected range,2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1902,Engine oil pressure sensor reading out of expected range,2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1909,Manifold absolute pressure (MAP) sensor circuit high,2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1910,Manifold absolute pressure (MAP) sensor circuit low,2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1913,Manifold absolute pressure (MAP) sensor reading out of expected range,2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1914,Manifold absolute pressure (MAP) sensor reading out of expected range,2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1915,Manifold absolute pressure (MAP) sensor reading out of expected range,2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P1916,Manifold absolute pressure (MAP) sensor reading out of expected range,2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P3050,Oxygen sensor circuit fault,2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P3080,Engine oil pressure sensor circuit fault,2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P3097,"Intake air temperature (IAT) sensor, value too high",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P3098,"Intake air temperature (IAT) sensor, value too low",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P3099,"Intake air temperature (IAT) sensor, value too low",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P3121,Catalyst temperature sensor circuit fault,2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P3131,"Oxygen sensor 1, bank 1 circuit fault",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P3133,"Oxygen sensor, supply voltage low",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P3134,"Oxygen sensor, supply voltage low",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P3135,"Particulate filter, implausible signal",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P3136,"Particulate filter, signal high",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P3137,"Particulate filter, signal low",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P3139,"Particulate filter, implausible signal",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P3154,"Intake air temperature (IAT) sensor, signal high",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+P3155,"Intake air temperature (IAT) sensor, signal low",2003-2007,https://www.troublecodes.net/dodge/sprinter-2-7l-cdi3-0l-td3-5l-2003-2007/
+U110A,"Steering column function control module, serialcommunication circuit fault","2003-2008 300, Aspen, Concorde, Crossfire, Pacifica, PT Cruiser, Sebring Convertible/Sedan, Avenger, Caliber, Intrepid, Neon, Sratus Sedan, Charger, Dakota, Durango, Magnum, Nitro, Ram Truck",https://www.troublecodes.net/chrysler/300-aspen-concorde-crossfire-pacifica-pt-cruiser-sebring-convertiblesedan/
+U110A,"Controller area network (CAN) data bus, communication fault","2006-2006 Cherokee, Compass, Grand Cherokee, Liberty, Patriot, Wrangler, Commander (2006-08)",https://www.troublecodes.net/jeep/cherokee-2-54-0l-compass-2-4l-grand-cherokee-liberty-patriot-wrangler/
+U110C,"Fuel level, serial communication circuit fault","2003-2008 300, Aspen, Concorde, Crossfire, Pacifica, PT Cruiser, Sebring Convertible/Sedan, Avenger, Caliber, Intrepid, Neon, Sratus Sedan, Caravan, Charger, Dakota, Durango, Magnum, Nitro, Ram Truck, Town & Country, Voyager",https://www.troublecodes.net/chrysler/300-aspen-concorde-crossfire-pacifica-pt-cruiser-sebring-convertiblesedan/
+U110C,"Controller area network (CAN) data bus, communication fault","2006-2006 Cherokee, Compass, Grand Cherokee, Liberty, Patriot, Wrangler, Commander (2006-08)",https://www.troublecodes.net/jeep/cherokee-2-54-0l-compass-2-4l-grand-cherokee-liberty-patriot-wrangler/
+U110E,"Outside air temperature, serial communication circuit fault",2003-2008,https://www.troublecodes.net/chrysler/300-aspen-concorde-crossfire-pacifica-pt-cruiser-sebring-convertiblesedan/
+U110F,"Fuel volume, serial communication circuit fault",2003-2008,https://www.troublecodes.net/chrysler/300-aspen-concorde-crossfire-pacifica-pt-cruiser-sebring-convertiblesedan/
+U1110,"Vehicle speed, serial communication circuit fault","2003-2008 300, Aspen, Concorde, Crossfire, Pacifica, PT Cruiser, Sebring Convertible/Sedan, Avenger, Caliber, Intrepid, Neon, Sratus Sedan, Caravan, Charger, Dakota, Durango, Magnum, Nitro, Ram Truck, Town & Country, Voyager",https://www.troublecodes.net/chrysler/300-aspen-concorde-crossfire-pacifica-pt-cruiser-sebring-convertiblesedan/
+U1110,"Wheel speed sensor, communication fault","2006-2006 Cherokee, Compass, Grand Cherokee, Liberty, Patriot, Wrangler, Commander (2006-08)",https://www.troublecodes.net/jeep/cherokee-2-54-0l-compass-2-4l-grand-cherokee-liberty-patriot-wrangler/
+U1111,"Odometer mileage, serial communication circuit fault","2003-2008 Charger, Dakota, Durango, Magnum, Nitro, Ram Truck",https://www.troublecodes.net/dodge/charger-dakota-durango-magnum-nitro-ram-truck-2003-2008/
+U1111,"Controller area network (CAN) data bus, communication fault","2006-2006 Cherokee, Compass, Grand Cherokee, Liberty, Patriot, Wrangler, Commander (2006-08)",https://www.troublecodes.net/jeep/cherokee-2-54-0l-compass-2-4l-grand-cherokee-liberty-patriot-wrangler/
+U1113,"A/C pressure sensor, communication fault","2003-2008 300, Aspen, Concorde, Crossfire, Pacifica, PT Cruiser, Sebring Convertible/Sedan, Avenger, Caliber, Intrepid, Neon, Sratus Sedan, Caravan, Charger, Dakota, Durango, Magnum, Nitro, Ram Truck, Cherokee, Compass, Grand Cherokee, Liberty, Patriot, Wrangler, Commander (2006-08)",https://www.troublecodes.net/chrysler/300-aspen-concorde-crossfire-pacifica-pt-cruiser-sebring-convertiblesedan/
+U1113,"A/C pressure, serial communication circuit fault","Town & Country, Voyager",https://www.troublecodes.net/chrysler/town-country-3-33-8l-voyager-2-4l/
+U1120,"Wheel distance traveled, serial communication circuit fault","2003-2008 300, Aspen, Concorde, Crossfire, Pacifica, PT Cruiser, Sebring Convertible/Sedan, Avenger, Caliber, Intrepid, Neon, Sratus Sedan, Caravan, Charger, Dakota, Durango, Magnum, Nitro, Ram Truck, Town & Country, Voyager",https://www.troublecodes.net/chrysler/300-aspen-concorde-crossfire-pacifica-pt-cruiser-sebring-convertiblesedan/
+U1120,"Wheel speed sensor, communication fault","2006-2006 Cherokee, Compass, Grand Cherokee, Liberty, Patriot, Wrangler, Commander (2006-08)",https://www.troublecodes.net/jeep/cherokee-2-54-0l-compass-2-4l-grand-cherokee-liberty-patriot-wrangler/
+U1403,"Fuel level, serial communication, implausible signal","2003-2008 300, Aspen, Concorde, Crossfire, Pacifica, PT Cruiser, Sebring Convertible/Sedan, Avenger, Caliber, Intrepid, Neon, Sratus Sedan, Caravan, Charger, Dakota, Durango, Magnum, Nitro, Ram Truck, Ram Truck Turbo Diesel, Town & Country, Voyager",https://www.troublecodes.net/chrysler/300-aspen-concorde-crossfire-pacifica-pt-cruiser-sebring-convertiblesedan/
+U1403,"Control area network (CAN) data bus, fuel level, signal implausible","2006-2006 Cherokee, Compass, Grand Cherokee, Liberty, Patriot, Wrangler, Commander (2006-08)",https://www.troublecodes.net/jeep/cherokee-2-54-0l-compass-2-4l-grand-cherokee-liberty-patriot-wrangler/
+U1411,"Fuel volume, serial communication, implausible signal","2003-2008 300, Aspen, Concorde, Crossfire, Pacifica, PT Cruiser, Sebring Convertible/Sedan, Avenger, Caliber, Intrepid, Neon, Sratus Sedan, Charger, Dakota, Durango, Magnum, Nitro, Ram Truck",https://www.troublecodes.net/chrysler/300-aspen-concorde-crossfire-pacifica-pt-cruiser-sebring-convertiblesedan/
+U1411,"Controller area network (CAN) data bus/fuel level, communication fault","2006-2006 Cherokee, Compass, Grand Cherokee, Liberty, Patriot, Wrangler, Commander (2006-08)",https://www.troublecodes.net/jeep/cherokee-2-54-0l-compass-2-4l-grand-cherokee-liberty-patriot-wrangler/
+U1412,"Vehicle speed, serial communication, implausible signal","2003-2008 300, Aspen, Concorde, Crossfire, Pacifica, PT Cruiser, Sebring Convertible/Sedan, Avenger, Caliber, Intrepid, Neon, Sratus Sedan, Caravan, Charger, Dakota, Durango, Magnum, Nitro, Ram Truck, Ram Truck Turbo Diesel, Town & Country, Voyager",https://www.troublecodes.net/chrysler/300-aspen-concorde-crossfire-pacifica-pt-cruiser-sebring-convertiblesedan/
+U1412,"Wheel speed sensor, CAN data communication fault","2006-2006 Cherokee, Compass, Grand Cherokee, Liberty, Patriot, Wrangler, Commander (2006-08)",https://www.troublecodes.net/jeep/cherokee-2-54-0l-compass-2-4l-grand-cherokee-liberty-patriot-wrangler/
+U1413,"Odometer mileage, serial communication, implausible signal","2003-2008 300, Aspen, Concorde, Crossfire, Pacifica, PT Cruiser, Sebring Convertible/Sedan, Avenger, Caliber, Intrepid, Neon, Sratus Sedan, Charger, Dakota, Durango, Magnum, Nitro, Ram Truck",https://www.troublecodes.net/chrysler/300-aspen-concorde-crossfire-pacifica-pt-cruiser-sebring-convertiblesedan/
+U1413,"Controller area network (CAN) data bus/ instrument panel, signal implausible","2006-2006 Cherokee, Compass, Grand Cherokee, Liberty, Patriot, Wrangler, Commander (2006-08)",https://www.troublecodes.net/jeep/cherokee-2-54-0l-compass-2-4l-grand-cherokee-liberty-patriot-wrangler/
+U1417,"Left front wheel, distance traveled, implausible signal","2003-2008 300, Aspen, Concorde, Crossfire, Pacifica, PT Cruiser, Sebring Convertible/Sedan, Avenger, Caliber, Intrepid, Neon, Sratus Sedan, Caravan, Charger, Dakota, Durango, Magnum, Nitro, Ram Truck, Town & Country, Voyager",https://www.troublecodes.net/chrysler/300-aspen-concorde-crossfire-pacifica-pt-cruiser-sebring-convertiblesedan/
+U1417,"Wheel speed sensor, left, CAN data communication fault","2006-2006 Cherokee, Compass, Grand Cherokee, Liberty, Patriot, Wrangler, Commander (2006-08)",https://www.troublecodes.net/jeep/cherokee-2-54-0l-compass-2-4l-grand-cherokee-liberty-patriot-wrangler/
+U1418,"Right front wheel, distance traveled, implausible signal","2003-2008 300, Aspen, Concorde, Crossfire, Pacifica, PT Cruiser, Sebring Convertible/Sedan, Avenger, Caliber, Intrepid, Neon, Sratus Sedan, Caravan, Charger, Dakota, Durango, Magnum, Nitro, Ram Truck, Town & Country, Voyager",https://www.troublecodes.net/chrysler/300-aspen-concorde-crossfire-pacifica-pt-cruiser-sebring-convertiblesedan/
+U1418,"Wheel speed sensor, right, CAN data communication fault","2006-2006 Cherokee, Compass, Grand Cherokee, Liberty, Patriot, Wrangler, Commander (2006-08)",https://www.troublecodes.net/jeep/cherokee-2-54-0l-compass-2-4l-grand-cherokee-liberty-patriot-wrangler/
+U1421,"Fuel volume, serial communication implausible signal",2003-2008,https://www.troublecodes.net/dodge/ram-truck-5-96-7l-turbo-diesel-2003-2008/

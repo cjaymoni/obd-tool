@@ -1,0 +1,134 @@
+code,description,applies_to,source_url
+P1020,Variable valve timing control performance problem,,https://blog.myairbags.com/mitsubishi-factory-dtc-code-definitions
+P1021,Engine oil control valve circuit bank 1,,https://www.troublecodes.net/mitsubishicodes/
+P1022,"Variable valve timing control, bank 2, performance fault",,https://www.troublecodes.net/mitsubishicodes/
+P1023,"Valve timing control valve, bank 2 circuit fault",,https://www.troublecodes.net/mitsubishicodes/
+P1025,"Valve timing control valve, exhaust circuit fault",,https://www.troublecodes.net/mitsubishicodes/
+P1100,Intake manifold air control actuator position sensor circuit fault,,https://blog.myairbags.com/mitsubishi-factory-dtc-code-definitions
+P1101,Traction control vacuum solenoid circuit fault,,https://www.troublecodes.net/mitsubishicodes/
+P1102,Traction control vent solenoid circuit fault,,https://www.troublecodes.net/mitsubishicodes/
+P1103,Turbocharger (TC) wastegate actuator fault,,https://www.troublecodes.net/mitsubishicodes/
+P1104,Turbocharger (TC) wastegate regulating valve fault,,https://www.troublecodes.net/mitsubishicodes/
+P1105,Fuel pressure regulator control solenoid fault,,https://www.troublecodes.net/mitsubishicodes/
+P1120,Vehicle speed sensor circuit fault,,https://blog.myairbags.com/mitsubishi-factory-dtc-code-definitions
+P1128,Closed loop fueling not achieved bank 1,,https://www.troublecodes.net/mitsubishicodes/
+P1129,Closed loop fueling not achieved bank 2,,https://www.troublecodes.net/mitsubishicodes/
+P1195,Throttle position signal to transmission computer (TCM) fault,,https://blog.myairbags.com/mitsubishi-factory-dtc-code-definitions
+P1232,Throttle control fail safe mode fault,,https://www.troublecodes.net/mitsubishicodes/
+P1233,Throttle position (TP) sensor A fault,,https://www.troublecodes.net/mitsubishicodes/
+P1234,Throttle position (TP) sensor B fault,,https://www.troublecodes.net/mitsubishicodes/
+P1235,Mass air flow (MAF) sensor fault,,https://www.troublecodes.net/mitsubishicodes/
+P1236,Accelerator pedal position (APP) sensor B fault,,https://www.troublecodes.net/mitsubishicodes/
+P1237,Accelerator pedal position (APP) sensor fault,,https://www.troublecodes.net/mitsubishicodes/
+P1238,Mass air flow (MAF) sensor fault,,https://www.troublecodes.net/mitsubishicodes/
+P1239,"Crankshaft position (CKP) sensor, reading out of expected range",,https://www.troublecodes.net/mitsubishicodes/
+P1240,Ignition timing error,,https://www.troublecodes.net/mitsubishicodes/
+P1241,"Torque management system, reading out of expected range",,https://www.troublecodes.net/mitsubishicodes/
+P1242,"Engine RPM input, reading out of expected range",,https://www.troublecodes.net/mitsubishicodes/
+P1243,"Engine control module (ECM), processor fault",,https://www.troublecodes.net/mitsubishicodes/
+P1244,"Engine control module (ECM), RAM error",,https://www.troublecodes.net/mitsubishicodes/
+P1245,"Engine control module (ECM), RAM error",,https://www.troublecodes.net/mitsubishicodes/
+P1246,"Engine control module (ECM), processor fault",,https://www.troublecodes.net/mitsubishicodes/
+P1247,A/T plausibility,,https://www.troublecodes.net/mitsubishicodes/
+P1248,AWD plausibility,,https://www.troublecodes.net/mitsubishicodes/
+P1294,Idle Air control motor circuit,,https://www.troublecodes.net/mitsubishicodes/
+P1295,No 5 volts to throttle position sensor,,https://www.troublecodes.net/mitsubishicodes/
+P1296,No 5 volts to MAP sensor,,https://www.troublecodes.net/mitsubishicodes/
+P1297,No change in MAP from start to run,,https://www.troublecodes.net/mitsubishicodes/
+P1300,Ignition timing adjustment circuit fault,,https://blog.myairbags.com/mitsubishi-factory-dtc-code-definitions
+P1303,Misfiring cylinder 3,,https://www.troublecodes.net/mitsubishicodes/
+P1320,"Ignition timing, cold start emission control",,https://www.troublecodes.net/mitsubishicodes/
+P1390,Timing belt skipped 1 tooth or more,,https://www.troublecodes.net/mitsubishicodes/
+P1391,Intermittent loose of camshaft position or crankshaft position sensor,,https://www.troublecodes.net/mitsubishicodes/
+P1398,Misfire detection: crankshaft speed adaptation at its limit,,https://blog.myairbags.com/mitsubishi-factory-dtc-code-definitions
+P1400,Manifold pressure (MAP / manifold differential pressure) sensor circuit fault,,https://blog.myairbags.com/mitsubishi-factory-dtc-code-definitions
+P1404,EGR position sensor rationality closed,,https://www.troublecodes.net/mitsubishicodes/
+P1421,Clogged or dirty catalyst,,https://www.troublecodes.net/mitsubishicodes/
+P1422,Temperature sensor has failed,,https://www.troublecodes.net/mitsubishicodes/
+P1443,"Evaporative emission (EVAP) canister purge system, control valve 2 circuit fault",,https://www.troublecodes.net/mitsubishicodes/
+P1481,"Radiator fan relay, high speed circuit fault",,https://blog.myairbags.com/mitsubishi-factory-dtc-code-definitions
+P1486,EVAP leak monitor pinched hose found,,https://www.troublecodes.net/mitsubishicodes/
+P1487,High speed radiator fan control relay,,https://www.troublecodes.net/mitsubishicodes/
+P1489,High speed radiator fan control relay,,https://www.troublecodes.net/mitsubishicodes/
+P1490,Low speed radiator fan control relay,,https://www.troublecodes.net/mitsubishicodes/
+P1492,Battery temperature sensor voltage too high,,https://www.troublecodes.net/mitsubishicodes/
+P1493,Battery temperature sensor signal too low,,https://www.troublecodes.net/mitsubishicodes/
+P1494,EVAP ventilation switch or mechanical fault,,https://www.troublecodes.net/mitsubishicodes/
+P1495,EVAP ventilation solenoid circuit,,https://www.troublecodes.net/mitsubishicodes/
+P1496,5 Voltage supply output too low,,https://www.troublecodes.net/mitsubishicodes/
+P1500,Alternator (generator) FR terminal circuit fault,,https://gerritspeek.nl/obd/dtc_mitsubishi.html
+P1501,Vehicle speed sensor 1/2 correlation drive wheels,,https://www.troublecodes.net/mitsubishicodes/
+P1502,Vehicle speed sensor 1/2 correlation non drive wheels,,https://www.troublecodes.net/mitsubishicodes/
+P1506,"Idle air control (IAC) valve, RPM lower than expected",,https://www.troublecodes.net/mitsubishicodes/
+P1507,"Idle air control (IAC) valve, RPM higher than expected",,https://www.troublecodes.net/mitsubishicodes/
+P1530,A/C control module circuit fault,,https://www.troublecodes.net/mitsubishicodes/
+P1540,"Radiator sensor, signal fault",,https://www.troublecodes.net/mitsubishicodes/
+P1541,"Radiator sensor, signal fault",,https://www.troublecodes.net/mitsubishicodes/
+P1543,"Radiator outlet engine temperature (ECT), signal low",,https://www.troublecodes.net/mitsubishicodes/
+P1544,"Radiator outlet engine temperature (ECT), signal high",,https://www.troublecodes.net/mitsubishicodes/
+P1545,"Radiator outlet engine temperature (ECT), signal variation",,https://www.troublecodes.net/mitsubishicodes/
+P1546,"Radiator outlet engine temperature (ECT), signal variation",,https://www.troublecodes.net/mitsubishicodes/
+P1547,"Radiator outlet engine temperature (ECT), signal variation",,https://www.troublecodes.net/mitsubishicodes/
+P1564,Cruise control master switch fault,,https://www.troublecodes.net/mitsubishicodes/
+P1571,Cruise control brake pedal switch fault,,https://www.troublecodes.net/mitsubishicodes/
+P1572,Brake pedal switch circuit fault,,https://www.troublecodes.net/mitsubishicodes/
+P1573,Brake switch stuck off,,https://www.troublecodes.net/mitsubishicodes/
+P1574,Engine control module (ECM) fault,,https://www.troublecodes.net/mitsubishicodes/
+P1580,"Radiator outlet engine temperature (ECT), communication fault",,https://www.troublecodes.net/mitsubishicodes/
+P1593,"Cruise control system, multi-function input A, circuit stuck",,https://www.troublecodes.net/mitsubishicodes/
+P1600,Communication fault between engine and transmission computers,,https://blog.myairbags.com/mitsubishi-factory-dtc-code-definitions
+P1601,"ECM to throttle control unit, communication fault",,https://www.troublecodes.net/mitsubishicodes/
+P1602,"ECM to system LSI, communication fault",,https://www.troublecodes.net/mitsubishicodes/
+P1603,Engine computer battery backup supply fault,,https://blog.myairbags.com/mitsubishi-factory-dtc-code-definitions
+P1604,"Engine control module (ECM), RAM read/write error",,https://www.troublecodes.net/mitsubishicodes/
+P1607,"Engine control module (ECM), shut down timer error",,https://www.troublecodes.net/mitsubishicodes/
+P1610,Immobilizer control module circuit fault,,https://www.troublecodes.net/mitsubishicodes/
+P1637,Malfunction of memory backup,,https://www.troublecodes.net/mitsubishicodes/
+P1676,"VIN not programmed or mismatch, ECM",,https://www.troublecodes.net/mitsubishicodes/
+P1696,"Engine control module (ECM), EEPROM error",,https://www.troublecodes.net/mitsubishicodes/
+P1697,"Engine control module (ECM), EEPROM error",,https://www.troublecodes.net/mitsubishicodes/
+P1698,No messages from the transmission computer (TCM),,https://gerritspeek.nl/obd/dtc_mitsubishi.html
+P1715,Transmission speed sensors (pulse generators A and B) fault,,https://blog.myairbags.com/mitsubishi-factory-dtc-code-definitions
+P1720,Vehicle speed sensor (VSS) circuit fault,,https://www.troublecodes.net/mitsubishicodes/
+P1750,AT- torque converter/shift control and pressure control solenoid valves fault,,https://www.troublecodes.net/mitsubishicodes/
+P1751,"Automatic transmission, control relay fault",,https://www.troublecodes.net/mitsubishicodes/
+P1768,Transaxle control relays always off,,https://www.troublecodes.net/mitsubishicodes/
+P1791,"Engine coolant temperature to TCM, signal fault",,https://www.troublecodes.net/mitsubishicodes/
+P1795,"Throttle position (TP) switch to TCM, signal fault",,https://www.troublecodes.net/mitsubishicodes/
+P1821,Shift fork position sensor 1 system voltage high range out,,https://www.troublecodes.net/mitsubishicodes/
+P1822,Shift fork position sensor 1 system output range out,,https://www.troublecodes.net/mitsubishicodes/
+P1823,Shift fork position sensor 1 system neutral,,https://www.troublecodes.net/mitsubishicodes/
+P1824,Shift fork position sensor 1 system poor performance,,https://www.troublecodes.net/mitsubishicodes/
+P1825,Shift fork position sensor 2 system voltage low range out,,https://www.troublecodes.net/mitsubishicodes/
+P1826,Shift fork position sensor 2 system voltage high range out,,https://www.troublecodes.net/mitsubishicodes/
+P1827,Shift fork position sensor 2 system output range out,,https://www.troublecodes.net/mitsubishicodes/
+P1828,Shift fork position sensor 2 system neutral,,https://www.troublecodes.net/mitsubishicodes/
+P1829,Shift fork position sensor 2 system poor performance,,https://www.troublecodes.net/mitsubishicodes/
+P1831,Shift fork position sensor 3 system voltage hihg range out,,https://www.troublecodes.net/mitsubishicodes/
+P1832,Shift fork position sensor 3 system voltage high range out,,https://www.troublecodes.net/mitsubishicodes/
+P1833,Shift fork position sensor 3 system neutral,,https://www.troublecodes.net/mitsubishicodes/
+P1834,Shift fork position sensor 3 system poor performance,,https://www.troublecodes.net/mitsubishicodes/
+P1836,Shift fork 1 fault,,https://www.troublecodes.net/mitsubishicodes/
+P1844,Shift fork 3 fault,,https://www.troublecodes.net/mitsubishicodes/
+P1852,Shift fork 1 or 2 opposite direction movement,,https://www.troublecodes.net/mitsubishicodes/
+P1855,Shift fork 3 or 4 opposite direction movement,,https://www.troublecodes.net/mitsubishicodes/
+P1857,Odd number gear axle interlock,,https://www.troublecodes.net/mitsubishicodes/
+P1858,Even number gear axle interlock,,https://www.troublecodes.net/mitsubishicodes/
+P1859,Disengagement too late with clutch 1,,https://www.troublecodes.net/mitsubishicodes/
+P1862,High side 1 system overcurrent,,https://www.troublecodes.net/mitsubishicodes/
+P1863,High side 1 system open circuit,,https://www.troublecodes.net/mitsubishicodes/
+P1864,High side 1 system short to power supply,,https://www.troublecodes.net/mitsubishicodes/
+P1866,High side 2 system overcurrent,,https://www.troublecodes.net/mitsubishicodes/
+P1867,High side 2 system open circuit,,https://www.troublecodes.net/mitsubishicodes/
+P1868,High side 2 system,,https://www.troublecodes.net/mitsubishicodes/
+P1876,Gear block 1st,,https://www.troublecodes.net/mitsubishicodes/
+P1877,Gear block 2nd,,https://www.troublecodes.net/mitsubishicodes/
+P1878,Gear block 3rd,,https://www.troublecodes.net/mitsubishicodes/
+P1879,Gear block 4th,,https://www.troublecodes.net/mitsubishicodes/
+P1899,Park/neutral position (transmission range) switch circuit fault,,https://blog.myairbags.com/mitsubishi-factory-dtc-code-definitions
+U1073,CAN data bus off,,https://blog.myairbags.com/mitsubishi-factory-dtc-code-definitions
+U1102,"Antilock brake system (ABS)/traction control system (TCS), CAN data bus, time out",,https://www.troublecodes.net/mitsubishicodes/
+U1108,"Instrumentation control module, CAN data bus, time out",,https://www.troublecodes.net/mitsubishicodes/
+U1109,"Multifunction control module, CAN data bus, time out",,https://www.troublecodes.net/mitsubishicodes/
+U1110,"AIC, CAN data bus, time out",,https://www.troublecodes.net/mitsubishicodes/
+U1117,"Immobilizer control module, CAN data bus, time out",,https://www.troublecodes.net/mitsubishicodes/

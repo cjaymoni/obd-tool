@@ -1,0 +1,673 @@
+code,description,applies_to,source_url
+P1005,Torque difference cylinder 2: limit value exceeded,,https://www.troublecodes.net/vwcodes/
+P1006,Torque difference cylinder 3: limit value exceeded,,https://www.troublecodes.net/vwcodes/
+P1007,Torque difference cylinder 4: limit value exceeded,,https://www.troublecodes.net/vwcodes/
+P1009,"Mass air flow (MAF) sensor 1/2, implausible load detection signal",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1018,Intake manifold runner bank 2 lower limit not reached,,https://www.troublecodes.net/audicodes/
+P1020,"Fuel pressure, control limit exceeded",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1023,"Fuel pressure control valve, short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1024,"Fuel pressure control valve, open circuit",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1025,"Fuel pressure control valve, mechanical fault",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1026,"Intake manifold air control solenoid, short to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1027,"Intake manifold air control solenoid, short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1028,"Intake manifold air control solenoid, open circuit",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1029,"Intake manifold air control valve position sensor, upper limit not reached",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1030,"Intake manifold air control valve position sensor, lower limit not reached",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1031,"Intake manifold air control valve position sensor, specification not attained",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1032,"Nitrogen oxides (NOx) sensor, signal too high",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1033,"Nitrogen oxides (NOx) sensor, signal too low",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1034,"Nitrogen oxides (NOx) sensor, signal outside tolerance",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1035,"Nitrogen oxides (NOx) sensor, range/ performance fault",,https://www.troublecodes.net/audicodes/
+P1036,"Nitrogen oxides (NOx) heater sensor, short to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1037,"Nitrogen oxides (NOx) heater sensor, short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1038,"Nitrogen oxides (NOx) heater sensor, open circuit",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1039,"Injector 1, supply voltage, short circuit",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1040,"Injector 1, supply voltage circuit fault",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1041,"Injector 2, supply voltage, short circuit",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1042,"Injector 2, supply voltage circuit fault",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1043,"Injector 3, supply voltage, short circuit",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1044,"Injector 3, supply voltage circuit fault",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1045,"Injector 4, supply voltage, short circuit",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1046,"Injector 4, supply voltage circuit fault",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1047,"Camshaft position (CMP) actuator, exhaust/right/rear, bank 1 circuit fault",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1048,"Camshaft position (CMP) actuator, exhaust/right/rear, bank 1, short to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1049,"Camshaft position (CMP) actuator, exhaust/right/rear, bank 1, short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1050,"Camshaft position (CMP) actuator, exhausUright/rear, bank 1, open circuit",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1055,"Camshaft position (CMP) actuator, exhaust, bank 1, short to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1056,"Camshaft position (CMP) actuator, exhaust, bank 1, short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1057,"Camshaft position (CMP) actuator, exhaust, bank 1, open circuit",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1058,"Camshaft position (CMP) actuator, exhaust, bank 2, short to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1059,"Camshaft position (CMP) actuator, exhaust, bank 2, short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1060,"Camshaft position (CMP) actuator, exhaust, bank 2, open circuit",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1063,"Fuel pressure, control limit not reached",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1064,"Fuel pressure, mechanical fault",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1065,"Fuel pressure, system deviation",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1066,"Intake manifold air control solenoid, short to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1067,"Intake manifold air control solenoid, short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1068,"Intake manifold air control solenoid, open circuit",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1069,"Nitrogen oxides (NOx) sensor, heater control, short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1070,"Nitrogen oxides (NOx) sensor, heater control, short to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1071,"Nitrogen oxides (NOx) sensor, heater control, incorrect signal",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1072,"Nitrogen oxides (NOx) sensor, heater control circuit fault",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1073,"Mass air flow (MAF) sensor 2, signal too low",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1074,"Mass air flow (MAF) sensor 2, signal too high",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1075,"Heated oxygen sensor (HO2S), bank 3, lambda regulation, system too lean",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1076,"Heated oxygen sensor (HO2S), bank 3, lambda regulation, system too rich",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1077,"Heated oxygen sensor (HO2S), bank 4",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1081,"Heated oxygen sensor (H025) 1, bank 3",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1082,"Heated oxygen sensor (HO2S) 2, bank 3, above lean limit",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1083,"Heated oxygen sensor (HO2S) 1, bank 3, above rich limit",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1084,"Heated oxygen sensor (HO2S) 2, bank 3, above rich limit",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1085,"Heated oxygen sensor (HO2S) 1, bank 4, above lean limit",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1086,"Heated oxygen sensor (HO2S) 2, bank 4, above lean limit",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1087,"Heated oxygen sensor (HO2S) 1, bank 4, above rich limit",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1088,"Heated oxygen sensor (HO2S) 2, bank 4, above rich limit",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1093,"Mixture control (MC), bank 1 fault",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1101,"Heated oxygen sensor (HO2S) 1, bank 1, low voltage/air leak",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1102,"Heated oxygen sensor (HO2S) 1, bank 1, heater short to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1103,"Heated oxygen sensor (HO2S) 1, bank 1, heater output too low",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1104,"Heated oxygen sensor (HO2S) 2, bank 1, voltage too low",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1105,"Heated oxygen sensor (HO2S) 2, bank 1, heater short to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1106,"Heated oxygen sensor (HO2S) 1, bank 2, low voltage/air leak",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1107,"Heated oxygen sensor (HO2S) 1, bank 2, heater short to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1108,"Heated oxygen sensor (HO2S) 1, bank 2, heater output too low",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1109,"Heated oxygen sensor (HO2S) 2, bank 2, voltage too low",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1110,"Heated oxygen sensor (HO2S) 2, bank 2, heater short to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1111,"Heated oxygen sensor (HO2S) control, bank 1, system too lean",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1112,"Heated oxygen sensor (HO2S) control, bank 1, system too rich",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1113,"Heated oxygen sensor (HO2S) 1, bank 1, heater resistance too high",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1114,"Heated oxygen sensor (HO2S) 2, bank 1, heater resistance too high",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1115,"Heated oxygen sensor (HO2S) 1, bank 1",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1116,"Heated oxygen sensor (HO2S) 1, bank 1, heater open circuit",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1117,"Heated oxygen sensor (HO2S) 2, bank 1, heater short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1118,"Heated oxygen sensor (HO2S) 2, bank 1, heater open circuit",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1119,"Heated oxygen sensor (HO2S) 1, bank 2, heater short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1120,"Heated oxygen sensor (HO2S) 1, bank 2, heater open circuit",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1121,"Heated oxygen sensor (HO2S) 2, bank 2, heater short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1122,"Heated oxygen sensor (HO2S) 2, bank 2, heater open circuit",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1123,"Long term fuel trim, entire speed/load range, bank 1, system too rich",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1124,"Long term fuel trim, entire speed/load range, bank 1, system too lean",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1125,"Long term fuel trim, entire speed/load range, bank 2, system too rich",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1126,"Long term fuel trim, entire speed/load range, bank 2, system too lean",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1127,"Long term fuel trim, entire speed/load range, bank 1, system too rich",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1128,"Long term fuel trim, entire speed/load range, bank 1, system too lean",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1129,"Long term fuel trim, entire speed/load range, bank 2, system too rich",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1130,"Long term fuel trim, entire speed/load range, bank 2, system too lean",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1131,"Heated oxygen sensor (HO2S) 1, bank",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1132,"Heated oxygen sensor (HO2S) 1, bank",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1133,"Heated oxygen sensor (HO2S) 1, bank",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1134,"Heated oxygen sensor (HO2S) 2, bank",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1135,"Heated oxygen sensor (HO2S) 2, bank",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1136,"Long term fuel trim, idling, bank 1, system too lean",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1137,"Long term fuel trim, idling, bank 1, system too rich",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1138,"Long term fuel trim, idling, bank 2, system too lean",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1139,"Long term fuel trim, idling, bank 2, system too rich",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1140,"Heated oxygen sensor (HO2S) 2, bank 2, heater resistance too high",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1141,"Load calculation, implausible value",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1142,"Load calculation, value too low",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1143,"Load calculation, value too high",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1144,"Mass air flow (MAF) sensor, bank 1, open circuit/short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1145,"Mass air flow (MAF) sensor, bank 1, short to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1146,"Mass air flow (MAF) sensor, bank 1, supply voltage",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1147,"Heated oxygen sensor (HO2S) 1, bank 2, lambda regulation, system too lean",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1148,"Heated oxygen sensor (HO2S) 1, bank 2, lambda regulation, system too rich",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1149,"Heated oxygen sensor (HO2S) 1, bank 1, implausible lambda control value",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1150,"Heated oxygen sensor (HO2S) 1, bank 2, implausible lambda control value",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1151,"Long term fuel trim 1, bank 1, below lean limit",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1152,"Long term fuel trim 2, bank 1, below lean limit",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1153,"Heated oxygen sensor (HO2S) 2, bank",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1154,Intake manifold air control system fault,1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1155,"Manifold absolute pressure (MAP) sensor, short to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1156,"Manifold absolute pressure (MAP) sensor, open circuit/short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1157,"Manifold absolute pressure (MAP) sensor, supply voltage",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1158,"Manifold absolute pressure (MAP) sensor, rangelperformance problem",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1159,"Mass air flow (MAF) sensor, bank 1 & 2, implausible ratio",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1160,"Intake air temperature (IAT) sensor, short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1161,"Intake air temperature (IAT) sensor, open circuit/short to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1162,"Fuel temperature sensor, short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1163,"Fuel temperature sensor, open circuit/short to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1164,"Fuel temperature sensor, reading out of expected range",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1165,"Long term fuel trim 1, bank 1, above rich limit",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1166,"Long term fuel trim 2, bank 1, above rich limit",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1167,"Mass air flow (MAF) sensor, bank 2, reading out of expected range",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1168,"Mass air flow (MAF) sensor, bank 2, signal low",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1169,"Mass air flow (MAF) sensor, bank 2, signal high",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1170,"Mass air flow (MAF) sensor, bank 2, supply voltage",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1171,"Throttle motor position sensor 2, reading out of expected range",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1172,"Throttle motor position sensor 2, signal low",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1173,"Throttle motor' position sensor 2, signal high",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1174,"Fuel measurement system, bank 1, injection timing incorrect",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1175,Pre-injection switched off,,https://www.troublecodes.net/vwcodes/
+P1176,"Lambda correction after catalyst, Bank 1, control limit reached",,https://www.troublecodes.net/audicodes/
+P1177,"Lambda correction after catalyst, Bank 2, control limit reached",,https://www.troublecodes.net/audicodes/
+P1178,"Heated oxygen sensor (HO2S) pump current, open circuit",,https://www.troublecodes.net/vwcodes/
+P1179,"Heated oxygen sensor (HO2S) 1, bank 1, pump current, short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1180,"Heated oxygen sensor (HO2S) 1, bank 1, pump current, short to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1181,"Heated oxygen sensor (HO2S) 1, bank 1, reference voltage, open circuit",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1182,"Heated oxygen sensor (HO2S) 1, bank 1, reference voltage, short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1183,"Heated oxygen sensor (HO2S) 1, bank 1, reference voltage, short to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1184,"Heated oxygen sensor (HO2S) 1, bank",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1185,"Heated oxygen sensor (HO2S) 1, bank",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1186,"Heated oxygen sensor (HO2S) 1, bank",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1187,"Heated oxygen sensor (HO2S) 1, bank",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1188,"Heated oxygen sensor (HO2S) 1, bank",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1189,"Heated oxygen sensor (HO2S) 1, bank",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1190,"Heated oxygen sensor (HO2S) 1, bank 1, reference voltage, reading out of expected range",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1191,"Heated oxygen sensor (HO2S) 1, bank",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1192,"Fuel pressure sensor, supply voltage",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1193,"Fuel pressure sensor, open circuit/short to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1194,"Fuel pressure control valve, short to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1195,"Fuel pressure control valve, open circuit/short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1196,"Heated oxygen sensor (HO2S) 1, bank 1, heater circuit fault",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1197,"Heated oxygen sensor (HO2S) 1, bank 2, heater circuit fault",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1198,"Heated oxygen sensor (HO2S) 2, bank 1, heater circuit fault",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1199,"Heated oxygen sensor (HO2S) 2, bank 2, heater circuit fault",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1201,Injector 1 circuit fault,1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1202,Injector 2 circuit fault,1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1203,Injector 3 circuit fault,1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1204,Injector 4 circuit fault,1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1205,Injector 5 circuit fault,1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1206,Injector 6 circuit fault,1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1207,Injector 7 circuit fault,1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1208,Injector 8 circuit fault,1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1209,"Intake valves, cylinder shut-off, short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1210,"Intake valves, cylinder shut-off, short to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1211,"Intake valves, cylinder shut-off, open circuit",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1213,"Injector 1, short to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1214,"Injector 2, short to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1215,"Injector 3, short to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1216,"Injector 4, short to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1217,"Injector 5, short to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1218,"Injector 6, short to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1219,"Injector 7, short to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1220,"Injector 8, short to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1221,"Exhaust valves, cylinder shut-off, short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1222,"Exhaust valves, cylinder shut-off, short to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1223,"Exhaust valves, cylinder shut-off, open circuit",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1225,"Injector 1, short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1226,"Injector 2, short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1227,"Injector 3, short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1228,"Injector 4, short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1229,"Injector 5, short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1230,"Injector 6, short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1231,"Injector 7, short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1232,"Injector 8, short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1237,"Injector 1, open circuit",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1238,"Injector 2, open circuit",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1239,Injector 3-open circuit,1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1240,"Injector 4, open circuit",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1241,"Injector 5, open circuit",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1242,"Injector 6, open circuit",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1243,Injector 7-open circuit,1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1244,"Injector 8, open circuit",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1245,"Injector needle lift sensor, short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1246,"Injector needle lift sensor, reading out of expected range",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1247,"Injector needle lift sensor, open circuit/short to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1248,"Start of injection, control difference",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1249,Fuel consumption system circuit fault,1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1250,"Fuel tank level sensor, signal low",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1251,"Fuel injection timing solenoid, short to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1252,"Fuel injection timing solenoid, open circuit/short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1253,"Instrument panel, fuel consumption signal, short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1254,"Instrument panel, fuel consumption signal, short to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1255,"Engine coolant temperature (ECT) sensor, short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1256,"Engine coolant temperature (ECT) sensor, open circuit/short to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1257,"Engine coolant valve, open circuit",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1258,"Engine coolant valve, short to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1259,"Engine coolant valve, short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1260,"Injector 1, implausible signal",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1261,"Injector 1, control limit exceeded",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1262,"Injector 1, control limit not reached",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1263,"Injector 2, implausible signal",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1264,"Injector 2, control limit exceeded",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1265,"Injector 2, control limit not reached",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1266,"Injector 3, implausible signal",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1267,"Injector 3, control limit exceeded",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1268,"Injector 3, control limit not reached",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1269,"Injector 4, implausible signal",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1270,"Injector 4, control limit exceeded",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1271,"Injector 4, control limit not reached",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1278,"Fuel metering solenoid, short to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1279,"Fuel metering solenoid, open circuit/short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1280,"Injector air control valve/solenoid, insufficient flow detected",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1281,"Fuel metering solenoid, short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1282,"Fuel metering solenoid, open circuit",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1283,Injector air control valve/solenoid circuit fault,1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1284,"Injector air control valve/solenoid, circuit open",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1285,"Injector air control valve/solenoid, circuit short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1286,"Injector air control system, circuit high",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1287,"Turbocharger (TC) bypass valve, open circuit",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1288,"Turbocharger (TC) bypass valve, short to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1289,"Turbocharger (TC) bypass valve, short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1290,"Engine coolant temperature (ECT) sensor, ECM controlled cooling system, signal high",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1291,"Engine coolant temperature (ECT) sensor, ECM controlled cooling system, signal high",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1292,"Engine coolant thermostat, open circuit",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1293,"Engine coolant thermostat, short to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1294,"Engine coolant thermostat, short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1295,"Turbocharger (TC), bypass, flow fault",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1296,Engine cooling system fault,1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1297,"Turbocharger (TC)/throttle valve, hose connection, pressure loss",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1298,"Engine coolant temperature (ECT) sensor, implausible signal",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1299,Fuel metering solenoid circuit fault,1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P129B,"Fuel pressure regulator, control circuit fault",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P129C,"Fuel pressure regulator, control circuit low",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P129D,"Fuel pressure regulator, control circuit high",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P12A1,"Fuel rail pressure (FRP) sensor, signal low",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P12A2,"Fuel rail pressure (FRP) sensor, signal low",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P12A4,Low pressure fuel sensor fault,1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1300,"Random/multiple cylinder (s), misfire detected",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1319,"Knock sensor (KS) 1, short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1320,"Knock sensor (KS) 2, short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1321,"Knock sensor (KS) 3, signal low",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1322,"Knock sensor (KS) 3, signal high",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1323,"Knock sensor (KS) 4, signal low",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1324,"Knock sensor (KS) 4, signal high",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1325,"Knock control, cylinder 1, control limit reached",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1326,"Knock control, cylinder 2, control limit reached",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1327,"Knock control, cylinder 3, control limit reached",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1328,"Knock control, cylinder 4, control limit reached",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1329,"Knock control, cylinder 5, control limit reached",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1330,"Knock control, cylinder 6, control limit reached",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1331,"Knock control, cylinder 7, control limit reached",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1332,"Knock control, cylinder 8, control limit reached",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1335,"Engine torque control 1/2, limit reached/exceeded",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1336,"Engine torque monitoring, control limit exceeded",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1337,"Camshaft position (CMP) sensor, bank 1, short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1338,"Camshaft position (CMP) sensor, bank 1 circuit fault",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1339,"Crankshaft position (CKP) sensor/engine speed (RPM) sensor, interchanged",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1340,"Camshaft position (CMP) sensor 1/Bank 1/ crankshaft position (CKP) sensor, out of sequence",,https://www.troublecodes.net/audicodes/
+P1341,"Ignition amplifier, primary circuit 1, short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1342,"Ignition amplifier, primary circuit 1, short to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1343,"Ignition amplifier, primary circuit 2, short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1344,"Ignition amplifier, primary circuit 2, short to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1345,"Ignition amplifier, primary circuit 3, short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1346,"Ignition amplifier, primary circuit 3, short to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1347,"Camshaft position (CMP) sensor 2/Bank 2/ crankshaft position (CKP) sensor, out of sequence",,https://www.troublecodes.net/audicodes/
+P1348,"Ignition amplifier, primary circuit 1, open circuit",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1349,"Ignition amplifier, primary circuit 2, open circuit",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1350,"Ignition amplifier, primary circuit 3, open circuit",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1351,"Camshaft position (CMP) sensor, bank 1, reading out of expected range",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1354,Fuel quantity adjuster position sensor,1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1355,"Ignition coil/amplifier, cylinder 1, open circuit",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1356,"Ignition coil/amplifier, cylinder 1, short to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1357,"Ignition coil/amplifier, cylinder 1, short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1358,"Ignition coil/amplifier, cylinder 2, open circuit",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1359,"Ignition coil/amplifier, cylinder 2, short to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1360,"Ignition coil/amplifier, cylinder 2, short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1361,"Ignition coil/amplifier, cylinder 3, open circuit",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1362,"Ignition coil/amplifier, cylinder 3, short to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1363,"Ignition coil/amplifier, cylinder 3, short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1364,"Ignition coil/amplifier, cylinder 4, open circuit",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1365,"Ignition coil/amplifier, cylinder 4, short to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1366,"Ignition coil/amplifier, cylinder 4, short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1367,"Ignition coil/amplifier, cylinder 5, open circuit",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1368,"Ignition coil/amplifier, cylinder 5, short to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1369,"Ignition coil/amplifier, cylinder 5, short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1370,"Ignition coil/amplifier, cylinder 6, open circuit",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1371,"Ignition coil/amplifier, cylinder 6, short to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1372,"Ignition coil/amplifier, cylinder 6, short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1373,"Ignition coil/amplifier, cylinder 7, open circuit",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1374,"Ignition coil/amplifier, cylinder 7, short to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1375,"Ignition coil/amplifier, cylinder 7, short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1376,"Ignition coil/amplifier, cylinder 8, open circuit",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1377,"Ignition coil/amplifier, cylinder 8, short to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1378,"Ignition coil/amplifier, cylinder 8, short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1385,"Engine control module (ECM), defective",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1386,"Engine control module (ECM), knock control, defective",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1387,"Engine control module (ECM), BARO",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1388,"Engine control module (ECM), ETS, defective",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1389,"Engine control module (ECM) 2, defective",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1391,"Camshaft position (CMP) sensor 2/bank 2, short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1392,"Camshaft position (CMP) sensor 2/bank 2, open circuit/short to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1393,"Ignition amplifier, primary circuit 1 circuit fault",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1394,"Ignition amplifier, primary circuit 2 circuit fault",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1395,"Ignition amplifier, primary circuit 3 circuit fault",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1396,"Engine speed (RPM) sensor, tooth missing",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1397,"Crankshaft position (CKP) sensor/engine speed (RPM) sensor, control limit reached",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1398,"Crankshaft position (CKP) sensor/engine speed (RPM) sensor, short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1399,"Crankshaft position (CKP) sensor/engine speed (RPM) sensor, short to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1401,Exhaust gas recirculation (EGR),1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1402,Exhaust gas recirculation (EG),1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1403,"Exhaust gas recirculation (EGR) system, control difference",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1404,"Exhaust gas recirculation (EGR) system, basic setting",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1406,"Exhaust gas recirculation temperature (EGRT) sensor, reading out of expected range",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1407,Exhaust gas recirculation temperature,1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1408,Exhaust gas recirculation temperature,1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1409,Evaporative emission (EVAP) canister purge valve circuit fault,1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1410,"Evaporative emission (EVAP) canister purge valve, short to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1411,"Secondary air injection (AIR) system, bank 2, insufficient flow detected",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1412,"Exhaust gas recirculation (EGR) pressure sensor, signal low",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1413,"Exhaust gas recirculation (EGR) pressure sensor, signal high",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1414,"Secondary air injection (AIR) system, bank 2, leak detected",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1415,"Exhaust gas recirculation (EGR) valve position sensor, lower limit exceeded",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1416,"Exhaust gas recirculation (EGR) valve position sensor, upper limit exceeded",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1417,"Fuel level sensor, circuit signal low",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1418,"Fuel level sensor, circuit signal high",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1420,Secondary air injection (AIR),1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1421,Secondary air injection (AIR),1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1422,Secondary air injection (AIR),1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1423,"Secondary air injection '(AIR) system, bank 1, insufficient flow detected",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1424,"Secondary air injection (AIR) system, bank 1, leak detected",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1425,"Evaporative emission (EVAP) canister purge valve, short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1426,"Evaporative emission (EVAP) canister purge valve, open circuit",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1427,"Vacuum pump, brakes, short to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1428,"Vacuum pump, brakes, short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1429,"Vacuum pump, brakes, open circuit",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1430,"Vacuum pump, brakes, open circuit/short to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1431,"Vacuum pump, brakes, open circuit/short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1432,Secondary air injection (AIR),1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1433,"Secondary air injection (AIR) pump relay, open circuit",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1434,"Secondary air injection (AIR) pump relay, short to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1435,"Secondary air injection (AIR) pump relay, short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1436,Secondary air injection (AIR) pump relay circuit fault,1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1437,Exhaust gas recirculation (EGR),1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1438,"Exhaust gas recirculation (EGR) valve/solenoid, bank 2, open circuiVshort to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1439,"Exhaust gas recirculation (EGR) valve position sensor, basic setting",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1440,"Exhaust gas recirculation (EGR) valve, open circuit",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1441,"Exhaust gas recirculation (EGR) valve/solenoid, bank 1, open circuiVshort to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1442,"Exhaust gas recirculation (EGR) valve position sensor, signal high",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1443,"Exhaust gas recirculation (EGR) valve position sensor, signal low",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1444,"Exhaust gas recirculation (EGR) valve position sensor, reading out of expected range",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1445,"Catalyst temperature sensor 2, reading out of expected range",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1446,"Catalyst temperature sensor, short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1447,"Catalyst temperature sensor, short to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1448,"Catalyst temperature sensor 2, short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1449,"Catalyst temperature sensor 2, open/short to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1450,"Secondary air injection (AIR) system, short to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1451,"Secondary air injection (AIR) system, short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1452,"Secondary air injection (AIR) system, open circuit",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1453,"Exhaust gas recirculation temperature (EGRT) sensor 1/bank 1, open circuiVshort to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1454,Exhaust gas recirculation temperature,1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1455,"Exhaust gas recirculation temperature (EGRT) sensor 1/bank 1, reading out of expected range",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1456,"Exhaust gas recirculation temperature (EGRT) control, bank 1, control limit reached",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1457,"Exhaust gas recirculation temperature (EGRT) sensor 2/bank 2, open circuit/short to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1458,Exhaust gas recirculation temperature,1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1459,"Exhaust gas recirculation temperature (EGRT) sensor 2/bank 2, reading out of expected range",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1460,"Exhaust gas recirculation temperature (EGRT) control, bank 2, control limit reached",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1461,"Exhaust gas recirculation temperature (EGRT) control, bank 1, reading out of expected range",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1462,"Exhaust gas recirculation temperature (EGRT) control, bank 2, reading out of expected range",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1465,"Fuel additive pump, short to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1466,"Fuel additive pump, open/short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1467,"Evaporative emission (EVAP) canister purge valve, short to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1468,"Evaporative emission (EVAP) canister purge valve, short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1469,"Evaporative emission (EVAP) canister purge valve, open circuit",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1470,Evaporative emission (EVAP) leak detection pump/fuel tank vent system circuit fault,1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1471,"Evaporative emission (EVAP) leak detection pump, short to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1472,"Evaporative emission (EVAP) leak detection pump, short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1473,"Evaporative emission (EVAP) purge valve, electrical fault",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1474,Evaporative emission (EVAP) leak detection pump/fuel tank vent system fault,1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1475,"Evaporative emission (EVAP) leak detection pump/fuel tank vent system, no signal",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1476,"Evaporative emission (EVAP) leak detection pump/fuel tank vent system, vacuum too low",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1477,Evaporative emission (EVAP) leak detection pump/fuel tank vent system fault,1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1478,"Evaporative emission (EVAP) leak detection pump/fuel tank vent system, hose blockage detected",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1479,"Vacuum system, brakes, mechanical fault",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1482,"Secondary air injection (AIR) pump relay, short circuit to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1483,"Secondary air injection (AIR) pump relay, short circuit to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1484,Secondary air injection (AIR) pump relay circuit fault,1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1489,"EVAP canister purge valve 2, short circuit to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1490,"EVAP canister purge valve 2, short circuit to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1491,"EVAP canister purge valve 2, open circuit",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1493,Low pressure pump for brake power too low,,https://www.troublecodes.net/audicodes/
+P1494,"EVAP canister purge valve 2, incorrect flow detected",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1497,"Secondary air injection (AIR) system, bank 3, incorrect flow",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1498,"Secondary air injection (AIR) system, bank 4, incorrect flow",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1500,Fuel pump relay circuit fault,1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1501,"Fuel pump relay, short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1502,"Fuel pump relay, short to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1503,Alternator load signal,1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1504,"Intake system, leak detected",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1505,"Closed throttle position (CTP) switch, does not close",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1506,Closed throttle position (CTP) switch -'-does not open,1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1507,"Idle speed control (ISC), lower limit reached",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1508,"Idle speed control (ISC), upper limit reached",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1509,Idle air control (IAC) valve circuit fault,1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1510,"Idle air control (IAC) valve, short to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1511,"Intake manifold air control solenoid 1, current circuit",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1512,"Intake manifold air control solenoid 1, short to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1513,"Intake manifold air control solenoid 2, short to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1514,"Intake manifold air control solenoid 2, short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1515,"Intake manifold air control solenoid 1, short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1516,"Intake manifold air control solenoid 1, open circuit",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1517,Engine control relay circuit fault,1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1518,"Engine control relay, short to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1519,"Camshaft position (CMP) control, bank 1 fault",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1520,"Intake manifold air control solenoid 2, open circuit",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1521,"Intake manifold air control solenoid 2, electrical fault",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1522,"Camshaft position (CMP) control, bank 2 fault",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1523,SRS crash signal received,1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1524,"Fuel pump relay, open circuit/short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1525,"Camshaft position (CMP) actuator, bank 1 circuit fault",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1526,"Camshaft position (CMP) actuator, bank 1, short to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1527,"Camshaft position (CMP) actuator, bank 1, short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1528,"Camshaft position (CMP) actuator, bank 1, open circuit",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1529,"Camshaft position (CMP) actuator, short to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1530,"Camshaft position (CMP) actuator, short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1531,"Camshaft position (CMP) actuator, open circuit",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1532,"Idle control, lean running speed below specification",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1533,"Camshaft position (CMP) actuator, bank 2 circuit fault",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1534,"Camshaft position (CMP) actuator, bank 2, short to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1535,"Camshaft position (CMP) actuator, bank 2, short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1536,"Camshaft position (CMP) actuator, bank 2, open circuit",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1537,Fuel shut-off solenoid fault,1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1538,"Fuel shut-off solenoid, open circuit/short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1539,"Clutch pedal position (CPP) switch, reading out of expected range",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1540,"Vehicle speed signal, signal high",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1541,"Fuel pump relay, open circuit",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1542,"Throttle motor position sensor 1, reading out of expected range",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1543,"Throttle motor position sensor 1, signal low",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1544,"Throttle motor position sensor 1, signal high",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1545,Throttle valve control fault,1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1546,"Turbocharger (TC) wastegate regulating valve, short to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1547,"Turbocharger (TC) wastegate regulating valve, short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1548,"Turbocharger (TC) wastegate regulating valve, open circuit",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1549,"Turbocharger (TC) wastegate regulating valve, open circuit/short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1550,"Turbocharger (TC) boost pressure, control difference",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1551,"Barometric pressure (BARO) sensoc, short to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1552,"Barometric pressure (BARO) sensor, open/short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1553,"Manifold absolute pressure (MAP) sensor/barometric pressure (BARO) sensor, reading out of expected range",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1554,"Throttle control unit, basic setting conditions",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1555,"Turbocharger (TC) boost pressure, upper limit exceeded",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1556,"Turbocharger (TC) boost pressure, control limit not reached",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1557,"Turbocharger (TC) boost pressure, control limit exceeded",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1558,Idle speed control (ISC) actuator/throttle motor circuit fault,1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1559,"Throttle control unit, basic setting fault",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1560,Maximum engine RPM exceeded,1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1561,"Fuel quantity adjuster, control difference",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1562,"Fuel quantity adjuster, upper stop value",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1563,"Fuel quantity adjuster, lower stop value",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1564,"Throttle control unit, voltage low during basic setting",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1565,"Throttle control unit, lower stop not reached",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1566,"AIC compressor, load signal, implausible signal",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1567,"A/C compressor, load signal, no signal",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1568,"Throttle control unit, mechanical fault",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1569,Cruise control master switch,1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1570,"Engine control module (ECM), immobilizer active",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1571,"Engine mounting control solenoid, bank 2, short to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1572,"Engine mounting control solenoid, bank 2, short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1573,"Engine mounting control solenoid, bank 2, open circuit",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1574,"Engine mounting control solenoid, bank 2 circuit fault",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1575,"Engine mounting control solenoid, bank 1, short to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1576,"Engine mounting control solenoid, bank 1, short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1577,"Engine mounting control solenoid, bank 1, open circuit",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1579,"Throttle control unit, basic setting",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1580,"Throttle motor, bank 1 circuit fault",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1581,"Throttle control unit, basic setting",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1582,"Idle speed adaptation, limit reached",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1583,"Transmission mounting control solenoid, short to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1584,"Transmission mounting control solenoid, short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1585,"Transmission mounting control solenoid, open circuit",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1586,"Engine mounting control solenoid, bank",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1587,"Engine mounting control solenoid, bank",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1588,"Engine mounting control solenoid, bank",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1589,"AIC/heater air temperature control switch, short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1590,"AIC/heater air temperature control switch, open circuit",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1592,"Barometric pressure (BARO) sensor/manifold absolute pressure (MAP) sensor, implausible ratio",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1593,"Altitude adaption, signal outside tolerance",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1599,"Idle control, lean running speed above specification",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1600,"Engine control module (ECM), supply voltage low from ignition switch",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1601,"Engine control module (ECM), supply voltage",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1602,"Engine control module (ECM), supply voltage low from battery",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1603,"Engine control module (ECM), defective",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1604,"Engine control module (ECM), defective",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1605,Rough road signal/acceleration sensor circuit fault,1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1606,Rough road signal circuit fault,1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1607,Vehicle speed sensor (VSS) circuit fault,1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1608,Power steering pressure (PSP) switch circuit fault,1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1609,"Engine control module (ECM), crash switch-off triggered",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1610,"Engine control module (ECM), defective",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1611,Check-engine light/ transmission control module (TCM) circuit fault,1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1612,"Engine control module (ECM), coding",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1613,Check-engine light circuit fault,1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1614,"Check-engine light/ transmission control module (TCM), reading out of expected range",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1615,"Engine oil temperature (EOT) sensor, reading out of expected range",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1616,"Glow plug warning lamp, short to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1617,"Glow plug warning lamp, open circuit/short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1618,"Glow plug relay, short to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1619,"Glow plug relay, open circuit/short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1620,"Instrument panel, ECT signal, open circuit/short to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1621,"Instrument panel, ECT signal, short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1622,"Instrument panel, ECT signal, implausible signal",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1623,"CAN data bus, no signal",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1624,"Check-engine light, request signal active",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1625,"CAN data bus, TCM, incorrect signal",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1626,"CAN data bus, TCM, no signal",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1627,"CAN data bus, fuel pump, no signal",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1628,"CAN data bus, steering position sensor, no signal",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1629,"CAN data bus, cruise control, no signal",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1630,"Throttle position (TP)/accelerator pedal position (APP) sensor 1/2, signal low",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1631,"Throttle position (TP)/accelerator pedal position (APP) sensor 1/2, signal high",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1632,"Accelerator pedal position (APP) sensor, supply voltage",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1633,"Accelerator pedal position (APP) sensor 2, signal low",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1634,"Accelerator pedal position (APP) sensor 2, signal high",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1635,"CAN data bus, AIC, no signal",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1636,"CAN data bus, SRS, no signal",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1637,"CAN data bus, electronic CE, no signal",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1638,"CAN data bus, clutch control, no signal",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1639,"Throttle position (TP)/accelerator pedal position (APP) sensor 1/2, reading out of expected range",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1640,"Engine control module (ECM), defective",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1641,"Air conditioning control module, system fault",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1642,"SRS control module, system fault",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1643,"Multifunction control module, system fault",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1644,"Clutch control module, system fault",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1645,"CAN data bus, 4WD, no signal",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1646,"All wheel drive (AWD) control module, system fault",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1648,"CAN data bus, defective",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1649,"CAN data bus, ABS, no signal",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1650,"CAN data bus, instrumentation, no signal",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1651,"CAN data bus, powertrain, no signal",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1652,"Transmission control module (TCM), system fault",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1653,"ABS control module, system fault",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1654,"Instrumentation control module, system fault",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1655,"Cruise control module, system fault",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1656,"AIC signal, short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1657,"AIC signal, short to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1658,"CAN data bus, cruise control, incorrect signal",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1659,"Engine coolant blower motor, speed 1, short to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1660,"Engine coolant blower motor, speed 1, short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1661,"Engine coolant blower motor, speed 2, short to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1662,"Engine coolant blower motor, speed 2, short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1663,"Injector, activation, short to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1664,"Injector, activation, current circuit",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1665,"Injector, mechanical fault",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1666,"Injector 1, current circuit",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1667,"Injector 2, current circuit",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1668,"Injector 3, current circuit",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1669,"Injector 4, current circuit",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1672,"Engine coolant blower motor, speed 1, open circuit/short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1674,"CAN data bus, instrumentation, incorrect signal",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1676,ETS warning lamp circuit fault,1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1677,"ETS warning lamp, short to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1678,"ETS warning lamp, short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1679,"ETS warning lamp, open circuit",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1680,"Limp-home mode, active",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1681,"Engine control module (ECM), programming incomplete",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1682,"CAN data bus, ABS, implausible signal",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1683,"CAN data bus, SRS, implausible signal",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1684,"Engine control module (ECM), programming communication error",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1686,"Engine control module (ECM), programming error",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1687,"CAN data bus, A/C control module, implausible signal",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1690,Check-engine light circuit fault,1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1691,"Check-engine light, open circuit",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1692,"Check-engine light, short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1693,"Check-engine light, short to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1694,"Check-engine light, open/short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1696,"CAN data bus, steering column electronics, incorrect signal",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1698,Steering column electronics,1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1699,"Engine control module (ECM), programmed for cruise control",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1745,"Solenoid valves, supply voltage, short to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1746,"TCM/solenoid valves, supply voltage circuit fault",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1747,"Solenoid valves, supply voltage, open circuit/short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1748,"Transmission control module (TCM), defective",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1750,"Transmission control module (TCM), supply voltage low",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1751,"Transmission control module (TCM), supply voltage high",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1851,"CAN data bus, ABS, incorrect signal",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1853,"CAN data bus, ABS, incorrect signal",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1854,"CAN data bus, ABS, defective",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1857,"ECM, incorrect load signal",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1900,"Engine coolant blower motor, speed 2, open circuit/short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1901,"Engine coolant blower motor run-on relay, short to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1902,"Engine coolant blower motor run-on relay, open circuit/short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1903,"Engine coolant hydraulic blower motor solenoid, short to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1904,"Engine coolant hydraulic blower motor solenoid, open circuit/short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1905,"Charge air coolant pump relay, short to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1906,"Charge air coolant pump relay, open circuit/short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1907,"Data bus, ECM 1/2, defective",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1908,"Data bus, ECM 1/2, software version monitoring",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1909,"Data bus, ECM 1/2, no signal from ECM 1",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1910,"Data bus, ECM 1/2, no signal from ECM 2",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1911,"Data bus, ECM 1/2 circuit fault",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1912,"Brake servo pressure sensor, open circuit/short to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1913,"Brake servo presswe sensor, short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1914,"Brake servo pressure sensor, reading out of expected range",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1915,"Engine control module (ECM), engine cooling system programmed for hot climates",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1916,"Engine coolant pump relay, short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1917,"Engine coolant pump relay, open circuit",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1920,"Engine mounting control solenoid, bank",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1923,Engine control module (ECM) 2 fault,1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1924,"Engine control module (ECM) 1/2, pin coding, impl usible signal",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1931,Engine coolant blower control module fault,1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1951,Radiator fan 2 movement restricted / jammed,,https://www.troublecodes.net/audicodes/
+P1952,Turbocharger control module 1 defective,,https://www.troublecodes.net/audicodes/
+P1953,Turbocharger control module 2 defective,,https://www.troublecodes.net/audicodes/
+P1996,"Camshaft position (CMP), intake, bank 1",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1997,"Camshaft position (CMP), exhaust, bank 1",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1998,"Camshaft position (CMP), intake, bank 2",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P1999,"Camshaft position (CMP), exhaust, bank 2",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P3000,"CAN data bus, instrumentation, glow plug warning lamp",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P3002,"Accelerator pedal position (APP) sensor, transmission kick-down switch",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P3003,"Engine coolant heater relay 1, low output",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P3005,"Engine coolant heater relay 2, high output",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P3007,"Camshaft position (CMP) sensor, no signal",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P3008,"Camshaft position (CMP) sensor, signal limit exceeded",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P3009,"Fuel cooling pump relay, short to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P3010,"Fuel cooling pump relay, open circuit/short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P3011,"Fuel pump relay 1/2, short to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P3012,"Fuel pump relay 1/2, open circuit/short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P3013,"Turbocharger (TC) wastegate regulating valve B, short to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P3014,"Turbocharger (TC) wastegate regulating valve B, open circuit/short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P3015,"Fuel bypass valve, short to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P3016,"Fuel bypass valve, open circuit/short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P3025,"Throttle valve control circuit, sensor 1, implausible signal",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P3026,"Throttle valve control circuit, sensor 1, signal low",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P3027,"Throttle valve control circuit, sensor 1, signal high",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P3028,"Throttle valve control circuit, sensor 2, implausible signal",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P3029,"Throttle valve control circuit, sensor 2, signal low",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P3030,"Throttle valve control circuit, sensor 2, signal high",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P3031,"Throttle valve control circuit, 2 circuit fault",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P3032,"Throttle valve control module, 2, basic setting fault",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P3033,"Intake air temperature (IAT) sensor, 2, signal low",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P3034,"Intake air temperature (IAT) sensor, 2, signal high",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P3035,"Throttle valve control module, 2, mechanical fault",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P3038,"Throttle valve control module, 2, lower limit not reached",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P3040,"Gear ratio, implausible",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P3041,"CAN data bus, instrumentation, implausible ECT signal",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P3081,Engine temperature too low,1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P3092,"Engine control module (ECM), internal fault",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P3093,"Engine control module (ECM), internal fault",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P3096,"Engine control module (ECM), internal fault",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P3097,"Engine control module (ECM), internal fault",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P3104,"Intake manifold air control solenoid, short to positive",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P3105,"Intake manifold air control solenoid, open circuit/short to ground",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P3211,"Heated oxygen sensor (HO2S) 1, bank 1, heater circuit fault",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P3212,"Heated oxygen sensor (HO2S) 1, bank 2, heater circuit fault",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/
+P3262,"Heated oxygen sensor (HO2S) 2, bank",1995-2008,https://www.troublecodes.net/audi/audi-1995-2008/

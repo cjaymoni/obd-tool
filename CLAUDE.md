@@ -128,6 +128,10 @@ app/src/main/res/drawable-nodpi/vehicle_*.png   the body-type pictures (sedan, S
                                                 car facing left, transparent, all framed the same; the Home
                                                 warning spots are fractions of that frame, so a new picture
                                                 must keep it
+app/src/main/res/drawable-nodpi/vehicle_top_*.webp  the same body types from above (Health, sideways Dashboard):
+                                                600 × 1200 (1:2), nose up, centred, transparent with a soft
+                                                shadow baked in, all framed the same; the engine and exhaust
+                                                spots are set per type in Vehicles.kt
 app/src/main/res/font/manrope_*.ttf             the app font (Manrope Regular and SemiBold)
 app/src/main/assets/licenses/Manrope-OFL.txt    Manrope's licence (SIL OFL); must ship with the font
 app/src/main/java/com/obdreader/app/MainActivity.kt   screen host: navigation stack, nav bar, sheets, theme, ObdView callbacks
