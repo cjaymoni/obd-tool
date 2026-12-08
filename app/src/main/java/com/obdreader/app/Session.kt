@@ -52,12 +52,13 @@ object Session {
     var ecu: List<Pair<String, String>> = emptyList()
     /** Permanent codes (mode 0A) from the last scan */
     var permanent: List<String> = emptyList()
-    /**
-     * Every code from the last scan with its kind and the module it came from: the emissions scan's
-     * ([Dtc.Source.OBD]) and, once read, every computer's ([Dtc.Source.UDS], see [computerScan]).
-     */
+    /** Every code from the last emissions scan (Mode 03 / 07 / 0A) with its kind and the module it came from */
     @Volatile var dtcList: List<Dtc> = emptyList()
-    /** How each computer answered the last read of every computer ([ObdController.scanAllComputers]); null = not read. */
+    /**
+     * The last read of every computer ([ObdController.scanAllComputers]): how each answered and its codes
+     * ([Dtc.Source.UDS]), as of that read (an emissions scan or clear since then drops the engine range's, see
+     * [AllComputers.Scan.afterEmissionsScan]); null = not read. Kept apart from [dtcList] on purpose.
+     */
     @Volatile var computerScan: AllComputers.Scan? = null
     /** Modules (ECUs) that answer OBD requests, found when connecting */
     var modules: List<Module> = emptyList()
@@ -91,9 +92,10 @@ object Session {
     /** keepIds = keep VIN / computer IDs (used when reconnecting to the same car) */
     fun resetVehicle(keepIds: Boolean = false) {
         // a same-car reconnect keeps alerts: a fault that made the adapter drop out must still show
-        if (!keepIds) { vin = VIN_UNKNOWN; ecu = emptyList(); alerts = emptyList() }
+        // and the last read of every computer: resetting the adapter after that read mustn't lose it
+        if (!keepIds) { vin = VIN_UNKNOWN; ecu = emptyList(); alerts = emptyList(); computerScan = null }
         battery = "—"; mil = Triple(null, 0, 0); codes = null; permanent = emptyList()
-        dtcList = emptyList(); computerScan = null; modules = emptyList(); tests = null; misfire = null; fuelType = null
+        dtcList = emptyList(); modules = emptyList(); tests = null; misfire = null; fuelType = null
         info = emptyList(); readiness = null; freezeFrame = null
         supported = emptySet(); activePids = emptyList(); liveOn = false
     }

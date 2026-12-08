@@ -169,7 +169,7 @@ object AllComputers {
      */
     enum class Outcome { ANSWERED, REFUSED, BUSY, NO_ANSWER, UNREADABLE, NOT_ASKED }
 
-    /** How one computer answered. Its codes are in [Scan.codes] (and [Session.dtcList]) with its reply address. */
+    /** How one computer answered. Its codes are the [Scan.codes] with its reply address. */
     data class Report(val computer: Computer, val outcome: Outcome, val nrc: Int? = null) {
         /** The outcome in words, e.g. "no codes", "refused (service not supported)". */
         fun text(codes: Int): String = when (outcome) {
@@ -249,15 +249,36 @@ object AllComputers {
         fun lines(): List<String> = reports.map { r ->
             "${r.computer}: ${r.text(codes.count { it.address == r.computer.reply })}"
         }
+
+        /**
+         * This read after an emissions scan or code clear (Mode 03 / 07 / 0A or 04): the engine-range computers
+         * (7E0–7E7) now have newer word from that scan, and a clear wipes their codes, so their reports and codes
+         * are dropped; the other computers' (ABS, airbag…), which those requests don't reach, stay as read.
+         */
+        fun afterEmissionsScan(): Scan {
+            val engineRange = STANDARD.map { it.reply }.toSet()
+            return copy(reports = reports.filter { it.computer.reply !in engineRange },
+                codes = codes.filter { it.address !in engineRange })
+        }
     }
 
     /**
+     * The read broke off with an error that isn't a lost link (a bug): [restored] says whether the adapter
+     * confirmed it's back to every computer with headers off, so the caller knows whether to reset it.
+     */
+    class Failed(cause: Exception, val restored: Boolean) : Exception(cause.message, cause)
+
+    /**
      * Ask each of [computers] for its codes over [link] (11-bit CAN): headers on, then each computer in turn at
-     * its own address ([ObdLink.toComputer], which switches back to every computer after each), then headers off.
-     * [stop] is asked before each computer (true = the user left this adapter, or a laptop took it).
+     * its own address ([ObdLink.toComputer], which switches back to every computer after each), then the adapter
+     * is put back ([putBack]: every reply address, broadcast requests, headers off), each confirmed; [Scan.restored]
+     * is false unless all three were.
+     * [stop] is asked before each computer and before asking a busy one again (true = the user left this adapter,
+     * or a laptop took it).
      * @param knowsMake passed through to [Scan.knowsMake].
      * @param pause waits before asking a busy computer again (checks pass one that doesn't wait).
-     * @throws IOException when the link breaks (headers are put back off first, if the link still takes commands).
+     * @throws IOException when the link breaks (the adapter is put back first, if the link still takes commands).
+     * @throws Failed for any other error, saying whether the adapter was put back.
      */
     fun run(
         link: ObdLink,
@@ -269,7 +290,7 @@ object AllComputers {
     ): Scan {
         if (!confirmed(link, HEADERS_ON)) {
             log("All computers: the adapter didn't switch reply headers on, which this read needs")
-            return Scan(computers.map { Report(it, Outcome.NOT_ASKED) }, emptyList(), knowsMake, restored = headersOff(link, log))
+            return Scan(computers.map { Report(it, Outcome.NOT_ASKED) }, emptyList(), knowsMake, restored = putBack(link, log))
         }
         val reports = mutableListOf<Report>()
         val codes = mutableListOf<Dtc>()
@@ -278,69 +299,68 @@ object AllComputers {
             for (c in computers) {
                 if (stop()) { stoppedEarly = true; break }
                 val a = link.toComputer(AdapterChip.canTarget(c.request, c.reply)) { addressed ->
-                    if (addressed) ask(link, c, pause) else Answer(Report(c, Outcome.NOT_ASKED), emptyList())
+                    if (addressed) ask(link, c, stop, pause) else Answer(Report(c, Outcome.NOT_ASKED), emptyList())
                 }
                 log("All computers: ${a.report.computer}: ${a.report.text(a.codes.size)}")
                 reports += a.report
                 codes += a.codes
             }
-        } catch (e: Exception) {
-            headersOff(link, log) // the error on its way out says what happened
+        } catch (e: IOException) {
+            putBack(link, log) // the error on its way out says what happened
             throw e
+        } catch (e: InterruptedException) {
+            Thread.currentThread().interrupt() // keep the flag for whoever is stopping this thread; nothing more is sent
+            throw e
+        } catch (e: Exception) {
+            throw Failed(e, restored = putBack(link, log))
         }
-        return Scan(reports, codes.distinct(), knowsMake, stoppedEarly, restored = headersOff(link, log))
+        return Scan(reports, codes.distinct(), knowsMake, stoppedEarly, restored = putBack(link, log))
     }
 
-    /** Ask [computer] (already addressed), again while it only says it's busy. */
-    private fun ask(link: ObdLink, computer: Computer, pause: (Long) -> Unit): Answer {
-        var a = answer(link.send(REQUEST, REQUEST_TIMEOUT_MS), computer)
+    /** Ask [computer] (already addressed), again while it only says it's busy, unless [stop] says to stop. */
+    private fun ask(link: ObdLink, computer: Computer, stop: () -> Boolean, pause: (Long) -> Unit): Answer {
+        var a = answer(request(link), computer)
         var retries = 0
-        while (a.report.outcome == Outcome.BUSY && retries < BUSY_RETRIES) {
+        while (a.report.outcome == Outcome.BUSY && retries < BUSY_RETRIES && !stop()) {
             pause(BUSY_PAUSE_MS)
             retries++
-            a = answer(link.send(REQUEST, REQUEST_TIMEOUT_MS), computer)
+            a = answer(request(link), computer)
         }
         return a
+    }
+
+    /** The one place a request reaches a computer: only [REQUEST], which is read-only. */
+    private fun request(link: ObdLink): String {
+        check(isReadOnly(REQUEST)) { "Not a read request: $REQUEST" }
+        return link.send(REQUEST, REQUEST_TIMEOUT_MS)
     }
 
     /** [cmd] answered OK, tried twice (a stray late reply can take the first). */
     private fun confirmed(link: ObdLink, cmd: String) = (1..2).any { link.send(cmd).contains(OK) }
 
     /**
-     * Headers back off, as the rest of the app reads replies. Never throws: the read's own result or error
-     * matters more. True if the adapter confirmed it.
+     * Back to the app's normal addressing: every reply address ([AdapterChip.CLEAR_FILTERS]), broadcast requests
+     * and headers off. [ObdLink.toComputer] switches back after each computer but can't say whether that took, so
+     * it's done again here and confirmed, all three even if one fails (as MakerProbe does). Never throws: the
+     * read's own result or error matters more. True only if the adapter confirmed all three.
      */
-    private fun headersOff(link: ObdLink, log: (String) -> Unit): Boolean = try {
-        confirmed(link, AdapterChip.HEADERS_OFF).also { if (!it) log("All computers: the adapter didn't confirm headers off") }
+    private fun putBack(link: ObdLink, log: (String) -> Unit): Boolean = try {
+        val steps = listOf(AdapterChip.CLEAR_FILTERS, listOf(BROADCAST), listOf(AdapterChip.HEADERS_OFF))
+        val ok = steps.map { ways -> ways.any { confirmed(link, it) } }.all { it }
+        if (!ok) log("All computers: the adapter didn't confirm going back to every computer with headers off")
+        ok
     } catch (e: InterruptedException) {
         Thread.currentThread().interrupt() // keep the flag for whoever is stopping this thread
-        log("All computers: turning headers off was interrupted")
+        log("All computers: putting the adapter back was interrupted")
         false
     } catch (e: IOException) {
-        log("All computers: couldn't turn headers off: ${e.message}")
+        log("All computers: couldn't put the adapter back: ${e.message}")
         false
     }
 
-    // ------------------------------------------------------------------ keeping the code list
-
-    /**
-     * The code list with both kinds of read: [obd] (the emissions scan's codes) and [uds] (this read's), less UDS
-     * codes the emissions scan already lists from the same computer with the same kind.
-     */
-    fun combine(obd: List<Dtc>, uds: List<Dtc>): List<Dtc> {
-        val seen = obd.map { Triple(it.code, it.kind, it.module) }.toSet()
-        return obd + uds.filter { Triple(it.code, it.kind, it.module) !in seen }
-    }
-
-    /**
-     * Whether [dtc] is still there after the emissions clear (Mode 04): permanent codes stay (the car removes
-     * them itself), and so do codes read from computers outside the standard range (ABS, airbag…), which Mode 04
-     * doesn't reach. Codes read with UDS from the engine range are cleared with the rest.
-     */
-    fun keptAfterClear(dtc: Dtc): Boolean =
-        dtc.kind == Dtc.Kind.PERMANENT || (dtc.source == Dtc.Source.UDS && STANDARD.none { it.reply == dtc.address })
-
     private const val HEADERS_ON = "ATH1"
+    /** 11-bit CAN requests to every computer (ISO 15765-4 functional address 7DF). */
+    private const val BROADCAST = "ATSH7DF"
     private const val OK = "OK"
     private const val STANDARD_REQUEST_BASE = 0x7E0
     private const val STANDARD_REPLY_BASE = 0x7E8

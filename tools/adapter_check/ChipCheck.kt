@@ -232,6 +232,18 @@ private fun oneComputerChecks(check: (String, Boolean) -> Unit) {
         check("one computer: a refused header says it isn't addressed, and no filter is set",
             !addressed && "ATCRA7B8" !in fake.sent() && fake.backToAll())
         check("one computer: logged as not asked", log.mentions("ATSH7B0", "refused", "isn't asked"))
+        check("one computer: the refusal isn't remembered (no clone sign, not skipped later)",
+            link.adapterInfo?.refused?.isEmpty() == true && link.adapterInfo.kindIs(AdapterKind.ELM327))
+    }
+
+    // a refused engine header while reading every computer mustn't switch off the engine-only VIN read
+    withChip(FakeChip(reset = "ELM327 v1.4b")) { link, _, fake ->
+        fake.refusesNow += "ATSH7E0" // refused for a while (a busy moment)…
+        val addressed = link.toComputer(AdapterChip.canTarget("7E0", "7E8")) { it }
+        fake.refusesNow.clear() // …then taken again
+        check("one computer: the engine header refused there isn't used", !addressed)
+        check("one computer: a header it didn't take there is still used for the engine-only read",
+            link.adapterInfo?.refused?.isEmpty() == true && link.engineRead(fake) == ("7E0" to "7E8") && fake.backToAll())
     }
 
     withChip(FakeChip(reset = "ELM327 v1.4b", refuses = setOf("ATCRA7B8"))) { link, _, fake ->

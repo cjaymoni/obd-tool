@@ -87,17 +87,20 @@ object DevActions {
     private fun codes(): String {
         if (Session.codes == null) return "Scan for codes first (Codes tab)."
         if (Session.dtcList.isEmpty()) return "No codes in any module."
-        return Session.dtcList.groupBy { it.module }.entries.joinToString("\n\n") { (module, list) ->
-            module + "\n" + list.joinToString("\n") { d ->
-                val detail = d.failureType?.let { " -%02X".format(it) }.orEmpty() + if (d.warningLightOn == true) " · light on" else ""
-                "   ${d.code}$detail · ${d.kind.name.lowercase()} · ${DtcDescriptions.describe(d.code, Session.vin)}"
-            }
+        return codesByModule(Session.dtcList)
+    }
+
+    private fun codesByModule(list: List<Dtc>): String = list.groupBy { it.module }.entries.joinToString("\n\n") { (module, codes) ->
+        module + "\n" + codes.joinToString("\n") { d ->
+            val detail = d.failureType?.let { " -%02X".format(it) }.orEmpty() + if (d.warningLightOn == true) " · light on" else ""
+            "   ${d.code}$detail · ${d.kind.name.lowercase()} · ${DtcDescriptions.describe(d.code, Session.vin)}"
         }
     }
 
     private fun computers(): String {
         val scan = Session.computerScan ?: return "Not read yet: \"Read codes from every computer\" first."
-        return scan.summary + "\n\n" + scan.lines().joinToString("\n")
+        val codes = if (scan.codes.isEmpty()) "" else "\n\n" + codesByModule(scan.codes)
+        return scan.summary + "\n\n" + scan.lines().joinToString("\n") + codes
     }
 
     private fun tests(): String {

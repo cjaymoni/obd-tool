@@ -182,18 +182,24 @@ private fun computerListChecks(check: (String, Boolean) -> Unit) {
 }
 
 private fun listKeepingChecks(check: (String, Boolean) -> Unit) {
-    val engineObd = Dtc("P0420", Dtc.Kind.STORED, "Engine (ECM)")
+    val engine = AllComputers.STANDARD[0]
+    val hybrid = AllComputers.STANDARD[2]
     val engineUds = Dtc("P0420", Dtc.Kind.STORED, "Engine (ECM)", Dtc.System.ENGINE, Dtc.Source.UDS, "7E8", 0, 0x09)
-    val enginePendingUds = engineUds.copy(code = "P0171", kind = Dtc.Kind.PENDING, status = 0x04)
+    val hybridUds = Dtc("P0A80", Dtc.Kind.STORED, hybrid.name, Dtc.System.OTHER, Dtc.Source.UDS, "7EA", 0, 0x09)
     val abs = Dtc("C0035", Dtc.Kind.STORED, "Brakes (ABS)", Dtc.System.BRAKES, Dtc.Source.UDS, "7B8", 0x1C, 0x09)
-    val permanent = Dtc("P0420", Dtc.Kind.PERMANENT, "Engine (ECM)")
-    val combined = AllComputers.combine(listOf(engineObd, permanent), listOf(engineUds, enginePendingUds, abs))
-    check("combine: a UDS code the emissions scan already has is listed once", combined.count { it.code == "P0420" && it.kind == Dtc.Kind.STORED } == 1)
-    check("combine: the rest are kept, emissions codes first", combined == listOf(engineObd, permanent, enginePendingUds, abs))
-    check("combine: nothing read", AllComputers.combine(emptyList(), emptyList()).isEmpty())
-    check("after a clear: permanent and other computers' codes stay", AllComputers.keptAfterClear(permanent) && AllComputers.keptAfterClear(abs))
-    check("after a clear: emissions codes and engine-range UDS codes go",
-        !AllComputers.keptAfterClear(engineObd) && !AllComputers.keptAfterClear(engineUds))
+    val read = AllComputers.Scan(
+        listOf(AllComputers.Report(engine, Outcome.ANSWERED), AllComputers.Report(hybrid, Outcome.ANSWERED),
+            AllComputers.Report(ABS, Outcome.ANSWERED), AllComputers.Report(AllComputers.STANDARD[1], Outcome.REFUSED, 0x11)),
+        listOf(engineUds, hybridUds, abs), knowsMake = true)
+    val after = read.afterEmissionsScan()
+    check("after an emissions scan or clear: the engine range's reports and codes are dropped (newer word from that scan)",
+        after.reports.map { it.computer.request } == listOf("7B0") && after.codes == listOf(abs))
+    check("after an emissions scan or clear: the other computers' stay as read", after.knowsMake && after.restored &&
+        after.reports.single().outcome == Outcome.ANSWERED)
+    check("after an emissions scan twice: nothing more changes", after.afterEmissionsScan() == after)
+    val onlyEngine = AllComputers.Scan(listOf(AllComputers.Report(engine, Outcome.ANSWERED)), listOf(engineUds), knowsMake = false)
+    check("after an emissions scan: a read of the engine range only is left empty",
+        onlyEngine.afterEmissionsScan().let { it.reports.isEmpty() && it.codes.isEmpty() })
 }
 
 private fun demoChecks(check: (String, Boolean) -> Unit) {
@@ -235,7 +241,7 @@ private fun demoChecks(check: (String, Boolean) -> Unit) {
     val olderLogged = DemoLink(bus = DemoLink.Bus.KWP_FAST, clock = { now }, pause = {}, log = { if (it.startsWith("> ")) olderSent += it })
     val olderScan = AllComputers.run(olderLogged, AllComputers.computersFor(Make.TOYOTA), knowsMake = true, log = {}, pause = {})
     check("older demo car: no computer is switched to or asked", olderScan.reports.all { it.outcome == Outcome.NOT_ASKED } &&
-        olderSent.none { "1902" in it || "ATSH" in it })
+        olderSent.none { "1902" in it || ("ATSH" in it && "ATSH7DF" !in it) })
     check("older demo car: answers no UDS request", older.send(AllComputers.REQUEST).contains("NO DATA"))
 }
 
@@ -257,6 +263,45 @@ private fun runChecks(check: (String, Boolean) -> Unit) {
     link = FakeLink(at = { if (it == "ATH0") "?" else "OK" }) { _, _ -> "NO DATA" }
     scan = AllComputers.run(link, listOf(ABS), knowsMake = true, log = {}, pause = {})
     check("run: headers not confirmed off is reported", !scan.restored)
+
+    // the end puts every reply address, broadcast requests and headers off back, each confirmed
+    link = FakeLink { _, _ -> "NO DATA" }
+    scan = AllComputers.run(link, listOf(ABS), knowsMake = true, log = {}, pause = {})
+    check("run: ends back to every computer, broadcast, headers off", scan.restored &&
+        link.sent.takeLast(3) == listOf("ATAR", "ATSH7DF", "ATH0"))
+
+    // the switch back to broadcast isn't confirmed: requests may still go to the last computer
+    link = FakeLink(at = { if (it == "ATSH7DF") "?" else "OK" }) { _, _ -> "NO DATA" }
+    scan = AllComputers.run(link, listOf(ABS), knowsMake = true, log = {}, pause = {})
+    check("run: broadcast not confirmed is reported (the caller resets), headers still put off",
+        !scan.restored && link.sent.count { it == "ATSH7DF" } == 2 && link.sent.last() == "ATH0")
+
+    // the filter isn't cleared
+    link = FakeLink(at = { if (it == "ATAR" || it == "ATCRA") "?" else "OK" }) { _, _ -> "NO DATA" }
+    scan = AllComputers.run(link, listOf(ABS), knowsMake = true, log = {}, pause = {})
+    check("run: reply filter not cleared is reported", !scan.restored && "ATSH7DF" in link.sent && link.sent.last() == "ATH0")
+
+    // ATAR refused, the older way works
+    link = FakeLink(at = { if (it == "ATAR") "?" else "OK" }) { _, _ -> "NO DATA" }
+    scan = AllComputers.run(link, listOf(ABS), knowsMake = true, log = {}, pause = {})
+    check("run: ATCRA clears the filter when ATAR is refused", scan.restored && "ATCRA" in link.sent)
+
+    // a bug while reading: put back first, and the caller is told whether that worked
+    link = FakeLink { _, _ -> throw IllegalStateException("bug") }
+    var failed = try { AllComputers.run(link, listOf(ABS), knowsMake = true, log = {}, pause = {}); null } catch (e: AllComputers.Failed) { e }
+    check("run: another error comes through, put back confirmed", failed?.cause?.message == "bug" && failed.restored &&
+        link.sent.takeLast(3) == listOf("ATAR", "ATSH7DF", "ATH0"))
+    link = FakeLink(at = { if (it == "ATSH7DF") "?" else "OK" }) { _, _ -> throw IllegalStateException("bug") }
+    failed = try { AllComputers.run(link, listOf(ABS), knowsMake = true, log = {}, pause = {}); null } catch (e: AllComputers.Failed) { e }
+    check("run: another error with the put-back unconfirmed says so", failed != null && !failed.restored)
+
+    // told to stop while a computer is busy: not asked again
+    var busyPauses = 0
+    val busyLink = FakeLink { _, _ -> frames("7B8", "7F1978") }
+    scan = AllComputers.run(busyLink, listOf(ABS), knowsMake = true, log = {},
+        stop = { busyLink.sent.count(AllComputers::isReadOnly) >= 1 }, pause = { busyPauses++ })
+    check("run: a stop while busy isn't asked again", scan.reports.single().outcome == Outcome.BUSY &&
+        busyLink.sent.count(AllComputers::isReadOnly) == 1 && busyPauses == 0)
 
     // busy for good: asked again, then reported busy
     var pauses = 0

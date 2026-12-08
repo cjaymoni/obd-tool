@@ -90,6 +90,8 @@ class FakeAdapter(
     /** Like [FakeChip.silentTo] and [FakeChip.stoppedOnce], but set by a check after connecting. */
     val silentNow: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
     val stoppedOnceNow: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+    /** Commands answered "?" while in here, like [FakeChip.refuses] but set by a check after connecting. */
+    val refusesNow: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
     /** A [FakeChip.lateBanner] reset whose banner hasn't been printed yet. */
     private var bannerPending = false
 
@@ -145,7 +147,7 @@ class FakeAdapter(
 
     private fun reply(cmd: String): String {
         val unknown = if (chip.okToAll) "OK" else "?"
-        if (cmd in chip.refuses) return "?"
+        if (cmd in chip.refuses || cmd in refusesNow) return "?"
         return when {
             cmd == "ATZ" -> "\r\r${chip.reset}".also { header = "7DF"; filter = null; fastTiming = false; echo = true }
             cmd == "ATE0" -> "OK".also { echo = false }

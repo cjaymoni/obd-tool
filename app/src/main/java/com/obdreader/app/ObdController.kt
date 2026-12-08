@@ -107,6 +107,10 @@ object ObdController {
     /** The broadcast Android answers a USB permission request with (only this app receives it). */
     private const val ACTION_USB_PERMISSION = "com.obdreader.app.USB_PERMISSION"
     private const val USB_UNPLUGGED = "USB adapter unplugged"
+    /** The state detail while reconnecting after the adapter dropped out. */
+    private const val DROPPED_OUT = "Adapter dropped out. Reconnecting…"
+    /** The state detail while reconnecting to reset an adapter that didn't go back to normal. */
+    private const val RESETTING_ADAPTER = "Resetting the adapter. Reconnecting…"
     /** A value the car never answers is hidden after this many misses in a row over at least this long. */
     private const val MAX_MISSES = 3
     private const val MISS_HIDE_MS = 20_000L
@@ -769,8 +773,11 @@ object ObdController {
      */
     private var reconnectPendingGen: Int? = null
 
-    /** Called from the worker thread when the adapter link breaks. */
-    private fun onLinkLost(e: Exception) {
+    /**
+     * Called from the worker thread when the adapter link breaks, or the adapter needs resetting.
+     * @param detail the state detail while it reconnects.
+     */
+    private fun onLinkLost(e: Exception, detail: String = DROPPED_OUT) {
         noteVinReadLoss()
         lostLink = Session.link // worker thread: polling skips this link instead of reporting it again
         Session.log("Link lost: ${e.message}")
@@ -785,7 +792,7 @@ object ObdController {
             if (target == null || !canRetry) { disconnect("Connection lost. Tap Connect to retry.", false); return@post }
             // Cheap adapters often reboot after a long reply: reconnect by ourselves.
             Session.lastAutoReconnect = System.currentTimeMillis()
-            disconnect("Adapter dropped out. Reconnecting…", keepIds = true)
+            disconnect(detail, keepIds = true)
             Session.log("Reconnecting automatically…")
             // a user Disconnect, another connect or closing the app in the meantime bumps the generation
             val genAtDrop = connectGen
@@ -890,10 +897,13 @@ object ObdController {
     private fun formatReady(l: ObdLink, tellUser: Boolean = true): Boolean =
         FormatGuard.ready(l, if (tellUser) { text -> emit { it.onMessage(text) } } else null)
 
-    /** Report a broken link once, however many ticks run before the disconnect lands. Worker thread. */
-    private fun linkLost(l: ObdLink, e: IOException) {
+    /**
+     * Report a broken link once, however many ticks run before the disconnect lands. Worker thread.
+     * @param detail the state detail while it reconnects.
+     */
+    private fun linkLost(l: ObdLink, e: IOException, detail: String = DROPPED_OUT) {
         if (l === lostLink) return
-        onLinkLost(e)
+        onLinkLost(e, detail)
         lostLink = l
     }
 
@@ -975,8 +985,9 @@ object ObdController {
             val stored = of(Dtc.Kind.STORED)
             val pending = of(Dtc.Kind.PENDING)
             val permanent = of(Dtc.Kind.PERMANENT)
-            // the other computers' codes stay until they're read again (this scan doesn't reach them)
-            Session.dtcList = AllComputers.combine(list, Session.dtcList.filter { it.source == Dtc.Source.UDS })
+            Session.dtcList = list
+            // the engine range now has newer word; the other computers' codes stay as last read
+            Session.computerScan = Session.computerScan?.afterEmissionsScan()
             Session.mil = Triple(mil?.first, stored.size, pending.size)
             Session.codes = Pair(stored, pending)
             Session.permanent = permanent
@@ -1007,7 +1018,9 @@ object ObdController {
                 // permanent codes are NOT cleared by mode 04; the car removes them after re-testing
                 if (ok) {
                     Session.codes = Pair(emptyList(), emptyList()); Session.freezeFrame = null
-                    Session.dtcList = Session.dtcList.filter(AllComputers::keptAfterClear)
+                    Session.dtcList = Session.dtcList.filter { it.kind == Dtc.Kind.PERMANENT }
+                    // Mode 04 reaches only the emissions computers: the ABS, airbag… codes stay as last read
+                    Session.computerScan = Session.computerScan?.afterEmissionsScan()
                     applyAlerts(alertMonitor.codesCleared(mil?.first), byUser = true)
                 }
                 Recorder.event("codes cleared", if (ok) "ok" else "refused: ${r.trim()}")
@@ -1246,10 +1259,10 @@ object ObdController {
     /**
      * Read the codes of every computer the app knows for this car: the standard range and, by the make from the
      * VIN (or the saved car's make), its ABS, airbag, body and instrument computers (see [AllComputers]).
-     * Read-only. Live values pause meanwhile (a few seconds). Progress: [ObdView.onScanRunning]; the codes go
-     * into [Session.dtcList] with [ObdView.onCodesChanged], how each computer answered into
-     * [Session.computerScan], and a one-line result comes as [ObdView.onMessage]. On a car where this can't be
-     * done, only the message (see [otherComputersUnavailable]).
+     * Read-only. Live values pause meanwhile (a few seconds). Progress: [ObdView.onScanRunning]; how each
+     * computer answered and its codes go into [Session.computerScan] (not [Session.dtcList], which stays the
+     * emissions scan's) with [ObdView.onCodesChanged], and a one-line result comes as [ObdView.onMessage]. On a
+     * car where this can't be done, only the message (see [otherComputersUnavailable]).
      */
     fun scanAllComputers() {
         if (bridgeBlocks()) return
@@ -1265,11 +1278,16 @@ object ObdController {
             } catch (e: IOException) {
                 Session.log("Reading every computer stopped: ${e.message}")
                 if (Session.link === l) linkLost(l, e) // else the user already let go of this adapter
-            } catch (e: Exception) {
+            } catch (e: AllComputers.Failed) {
                 // a bug, not the car: say so instead of ending without a word
+                val cause = e.cause ?: e
+                Session.log("Reading every computer failed: ${cause.javaClass.simpleName}: ${cause.message}")
+                message("Reading every computer failed: ${cause.message ?: cause.javaClass.simpleName}. The Log tab has details.")
+                if (!e.restored && Session.link === l) resetAfterAllComputers(l)
+            } catch (e: Exception) {
+                // a bug before the read started (nothing was switched): say so
                 Session.log("Reading every computer failed: ${e.javaClass.simpleName}: ${e.message}")
                 message("Reading every computer failed: ${e.message ?: e.javaClass.simpleName}. The Log tab has details.")
-                if (Session.link === l) resetAfterAllComputers(l)
             } finally {
                 readingAllComputers.set(false)
                 emit { it.onScanRunning(false) } // also on a failure, so the spinner never sticks
@@ -1284,20 +1302,18 @@ object ObdController {
             stop = { Session.link !== l || Session.bridgeBusy })
         if (Session.link !== l) return // the user let go of this adapter meanwhile
         Session.computerScan = scan
-        val obd = Session.dtcList.filter { it.source == Dtc.Source.OBD }
-        Session.dtcList = AllComputers.combine(obd, scan.codes)
         Recorder.event("all computers read", scan.summary)
         emit { it.onCodesChanged(); it.onMessage(scan.summary) }
         if (!scan.restored) resetAfterAllComputers(l)
     }
 
     /**
-     * Headers may still be on, or requests still go to one computer, and live values can't be read like that:
-     * reconnect, which sets the adapter up afresh. Worker thread.
+     * The adapter didn't confirm it's back to every computer with headers off, and live values can't be read
+     * like that: reconnect, which sets it up afresh. The same car, so the read's result is kept. Worker thread.
      */
     private fun resetAfterAllComputers(l: ObdLink) {
-        Session.log("The adapter may not be back to normal after reading every computer: reconnecting to reset it")
-        linkLost(l, IOException("Reconnecting to reset the adapter after reading every computer"))
+        Session.log("The adapter didn't confirm it's back to normal after reading every computer: reconnecting to reset it")
+        linkLost(l, IOException("Resetting the adapter after reading every computer"), RESETTING_ADAPTER)
     }
 
     // ================================================================ Mode 06 test results
@@ -1643,9 +1659,8 @@ object ObdController {
             vin = Session.vin.takeIf { it.length == 17 },
             adapter = l.elmVersion,
             milOn = Session.mil.first,
-            // the emissions scan's codes only: the other computers' aren't saved yet (they aren't read with every
-            // scan, so comparing checks would show them as gone and back)
-            dtcs = Session.dtcList.filter { it.source == Dtc.Source.OBD },
+            // the emissions scan's codes only: the other computers' (Session.computerScan) aren't saved yet
+            dtcs = Session.dtcList,
             readinessComplete = ready?.count { it.state == Readiness.State.COMPLETE },
             readinessTotal = ready?.size,
             batteryV = Session.battery.filter { it.isDigit() || it == '.' }.toDoubleOrNull(),

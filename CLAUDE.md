@@ -363,36 +363,40 @@ name; a car with several calibration IDs gives them one per line in the one valu
 answers alongside the engine.
 
 **Codes per module:** `Session.dtcList: List<Dtc>` (`code`, `kind` STORED / PENDING / PERMANENT,
-`module` name). `Session.codes` / `Session.permanent` still hold the plain lists (engine and gearbox,
-emissions scan only). Each `Dtc` also has `system` (`Dtc.System`: ENGINE, TRANSMISSION, BRAKES, AIRBAG,
-BODY, INSTRUMENTS, OTHER, each with a `label` such as "Brakes (ABS)") and `source` (`Dtc.Source.OBD` = the
-emissions scan, `UDS` = read from one computer, below); a UDS code also has `address` (the computer's reply
-address, e.g. "7B8"), `failureType` (the byte after the code, e.g. 0x1C; 0 = no detail; could be shown as
-"C0035-1C") and `status` (the raw status byte), with `warningLightOn` (true = that computer has its warning
-light on for it). These are null on emissions-scan codes.
+`module` name). `Session.codes` / `Session.permanent` still hold the plain lists. All three are the
+emissions scan's only ("scan for codes": Mode 03 / 07 / 0A, engine and gearbox); the other computers' codes
+are kept apart, below, so the issue counts mean what they did. Each `Dtc` also has `system` (`Dtc.System`:
+ENGINE, TRANSMISSION, BRAKES, AIRBAG, BODY, INSTRUMENTS, OTHER, each with a `label` such as "Brakes (ABS)")
+and `source` (`Dtc.Source.OBD` = the emissions scan, `UDS` = read from one computer, below); a UDS code also
+has `address` (the computer's reply address, e.g. "7B8"), `failureType` (the byte after the code, e.g. 0x1C;
+0 = no detail; could be shown as "C0035-1C") and `status` (the raw status byte), with `warningLightOn`
+(true = that computer has its warning light on for it). These are null on emissions-scan codes.
 
-**Codes from every computer** (ABS, airbags, body, instruments: C, B and U codes):
+**Codes from every computer** (ABS, airbags, body, instruments: C, B and U codes; UI issue #55 shows these):
 `ObdController.scanAllComputers()` asks each computer the app knows for this car with the UDS request
 "read DTC information" (read-only; nothing is cleared). It runs on its own, not with "scan for codes":
 it takes a few seconds (each computer that isn't there costs a fraction of a second) and live values
-pause meanwhile. Progress comes as `onScanRunning(true/false)` (the same callback as the code scan), the
-codes as `onCodesChanged()` (they're added to `Session.dtcList` with `source == UDS`, next to the
-emissions scan's, which a later "scan for codes" keeps), and a one-line result as `onMessage(text)`
-("Asked 11 computers: 3 answered, 2 with codes (6 codes). 1 refused."). How each computer answered is in
-`Session.computerScan: AllComputers.Scan?` (null = not read since connecting): `reports` (one per computer:
-`computer.name`, `computer.system`, `computer.reply`, and `outcome` ANSWERED / REFUSED / BUSY / NO_ANSWER /
-UNREADABLE / NOT_ASKED, with `text(codeCount)` in words; its codes are the `dtcList` entries whose
-`address` is `computer.reply`), `knowsMake` (false = the make isn't known, so only the standard engine-range
-addresses were asked: say the ABS and airbags couldn't be reached) and `summary`.
-Which computers: every car's engine range (7E0–7E7), plus the ABS, airbag, body and instrument computers of
-Toyota/Lexus, Hyundai/Kia and Ford/Lincoln, by the make from the VIN (or the saved car's make). The UDS
-status maps to our kinds: confirmed = STORED, pending or failed this drive = PENDING; there is no PERMANENT
-from these computers. A code clear (Mode 04) doesn't reach them: their codes stay in `dtcList` after
-`onCodesCleared`, so don't promise the clear removes them. **Older cars:** only the engine's codes can be
-read. `ObdController.otherComputersUnavailable: String?` is null when the other computers can be read,
-else a sentence to show ("On this car only the engine's codes can be read…"; also for 29-bit CAN cars,
-which aren't done yet); calling `scanAllComputers()` then only sends that sentence as `onMessage`.
-These codes aren't saved in the check history yet (saved checks keep the emissions scan's codes only).
+pause meanwhile. Progress comes as `onScanRunning(true/false)` (the same callback as the code scan: if both
+are queued one after the other, the first one's `false` can arrive while the second is still to run), the
+result as `onCodesChanged()` and a one-line summary as `onMessage(text)` ("Asked 11 computers: 3 answered,
+2 with codes (6 codes). 1 refused."). Everything is in `Session.computerScan: AllComputers.Scan?` (null =
+not read on this connection), **not** in `Session.dtcList`: `codes: List<Dtc>` (all `source == UDS`), and
+`reports` (one per computer: `computer.name`, `computer.system`, `computer.reply`, and `outcome` ANSWERED /
+REFUSED / BUSY / NO_ANSWER / UNREADABLE / NOT_ASKED, with `text(codeCount)` in words; its codes are the
+`codes` whose `address` is `computer.reply`), `knowsMake` (false = the make isn't known, so only the
+standard engine-range addresses were asked: say the ABS and airbags couldn't be reached) and `summary`.
+It's as of that read: a later "scan for codes" or code clear drops the engine range's reports and codes
+(7E0–7E7, which that scan has newer word on, and which a clear wipes) and keeps the rest; a code clear
+(Mode 04) doesn't reach the ABS, airbag and other computers, so their codes stay: don't promise the clear
+removes them. Which computers: every car's engine range (7E0–7E7), plus the ABS, airbag, body and
+instrument computers of Toyota/Lexus, Hyundai/Kia and Ford/Lincoln, by the make from the VIN (or the saved
+car's make). The UDS status maps to our kinds: confirmed = STORED, pending or failed this drive = PENDING;
+there is no PERMANENT from these computers. **Older cars:** only the engine's codes can be read.
+`ObdController.otherComputersUnavailable: String?` is null when the other computers can be read, else a
+sentence to show ("On this car only the engine's codes can be read…"; also for 29-bit CAN cars, which
+aren't done yet); calling `scanAllComputers()` then only sends that sentence as `onMessage`. If the adapter
+doesn't confirm it's back to normal afterwards, the app reconnects to reset it (state detail "Resetting the
+adapter. Reconnecting…"); the read's result is kept. These codes aren't saved in the check history yet.
 On the demo car (CAN), the ABS answers with C0035 (warning light on), C0040 (pending) and U0100, the
 gearbox refuses, the airbag answers after a "busy" with no codes, the instruments don't answer; the older
 demo buses say engine only. The developer menu has "Read codes from every computer" until there's a screen (#55).

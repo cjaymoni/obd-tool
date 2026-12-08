@@ -186,13 +186,17 @@ abstract class Elm327Link(protected val log: (String) -> Unit) : ObdLink {
     override fun <T> engineOnly(block: () -> T): T {
         if (!isCan) return block()
         return addressed(AdapterChip.engineTarget(is29bit), "the engine",
-            "may be asking every computer (long replies may overflow a cheap adapter)") { block() }
+            "may be asking every computer (long replies may overflow a cheap adapter)", remember = true) { block() }
     }
 
-    /** Like [engineOnly], for any 11-bit computer; on another protocol nothing is switched and [block] gets false. */
+    /**
+     * Like [engineOnly], for any 11-bit computer; on another protocol nothing is switched and [block] gets false.
+     * A refusal here isn't remembered: one computer's header refused (say ATSH7E0 while the adapter was busy)
+     * mustn't turn off the engine-only addressing the VIN read relies on.
+     */
     override fun <T> toComputer(target: AdapterChip.CanTarget, block: (addressed: Boolean) -> T): T {
         if (!isCan || is29bit) return block(false)
-        return addressed(target, "that computer", "that computer isn't asked", block)
+        return addressed(target, "that computer", "that computer isn't asked", remember = false, block)
     }
 
     /**
@@ -200,23 +204,30 @@ abstract class Elm327Link(protected val log: (String) -> Unit) : ObdLink {
      * confirmed the request header. Whatever was sent is undone afterwards, also when [block] throws.
      * @param who the computer in words, for the log ("the engine").
      * @param headerFallback what happens when the header doesn't take, for the log.
+     * @param remember note a refused setting in [adapterInfo] (and don't send it again); see [trySetting].
      */
-    private fun <T> addressed(target: AdapterChip.CanTarget, who: String, headerFallback: String, block: (addressed: Boolean) -> T): T {
+    private fun <T> addressed(
+        target: AdapterChip.CanTarget,
+        who: String,
+        headerFallback: String,
+        remember: Boolean,
+        block: (addressed: Boolean) -> T,
+    ): T {
         // null = not sent. Set inside the try, so whatever was sent is undone even if setting up fails part-way
         var header: Answer? = null
         var filter: Answer? = null
         try {
             // a physical request to the computer: on its own this already means only it answers
-            header = trySetting(target.header, headerFallback)
+            header = trySetting(target.header, headerFallback, remember)
             // and listen only to its reply address, so other computers' frames can't fill the adapter. There's
             // always a way back: the switch-back commands are never remembered as refused, so they're always sent.
-            if (header == Answer.ACCEPTED) filter = trySetting(target.filter, "asking $who only, without a reply filter")
+            if (header == Answer.ACCEPTED) filter = trySetting(target.filter, "asking $who only, without a reply filter", remember)
             return block(header == Answer.ACCEPTED)
         } finally {
             // whatever was sent is undone, whatever its reply was: an unclear reply may still have taken
             switchBack(buildList {
                 if (filter != null) add(AdapterChip.CLEAR_FILTERS to "other computers' replies stay filtered out")
-                if (header != null) add(listOf(target.broadcast) to "requests still go to the engine only")
+                if (header != null) add(listOf(target.broadcast) to "requests still go to $who only")
             })
         }
     }
@@ -268,13 +279,14 @@ abstract class Elm327Link(protected val log: (String) -> Unit) : ObdLink {
     /**
      * Send the optional setting [cmd] unless the adapter refused it before. A refusal (a clean "?" twice, see
      * [ask]) is remembered (see [adapterInfo]) and logged with [fallback], what happens instead.
+     * @param remember false: a refusal is only logged, not remembered (it's still skipped if remembered before).
      * @return how the adapter answered (NO_ANSWER also when it's out of step), or null when it wasn't sent.
      */
-    private fun trySetting(cmd: String, fallback: String): Answer? {
+    private fun trySetting(cmd: String, fallback: String, remember: Boolean = true): Answer? {
         if (isRefused(cmd)) return null
         val answer = ask(cmd) ?: Answer.NO_ANSWER
         when (answer) {
-            Answer.REFUSED -> { noteRefused(cmd); log("Adapter refused $cmd: $fallback") }
+            Answer.REFUSED -> { if (remember) noteRefused(cmd); log("Adapter refused $cmd: $fallback") }
             Answer.NO_ANSWER -> log("Adapter gave no clear answer to $cmd: $fallback")
             Answer.ACCEPTED -> Unit
         }
