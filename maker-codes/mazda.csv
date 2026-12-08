@@ -1,0 +1,332 @@
+code,description,applies_to,source_url
+C1306,Steering angle sensor,,https://www.troublecodes.net/mazdacodes/
+P1000,OBD-11 monitor testing not complete,1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1001,"Data link connector (DLC), self-test terminated",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1100,"Mass air flow (MAF) sensor, intermittent sensing",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1101,"Mass air flow (MAF) sensor, out of self-test range",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1102,"Mass air flow (MAF) sensor, incomparable with TP sensor signal, signal low",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1103,"Mass air flow (MAF) sensor, incomparable with RPM signal, signal high",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1110,"Intake air temperature (IAT) sensor (engine), short/open circuit",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1112,"Intake air temperature (IAT) sensor, intermittent sensing",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1113,Intake air temperature (IAT) sensor,1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1114,"Intake air temperature (IAT) sensor, voltage low",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1115,"Intake air temperature (IAT) sensor, voltage high",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1116,"Engine coolant temperature (ECT) sensor, out of self-test range",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1117,"Engine coolant temperature (ECT) sensor, intermittent sensing",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1120,"Throttle position (TP) sensor, out of range",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1121,"Throttle position (TP) sensor, incomparable with MAF sensor signal",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1122,"Throttle position (TP) sensor, stuck closed",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1123,"Throttle position (TP) sensor, stuck open",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1124,"Throttle position (TP) sensor, out of self-test range",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1125,"Throttle position (TP) sensor, intermittent circuit fault",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1126,Throttle position (TP) sensor circuit fault,1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1127,"Heated oxygen sensor (HO2S), right or rear bank, front (6 cyl), heater circuit fault",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1128,"Heated oxygen sensor (HO2S), front, bank 1/bank 2 sensors transposed",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1129,"Heated oxygen sensor (HO2S), rear, bank 1/bank 2 sensors transposed",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1130,"Heated oxygen sensor (HO2S) 1, bank 1, adaptive limit achieved",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1131,"Heated oxygen sensor (HO2S) 1, bank 1, lean mixture indicated",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1132,"Heated oxygen sensor (HO2S) 1, bank 1, rich mixture indicated",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1133,"Fuel trim (FT) lean mixture, bank 1",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1134,"Fuel trim (FT) rich mixture, bank 1",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1135,"Heated oxygen sensor (HO2S) 1, bank 1, heater control, circuit low",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1136,"Heated oxygen sensor (HO2S) 1, bank 1, heater control, circuit high",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1137,"Heated oxygen sensor (HO2S), rear, adaptive limit achieved",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1138,"Heated oxygen sensor (HO2S), rear, adaptive limit achieved",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1141,"Heated oxygen sensor (HO2S) 2, bank 1, heater control, circuit low",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1142,"Heated oxygen sensor (HO2S) 2, bank 1, heater control, circuit high",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1143,"Heated oxygen sensor (HO2S) 2, bank 1, lean mixture indicated",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1144,"Heated oxygen sensor (HO2S) 2, bank 1, rich mixture indicated",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1150,"Heated oxygen sensor (HO2S), left or front bank, front (6 cyl), adaptive limit achieved",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1151,"Heated oxygen sensor (HO2S), left or front bank, front (6 cyl), lean mixture indicated",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1152,"Heated oxygen sensor (HO2S), left or front bank, front (6 cyl), rich mixture indicated",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1153,"Fuel trim (FT) lean mixture, bank 2",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1154,"Fuel trim (FT) rich mixture, bank 2",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1157,"Heated oxygen sensor (HO2S) 2, bank 2, lean mixture indicated",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1158,"Heated oxygen sensor (HO2S) 2, bank 2, rich mixture indicated",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P115E,"Throttle body, restricted flow",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1168,"Fuel rail pressure sensor, signal low",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1173,"Heated oxygen sensor (HO2S) right or rear bank, front (6 cyl), voltage high",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1195,Exhaust gas recirculation (EGR) system sensor fault,1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1196,Starter signal circuit fault,1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1233,"Fuel pump (FP) control module, control module disabled or off line",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1234,Fuel pump driver module disabled or off line,,https://www.troublecodes.net/mazdacodes/
+P1235,"Fuel pump (FP) control, out of range",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1236,Fuel pump driver module disabled or off line,,https://www.troublecodes.net/mazdacodes/
+P1237,"Fuel pump (FP), secondary circuit fault",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1238,Fuel pump driver module disabled or off line,,https://www.troublecodes.net/mazdacodes/
+P1239,Speed fuel pump positive feed,,https://www.troublecodes.net/mazdacodes/
+P1244,"Generator/regulator system, load input out of range",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1245,"Generator/regulator system, load input out of range",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1246,"Generator/regulator system, load input out of range",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1250,Fuel pressure (FP) control solenoid valve 1 fault,1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1251,"Idle speed control (ISC) system, rpm lower than expected",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1252,Fuel pressure (FP) control solenoid valve 2 fault,1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1260,"Theft detected, engine immobilized",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1261,"Injector circuit, cylinder 1: high-to-low side short",,https://www.troublecodes.net/mazdacodes/
+P1262,"Injector circuit, cylinder 2: high-to-low side short",,https://www.troublecodes.net/mazdacodes/
+P1263,"Injector circuit, cylinder 3: high-to-low side short",,https://www.troublecodes.net/mazdacodes/
+P1264,"Injector circuit, cylinder 4: high-to-low side short",,https://www.troublecodes.net/mazdacodes/
+P1265,"Injector circuit, cylinder 5: high-to-low side short",,https://www.troublecodes.net/mazdacodes/
+P1266,"Injector circuit, cylinder 6: high-to-low side short",,https://www.troublecodes.net/mazdacodes/
+P1270,Maximum en ine RPM or vehicle speed obtained,1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1271,"Injector circuit, cylinder 1: high-to-low side open",,https://www.troublecodes.net/mazdacodes/
+P1272,"Injector circuit, cylinder 2: high-to-low side open",,https://www.troublecodes.net/mazdacodes/
+P1273,"Injector circuit, cylinder 3: high-to-low side open",,https://www.troublecodes.net/mazdacodes/
+P1274,"Injector circuit, cylinder 4: high-to-low side open",,https://www.troublecodes.net/mazdacodes/
+P1275,"Injector circuit, cylinder 5: high-to-low side open",,https://www.troublecodes.net/mazdacodes/
+P1276,"Injector circuit, cylinder 6: high-to-low side open",,https://www.troublecodes.net/mazdacodes/
+P1285,"Cylinder head temperature (CHT) sensor, overheating detected",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1288,"Cylinder head temperature (CHT) sensor, out of self-test range",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1289,Cylinder head temperature (CHT) sensor circuit fault,1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1290,Cylinder head temperature (CHT) sensor circuit fault,1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1299,"Cylinder head temperature (CHT) sensor, fail safe cooling activated",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1309,"Misfire detection monitor, not enabled",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1336,"Crankshaft position (CKP) sensor/camshaft position (CMP) sensor, circuit range/ performance",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1340,Camshaft position sensor 'B' circuit,,https://www.troublecodes.net/mazdacodes/
+P1341,Camshaft position sensor 'B' circuit reading out of expected range,,https://www.troublecodes.net/mazdacodes/
+P1342,Engine computer (PCM) fault,,https://www.troublecodes.net/mazdacodes/
+P1345,"Camshaft position (CMP) sensor, signal fault",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1351,"Engine control module (ECM), loss of ignition diagnostic monitor",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1352,"Ignition coil A, primary circuit fault",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1353,"Ignition coil 8, primary circuit fault",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1354,"Ignition coil C, primary circuit fault",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1355,"Ignition coil D, primary circuit fault",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1358,"Engine control module (ECM), loss of ignition diagnostic monitor",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1359,"Engine control module (ECM), loss of ignition output signal",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1360,"Ignition coil A, secondary circuit fault",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1361,"Ignition coil 8, secondary circuit fault",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1362,"Ignition coil C, secondary circuit fault",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1363,"Ignition coil D, secondary circuit fault",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1364,"Ignition coil, primary circuit fault",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1365,"Ignition coil, secondary circuit fault",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1380,Camshaft position actuator circuit bank 1,,https://www.troublecodes.net/mazdacodes/
+P1381,Camshaft position timing over advanced bank 1,,https://www.troublecodes.net/mazdacodes/
+P1382,Camshaft position (CMP) sensor fault,1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1383,Camshaft position timing over retarded bank 1,,https://www.troublecodes.net/mazdacodes/
+P1385,Camshaft position actuator circuit bank 2,,https://www.troublecodes.net/mazdacodes/
+P1386,Camshaft position timing over advanced bank 2,,https://www.troublecodes.net/mazdacodes/
+P1387,Camshaft position (CMP) sensor fault,1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1388,Camshaft position timing over retarded bank 2,,https://www.troublecodes.net/mazdacodes/
+P1390,"Octane adjust, out of self-test range",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1397,"System voltage, out of self-test range",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1400,"Differential pressure feedback sensor, low voltage detected",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1401,"Differential pressure feedback sensor, high voltage detected",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1402,"Exhaust gas recirculation (EGR) valve position sensor, voltage low/high",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1403,"Differential pressure feedback sensor, hoses reversed",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1405,"Differential pressure feedback sensor, upstream hose off or plugged",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1406,"Differential pressure feedback sensor, downstream hose off or plugged",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1407,"Exhaust gas recirculation (EGR) system, no flow detected",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1408,"Exhaust gas recirculation (EGR) system, flow out of self-test range",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1409,Electronic vacuum regulator control circuit fault,1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1412,Exhaust gas recirculation (EGR) solenoid fault,1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1432,Engine coolant thermostat circuit fault,1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1442,"Evaporative emission (EVAP) system, system leak detected",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1443,Evaporative emission (EVAP) canister purge control system,1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1444,"Evaporative emission (EVAP) canister purge flow sensor, signal low",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1445,"Evaporative emission (EVAP) canister purge flow sensor, signal high",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1446,Evaporative emission (EVAP) system,1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1449,"Evaporative emission (EVAP) canister purge system, tank pressure problem",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1450,"Evaporative emission (EVAP) canister purge system, leak",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1451,Evaporative emission (EVAP) canister vent valve circuit fault,1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1452,"Evaporative emission (EVAP) system, fuel tank vacuum test failed",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1455,"Fuel tank level sensor, short/open circuit",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1456,Evaporative emission (EVAP) system,1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1457,Evaporative emission (EVAP) system,1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P145E,Positive crankcase ventilation (PCV) heater circuit fault,1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1460,Wide open throttle (WOT) air conditioning cut off circuit fault,1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1461,"AIC refrigerant pressure sensor, high voltage",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1462,"A/C refrigerant pressure sensor, low voltage",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1463,"A/C refrigerant pressure sensor, insufficient pressure change",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1464,"A/C control signal, voltage high during self-test",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1465,A/C control signal fault,1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1469,Frequent AIC compressor clutch cycling,1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1473,Cooling fan circuit fault,1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1475,Cooling fan circuit fault,1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1476,Cooling fan circuit fault,1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1477,Cooling fan medium speed circuit fault,1995-2009 Tribute,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1480,Cooling fan circuit fault,1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1481,Cooling fan circuit fault,1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1485,Exhaust gas recirculation (EGR) valve fault,1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1486,Exhaust gas recirculation (EGR) valve fault,1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1487,Exhaust gas recirculation (EGR) valve fault,1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1496,"Exhaust gas recirculation (EGR) valve'coil 1, short/open circuit",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1497,"Exhaust gas recirculation (EGR) valve coil 2, short/open circuit",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1498,"Exhaust gas recirculation (EGR) valve coil 3, short/open circuit",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1499,"Exhaust gas recirculation (EGR) valve coil 4, short/open circuit",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1500,"Vehicle speed sensor (VSS), intermittent fault",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1501,"Vehicle speed sensor (VSS), out of self-test range",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1502,"Vehicle speed sensor (VSS), signal fault",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1504,Idle air control (IAC) system circuit fault,1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1505,Idle air control (IAC) system,1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1506,"Idle air control (IAC) system, overspeed error",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1507,"Idle air control (IAC) system, underspeed error",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1508,"Idle air control (IAC) valve 1, short/open circuit",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1509,"Idle air control (IAC) valve 2, short/open circuit",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1510,Idle air control (IAC) system fault,1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1511,Idle air control (IAC) system fault,1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1512,"Intake manifold air control, stuck close",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1513,Intake manifold runner control stuck closed bank 2,,https://www.troublecodes.net/mazdacodes/
+P1517,Intake manifold runner control input error bank 2,,https://www.troublecodes.net/mazdacodes/
+P1518,"Intake manifold air control, stuck open",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1519,"Intake manifold air control, stuck closed",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1520,Intake manifold air control circuit fault,1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1521,"Intake manifold air control solenoid 1, short/open circuit",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1522,"Intake manifold air control solenoid 2, short/open circuit",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1523,Intake manifold air control solenoid circuit fault,1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1524,Charge air cooler bypass solenoid valve fault,1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1525,"Supercharger air control solenoid (vacuum), short/open circuit",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1526,"Supercharger air control solenoid (vent), short/open circuit",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1527,"Bypass air solenoid valve, short/open circuit",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1528,Idle air control (IAC) system fault,1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1529,UC atmospheric balance air control solenoid valve fault,1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1532,Intake manifold communication control circuit bank 2,,https://www.troublecodes.net/mazdacodes/
+P1537,"Intake manifold air control solenoid, bank 1, solenoid stuck open",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1538,"Intake manifold air control solenoid, bank 2, solenoid stuck open",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1540,"Supercharger air control solenoid, short/open circuit",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1541,Intake manifold runner control circuit reading out of expected range,,https://www.troublecodes.net/mazdacodes/
+P1549,"Intake manifold air control solenoid, control circuit fault",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1550,Power steering pressure (PSP) switch fault,1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1562,"Engine control module (ECM), battery voltage low",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1565,Cruise control system,1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1567,Cruise control system,1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1568,Cruise control system,1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1569,"Intake manifold air control, circuit low",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1570,"Intake manifold air control, circuit high",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1572,Brake pedal position (BPP) switch circuit fault,1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1573,"Throttle position (TP) sensor, no signal",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1574,"Throttle position (TP) sensor, signal correlation",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1600,"Engine control module (ECM), KAM error",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1601,"ECM to Automatic transmission communication, signal error",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1602,"Immobilizer control module/engine control module (ECM), communication error",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1603,"Engine control module (ECM), incorrect immobilizer code",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1604,"Engine control module (ECM), incorrect immobilizer code",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1605,"Engine control module (ECM), keep alive test error",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1608,"Engine control module (ECM), knock function fault",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1609,"Engine control module (ECM), supply voltage",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1621,"Engine control module (ECM), incorrect immobilizer code after cranking",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1622,"Engine control module (ECM), incorrect immobilizer key code",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1623,"Engine control module (ECM), immobilizer read/write error, EEPROM damaged",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1624,"Engine control module (ECM), immobilizer communication error",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1627,"ECM to ABSfTCS communication, signal error",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1628,"ECM to ABSfTCS communication, signal error",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1630,Generator voltage circuit fault,1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1631,"Generator voltage, no charge",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1632,Battery voltage monitor circuit fault,1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1633,"Battery voltage, overcharging",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1634,"Generator terminal B, open circuit",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1635,"Engine control module (ECM), processor fault",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1636,"Engine control module (ECM), communication error",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1639,"Engine control module (ECM), keep alive test error",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1641,Fuel pump circuit fault,1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1643,CAN link ECM/TCM circuit network,,https://www.troublecodes.net/mazdacodes/
+P1645,Fuel pump circuit fault,1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1650,"Power steering pressure (PSP) switch, out of self-test range",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1651,"Power steering pressure (PSP) switch, input fault",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1652,Power steering pressure (PSP) switch circuit fault,1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1656,CAN data bus circuit fault,1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1657,CAN data bus fault,1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1674,Engine control module (ECM) fault,1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1684,Metering oil pump position sensor circuit fault,,https://www.troublecodes.net/mazdacodes/
+P1686,"Rotor lubrication oil pump, low oil flow circuit fault",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1687,"Rotor lubrication oil pump, high oil flow circuit fault",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1688,"Rotor lubrication oil pump, self-test. circuit fault",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1700,Transmission system fault,1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1701,"Transmission solenoid fault, reverse gear engagement error",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1702,Transmission range (TR) sensor circuit fault,1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1703,"Brake pedal position (BPP) switch, torque converter, out of self-test range",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1704,Transmission range (TR) sensor fault,1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1705,"Transmission range (TR) sensor, out of self-test range",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1708,Clutch pedal position (CPP) switch fault,1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1711,"Transmission fluid temperature (TFT) sensor, out of self-test range",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1712,Prevent the differential journal from burning or seizure,,https://www.troublecodes.net/mazdacodes/
+P1713,"Transmission fluid temperature (TFT) sensor, performance",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1714,"AT- shift solenoid 1, mechanical failure",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1715,"Automatic transmission, shift solenoid 2, mechanical failure",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1716,"Automatic transmission, shift solenoid 3, mechanical failure",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1717,"Automatic transmission, shift solenoid 4, mechanical failure",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1718,"Transmission fluid temperature (TFT) sensor, performance",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1719,"Overdrive system, loss of signal",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1720,"Vehicle speed sensor (VSS), no signal",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1721,Shift solenoid (SS) 1 fault,1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1722,Shift solenoid (SS) 2 fault,1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1723,Shift solenoid (SS) 3 fault,1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1724,Shift solenoid (SS) 4 fault,1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1729,"4×4 low range switch, switch error",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1735,"Gear selection, 1-2, shift fault",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1736,"Gear selection, 2-3, shift fault",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1737,Torque converter clutch (TCC) solenoid valve fault,1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1738,Shift time error,1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1740,Torque converter clutch (TCC) control fault,1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1741,Torque converter clutch (TCC) control fault,1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1742,Torque converter clutch (TCC) solenoid valve fault,1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1743,Torque converter clutch (TCC) solenoid valve fault,1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1744,Torque converter clutch (TCC) system fault,1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1745,AT- electronic pressure control solenoid circuit fault,1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1746,"AT- electronic pressure control solenoid, signal low",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1747,"Automatic transmission, electronic pressure control solenoid, signal high",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1748,"Automatic transmission, electronic pressure control solenoid fault",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1749,"Automatic transmission, electronic pressure control solenoid system",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1751,"Automatic transmission, shift solenoid 1, open circuit",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1752,"Automatic transmission, shift solenoid 1 circuit fault",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1753,"Automatic transmission, shift solenoid 1, short circuit",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1754,AT- freewheeling clutch solenoid circuit fault,1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1756,"Automatic transmission, shift solenoid 2, open circuit",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1757,"AT- shift solenoid 2, short circuit",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1760,"Automatic transmission, electronic pressure control solenoid, short to ground",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1761,"Automatic transmission, shift solenoid 3, performance",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1762,"Transmission, band failure",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1765,"Automatic transmission, gear 3-2 timing solenoid fault",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1766,Shift solenoid 'D' performance,,https://www.troublecodes.net/mazdacodes/
+P1767,"Automatic transmission, torque converter clutch (TCC) solenoid circuit fault",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1770,"Automatic transmission, overrun clutch solenoid valve fault",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1771,"Automatic transmission, throttle position (TP) sensor, open circuit",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1772,"Automatic transmission, throttle position (TP) sensor, short circuit",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1775,"Automatic transmission, torque reduction signal 1, signal problem",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1776,"Automatic transmission, torque reduction signal 2, signal problem",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1777,"Automatic transmission, torque reduction signal (water temperature signal) fault",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1780,"Transmission control switch, out of self-test range",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1781,"4×4 low range switch, out of self-test range",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1783,"Transmission, over temperature condition",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1788,"Automatic transmission, 3-2 timing/coasting clutch solenoid, open circuit during self-test",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1789,"AT- 3-2 timing/coasting clutch solenoid, short circuit during self-test",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1790,Throttle position (TP) sensor fault,1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1791,Throttle position (TP) sensor circuit fault,1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1792,Barometric pressure (BARO) sensor circuit fault,1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1793,Mass air flow (MAF) sensor/intake air temperature (IAT) sensor circuit fault,1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1794,"Engine control module (ECM), battery voltage low",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1795,Closed throttle position (CTP) switch fault,1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1797,Park/neutral position (PNP) switch/clutch pedal position (CPP) switch,1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1798,Engine coolant temperature (ECT) sensor,1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1799,Torque converter clutch (TCC) solenoid valve fault,1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1824,Four wheel drive clutch relay circuit fault,1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1825,"Four wheel drive clutch relay, open circuit",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1879,"Four wheel drive hub lock solenoid, open circuit",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1900,"Turbine shaft speed (TSS) sensor, intermittent",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1901,"Turbine shaft speed (TSS) sensor, intermittent",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+P1919,Engine coolant temperature signal,,https://www.troublecodes.net/mazdacodes/
+P1922,Fuel additive level circuit fault,,https://www.troublecodes.net/mazdacodes/
+P1924,Fuel additive level circuit low,,https://www.troublecodes.net/mazdacodes/
+P1925,Fuel additive level circuit high,,https://www.troublecodes.net/mazdacodes/
+P1926,Fuel additive level circuit reading out of expected range,,https://www.troublecodes.net/mazdacodes/
+P1928,Fuel additive level pump control circuit/open,,https://www.troublecodes.net/mazdacodes/
+P1929,Fuel additive level pump control circuit performance,,https://www.troublecodes.net/mazdacodes/
+P1930,Fuel additive level too low/empty,,https://www.troublecodes.net/mazdacodes/
+P1931,Fuel additive pump control circuit/open,,https://www.troublecodes.net/mazdacodes/
+P1932,Fuel additive pump control circuit performance,,https://www.troublecodes.net/mazdacodes/
+P1933,Fuel additive pump control circuit low,,https://www.troublecodes.net/mazdacodes/
+P1934,Fuel additive pump control circuit high,,https://www.troublecodes.net/mazdacodes/
+P1935,Fuel additive level low,,https://www.troublecodes.net/mazdacodes/
+P1936,Clutch switch/sensor signal,,https://www.troublecodes.net/mazdacodes/
+P1937,Vehicle speed signal,,https://www.troublecodes.net/mazdacodes/
+P1938,Brake switch/sensor signal,,https://www.troublecodes.net/mazdacodes/
+P1939,Clutch switch/sensor signal,,https://www.troublecodes.net/mazdacodes/
+U1020,"CAN data bus, A/C clutch signal fault",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+U1039,"CAN data bus, VSS signal fault",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+U1041,"CAN data bus, VSS signal fault",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+U1051,"CAN data bus, brake signal fault",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+U1131,"CAN data bus, fuel system signal fault",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+U1147,"CAN data bus, vehicle security signal fault",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+U1262,CAN data bus circuit fault,1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+U1451,"CAN data bus, alarm system control module signal fault",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+U1900,CAN data bus fault,1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/
+U2243,"CAN data bus, external environment signal fault",1995-2009,https://www.troublecodes.net/mazda/626mx-6-b2300b2500b4000-cx-7cx-9-mazda356-millenia-2-32-5l-mpv-2-53-0l-mx-5-miata-protege-5-rx-8-tribute-1995-2009/

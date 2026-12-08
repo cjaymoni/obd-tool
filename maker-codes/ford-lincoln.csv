@@ -1,0 +1,551 @@
+code,description,applies_to,source_url
+P1000,System readiness test not complete,1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1001,Self-test could not be completed (engine running test),1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1039,Vehicle speed signal missing or improper,,https://www.troublecodes.net/fordcodes/
+P1051,Brake switch signal missing or improper,,https://www.troublecodes.net/fordcodes/
+P1098,"Engine oil temperature (EOT) sensor, signal low",1995-2002,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1100,"Mass air flow (MAF) sensor, circuit intermittent",1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1101,"Mass air flow (MAF) sensor, signal fault",1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1102,"Mass air flow (MAF) sensor, signal fault",2003-2008,https://www.troublecodes.net/ford/e-serieseconolineclub-wagon-excursion-f-series-2003-2008/
+P1105,Dual alternator upper fault,2003-2008,https://www.troublecodes.net/ford/e-serieseconolineclub-wagon-excursion-f-series-2003-2008/
+P1106,Dual alternator lower fault,2003-2008,https://www.troublecodes.net/ford/e-serieseconolineclub-wagon-excursion-f-series-2003-2008/
+P1107,Dual alternator lower circuit fault,,https://www.troublecodes.net/fordcodes/
+P1108,Dual alternator battery lamp circuit fault,,https://www.troublecodes.net/fordcodes/
+P1109,"Intake air temperature (IAT) sensor 2, circuit intermittent",1994-2002,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1111,No fault found,1995-2002,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1112,"Intake air temperature (IAT), circuit intermittent",1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1114,"Intake air temperature (IAT) sensor 2, signal low",1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1115,"Intake air temperature (IAT) sensor 2, signal high",1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1116,Engine coolant temperature (ECT) sensor signal fault,"1994-2002 Aspire, Contour, Crown Victoria, Escort, Focus, Mustang, Probe, Taurus, Thunderbird",https://www.troublecodes.net/ford/aspire-contour-crown-victoria-escort-focus-mustang-probe-taurus-thunderbird-1994-2002/
+P1116,Engine coolant temperature (ECT) sensor/cylinder head temperature (CHT) sensor out of self-test range,"2002-2009 Aviator, Blackwood, LS, Navigator, Town Car, Crown Victoria, Flex, Focus, Mustang, Mustang Cobra/GT/Mach, Taurus, Thunderbird, E-Series/Econoline/Club Wagon, Escape, Excursion, Expedition, Explorer/Sport/Sport Trac, Freestar, F-Series, Ranger, Windstar, Mark LT, MKS, MKX, MKZ, Zephr",https://www.troublecodes.net/ford/crown-victoria-flex-focus-mustang-2005-2009/
+P1117,Engine coolant temperature (ECT) sensor/cylinder head temperature (CHT) sensor circuit intermittent,1994-2009,https://www.troublecodes.net/ford/aspire-contour-crown-victoria-escort-focus-mustang-probe-taurus-thunderbird-1994-2002/
+P1118,"Intake air temperature (IAT) sensor, signal low",2003-2008,https://www.troublecodes.net/ford/e-serieseconolineclub-wagon-excursion-f-series-2003-2008/
+P1119,"Intake air temperature (IAT) sensor, signal high",2003-2008,https://www.troublecodes.net/ford/e-serieseconolineclub-wagon-excursion-f-series-2003-2008/
+P1120,"Throttle position (TP) sensor, signal fault,low",1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1121,"Throttle position (TP) sensor, inconsistent with mass air flow (MAF) sensor signal",1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1122,Throttle position sensor circuit intermittent low voltage,,https://www.troublecodes.net/fordcodes/
+P1123,Throttle position sensor circuit intermittent high voltage,,https://www.troublecodes.net/fordcodes/
+P1124,"Throttle position (TP) sensor, signal fault",1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1125,"Throttle position (TP) sensor, circuit intermittent",1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1127,"Self-test not completed, heated oxygen sensor (HO2S), not tested",1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1128,"Heated oxygen sensor (HO2S) 1, bank 1/bank 2, interchanged",1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1129,"Heated oxygen sensor (HO2S) 2, bank 1/bank 2, interchanged",1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1130,"Heated oxygen sensor (HO2S) 1, bank 1 fuel trim (FT), at limit",1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1131,"Heated oxygen sensor (HO2S) 1, bank 1, not switching, fuel trim (FT) weak mixture",1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1132,"Heated oxygen sensor (HO2S) 1, bank 1, not switching, fuel trim (FT) rich mixture",1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1133,Bank 1 fuel control shifted lean,,https://www.troublecodes.net/fordcodes/
+P1135,Pedal position sensor 'A' circuit intermittent,,https://www.troublecodes.net/fordcodes/
+P1136,Crankshaft position sensor and or camshaft position sensor input signal to PCM concerns,,https://www.troublecodes.net/fordcodes/
+P1137,"Heated oxygen sensor (HO2S) 2, bank 1, not switching, fuel trim (FT) weak mixture",1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1138,"Heated oxygen sensor (HO2S) 2, bank 1, not switching, fuel trim (FT) rich mixture",1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1139,Water in fuel warning lamp circuit fault,2003-2008,https://www.troublecodes.net/ford/e-serieseconolineclub-wagon-excursion-f-series-2003-2008/
+P1140,Water in fuel detected,2003-2008,https://www.troublecodes.net/ford/e-serieseconolineclub-wagon-excursion-f-series-2003-2008/
+P1141,Fuel restriction indicator circuit fault,,https://www.troublecodes.net/fordcodes/
+P1142,Fuel restriction,,https://www.troublecodes.net/fordcodes/
+P1145,Calculated torque error,,https://www.troublecodes.net/fordcodes/
+P1148,Alternator 2 circuit fault,2003-2008,https://www.troublecodes.net/ford/e-serieseconolineclub-wagon-excursion-f-series-2003-2008/
+P1149,"Alternator 2, signal high",2003-2008,https://www.troublecodes.net/ford/e-serieseconolineclub-wagon-excursion-f-series-2003-2008/
+P1150,"Heated oxygen sensor (HO2S) 1, bank 2 fuel trim (FT), at limit",1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1151,"Heated oxygen sensor (HO2S) 1, bank 2, not switching, fuel trim (FT) weak mixture",1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1152,"Heated oxygen sensor (HO2S) 1, bank 2, not switching, fuel trim (FT) rich mixture",1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1153,Bank 2 fuel control shifted lean,,https://www.troublecodes.net/fordcodes/
+P1154,Bank 2 fuel control shifted rich,,https://www.troublecodes.net/fordcodes/
+P1155,Alternative fuel controller,,https://www.troublecodes.net/fordcodes/
+P1156,Engine control module (ECM)/fuel injector control module fault,2002-2009,https://www.troublecodes.net/ford/crown-victoria-flex-focus-mustang-2005-2009/
+P1157,"Heated oxygen sensor (HO2S) 2, bank 2, not switching, fuel trim (FT) weak mixture",1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1158,"Heated oxygen sensor (HO2S) 2, bank 2, not switching, fuel trim (FT) rich mixture",1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P115E,"Engine control module (ECM), data transmission fault",2002-2009,https://www.troublecodes.net/ford/crown-victoria-flex-focus-mustang-2005-2009/
+P1168,"Fuel rail pressure sensor, signal low",1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1169,"Fuel rail pressure sensor, signal high",1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1170,"Oxygen sensor (O2S)/heated oxygen sensor (HO2S) 1, bank 1, no activity detected",1994-2002,https://www.troublecodes.net/ford/aspire-contour-crown-victoria-escort-focus-mustang-probe-taurus-thunderbird-1994-2002/
+P1171,Rotor sensor fault,,https://www.troublecodes.net/fordcodes/
+P1172,Rotor control fault,,https://www.troublecodes.net/fordcodes/
+P1173,"Oxygen sensor (O2S)/heated oxygen sensor (HO2S) 1, bank 2, no activity detected",1994-2002,https://www.troublecodes.net/ford/aspire-contour-crown-victoria-escort-focus-mustang-probe-taurus-thunderbird-1994-2002/
+P1174,Cam sensor fault,,https://www.troublecodes.net/fordcodes/
+P1175,Cam control fault,,https://www.troublecodes.net/fordcodes/
+P1176,Cam calibration fault,,https://www.troublecodes.net/fordcodes/
+P1177,Synchronization fault,,https://www.troublecodes.net/fordcodes/
+P117A,"Engine control module (ECM), engine oil temperature",2002-2009,https://www.troublecodes.net/ford/crown-victoria-flex-focus-mustang-2005-2009/
+P1180,"Fuel delivery system, pressure low",1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1181,"Fuel delivery system, pressure high",1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1183,Engine oil temperature (EOT) sensor circuit fault,1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1184,"Engine oil temperature (EOT) sensor, out of self-test range",1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1185,FTS high fuel pump temperature sensor high,,https://www.troublecodes.net/fordcodes/
+P1186,Fuel pump temperature sensor low,,https://www.troublecodes.net/fordcodes/
+P1187,Variant selection,,https://www.troublecodes.net/fordcodes/
+P1188,Calibration memory fault,,https://www.troublecodes.net/fordcodes/
+P1189,Pump speed signal fault,,https://www.troublecodes.net/fordcodes/
+P1190,Calibration resistor out of range,,https://www.troublecodes.net/fordcodes/
+P1191,Key line voltage,,https://www.troublecodes.net/fordcodes/
+P1192,Voltage external,,https://www.troublecodes.net/fordcodes/
+P1193,EGR drive overcurrent,,https://www.troublecodes.net/fordcodes/
+P1194,Engine control unit A/D converter,,https://www.troublecodes.net/fordcodes/
+P1195,Exhaust gas pressure sensor circuit fault,1994-2002,https://www.troublecodes.net/ford/aspire-contour-crown-victoria-escort-focus-mustang-probe-taurus-thunderbird-1994-2002/
+P1196,Starter switch circuit fault,1994-2002,https://www.troublecodes.net/ford/aspire-contour-crown-victoria-escort-focus-mustang-probe-taurus-thunderbird-1994-2002/
+P1197,Key off voltage low,,https://www.troublecodes.net/fordcodes/
+P1198,Pump rotor control underfueling,,https://www.troublecodes.net/fordcodes/
+P1209,"Injector control pressure, pressure too high",2003-2008,https://www.troublecodes.net/ford/e-serieseconolineclub-wagon-excursion-f-series-2003-2008/
+P1210,"Injector control pressure, pressure too high",2003-2008,https://www.troublecodes.net/ford/e-serieseconolineclub-wagon-excursion-f-series-2003-2008/
+P1211,"Injector control pressure, pressure too high/low",1995-2008,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1212,"Fuel pressure sensor, signal too high/low",1995-2008,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1213,Start injector circuit fault,,https://www.troublecodes.net/fordcodes/
+P1214,Pedal position sensor 'B' circuit intermittent,,https://www.troublecodes.net/fordcodes/
+P1215,Pedal position sensor 'C' circuit signal low,,https://www.troublecodes.net/fordcodes/
+P1216,Pedal position sensor 'C' circuit signal high,,https://www.troublecodes.net/fordcodes/
+P1217,Pedal position sensor 'C' circuit intermittent,,https://www.troublecodes.net/fordcodes/
+P1218,"Cylinder identification, signal failure",1995-2008,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1219,"Cylinder identification, signal failure",1995-2008,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1220,Throttle control system (traction control) fault,1994-2002,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1221,Traction control system fault,,https://www.troublecodes.net/fordcodes/
+P1222,Traction control output circuit fault,,https://www.troublecodes.net/fordcodes/
+P1223,Pedal demand sensor B circuit signal high,,https://www.troublecodes.net/fordcodes/
+P1224,"Throttle position (TP) sensor (traction control),voltage out of range",1994-2002,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1227,"Turbocharger (TC) wastegate, pressure high","2003-2008 E-Series/Econoline/Club Wagon, Excursion, F-Series",https://www.troublecodes.net/ford/e-serieseconolineclub-wagon-excursion-f-series-2003-2008/
+P1227,"Supercharger (SC) wastegate, pressure high","2005-2009 Crown Victoria, Flex, Focus, Mustang",https://www.troublecodes.net/ford/crown-victoria-flex-focus-mustang-2005-2009/
+P1228,"Turbocharger (TC) wastegate, pressure low","2003-2008 E-Series/Econoline/Club Wagon, Excursion, F-Series",https://www.troublecodes.net/ford/e-serieseconolineclub-wagon-excursion-f-series-2003-2008/
+P1228,"Supercharger (SC) wastegate, pressure low","2005-2009 Crown Victoria, Flex, Focus, Mustang",https://www.troublecodes.net/ford/crown-victoria-flex-focus-mustang-2005-2009/
+P1229,Charge air cooler (intercooler) pump circuit fault,1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1230,"Fuel pump/variable load control module, circuit intermittent",1994-2002,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1231,Fuel pump circuit fault,1994-2002,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1232,Low speed fuel pump fault,1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1233,Fuel system fault,1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1234,Fuel system fault,1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1235,"Fuel pump control, signal fault",1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1236,"Fuel pump control, signal fault",1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1237,Fuel pump circuit fault,1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1238,Fuel pump circuit fault,1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1239,Speed fuel pump positive feed fault,,https://www.troublecodes.net/fordcodes/
+P1243,Second fuel pump faulty or ground fault,,https://www.troublecodes.net/fordcodes/
+P1244,"Alternator, low or signal high",1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1245,"Alternator, signal low",1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1246,Alternator load input fault,1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1247,"Turbocharger (TC) boost pressure, pressure low",2003-2008,https://www.troublecodes.net/ford/e-serieseconolineclub-wagon-excursion-f-series-2003-2008/
+P1248,Turbocharger (TC) boost pressure fault,2003-2008,https://www.troublecodes.net/ford/e-serieseconolineclub-wagon-excursion-f-series-2003-2008/
+P1249,Turbocharger (TC) wastegate fault,2003-2008,https://www.troublecodes.net/ford/e-serieseconolineclub-wagon-excursion-f-series-2003-2008/
+P1250,Fuel pressure regulator control solenoid,1994-2002,https://www.troublecodes.net/ford/aspire-contour-crown-victoria-escort-focus-mustang-probe-taurus-thunderbird-1994-2002/
+P1252,Fuel pressure control solenoid valve 2 fault,,https://www.troublecodes.net/fordcodes/
+P1253,Pedal correlation PDS1 and LPDS low,,https://www.troublecodes.net/fordcodes/
+P1254,Pedal correlation PDS2 and LPDS high,,https://www.troublecodes.net/fordcodes/
+P1255,Pedal correlation PDS2 and LPDS low,,https://www.troublecodes.net/fordcodes/
+P1256,Pedal correlation PDS1 and HPDS,,https://www.troublecodes.net/fordcodes/
+P1257,Pedal correlation PDS2 and HPDS,,https://www.troublecodes.net/fordcodes/
+P1258,Pedal correlation PDS1 and PDS2,,https://www.troublecodes.net/fordcodes/
+P1260,"Theft detected, vehicle immobilized",1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1261,"Injector circuit, cylinder 1, high to low side short",1995-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1262,"Injector circuit, cylinder 2, high to low side short",1995-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1263,"Injector circuit, cylinder 3, high to low side short",1995-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1264,"Injector circuit, cylinder 4, high to low side short",1995-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1265,"Injector circuit, cylinder 5, high to low side short",1995-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1266,"Injector circuit, cylinder 6, high to low side short",1995-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1267,"Injector circuit, cylinder 7, high to low side short",1995-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1268,"Injector circuit, cylinder 8, high to low side short",1995-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1270,Maximum engine RPM or vehicle speed limit reached,1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1271,"Injector circuit, cylinder 1, high to low side open",1995-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1272,"Injector circuit, cylinder 2, high to low side open",1995-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1273,"Injector circuit, cylinder 3, high to low side open",1995-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1274,"Injector circuit, cylinder 4, high to low side open",1995-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1275,"Injector circuit, cylinder 5, high to low side open",1995-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1276,"Injector circuit, cylinder 6, high to low side open",1995-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1277,"Injector circuit, cylinder 7, high to low side open",1995-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1278,"Injector circuit, cylinder 8, high to low side open",1995-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1280,"Fuel pressure sensor, signal low",1995-2002,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1281,"Fuel pressure sensor, signal high",1995-2008,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1282,"Injector control pressure, too high",1995-2008,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1283,Fuel pressure regulator control solenoid circuit fault,1995-2008,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1284,"Self test not complete, fuel pressure sensor failure",1995-2008,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1285,Cylinder head temperature (CHT) sensoroverheat condition,1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1286,Fuel pulse in range but lower than expected,,https://www.troublecodes.net/fordcodes/
+P1287,Fuel pulse in range but higher than expected,,https://www.troublecodes.net/fordcodes/
+P1288,"Cylinder head temperature (CHT) sensor, out of self-test range",1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1289,Cylinder head temperature (CHT) sensor signal high,1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P128A,"Engine control module (ECM)/cylinder head temperature (CHT) sensor, signal high",2002-2009,https://www.troublecodes.net/ford/crown-victoria-flex-focus-mustang-2005-2009/
+P1290,"Cylinder head temperature (CHT) sensor, signal low",1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1291,"Injector circuit, right cylinder bank circuit fault",1995-2008,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1292,"Injector circuit, left cylinder bank circuit fault",1995-2008,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1293,"Injector circuit, left cylinder bank circuit fault","1995-2002 Aerostar/Bronco, Ecoline/Club Wagon, Escape/Excursion, Expedition/Explorer, F-Series, Ranger, Windstar",https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1293,"Injector circuit, right cylinder bank circuit fault","2003-2008 E-Series/Econoline/Club Wagon, Excursion, F-Series",https://www.troublecodes.net/ford/e-serieseconolineclub-wagon-excursion-f-series-2003-2008/
+P1294,"Injector circuit, right cylinder bank circuit fault","1995-2002 Aerostar/Bronco, Ecoline/Club Wagon, Escape/Excursion, Expedition/Explorer, F-Series, Ranger, Windstar",https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1294,"Injector circuit, left cylinder bank circuit fault","2003-2008 E-Series/Econoline/Club Wagon, Excursion, F-Series",https://www.troublecodes.net/ford/e-serieseconolineclub-wagon-excursion-f-series-2003-2008/
+P1295,"Multiple faults, right cylinder bank",1995-2008,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1296,"Multiple faults, left cylinder bank",1995-2008,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1297,Injector circuit fault,1995-2008,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1298,"Injector control module, internal fault",1995-2008,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1299,Cylinder head temperature (CHT) sensor over temperature condition,1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1301,Boost pressure high,,https://www.troublecodes.net/fordcodes/
+P1302,Boost pressure low,,https://www.troublecodes.net/fordcodes/
+P1303,EGR calibration fault,,https://www.troublecodes.net/fordcodes/
+P1304,EGR calibration high,,https://www.troublecodes.net/fordcodes/
+P1305,EGR calibration low,,https://www.troublecodes.net/fordcodes/
+P1306,Kickdown relay pull in circuit fault,,https://www.troublecodes.net/fordcodes/
+P1307,Kickdown relay hold circuit fault,,https://www.troublecodes.net/fordcodes/
+P1308,A/C clutch circuit fault,,https://www.troublecodes.net/fordcodes/
+P1309,Misfire monitor disabled,1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1316,"Injector control module, trouble code (s) stored",2003-2008,https://www.troublecodes.net/ford/e-serieseconolineclub-wagon-excursion-f-series-2003-2008/
+P1317,Ignition driver monitor codes not updated,,https://www.troublecodes.net/fordcodes/
+P1330,Injector control pressure,,https://www.troublecodes.net/fordcodes/
+P1331,Turbocharger / supercharger boost pressure control open circuit,,https://www.troublecodes.net/fordcodes/
+P1332,Turbocharger / supercharger boost pressure control circuit low,,https://www.troublecodes.net/fordcodes/
+P1334,"Exhaust gas recirculation (EGR)/throttle position sensor, reading out of expected range",2003-2008,https://www.troublecodes.net/ford/e-serieseconolineclub-wagon-excursion-f-series-2003-2008/
+P1335,Exhaust gas recirculation (EGR) valve position sensor reading out of expected range,2003-2008,https://www.troublecodes.net/ford/e-serieseconolineclub-wagon-excursion-f-series-2003-2008/
+P1336,"Camshaft position (CMP) sensor/crankshaft position (CKP) sensor, signal fault",2002-2009,https://www.troublecodes.net/ford/crown-victoria-flex-focus-mustang-2005-2009/
+P1340,Camshaft position sensor 'B' circuit fault,,https://www.troublecodes.net/fordcodes/
+P1345,Camshaft position (CMP) sensor circuit fault,1994-2002,https://www.troublecodes.net/ford/aspire-contour-crown-victoria-escort-focus-mustang-probe-taurus-thunderbird-1994-2002/
+P1349,Fuel level sensor 'B' circuit signal high,,https://www.troublecodes.net/fordcodes/
+P1351,"Ignition system diagnostic monitor, input circuit fault",1994-2002,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1352,"Ignition coil 1, primary circuit fault",1994-2002,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1353,"Ignition coil 2, primary circuit fault",1994-2002,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1354,"Ignition coil 3, primary circuit fault",1994-2002,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1355,"Ignition coil 4, primary circuit fault",1994-2002,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1356,"Ignition system diagnostic monitor, indicates engine not turning",1995-2002,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1357,Ignition diagnostic monitor pulsewidth not defined,,https://www.troublecodes.net/fordcodes/
+P1358,"Ignition system diagnostic monitor, out of self-test range",1994-2002,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1359,"Ignition system, spark output (SPOUT) signal circuit fault",1994-2002,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1360,Ignition coil 'A' secondary circuit fault,,https://www.troublecodes.net/fordcodes/
+P1361,Ignition coil 'B' secondary circuit fault,,https://www.troublecodes.net/fordcodes/
+P1362,Ignition coil 'C' secondary circuit fault,,https://www.troublecodes.net/fordcodes/
+P1363,Ignition coil 'D' secondary circuit fault,,https://www.troublecodes.net/fordcodes/
+P1364,"Ignition coil, primary circuit fault",1994-2002,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1365,Ignition coil secondary circuit failure,,https://www.troublecodes.net/fordcodes/
+P1369,Engine temperature light monitor failure,,https://www.troublecodes.net/fordcodes/
+P1378,"Fuel injector control module (FICM), signal low",2003-2008,https://www.troublecodes.net/ford/e-serieseconolineclub-wagon-excursion-f-series-2003-2008/
+P1379,"Fuel injector control module (FICM), signal high",2003-2008,https://www.troublecodes.net/ford/e-serieseconolineclub-wagon-excursion-f-series-2003-2008/
+P1380,"Camshaft position (CMP) actuator, bank 1 circuit fault",1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1381,"Camshaft position (CMP) actuator, bank 1 timing over advanced",1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1383,"Camshaft position (CMP) actuator, bank 1 timing over retarded",1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1385,"Camshaft position (CMP) actuator, bank 2 circuit fault",2002-2009,https://www.troublecodes.net/ford/crown-victoria-focus-mustang-cobragtmach-taurus-thunderbird-2003-2007/
+P1386,"Camshaft position (CMP) actuator, bank 2 timing over advanced",2002-2009,https://www.troublecodes.net/ford/crown-victoria-focus-mustang-cobragtmach-taurus-thunderbird-2003-2007/
+P1388,"Camshaft position (CMP) actuator, bank 2 timing over retarded",2002-2009,https://www.troublecodes.net/ford/crown-victoria-focus-mustang-cobragtmach-taurus-thunderbird-2003-2007/
+P1389,Glow plug circuit high side signal low,,https://www.troublecodes.net/fordcodes/
+P138B,Glow plug control module system voltage,,https://www.troublecodes.net/fordcodes/
+P1390,Octane adjustment,1994-2002,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1391,Glow plug circuit signal low bank 1,,https://www.troublecodes.net/fordcodes/
+P1392,Glow plug circuit signal high bank 1,,https://www.troublecodes.net/fordcodes/
+P1393,Glow plug circuit signal low bank 2,,https://www.troublecodes.net/fordcodes/
+P1394,Glow plug circuit signal high bank 2,,https://www.troublecodes.net/fordcodes/
+P1395,Glow plug monitor fault bank 1,,https://www.troublecodes.net/fordcodes/
+P1396,Glow plug monitor fault bank 2,,https://www.troublecodes.net/fordcodes/
+P1397,"System voltage, out of self-test range",2002-2009,https://www.troublecodes.net/ford/crown-victoria-flex-focus-mustang-2005-2009/
+P1399,Glow plug circuit high side signal high,,https://www.troublecodes.net/fordcodes/
+P1400,"Exhaust gas recirculation (EGR) pressure sensor circuit fault, signal low",1994-2009,https://www.troublecodes.net/ford/aspire-contour-crown-victoria-escort-focus-mustang-probe-taurus-thunderbird-1994-2002/
+P1401,"Exhaust gas recirculation (EGR) pressure sensor circuit fault, signal high",1994-2009,https://www.troublecodes.net/ford/aspire-contour-crown-victoria-escort-focus-mustang-probe-taurus-thunderbird-1994-2002/
+P1402,Exhaust gas recirculation (EGR) valve position sensor circuit fault,1994-2002,https://www.troublecodes.net/ford/aspire-contour-crown-victoria-escort-focus-mustang-probe-taurus-thunderbird-1994-2002/
+P1403,Exhaust gas recirculation (EGR) pressure sensor,1994-2002,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1404,EGR valve stuck closed,,https://www.troublecodes.net/fordcodes/
+P1405,"Exhaust gas recirculation (EGR) system, upstream hose off or plugged",1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1406,"Exhaust gas recirculation (EGR) system, downstream hose off or blocked",1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1407,Exhaust gas recirculation (EGR) solenoid,1994-2002,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1408,"Exhaust gas recirculation (EGR) system, out of self-test range",1994-2009,https://www.troublecodes.net/ford/aspire-contour-crown-victoria-escort-focus-mustang-probe-taurus-thunderbird-1994-2002/
+P1409,Exhaust gas recirculation (EGR) solenoid circuit fault,1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P140B,Exhaust gas recirculation (EGR) system out of self-test range,1995-2002,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1410,Fuel pressure regulator control solenoid/exhaust gas recirculation (EGR) control solenoid,1994-2002,https://www.troublecodes.net/ford/aspire-contour-crown-victoria-escort-focus-mustang-probe-taurus-thunderbird-1994-2002/
+P1411,Secondary air injection (AIR) system fault,1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1413,"Secondary air injection monitor circuit, signal low",1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1414,"Secondary air injection monitor circuit, signal high",1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P141A,Exhaust gas recirculation sensor A circuit intermittent/erratic,,https://www.troublecodes.net/fordcodes/
+P1420,Catalyst temperature sensor,,https://www.troublecodes.net/fordcodes/
+P1421,Catalyst damage,,https://www.troublecodes.net/fordcodes/
+P1422,Exhaust gas ignition temperature sensor,,https://www.troublecodes.net/fordcodes/
+P1431,Misfire monitor disabled unable to learn trigger wheel profile,,https://www.troublecodes.net/fordcodes/
+P1432,Engine thermostat heater circuit fault,2002-2009,https://www.troublecodes.net/ford/crown-victoria-focus-mustang-cobragtmach-taurus-thunderbird-2003-2007/
+P1433,A/C refrigerant temperature circuit low,,https://www.troublecodes.net/fordcodes/
+P1434,A/C refrigerant temperature circuit high,,https://www.troublecodes.net/fordcodes/
+P1435,A/C refrigerant temperature circuit reading out of expected range,,https://www.troublecodes.net/fordcodes/
+P1436,"A/C evaporator temperature sensor, signal low",2002-2009,https://www.troublecodes.net/ford/crown-victoria-flex-focus-mustang-2005-2009/
+P1437,"A/C evaporator temperature sensor, signal high",2002-2009,https://www.troublecodes.net/ford/crown-victoria-flex-focus-mustang-2005-2009/
+P1438,A/C evaporator Air temperature circuit reading out of expected range,,https://www.troublecodes.net/fordcodes/
+P1442,"Evaporative emission (EVAP) system, small leakdetected",1994-2002,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1443,Evaporative emission (EVAP) system fault,1995-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1444,"Evaporative emission (EVAP) system, signal low",1994-2002,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1445,"Evaporative emission (EVAP) system, signal high",1994-2002,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1449,EVAP system unable to hold vacuum,,https://www.troublecodes.net/fordcodes/
+P1450,"Evaporative emission (EVAP) system, vent control circuit fault",1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1451,Evaporative emission (EVAP) canister purge valve circuit fault,1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1452,"Evaporative emission (EVAP) system, unable to bleed fuel tank vacuum",1994-2002,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1455,Evaporative emission (EVAP) system fault,1994-2002,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1457,Unable to pull vacuum in tank,,https://www.troublecodes.net/fordcodes/
+P145E,Positive crankcase ventilation (PCV) heater circuit fault,2003-2009,https://www.troublecodes.net/ford/crown-victoria-flex-focus-mustang-2005-2009/
+P1460,"Wide open throttle (WOT) relay, A/C circuit fault",1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1461,"A/C refrigerant pressure sensor, high voltage",1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1462,"A/C refrigerant pressure sensor, low voltage",1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1463,"A/C refrigerant pressure sensor, insufficient pressure change",1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1464,"A/C demand, signal out of self-test range",1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1465,Air conditioning relay circuit fault,,https://www.troublecodes.net/fordcodes/
+P1466,A/C refrigerant temperature sensor/circuit fault,,https://www.troublecodes.net/fordcodes/
+P1469,Frequent A/C compressor clutch cycling,1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1473,Engine coolant blower motor circuit fault,1994-2002,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1474,Engine coolant blower motor (low speed) control circuit fault,1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1477,"Engine coolant blower motor (medium speed), control circuit fault",1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1479,Engine coolant blower motor (high speed) control circuit fault,1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1480,"Engine coolant blower motor (low speed), with low speed fan ON",1994-2002,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1481,Engine coolant blower motor (low speed) with high speed fan ON,1994-2002,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1483,"Engine coolant blower motor, intermittent fault",1994-2002,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1484,Variable load control module fault,1994-2002,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1485,Exhaust gas recirculation (EGR) control solenoid circuit fault,1994-2002,https://www.troublecodes.net/ford/aspire-contour-crown-victoria-escort-focus-mustang-probe-taurus-thunderbird-1994-2002/
+P1486,Exhaust gas recirculation (EGR) vent solenoid circuit fault,1994-2002,https://www.troublecodes.net/ford/aspire-contour-crown-victoria-escort-focus-mustang-probe-taurus-thunderbird-1994-2002/
+P1487,Exhaust gas recirculation (EGR) control solenoid circuit fault,1994-2002,https://www.troublecodes.net/ford/aspire-contour-crown-victoria-escort-focus-mustang-probe-taurus-thunderbird-1994-2002/
+P1489,Crankcase breather heater circuit fault,2002-2009,https://www.troublecodes.net/ford/crown-victoria-flex-focus-mustang-2005-2009/
+P1500,"Vehicle speed sensor (VSS), circuit intermittent",1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1501,"Vehicle speed sensor (VSS), out of self-test range","1994-2009 Aspire, Contour, Crown Victoria, Escort, Focus, Mustang, Probe, Taurus, Thunderbird, Aviator, Blackwood, LS, Navigator, Town Car, Continental, Mark VIII, Flex, Mustang Cobra/GT/Mach, E-Series/Econoline/Club Wagon, Escape, Excursion, Expedition, Explorer/Sport/Sport Trac, Freestar, F-Series, Ranger, Windstar, Mark LT, MKS, MKX, MKZ, Zephr",https://www.troublecodes.net/ford/aspire-contour-crown-victoria-escort-focus-mustang-probe-taurus-thunderbird-1994-2002/
+P1501,Vehicle moved during self-test,"1995-2002 Aerostar/Bronco, Ecoline/Club Wagon, Escape/Excursion, Expedition/Explorer, F-Series, Ranger, Windstar",https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1502,"Vehicle speed sensor (VSS), intermittent signal","1994-2009 Aerostar/Bronco, Ecoline/Club Wagon, Escape/Excursion, Expedition/Explorer, F-Series, Ranger, Windstar, Aspire, Contour, Crown Victoria, Escort, Focus, Mustang, Probe, Taurus, Thunderbird, Aviator, Blackwood, LS, Navigator, Town Car, Continental, Mark VIII, Flex, Mustang Cobra/GT/Mach, E-Series/Econoline/Club Wagon, Escape, Excursion, Expedition, Explorer/Sport/Sport Trac, Freestar, Mark LT, MKS, MKX, MKZ, Zephr",https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1502,"Diagnostic self-test, communication error","2003-2008 E-Series/Econoline/Club Wagon, Excursion, F-Series",https://www.troublecodes.net/ford/e-serieseconolineclub-wagon-excursion-f-series-2003-2008/
+P1504,Idle air control (IAC) valve circuit fault,1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1505,"Idle air control (IAC) system, air trim, at limit",1994-2002,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1506,"Idle air control (IAC) valve, over-speed error",1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1507,"Idle air control (IAC) valve, under-speed error",1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1512,"Intake manifold runner control (IMRC) module, stuck closed (bank 1)",1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1513,"Intake manifold runner control (IMRC) module, stuck closed (bank 2)",1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1516,"Intake manifold runner control (IMRC) module, input error (bank 1)",1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1517,"Intake manifold runner control (IMRC) module, input error (bank 2)",1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1518,"Intake manifold runner control (IMRC) module, stuck open",1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1519,"Intake manifold runner control (IMRC) module, stuck closed",1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P151A,Intake manifold runner control (IMRC) module fault,2002-2009,https://www.troublecodes.net/ford/crown-victoria-flex-focus-mustang-2005-2009/
+P1520,Intake manifold runner control (IMRC) module circuit fault,1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1521,Intake manifold air control solenoid 1 circuit fault,1994-2002,https://www.troublecodes.net/ford/aspire-contour-crown-victoria-escort-focus-mustang-probe-taurus-thunderbird-1994-2002/
+P1522,Intake manifold air control solenoid 2 circuit fault,1994-2002,https://www.troublecodes.net/ford/aspire-contour-crown-victoria-escort-focus-mustang-probe-taurus-thunderbird-1994-2002/
+P1523,"Intake manifold air control solenoid, high speed circuit fault",1994-2002,https://www.troublecodes.net/ford/aspire-contour-crown-victoria-escort-focus-mustang-probe-taurus-thunderbird-1994-2002/
+P1530,A/C compressor clutch circuit fault,1994-2002,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1531,Accelerator pedal moved during self-test,1995-2008,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1532,Intake manifold communication control circuit bank 2,,https://www.troublecodes.net/fordcodes/
+P1533,AAI circuit fault,,https://www.troublecodes.net/fordcodes/
+P1534,Inertia switch activated,,https://www.troublecodes.net/fordcodes/
+P1536,Parking brake switch circuit fault,1995-2008,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1537,"Intake manifold runner control (IMRC) module, stuck closed","1994-2002 Aerostar/Bronco, Ecoline/Club Wagon, Escape/Excursion, Expedition/Explorer, F-Series, Ranger, Windstar, Aspire, Contour, Crown Victoria, Escort, Focus, Mustang, Probe, Taurus, Thunderbird, Continental, LS, Mark VIII, Navigator, Town Car",https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1537,"Intake manifold runner control (IMRC) module, stuck open (bank 1)","2002-2009 Aviator, Blackwood, LS, Navigator, Town Car, Crown Victoria, Flex, Focus, Mustang, Mustang Cobra/GT/Mach, Taurus, Thunderbird, E-Series/Econoline/Club Wagon, Escape, Excursion, Expedition, Explorer/Sport/Sport Trac, Freestar, F-Series, Ranger, Windstar, Mark LT, MKS, MKX, MKZ, Zephr",https://www.troublecodes.net/ford/crown-victoria-flex-focus-mustang-2005-2009/
+P1538,"Intake manifold runner control (IMRC) module, stuck closed","1994-2002 Aerostar/Bronco, Ecoline/Club Wagon, Escape/Excursion, Expedition/Explorer, F-Series, Ranger, Windstar, Aspire, Contour, Crown Victoria, Escort, Focus, Mustang, Probe, Taurus, Thunderbird, Continental, LS, Mark VIII, Navigator, Town Car",https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1538,"Intake manifold runner control (IMRC) module, stuck open (bank 2)","2002-2009 Aviator, Blackwood, LS, Navigator, Town Car, Crown Victoria, Flex, Focus, Mustang, Mustang Cobra/GT/Mach, Taurus, Thunderbird, E-Series/Econoline/Club Wagon, Escape, Excursion, Expedition, Explorer/Sport/Sport Trac, Freestar, F-Series, Ranger, Windstar, Mark LT, MKS, MKX, MKZ, Zephr",https://www.troublecodes.net/ford/crown-victoria-flex-focus-mustang-2005-2009/
+P1539,A/C compressor clutch circuit fault,1994-2002,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1548,Engine Air filter restriction,,https://www.troublecodes.net/fordcodes/
+P1549,Intake manifold air control system fault,1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1550,Power steering pressure (PSP) sensor fault,1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1561,Brake line pressure sensor circuit,,https://www.troublecodes.net/fordcodes/
+P1565,Cruise control system,1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1566,Cruise control system,1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1567,Cruise control system,1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1568,Cruise control system,1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1572,"Brake pedal position (BPP) switch, circuit intermittent",1995-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1573,Throttle position not available,,https://www.troublecodes.net/fordcodes/
+P1574,Stop lamp switch circuit,,https://www.troublecodes.net/fordcodes/
+P1575,Pedal position out of self test range,,https://www.troublecodes.net/fordcodes/
+P1576,Accelerator pedal position sensor signal fault,,https://www.troublecodes.net/fordcodes/
+P1577,Pedal position sensor disagreement,,https://www.troublecodes.net/fordcodes/
+P1578,ETC power less than demand,,https://www.troublecodes.net/fordcodes/
+P1579,Electronic throttle control in power limiting mode,,https://www.troublecodes.net/fordcodes/
+P1580,Electronic throttle monitor PCM override,,https://www.troublecodes.net/fordcodes/
+P1581,Electronic throttle monitor fault,,https://www.troublecodes.net/fordcodes/
+P1582,"Engine control module (ECM), throttle data stored",2002-2009,https://www.troublecodes.net/ford/crown-victoria-flex-focus-mustang-2005-2009/
+P1583,Electronic throttle monitor cruise disable,,https://www.troublecodes.net/fordcodes/
+P1584,Throttle control unit input circuit fault,,https://www.troublecodes.net/fordcodes/
+P1585,Throttle control unit fault,,https://www.troublecodes.net/fordcodes/
+P1586,Throttle control unit throttle position fault,,https://www.troublecodes.net/fordcodes/
+P1587,Throttle control unit modulated command fault,,https://www.troublecodes.net/fordcodes/
+P1588,Throttle control unit detected loss of return spring,,https://www.troublecodes.net/fordcodes/
+P1589,Throttle control unit unable to control desired throttle angle,,https://www.troublecodes.net/fordcodes/
+P1605,'Keep alive' memory test failure,1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1608,Watchdog fault,,https://www.troublecodes.net/fordcodes/
+P1609,"Engine control module (ECM), intemal fault",1994-2002,https://www.troublecodes.net/ford/aspire-contour-crown-victoria-escort-focus-mustang-probe-taurus-thunderbird-1994-2002/
+P1610,Engine control module (ECM),2003-2008,https://www.troublecodes.net/ford/e-serieseconolineclub-wagon-excursion-f-series-2003-2008/
+P1611,Engine control module (ECM),2003-2008,https://www.troublecodes.net/ford/e-serieseconolineclub-wagon-excursion-f-series-2003-2008/
+P1615,Engine control module (ECM),2003-2008,https://www.troublecodes.net/ford/e-serieseconolineclub-wagon-excursion-f-series-2003-2008/
+P1616,"Engine control module (ECM), signal low",2003-2008,https://www.troublecodes.net/ford/e-serieseconolineclub-wagon-excursion-f-series-2003-2008/
+P1617,Engine control module (ECM),2003-2008,https://www.troublecodes.net/ford/e-serieseconolineclub-wagon-excursion-f-series-2003-2008/
+P1618,"Engine control module (ECM), signal low",2003-2008,https://www.troublecodes.net/ford/e-serieseconolineclub-wagon-excursion-f-series-2003-2008/
+P1625,"Variable load control module, power supply toengine coolant blower motor circuit fault",1994-2002,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1626,"Variable load control module, power supply to A/C system circuit fault",1994-2002,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1633,"'Keep alive' power supply, voltage too low",1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1634,Data output link circuit failure,,https://www.troublecodes.net/fordcodes/
+P1635,Tire/axle ratio out of range,1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1636,"Engine control module (ECM), internal fault",1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1639,"Engine control module (ECM), invalid or missing data",2002-2009,https://www.troublecodes.net/ford/crown-victoria-flex-focus-mustang-2005-2009/
+P1640,Diagnostic trouble codes stored,1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1641,Fuel pump circuit fault,1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1642,Fuel pump monitor circuit signal high,,https://www.troublecodes.net/fordcodes/
+P1643,Fuel pump monitor circuit signal low,,https://www.troublecodes.net/fordcodes/
+P1644,Fuel pump speed control circuit fault,,https://www.troublecodes.net/fordcodes/
+P1646,"Engine control module (ECM), linear oxygen sensor (O2S) control, bank 1",2003-2009,https://www.troublecodes.net/ford/crown-victoria-flex-focus-mustang-2005-2009/
+P1647,"Engine control module (ECM), linear oxygen sensor (O2S) control, bank 2",2003-2009,https://www.troublecodes.net/ford/crown-victoria-flex-focus-mustang-2005-2009/
+P1650,Power steering pressure (PSP) switch fault,1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1651,"Power steering pressure (PSP) switch, input",1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1656,CAN link PCM circuit network,,https://www.troublecodes.net/fordcodes/
+P1657,Skip shift 1 to 4 upshift system control circuit,,https://www.troublecodes.net/fordcodes/
+P1660,Output circuit check signal high,,https://www.troublecodes.net/fordcodes/
+P1661,Output circuit check signal low,,https://www.troublecodes.net/fordcodes/
+P1662,Injector control module relay circuit fault,1995-2008,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1663,Fuel delivery command signal fault,1995-2008,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1664,Injection pump control module faulty,,https://www.troublecodes.net/fordcodes/
+P1667,Cylinder identification circuit fault,1995-2008,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1668,"Engine control module (ECM)/injector control module, communication error",1995-2008,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1670,"Electronic feedback, ECM/injector control module, communication error",2003-2008,https://www.troublecodes.net/ford/e-serieseconolineclub-wagon-excursion-f-series-2003-2008/
+P1674,Engine control module (ECM) fault,2002-2009,https://www.troublecodes.net/ford/crown-victoria-flex-focus-mustang-2005-2009/
+P1690,Turbocharger (TC) wastegate regulating valve fault,2003-2008,https://www.troublecodes.net/ford/e-serieseconolineclub-wagon-excursion-f-series-2003-2008/
+P1700,Transmission system fault,1994-2002,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1701,"Transmission system, reverse engagement error",1994-2002,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1702,"Transmission range (TR) sensor, circuit intermittent",1994-2008,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1703,"Brake pedal position (BPP) switch, out of self-test range",1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1704,Transmission range (TR) sensor fault,1994-2008,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1705,Park/neutral position (PNP) switch/clutch pedal position (CPP) switch,"1995-2002 Continental, LS, Mark VIII, Navigator, Town Car",https://www.troublecodes.net/lincoln/continental-ls-mark-viii-navigator-town-car-1995-2002/
+P1705,"Transmission range (TR) sensor, out of self-test range","2002-2009 Aviator, Blackwood, LS, Navigator, Town Car, Crown Victoria, Flex, Focus, Mustang, Mustang Cobra/GT/Mach, Taurus, Thunderbird, E-Series/Econoline/Club Wagon, Escape, Excursion, Expedition, Explorer/Sport/Sport Trac, Freestar, F-Series, Ranger, Windstar, Mark LT, MKS, MKX, MKZ, Zephr",https://www.troublecodes.net/ford/crown-victoria-flex-focus-mustang-2005-2009/
+P1706,"Transmission range (TR) sensor, vehicle speed in park detectEtd",1995-2002,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1707,"Transmission range (TR) sensor, signal low",1995-2002,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1708,"Transmission range (TR) sensor, signal high",1995-2002,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1709,"Park/neutral position (PNP) switch/clutch pedal position (CPP) switch, out of self-test range",1995-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1710,Transmission fluid temperature (TFT) sensor mid range failure,1994-2002,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1711,Transmission fluid temperature (TFT) sensor out of self-test range,1994-2008,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1712,Transmission torque reduction request signal fault,,https://www.troublecodes.net/fordcodes/
+P1713,Transmission fluid temperature (TFT) sensor low range failure,1994-2008,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1714,"Shift solenoid (SS) A, inductive fault",1994-2008,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1715,"Shift solenoid (SS) B, inductive fault",1994-2008,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1716,"Shift solenoid (SS) C, inductive fault",1994-2002,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1717,"Shift solenoid (SS) D, inductive fault",1994-2002,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1718,Transmission fluid temperature (TFT) sensor high range failure,1994-2008,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1719,Overdrive speed sensor circuit fault,1994-2002,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1720,Vehicle speed sensor (VSS) circuit fault,1994-2002,https://www.troublecodes.net/ford/aspire-contour-crown-victoria-escort-focus-mustang-probe-taurus-thunderbird-1994-2002/
+P1721,Gear 1 incorrect ratio,,https://www.troublecodes.net/fordcodes/
+P1722,Gear 2 incorrect ratio,,https://www.troublecodes.net/fordcodes/
+P1723,Gear 3 incorrect ratio,,https://www.troublecodes.net/fordcodes/
+P1724,Gear 4 incorrect ratio,,https://www.troublecodes.net/fordcodes/
+P1725,Insufficient engine speed increase during self-test,2003-2008,https://www.troublecodes.net/ford/e-serieseconolineclub-wagon-excursion-f-series-2003-2008/
+P1726,Insufficient engine speed decrease during self-test,2003-2008,https://www.troublecodes.net/ford/e-serieseconolineclub-wagon-excursion-f-series-2003-2008/
+P1727,Transmission slip fault,,https://www.troublecodes.net/fordcodes/
+P1728,"Torque converter clutch (TCC), slip fault",1994-2008,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1729,4x4L switch fault,1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1731,1-2 Shift fault,,https://www.troublecodes.net/fordcodes/
+P1732,Engine overspeed fault,,https://www.troublecodes.net/fordcodes/
+P1733,Gearshift load control fault,,https://www.troublecodes.net/fordcodes/
+P1740,Torque converter clutch (TCC) solenoid circuit fault,1994-2008,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1741,"Torque converter clutch (TCC), control error",1994-2002,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1742,Torque converter clutch (TCC) solenoid,1994-2002,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1743,Torque converter clutch (TCC) solenoid,1994-2002,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1744,Torque converter clutch (TCC) fault,1994-2008,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1745,Transmission fluid pressure (TFP) solenoid circuit fault,1994-2002,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1746,Transmission fluid pressure (TFP) solenoid circuit fault,1994-2008,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1747,Transmission fluid pressure (TFP) solenoid circuit fault,1994-2008,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1748,Transmission fluid pressure (TFP) solenoid fault,1995-2002,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1749,Transmission fluid pressure (TFP) solenoid fault,1994-2002,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1751,"Shift solenoid (SS) A, performance",1994-2002,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1754,Coast/converter clutch solenoid circuit fault,1994-2008,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1756,"Shift solenoid (SS) B, performance",1994-2002,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1760,"Transmission fluid pressure (TFP) solenoid, short circuit",1994-2008,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1761,"Shift solenoid (SS) C, performance",1994-2002,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1762,Overdrive band failed/off,1994-2002,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1765,"Shift solenoid (SS), downshift 3-2 fault",1994-2002,https://www.troublecodes.net/ford/aspire-contour-crown-victoria-escort-focus-mustang-probe-taurus-thunderbird-1994-2002/
+P1766,Shift solenoid 'D' performance,,https://www.troublecodes.net/fordcodes/
+P1767,Torque converter clutch (TCC) circuit fault,1994-2002,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1768,Performance / normal / winter mode input fault,,https://www.troublecodes.net/fordcodes/
+P1770,Overrun clutch solenoid valve fault,,https://www.troublecodes.net/fordcodes/
+P1771,Throttle position sensor open circuit,,https://www.troublecodes.net/fordcodes/
+P1772,Throttle position sensor short circuit,,https://www.troublecodes.net/fordcodes/
+P1779,"Transmission warning lamp, out of self-test range",1995-2002,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1780,Overdrive selection switch,1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1781,"4x4L switch, out of self-test range",1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1782,P/ES circuit out of self test range,,https://www.troublecodes.net/fordcodes/
+P1783,Transmission fluid temperature (TFT) sensoroverheating condition,1994-2008,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1784,"Transmission, reverselfirst gear, mechanical fault",1994-2002,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1785,"Transmission, firsUsecond gear, mechanical fault",1994-2002,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1786,"Gear selection, 3-2, downshift fault",1994-2002,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1787,"Gear selection, 2-1, downshift fault",1994-2002,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1788,"Transmission shift control valve, 3-2 downshift/coastdown downshift, open circuit",1994-2002,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1789,"Transmission shift control valve, 3-2 downshift/coastdown downshift, short circuit",1994-2002,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1792,Closed throttle position (CTP) switch circuit fault,1994-2002,https://www.troublecodes.net/ford/aspire-contour-crown-victoria-escort-focus-mustang-probe-taurus-thunderbird-1994-2002/
+P1793,Ignition supply fault,,https://www.troublecodes.net/fordcodes/
+P1794,Battery voltage low,1994-2002,https://www.troublecodes.net/ford/aspire-contour-crown-victoria-escort-focus-mustang-probe-taurus-thunderbird-1994-2002/
+P1795,Exhaust gas pressure sensor circuit fault,1994-2002,https://www.troublecodes.net/ford/aspire-contour-crown-victoria-escort-focus-mustang-probe-taurus-thunderbird-1994-2002/
+P1797,Park/neutral position (PNP) switch/clutch pedal position (CPP) switch,1994-2002,https://www.troublecodes.net/ford/aspire-contour-crown-victoria-escort-focus-mustang-probe-taurus-thunderbird-1994-2002/
+P1806,Transmission 4-wheel drive high indicator short circuit to battery,,https://www.troublecodes.net/fordcodes/
+P1807,Transmission 4-wheel drive high indicator short circuit to ground,,https://www.troublecodes.net/fordcodes/
+P1808,Transmission 4-wheel drive low indicator circuit failure,,https://www.troublecodes.net/fordcodes/
+P1809,Transmission 4-wheel drive low indicator open circuit,,https://www.troublecodes.net/fordcodes/
+P1810,Transmission fluid pressure valve position switch circuit,,https://www.troublecodes.net/fordcodes/
+P1812,Transmission 4-wheel drive mode select circuit failure,,https://www.troublecodes.net/fordcodes/
+P1815,Transmission 4-wheel drive mode select short circuit to ground,,https://www.troublecodes.net/fordcodes/
+P1819,Transmission neutral safety switch short circuit to ground,,https://www.troublecodes.net/fordcodes/
+P1820,Transmission transfer case clockwise shift relay coil circuit failure,,https://www.troublecodes.net/fordcodes/
+P1822,Transmission transfer case clockwise shift relay coil short circuit to battery,,https://www.troublecodes.net/fordcodes/
+P1824,Transmission 4-wheel drive clutch relay circuit failure,,https://www.troublecodes.net/fordcodes/
+P1826,Transmission 4-wheel drive low clutch relay circuit to battery,,https://www.troublecodes.net/fordcodes/
+P1827,Transmission 4-wheel drive low clutch relay circuit to ground,,https://www.troublecodes.net/fordcodes/
+P1828,Transmission transfer case counter clockwise shift relay coil circuit failure,,https://www.troublecodes.net/fordcodes/
+P1829,Transmission transfer case counter clockwise shift relay coil open circuit,,https://www.troublecodes.net/fordcodes/
+P1830,Transmission transfer case counter clockwise shift relay coil short circuit to battery,,https://www.troublecodes.net/fordcodes/
+P1832,Transmission transfer case differential lock-up solenoid circuit failure,,https://www.troublecodes.net/fordcodes/
+P1834,Transmission transfer case differential lock-up solenoid short circuit to battery,,https://www.troublecodes.net/fordcodes/
+P1838,Transmission transfer case shift motor circuit failure,,https://www.troublecodes.net/fordcodes/
+P1839,Transmission transfer case shift motor open circuit,,https://www.troublecodes.net/fordcodes/
+P1840,Transmission transfer case shift motor short circuit to battery,,https://www.troublecodes.net/fordcodes/
+P1846,Transmission transfer case contact plate 'A' circuit failure,,https://www.troublecodes.net/fordcodes/
+P1848,Transmission transfer case contact plate 'A' short circuit to battery,,https://www.troublecodes.net/fordcodes/
+P1849,Transmission transfer case contact plate 'A' short circuit to ground,,https://www.troublecodes.net/fordcodes/
+P1850,Transmission transfer case contact plate 'B' circuit failure,,https://www.troublecodes.net/fordcodes/
+P1854,Transmission transfer case contact plate 'C' circuit failure,,https://www.troublecodes.net/fordcodes/
+P1855,Transmission transfer case contact plate 'C' open circuit,,https://www.troublecodes.net/fordcodes/
+P1856,Transmission transfer case contact plate 'C' short circuit to battery,,https://www.troublecodes.net/fordcodes/
+P1857,Transmission transfer case contact plate 'C' short circuit to ground,,https://www.troublecodes.net/fordcodes/
+P1858,Transmission transfer case contact plate 'D' circuit failure,,https://www.troublecodes.net/fordcodes/
+P1859,Transmission transfer case contact plate 'D' open circuit,,https://www.troublecodes.net/fordcodes/
+P1861,Transmission transfer case contact plate 'D' short circuit to ground,,https://www.troublecodes.net/fordcodes/
+P1862,Transmission transfer case contact plate power circuit failure,,https://www.troublecodes.net/fordcodes/
+P1863,Transmission transfer case contact plate power open circuit,,https://www.troublecodes.net/fordcodes/
+P1865,Transmission transfer case contact plate power short to ground,,https://www.troublecodes.net/fordcodes/
+P1866,Transmission transfer case system concern servicing required,,https://www.troublecodes.net/fordcodes/
+P1867,Transmission transfer case contact plate general circuit failure,,https://www.troublecodes.net/fordcodes/
+P1869,Lamp Air bag warning indicator circuit open or short to ground,,https://www.troublecodes.net/fordcodes/
+P1876,Transmission transfer case 2-wheel drive solenoid circuit failure,,https://www.troublecodes.net/fordcodes/
+P1877,Transmission transfer case 2-wheel drive solenoid circuit short to battery,,https://www.troublecodes.net/fordcodes/
+P1878,Transmission transfer case disengaged solenoid circuit failure,,https://www.troublecodes.net/fordcodes/
+P1881,Engine coolant level switch circuit failure,,https://www.troublecodes.net/fordcodes/
+P1882,Engine coolant level switch circuit short to ground,,https://www.troublecodes.net/fordcodes/
+P1883,Engine coolant level switch circuit failure,,https://www.troublecodes.net/fordcodes/
+P1884,Engine coolant level lamp circuit short to ground,,https://www.troublecodes.net/fordcodes/
+P1889,Drive train axles bearings problem,,https://www.troublecodes.net/fordcodes/
+P1891,Transmission transfer case contact plate ground return open circuit,,https://www.troublecodes.net/fordcodes/
+P1900,"Output shaft speed (OSS) sensor, circuit intermittent",1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1901,"Turbine shaft speed (TSS) sensor, circuit intermittent",1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+P1902,Kickdown solenoid relay control circuit,,https://www.troublecodes.net/fordcodes/
+P1903,Kickdown solenoid circuit low voltage,,https://www.troublecodes.net/fordcodes/
+P1904,Kickdown solenoid circuit high voltage,,https://www.troublecodes.net/fordcodes/
+P1908,Transmission pressure circuit solenoid open or short to ground,,https://www.troublecodes.net/fordcodes/
+P1909,Transmission temperature sensor circuit open or shorted to power or ground,,https://www.troublecodes.net/fordcodes/
+P1910,Reversing lamps circuit fault,2002-2009,https://www.troublecodes.net/ford/crown-victoria-flex-focus-mustang-2005-2009/
+P1919,Engine coolant temperature signal,,https://www.troublecodes.net/fordcodes/
+P1922,Fuel additive level circuit fault,,https://www.troublecodes.net/fordcodes/
+P1924,Fuel additive level circuit low,,https://www.troublecodes.net/fordcodes/
+P1925,Fuel additive level circuit high,,https://www.troublecodes.net/fordcodes/
+P1926,Fuel additive level circuit reading out of expected range,,https://www.troublecodes.net/fordcodes/
+P1927,Fuel additive level too low/empty,,https://www.troublecodes.net/fordcodes/
+P1928,Fuel additive level pump control circuit/open,,https://www.troublecodes.net/fordcodes/
+P1929,Fuel additive level pump control circuit performance,,https://www.troublecodes.net/fordcodes/
+P1930,Fuel additive level too low/empty,,https://www.troublecodes.net/fordcodes/
+P1931,Fuel additive pump control circuit/open,,https://www.troublecodes.net/fordcodes/
+P1932,Fuel additive pump control circuit performance,,https://www.troublecodes.net/fordcodes/
+P1933,Fuel additive pump control circuit low,,https://www.troublecodes.net/fordcodes/
+P1934,Fuel additive pump control circuit high,,https://www.troublecodes.net/fordcodes/
+P1935,Fuel additive level low,,https://www.troublecodes.net/fordcodes/
+P1936,Fuel level signal,,https://www.troublecodes.net/fordcodes/
+P1937,Vehicle speed signal,,https://www.troublecodes.net/fordcodes/
+P1938,Brake switch/sensor signal,,https://www.troublecodes.net/fordcodes/
+P1939,Clutch switch/sensor signal,,https://www.troublecodes.net/fordcodes/
+U1011,"CAN data bus, air intake, invalid or missing data",1995-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+U1020,"CAN data bus, A/C, A/C compressor clutch invalid or missing data",1994-2009,https://www.troublecodes.net/ford/aspire-contour-crown-victoria-escort-focus-mustang-probe-taurus-thunderbird-1994-2002/
+U1021,"CAN data bus, A/C, communication error",1994-2009,https://www.troublecodes.net/ford/aspire-contour-crown-victoria-escort-focus-mustang-probe-taurus-thunderbird-1994-2002/
+U1039,"CAN data bus, antilock brake system (ABS)vehicle speed invalid or missing data",1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+U1041,"CAN data bus, antilock brake system (ABS)vehicle speed invalid or missing data",1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+U1051,"CAN data bus, engine control module (ECM)brake signal invalid or missing data",1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+U1071,"CAN data bus, engine sensor data, invalid or missing data",1995-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+U1073,"CAN data bus, cooling system communication error",1994-2009,https://www.troublecodes.net/ford/aspire-contour-crown-victoria-escort-focus-mustang-probe-taurus-thunderbird-1994-2002/
+U1089,"CAN data bus, active suspension, invalid or missing data",1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+U1098,"CAN data bus, antilock brake system (ABS)vehicle speed invalid or missing data",1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+U1130,"CAN data bus, fuel pump, communication error",1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+U1131,"CAN data bus, fuel pump, communication error",1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+U1135,"CAN data bus, engine control module (ECM)ignition switch invalid or missing data",1994-2002,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+U1137,"CAN data bus, instrument panel warning devices, invalid or missing data",2002-2009,https://www.troublecodes.net/ford/crown-victoria-flex-focus-mustang-2005-2009/
+U1147,"CAN data bus, alarm",1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+U1243,"CAN data bus, A/C, invalid or missing data",1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+U1256,"CAN data bus, communication error",1994-2002,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+U1260,"CAN data bus, communication error",1995-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+U1261,"CAN data bus, communication error",1995-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+U1262,"CAN data bus, communication error",1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+U1341,"CAN data bus, A/C, vehicle speed invalid or missing data",1994-2002,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+U1451,"CAN data bus, alarm",1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+U2015,Signal link fault,2003-2009,https://www.troublecodes.net/ford/crown-victoria-flex-focus-mustang-2005-2009/
+U2195,"CAN data bus, lights control module, invalid or missing data",1994-2009,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
+U2243,"CAN data bus, A/C",1994-2002,https://www.troublecodes.net/ford/aerostarbronco-ecolineclub-wagon-escapeexcursion-expeditionexplorer-f-series-ranger-windstar-1995-2002/
