@@ -230,7 +230,8 @@ PidTable.kt           Pids (all live values + formulas), InfoPids, Readiness dec
 DemoLink.kt           ObdLink interface + simulated car, on CAN or an older protocol (DemoLink.Bus)
 BridgeServer.kt       Wi-Fi bridge (TCP 35000)
 Session.kt            state that survives Activity recreation
-DtcDescriptions.kt    fault-code descriptions (generic codes, a few per make from the VIN, fallbacks)
+DtcDescriptions.kt    fault-code descriptions (generic codes, maker codes per make from the VIN with the maker
+                      document each comes from, fallbacks)
 AndroidManifest.xml   permissions (UI may only touch label/icon/theme attributes)
 MakerProbe.kt         manufacturer-specific data probe (Mode 21/22, read-only requests to the engine and gearbox
                       computers, report + samples to share); developer menu only, for mapping a car's extra values
@@ -336,6 +337,10 @@ VIN, codes set by the car maker (P1xxx, B/C/U 1xxx…) only say that their meani
 `DtcDescriptions.info(code, vin)` also tells you whether the code was `known` (false = a fallback
 such as "Fuel and air system fault (this code isn't in the app's list)", which could be styled
 quieter or offer a web search) and whether it's `manufacturerSpecific`, with the `make` it applies to.
+A known maker code also has a `source` (`DtcSource`: `title`, `documentId`, `url`, `read`), the maker
+document or service bulletin its description was written from, e.g. for a "Source" line or link on the
+fault screen; null for generic codes and fallbacks. Makes with codes: Toyota/Lexus, Honda/Acura,
+Ford/Lincoln, GM (US brands), Chrysler/Dodge/Jeep/Ram, Hyundai/Kia, Volkswagen and Audi (a few each).
 `Session.freeze: Pair<String?, List<Pair<label, value>>>?`: the code that triggered it plus
 label/value rows, with values already in the chosen units (they follow a change of units when read
 again); `null` = not read yet; empty = car has none. The numbers themselves are in

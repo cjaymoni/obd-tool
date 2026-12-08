@@ -6,8 +6,18 @@ package com.obdreader.app
  * Generic (SAE J2012) codes mean the same on every car, so most are listed here; many come in
  * regular families (one per cylinder, per sensor, per bank) and are generated. Codes set by the car
  * maker (P1xxx, P30xx–P33xx, B/C/U 1xxx and 2xxx) mean different things per brand: they're only
- * described when the make is known from the VIN, and only for a few well-documented ones.
+ * described when the make is known from the VIN, and only for codes a maker document confirms.
  * Anything else gets a fallback that says which system it belongs to and that it isn't in the list.
+ *
+ * Rule for the maker tables: every description is written in the app's own short, plain words from
+ * a free public maker document (Ford's OBD System Operation Summaries, GM's public OBD-II diagnostic
+ * parameter tables) or a maker's service bulletin as filed with NHTSA, and every entry records that
+ * document as its [DtcSource]. The code's meaning is taken as fact; the wording is never copied. Never
+ * take descriptions from code-lookup websites, copies of manuals on document-sharing sites, unlicensed
+ * or GPL code lists, or paid service portals. Keep each table to codes that turn up in real bulletins,
+ * not whole ranges, and leave a code out when its meaning differs between the brand's models.
+ * European-only makes (Opel/Vauxhall, Skoda, Seat, Peugeot/Citroën, Renault) have no table and get the
+ * fallback; GM's table never applies to Opel/Vauxhall, whose VINs aren't GM's here.
  *
  * Pure (no Android). Safe to call from any thread.
  */
@@ -25,7 +35,19 @@ object DtcDescriptions {
         val manufacturerSpecific: Boolean,
         /** The make the description applies to (only for a known manufacturer-specific code). */
         val make: String?,
+        /** The maker document the description comes from (only for a known manufacturer-specific code). */
+        val source: DtcSource? = null,
     )
+
+    /**
+     * A maker document a manufacturer-specific description was written from.
+     * @property title what the document is, e.g. "Toyota service bulletin T-SB-0058-13 Rev, 11 Dec 2014"
+     * @property documentId how to find it: a bulletin number with its NHTSA ID, or the document's own name
+     * @property url where it can be read (for older bulletins NHTSA only publishes the summary, in its
+     *   manufacturer-communications data file, under the NHTSA ID)
+     * @property read when it was read for the app (ISO date)
+     */
+    data class DtcSource(val title: String, val documentId: String, val url: String, val read: String)
 
     private val CODE = Regex("[PCBU][0-3][0-9A-F]{3}")
 
@@ -46,9 +68,9 @@ object DtcDescriptions {
             return Info(c, "${area(c)} fault (this code isn't in the app's list)", known = false, manufacturerSpecific = false, make = null)
         }
         val make = Make.fromVin(vin)
-        val text = make?.let { MANUFACTURER[it]?.get(c) }
+        val entry = make?.let { MANUFACTURER[it]?.get(c) }
         return when {
-            text != null -> Info(c, text, known = true, manufacturerSpecific = true, make = make.label)
+            entry != null -> Info(c, entry.text, known = true, manufacturerSpecific = true, make = make.label, source = entry.source)
             make != null -> Info(c, "${make.label} code for the ${makerArea(c)} (this code isn't in the app's list)",
                 known = false, manufacturerSpecific = true, make = make.label)
             else -> Info(c, "Code set by the car maker for the ${makerArea(c)}; its meaning depends on the make",
@@ -340,11 +362,14 @@ object DtcDescriptions {
             "SHH", "SHS"),
         FORD("Ford/Lincoln", "1FA", "1FB", "1FC", "1FD", "1FM", "1FT", "1LN", "1ZV", "2FA", "2FM", "2FT", "3FA", "3FM", "3FT", "3LN", "5LM", "NM0",
             "WF0"),
+        // Opel/Vauxhall (W0L, W0V, VXK…) are deliberately not here: their codes aren't GM's.
         GM("GM (Chevrolet, GMC, Buick, Cadillac)", "1G1", "1G4", "1G6", "1GB", "1GC", "1GD", "1GK", "1GN", "1GT", "1GY",
             "2G1", "2G4", "2GK", "2GT", "2CN", "3G1", "3GC", "3GK", "3GN", "3GT", "KL1", "KL4", "KL7", "KL8"),
         CHRYSLER("Chrysler/Dodge/Jeep/Ram", "1C3", "1C4", "1C6", "1C8", "2A4", "2A8", "2C3", "2C4", "3C4", "3C6", "3C7",
             "1B3", "1B4", "1B7", "1D4", "1D7", "1J4", "1J8", "2B3", "2D4", "3D7"),
-        HYUNDAI_KIA("Hyundai/Kia", "KMH", "KM8", "5NP", "5NM", "KNA", "KND", "5XY", "3KP", "U5Y", "TMA", "MAL");
+        HYUNDAI_KIA("Hyundai/Kia", "KMH", "KM8", "5NP", "5NM", "KNA", "KND", "5XY", "3KP", "U5Y", "TMA", "MAL"),
+        VOLKSWAGEN("Volkswagen", "WVW", "WVG", "1VW", "3VW", "3VV"),
+        AUDI("Audi", "WAU", "WA1", "WUA");
 
         companion object {
             /** The make from the VIN's first characters (its world manufacturer code), or null. */
@@ -355,48 +380,255 @@ object DtcDescriptions {
         }
     }
 
-    /** Only well-documented codes; a wrong description is worse than none. */
-    private val MANUFACTURER: Map<Make, Map<String, String>> = mapOf(
-        Make.TOYOTA to mapOf(
-            "P1135" to "Air/fuel sensor heater circuit (bank 1 sensor 1)",
-            "P1155" to "Air/fuel sensor heater circuit (bank 2 sensor 1)",
-            "P1349" to "Variable valve timing (VVT) system (bank 1)",
-            "P1604" to "Hard start (startability malfunction)",
-            "P1656" to "Oil control valve (VVT) circuit (bank 1)",
-        ),
-        Make.HONDA to mapOf(
-            "P1009" to "Variable valve timing control (VTC) advance malfunction",
-            "P1259" to "VTEC system malfunction",
-            "P1399" to "Random cylinder misfire detected",
-            "P1456" to "EVAP leak (fuel tank side)",
-            "P1457" to "EVAP leak (canister side)",
-        ),
-        Make.FORD to mapOf(
-            "P1000" to "OBD self-tests not finished yet (normal after clearing codes or a battery disconnect)",
-            "P1130" to "Upstream O2 sensor not switching, fuel adapted to its limit (bank 1)",
-            "P1131" to "Upstream O2 sensor not switching, reads lean (bank 1)",
-            "P1132" to "Upstream O2 sensor not switching, reads rich (bank 1)",
-            "P1150" to "Upstream O2 sensor not switching, fuel adapted to its limit (bank 2)",
-            "P1151" to "Upstream O2 sensor not switching, reads lean (bank 2)",
-            "P1152" to "Upstream O2 sensor not switching, reads rich (bank 2)",
-            "P1450" to "Unable to bleed up fuel tank vacuum",
-        ),
-        Make.GM to mapOf(
-            "P1133" to "O2 sensor insufficient switching (bank 1 sensor 1)",
-            "P1134" to "O2 sensor transition time ratio (bank 1 sensor 1)",
-        ),
-        Make.CHRYSLER to mapOf(
-            "P1281" to "Engine is cold too long",
-            "P1684" to "Battery was disconnected within the last 50 starts",
-        ),
-        Make.HYUNDAI_KIA to mapOf(
-            "P1326" to "Knock sensor detection system: possible engine bearing wear",
-        ),
+    /** One maker's description and the document it was written from. */
+    internal class MakerCode(val text: String, val source: DtcSource)
+
+    /** When the maker sources below were read. */
+    private const val READ = "2026-12-08"
+    private const val NHTSA_PDF = "https://static.nhtsa.gov/odi/tsbs/"
+    private const val NHTSA_FILE = "https://static.nhtsa.gov/odi/ffdd/tsbs/TSBS_RECEIVED_"
+
+    /** A maker's service bulletin as filed with NHTSA; [url] is the PDF, or the data file holding its summary. */
+    private fun bulletin(maker: String, number: String, date: String, nhtsaId: String, url: String) =
+        DtcSource("$maker service bulletin $number, $date", "$number (NHTSA $nhtsaId)", url, READ)
+
+    private val FORD_2004 = DtcSource("Ford 2004 MY OBD System Operation Summary for Gasoline Engines, revised 20 Jun 2003",
+        "OBDSM404", "https://www.fordtechservice.dealerconnection.com/vdirs/diagnostics/pdf/OBDSM404.pdf", READ)
+    private val FORD_2020 = DtcSource("Ford 2020–2023 MY OBD System Operation Summary for Gasoline Engines, revised 26 Jan 2023",
+        "OBD-Operations-Summary-Gasoline-2020-2023",
+        "https://www.fordservicecontent.com/Ford_Content/catalog/motorcraft/OBD-Operations-Summary-Gasoline-2020-2023.pdf", READ)
+    private val GM_2004 = DtcSource("GM 2004 engine diagnostic parameters (3.1L, 3.4L, 3.5L, 3.8L)", "2004file4",
+        "https://gsi.ext.gm.com/gmspo/mode6/pdf/2004/2004file4.pdf", READ)
+    private val GM_2012_G04 = DtcSource("GM 2012 engine diagnostic parameters, group 04", "12OBDG04 Engine Diagnostics",
+        "https://gsi.ext.gm.com/gmspo/mode6/pdf/2012/12OBDG04%20Engine%20Diagnostics.pdf", READ)
+    private val GM_2012_G05A = DtcSource("GM 2012 engine diagnostic parameters, group 05A", "12OBDG05A Engine Diagnostics",
+        "https://gsi.ext.gm.com/gmspo/mode6/pdf/2012/12OBDG05A%20Engine%20Diagnostics.pdf", READ)
+
+    /** Adds [codes] under [source]; a code listed twice for one make is a mistake, so it fails loudly. */
+    private fun MutableMap<String, MakerCode>.from(source: DtcSource, vararg codes: Pair<String, String>) {
+        for ((code, text) in codes) check(put(code, MakerCode(text, source)) == null) { "$code is listed twice for one make" }
+    }
+
+    /** Only codes a maker document confirms; a wrong description is worse than none. See the rule at the top. */
+    private val MANUFACTURER: Map<Make, Map<String, MakerCode>> = mapOf(
+        Make.TOYOTA to buildMap {
+            from(bulletin("Toyota", "EG00102", "18 Jan 2002", "628671", "${NHTSA_FILE}2000-2004.zip"),
+                "P1135" to "Air/fuel ratio sensor fault (bank 1 sensor 1)",
+                "P1155" to "Air/fuel ratio sensor fault (bank 2 sensor 1)")
+            from(bulletin("Toyota", "00903", "19 May 2003", "10001995", "${NHTSA_FILE}2000-2004.zip"),
+                "P1349" to "Variable valve timing (VVT-i) system fault")
+            from(bulletin("Toyota", "T-SB-0058-13 Rev", "11 Dec 2014", "10132332", "${NHTSA_PDF}2014/MC-10132332-9999.pdf"),
+                "P1604" to "Engine hard to start (startability fault)",
+                "P1605" to "Rough idle")
+            from(bulletin("Lexus", "LSB-0116-09", "Sep 2009", "10033804", "${NHTSA_FILE}2005-2009.zip"),
+                "P1423" to "Large leak in the fuel tank system")
+            from(bulletin("Toyota", "T-SB-0050-20", "28 May 2020", "10176696", "${NHTSA_PDF}2020/MC-10176696-9999.pdf"),
+                "P107B" to "Fuel rail pressure sensor B range/performance")
+            from(bulletin("Toyota", "T-SB-0098-19", "5 Aug 2019", "10164873", "${NHTSA_PDF}2019/MC-10164873-9999.pdf"),
+                "P10A0" to "Valvematic (variable intake valve lift) angle doesn't match: seen by its sensor",
+                "P1055" to "Valvematic (variable intake valve lift) angle doesn't match: seen by the engine computer")
+            from(bulletin("Toyota", "T-SB-0230-12 Rev", "17 Oct 2013", "10132097", "${NHTSA_PDF}2013/MC-10132097-9999.pdf"),
+                "P1440" to "Secondary air injection control valve circuit (bank 1)",
+                "P1443" to "Secondary air injection control valve circuit (bank 2)",
+                "P1441" to "Secondary air injection switching valve 2 stuck open (bank 1)",
+                "P1444" to "Secondary air injection switching valve 2 stuck open (bank 2)",
+                "P1442" to "Secondary air injection switching valve 2 stuck closed (bank 1)",
+                "P1445" to "Secondary air injection switching valve 2 stuck closed (bank 2)")
+            from(bulletin("Toyota", "T-SB-0041-15", "Jun 2015", "10111144", "${NHTSA_PDF}2015/MC-10111144-9999.pdf"),
+                "P3190" to "Hybrid: engine power low",
+                "P3191" to "Hybrid: engine doesn't start")
+            from(bulletin("Toyota", "T-TT-0303-14", "20 Aug 2014", "10109589", "${NHTSA_PDF}2014/MC-10109589-9999.pdf"),
+                "P3000" to "Hybrid battery control system fault")
+        },
+        Make.HONDA to buildMap {
+            from(bulletin("Acura", "B99-040", "Dec 2015", "10099960", "${NHTSA_PDF}2015/SB-10099960-9340.pdf"),
+                "P1456" to "EVAP leak (fuel tank side)",
+                "P1457" to "EVAP leak (canister side)")
+            from(bulletin("Acura", "01007", "Feb 2001", "618752", "${NHTSA_FILE}2000-2004.zip"),
+                "P1486" to "Thermostat range/performance problem")
+            from(bulletin("Acura", "040103", "Apr 2003", "10002789", "${NHTSA_FILE}2000-2004.zip"),
+                "P1163" to "Front air/fuel ratio sensor responds slowly",
+                "P1122" to "Throttle position sensor reads higher than expected")
+            from(bulletin("Acura", "05039", "Nov 2005", "10017990", "${NHTSA_FILE}2005-2009.zip"),
+                "P1077" to "Intake manifold runner (tuning) control fault at low engine speed")
+            from(bulletin("Honda", "010902", "Sep 2002", "638114", "${NHTSA_FILE}2000-2004.zip"),
+                "P1298" to "Electrical load detector (ELD) circuit voltage high")
+            from(bulletin("Honda", "unnumbered", "Feb 2014", "10139609", "${NHTSA_PDF}2014/MC-10139609-9999.pdf"),
+                "P1441" to "EVAP flow while purge is off")
+            from(bulletin("Honda", "A17-012", "Jun 2017", "10116731", "${NHTSA_PDF}2017/MC-10116731-9999.pdf"),
+                "P154A" to "Battery sensor internal fault")
+            from(bulletin("Acura", "unnumbered", "Apr 2014", "10120780", "${NHTSA_PDF}2014/MC-10120780-9999.pdf"),
+                "P16E3" to "Battery sensor communication (LIN) error")
+            from(bulletin("Honda", "A18-079", "Jul 2018", "10143164", "${NHTSA_PDF}2018/MC-10143164-9999.pdf"),
+                "P100C" to "Electric variable valve timing (VTC) motor speed signal circuit")
+            from(bulletin("Honda", "030022", "Aug 2003", "10003047", "${NHTSA_FILE}2000-2004.zip"),
+                "P1706" to "Transmission range switch circuit open")
+            from(bulletin("Honda", "unnumbered", "Jun 2014", "10129307", "${NHTSA_PDF}2014/MC-10129307-9999.pdf"),
+                "P1705" to "Transmission range switch circuit shorted")
+            from(bulletin("Honda", "A15-048", "Aug 2015", "10107128", "${NHTSA_PDF}2015/SB-10107128-9340.pdf"),
+                "P16F7" to "Starter cut relay stuck on")
+            from(bulletin("Honda", "010101", "Jan 2001", "617880", "${NHTSA_FILE}2000-2004.zip"),
+                "P1381" to "Cylinder position (CYP) sensor signal drops out")
+            from(bulletin("Honda", "603", "Jun 2003", "10003200", "${NHTSA_FILE}2000-2004.zip"),
+                "P1361" to "Top dead centre (TDC) sensor fault")
+            from(bulletin("Honda", "A16053", "Aug 2016", "10084781", "${NHTSA_PDF}2016/SB-10084781-2280.pdf"),
+                "P1890" to "CVT (automatic gearbox) speed control fault")
+        },
+        Make.FORD to buildMap {
+            from(bulletin("Ford", "17582", "Feb 2004", "10008141", "${NHTSA_FILE}2000-2004.zip"),
+                "P1000" to "OBD self-tests not finished yet (normal for a while after codes are cleared)")
+            from(FORD_2004,
+                "P1131" to "Upstream O2 sensor not switching, reads lean (bank 1)",
+                "P1132" to "Upstream O2 sensor not switching, reads rich (bank 1)",
+                "P1151" to "Upstream O2 sensor not switching, reads lean (bank 2)",
+                "P1152" to "Upstream O2 sensor not switching, reads rich (bank 2)",
+                "P1450" to "Unable to bleed up fuel tank vacuum (too much vacuum in the EVAP system)",
+                "P1451" to "EVAP canister vent solenoid circuit",
+                "P1400" to "EGR pressure (DPFE) sensor circuit low",
+                "P1401" to "EGR pressure (DPFE) sensor circuit high",
+                "P1405" to "EGR pressure (DPFE) sensor upstream hose off or blocked",
+                "P1406" to "EGR pressure (DPFE) sensor downstream hose off or blocked",
+                "P1409" to "EGR vacuum regulator circuit open or shorted",
+                "P1309" to "Ignition timing chip (AICE) communication fault",
+                "P1289" to "Cylinder head temperature sensor circuit high",
+                "P1290" to "Cylinder head temperature sensor circuit low",
+                "P1299" to "Engine overheating: fail-safe cooling mode active",
+                "P1233" to "Fuel pump driver module offline",
+                "P1235" to "Fuel pump control out of range",
+                "P1237" to "Fuel pump secondary circuit",
+                "P1380" to "Camshaft timing actuator circuit (bank 1)",
+                "P1381" to "Camshaft timing over-advanced (bank 1)",
+                "P1383" to "Camshaft timing over-retarded (bank 1)",
+                "P1385" to "Camshaft timing actuator circuit (bank 2)",
+                "P1386" to "Camshaft timing over-advanced (bank 2)",
+                "P1388" to "Camshaft timing over-retarded (bank 2)",
+                "P1351" to "Ignition diagnostic monitor (IDM) circuit",
+                "P1633" to "Engine computer keep-alive memory power lost",
+                "P1639" to "Vehicle ID block not programmed or corrupted")
+            from(FORD_2020,
+                "P1336" to "Crankshaft/camshaft sensors not in step (noisy crankshaft sensor)",
+                "P1090" to "Fuel rail pressure sensor reading stuck",
+                "P100F" to "Wastegate control pressure and barometric pressure don't agree",
+                "P1012" to "Wastegate control pressure sensor circuit low",
+                "P1013" to "Wastegate control pressure sensor circuit high",
+                "P1015" to "Wastegate control pressure lower than expected",
+                "P144A" to "EVAP purge line blocked",
+                "P144C" to "EVAP purge check valve performance",
+                "P139A" to "EGR pressure sensor hoses swapped",
+                "P130D" to "Severe engine knock: engine power limited",
+                "P1674" to "Engine computer software corrupted")
+        },
+        Make.GM to buildMap {
+            from(GM_2004,
+                "P1125" to "Several accelerator pedal sensor faults: limp-home mode",
+                "P1134" to "O2 sensor slow to switch rich/lean (bank 1 sensor 1)",
+                "P1153" to "O2 sensor not switching enough (bank 2 sensor 1)",
+                "P1154" to "O2 sensor slow to switch rich/lean (bank 2 sensor 1)",
+                "P1258" to "Engine overheating: coolant protection mode active",
+                "P1380" to "Misfire check: rough-road data not available (ABS fault)",
+                "P1381" to "Misfire check: rough-road signal from the ABS module lost",
+                "P1404" to "EGR valve not closing fully",
+                "P1518" to "Communication fault between engine computer and throttle control module")
+            from(GM_2012_G05A,
+                "P1101" to "Intake air flow system performance",
+                "P1133" to "O2 sensor not switching enough (bank 1 sensor 1)",
+                "P1516" to "Throttle not where commanded (throttle actuator position)",
+                "P1682" to "Ignition voltage supplies don't agree",
+                "P16F3" to "Engine computer internal memory check failed")
+            from(GM_2012_G04,
+                "P1174" to "Air/fuel mixture uneven between cylinders (bank 1)",
+                "P1175" to "Air/fuel mixture uneven between cylinders (bank 2)")
+        },
+        Make.CHRYSLER to buildMap {
+            from(bulletin("FCA", "18-103-16 Rev. B", "17 Nov 2016", "10121873", "${NHTSA_PDF}2016/MC-10121873-9999.pdf"),
+                "P1004" to "Intake short runner valve control performance")
+            from(bulletin("FCA", "18-009-16 Rev. B", "4 Aug 2016", "10084053", "${NHTSA_PDF}2016/SB-10084053-0699.pdf"),
+                "P1066" to "Cylinder 1 valve-lift oil solenoid: switch-off time out of range",
+                "P1068" to "Cylinder 2 valve-lift oil solenoid: switch-off time out of range",
+                "P106A" to "Cylinder 3 valve-lift oil solenoid: switch-off time out of range",
+                "P106C" to "Cylinder 4 valve-lift oil solenoid: switch-off time out of range",
+                "P1185" to "Pressure sensors don't agree")
+            from(bulletin("FCA", "18-009-15 Rev. E", "1 Sep 2015", "10148653", "${NHTSA_PDF}2015/MC-10148653-9999.pdf"),
+                "P1128" to "Closed-loop fuel control not reached (bank 1)")
+            from(bulletin("FCA", "18-039-24", "2 May 2024", "11001126", "${NHTSA_PDF}2024/MC-11001126-0001.pdf"),
+                "P1129" to "Closed-loop fuel control not reached (bank 2)")
+            from(bulletin("FCA", "18-055-19 Rev. A", "19 Nov 2019", "10169244", "${NHTSA_PDF}2019/MC-10169244-9999.pdf"),
+                "P1206" to "Fuel pump control module: open circuit to the fuel pump")
+            from(bulletin("FCA", "18-040-17 Rev. A", "24 Jun 2017", "10138930", "${NHTSA_PDF}2017/MC-10138930-9999.pdf"),
+                "P1404" to "EGR valve closed-position performance")
+            from(bulletin("Chrysler", "18-005-13", "23 Jan 2013", "10189382", "${NHTSA_PDF}2013/MC-10189382-9999.pdf"),
+                "P1451" to "Diesel particulate filter system performance")
+            from(bulletin("FCA", "18-037-16", "23 Apr 2016", "10076305", "${NHTSA_PDF}2016/SB-10076305-3639.pdf"),
+                "P1477" to "Intake air diverter valve position sensor circuit shorted to ground")
+            from(bulletin("FCA", "18-052-19 Rev. A", "22 Oct 2019", "10168471", "${NHTSA_PDF}2019/MC-10168471-9999.pdf"),
+                "P1507" to "Crankcase filter restricted")
+            from(bulletin("FCA", "18-086-17", "21 Sep 2017", "10121808", "${NHTSA_PDF}2017/MC-10121808-9999.pdf"),
+                "P1524" to "Oil pressure out of range: camshaft timing control switched off")
+            from(bulletin("Chrysler", "18-025-08", "13 Jun 2008", "10025362", "${NHTSA_FILE}2005-2009.zip"),
+                "P1607" to "Engine computer internal shutdown timer check failed")
+            from(bulletin("FCA", "21-026-19 Rev. A", "5 Dec 2019", "10170380", "${NHTSA_PDF}2019/MC-10170380-9999.pdf"),
+                "P1614" to "A control module reset itself and recovered")
+            from(bulletin("FCA", "08-013-21", "16 Jan 2021", "10187119", "${NHTSA_PDF}2021/MC-10187119-9999.pdf"),
+                "P1625" to "Park pawl system fault")
+            from(bulletin("Stellantis", "08-261-24", "28 Dec 2024", "11012241", "${NHTSA_PDF}2025/MC-11012241-0001.pdf"),
+                "P1626" to "Park pawl motor stuck")
+            from(bulletin("FCA", "21-018-17 Rev. A", "29 Jun 2017", "10138937", "${NHTSA_PDF}2017/MC-10138937-9999.pdf"),
+                "P1720" to "Transmission output speed and wheel speed don't agree")
+            from(bulletin("FCA", "18-091-16", "26 Jul 2016", "10136532", "${NHTSA_PDF}2016/MC-10136532-9999.pdf"),
+                "P1775" to "Transmission solenoid switch valve stuck in the torque converter clutch position")
+            from(bulletin("DaimlerChrysler", "2100804", "16 Oct 2004", "10008383", "${NHTSA_FILE}2000-2004.zip"),
+                "P1776" to "Transmission solenoid switch valve stuck in the low/reverse position")
+            from(bulletin("FCA", "18-012-16", "11 Feb 2016", "10118801", "${NHTSA_PDF}2016/MC-10118801-9999.pdf"),
+                "P1296" to "EGR slow to respond (flow increasing)",
+                "P1297" to "EGR slow to respond (flow decreasing)",
+                "P1289" to "NOx sensor (bank 1 sensor 2) zero reading too low")
+            from(bulletin("FCA", "18-018-14 Rev. D", "17 Oct 2014", "10139789", "${NHTSA_PDF}2014/MC-10139789-9999.pdf"),
+                "P1288" to "NOx sensor (bank 1 sensor 2) zero reading too high")
+            from(bulletin("FCA", "18-045-16", "16 Apr 2016", "10076306", "${NHTSA_PDF}2016/SB-10076306-3639.pdf"),
+                "P1217" to "Active exhaust valve 1 performance",
+                "P121B" to "Active exhaust valve 2 performance")
+            from(bulletin("FCA", "18-093-16", "30 Jul 2016", "10084060", "${NHTSA_PDF}2016/SB-10084060-0699.pdf"),
+                "P1239" to "Engine oil temperature too low")
+            from(bulletin("FCA", "18-084-16", "15 Jul 2016", "10121676", "${NHTSA_PDF}2016/MC-10121676-9999.pdf"),
+                "P1621" to "O2 sensor reference voltage circuit low",
+                "P1622" to "O2 sensor reference voltage circuit high")
+            from(bulletin("Chrysler", "25-004-12", "18 Dec 2012", "10128943", "${NHTSA_PDF}2012/MC-10128943-9999.pdf"),
+                "P113C" to "O2 sensor power supply circuit performance")
+            from(bulletin("FCA", "18-066-14", "26 Nov 2014", "10139867", "${NHTSA_PDF}2014/MC-10139867-9999.pdf"),
+                "P113D" to "O2 sensor slow response (bank 1 sensor 1)")
+            from(bulletin("FCA", "18-098-16", "2 Sep 2016", "10121721", "${NHTSA_PDF}2016/MC-10121721-9999.pdf"),
+                "P1115" to "Temperature sensors don't agree")
+            from(bulletin("Stellantis", "1804222REVC", "19 Oct 2022", "10227750", "${NHTSA_PDF}2022/MC-10227750-9999.pdf"),
+                "P152F" to "Bonnet (hood) switches 1 and 2 don't agree")
+            from(bulletin("FCA", "18-035-19 Rev. A", "16 May 2019", "10162559", "${NHTSA_PDF}2019/MC-10162559-9999.pdf"),
+                "P141B" to "Starter control circuit 1 performance",
+                "P141C" to "Starter control circuit 2 performance")
+        },
+        Make.HYUNDAI_KIA to buildMap {
+            from(bulletin("Kia", "VPI1802_TSB_R1", "27 Aug 2018", "10144240", "${NHTSA_PDF}2018/MC-10144240-9999.pdf"),
+                "P1326" to "Knock sensor detection system (KSDS): possible engine bearing wear, limp-home mode")
+            from(bulletin("Hyundai", "22-01-043H", "5 May 2022", "10213718", "${NHTSA_PDF}2022/MC-10213718-0001.pdf"),
+                "P1327" to "Piston ring noise detected by the engine computer (check-engine light flashes)")
+        },
+        Make.VOLKSWAGEN to buildMap {
+            from(bulletin("Volkswagen", "TT 20-13-01", "10 Oct 2014", "10121536", "${NHTSA_PDF}2014/MC-10121536-9999.pdf"),
+                "P1250" to "Fuel level too low (clears after refuelling and a drive of about 10 miles)")
+            from(bulletin("Volkswagen", "TT 24-13-03", "23 May 2014", "10124417", "${NHTSA_PDF}2014/MC-10124417-9999.pdf"),
+                "P130A" to "Cylinder switched off after heavy misfiring")
+        },
+        Make.AUDI to buildMap {
+            from(bulletin("Audi", "TSB-24-10-02", "Jan 2010", "10034344", "${NHTSA_FILE}2010-2014.zip"),
+                "P310B" to "Low-pressure fuel system: fuel pressure out of range")
+        },
     )
 
     /** Listed codes that replace a generated family entry, for the checks (a typo would show up here). */
     internal fun overriddenFamilyCodes(): Set<String> = generated().keys.intersect(LISTED.map { it.first }.toSet())
 
-    /** Manufacturer tables, for the checks. */
-    internal val manufacturerTables get() = MANUFACTURER
+    /** Manufacturer tables (code → description), for the checks. */
+    internal val manufacturerTables: Map<Make, Map<String, String>>
+        get() = MANUFACTURER.mapValues { (_, t) -> t.mapValues { it.value.text } }
+
+    /** Manufacturer tables with each entry's source, for the checks. */
+    internal val manufacturerEntries: Map<Make, Map<String, MakerCode>> get() = MANUFACTURER
 }
