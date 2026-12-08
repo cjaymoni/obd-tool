@@ -135,6 +135,8 @@ object ObdController {
         val ctx = appContext
         if (!launchChecked && ctx != null) {
             launchChecked = true
+            // the maker code lists take a moment to read: do it now, off the main thread, not at the first code shown
+            io.execute { DtcDescriptions.preloadLists() }
             loadUnits(ctx)
             chosenCarId = carPrefs(ctx).getString(KEY_CURRENT_CAR, null)
             registerUsbReceiver(ctx)

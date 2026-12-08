@@ -173,7 +173,8 @@ private fun computerListChecks(check: (String, Boolean) -> Unit) {
         AllComputers.makeOf("—", "lexus rx 350") == Make.TOYOTA && AllComputers.makeOf(null, "Ford") == Make.FORD &&
         AllComputers.makeOf(null, "GMC Sierra") == Make.GM)
     check("make: none", AllComputers.makeOf(null, null) == null && AllComputers.makeOf(null, "") == null &&
-        AllComputers.makeOf(null, "Mercedes-Benz") == null && AllComputers.makeOf(null, "Fordson") == null)
+        AllComputers.makeOf(null, "Volvo") == null && AllComputers.makeOf(null, "Fordson") == null)
+    check("make: from a name the lists added", AllComputers.makeOf(null, "Mercedes-Benz") == Make.MERCEDES)
 
     check("older car: only the engine, said plainly", AllComputers.unavailableReason(isCan = false, is29bit = false) == AllComputers.ENGINE_ONLY &&
         AllComputers.ENGINE_ONLY.contains("only the engine"))
