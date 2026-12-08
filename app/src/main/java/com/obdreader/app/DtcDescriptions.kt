@@ -504,8 +504,8 @@ object DtcDescriptions {
                 "P10A0" to "Valvematic (variable intake valve lift) angle doesn't match: seen by its sensor",
                 "P1055" to "Valvematic (variable intake valve lift) angle doesn't match: seen by the engine computer")
             from(bulletin("Toyota", "T-SB-0230-12 Rev", "17 Oct 2013", "10132097", "${NHTSA_PDF}2013/MC-10132097-9999.pdf"),
-                "P1440" to "Electrical fault in the air pump's valve to the exhaust (bank 1)",
-                "P1443" to "Electrical fault in the air pump's valve to the exhaust (bank 2)",
+                "P1440" to "Electrical fault in the secondary air system's control valve (bank 1)",
+                "P1443" to "Electrical fault in the secondary air system's control valve (bank 2)",
                 "P1441" to "Second air-injection valve won't close (bank 1)",
                 "P1444" to "Second air-injection valve won't close (bank 2)",
                 "P1442" to "Second air-injection valve won't open (bank 1)",
@@ -542,7 +542,7 @@ object DtcDescriptions {
             from(bulletin("Honda", "unnumbered", "Jun 2014", "10129307", "${NHTSA_PDF}2014/MC-10129307-9999.pdf"),
                 "P1705" to "Gear selector position switch: short circuit")
             from(bulletin("Honda", "A15-048", "Aug 2015", "10107128", "${NHTSA_PDF}2015/SB-10107128-9340.pdf"),
-                "P16F7" to "Starter-blocking relay won't switch off")
+                "P16F7" to "Starter cut-off relay stuck switched on")
             from(bulletin("Honda", "010101", "Jan 2001", "617880", "${NHTSA_FILE}2000-2004.zip"),
                 "P1381" to "Cylinder position (CYP) sensor signal drops out")
             from(bulletin("Honda", "603", "Jun 2003", "10003200", "${NHTSA_FILE}2000-2004.zip"),
