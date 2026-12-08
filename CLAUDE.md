@@ -339,8 +339,12 @@ such as "Fuel and air system fault (this code isn't in the app's list)", which c
 quieter or offer a web search) and whether it's `manufacturerSpecific`, with the `make` it applies to.
 A known maker code also has a `source` (`DtcSource`: `title`, `documentId`, `url`, `read`), the maker
 document or service bulletin its description was written from, e.g. for a "Source" line or link on the
-fault screen; null for generic codes and fallbacks. Makes with codes: Toyota/Lexus, Honda/Acura,
-Ford/Lincoln, GM (US brands), Chrysler/Dodge/Jeep/Ram, Hyundai/Kia, Volkswagen and Audi (a few each).
+fault screen (`read` is the date its link and code meanings were last checked); null for generic codes
+and fallbacks. Maker codes (127): Toyota/Lexus 18, Honda/Acura 17, Ford/Lincoln 39 (not European-built
+Fords, VIN WF0…), GM's US brands 16 (Korean-built KL… cars from model year 2012 only),
+Chrysler/Dodge/Jeep/Ram 32 (each only from the model year its bulletin covers; a VIN whose year can't
+be read gets the fallback), Hyundai/Kia 2, Volkswagen 2, Audi 1. Other makes, and Opel/Vauxhall,
+always get the fallback (a WF0 or older KL… car is still named Ford or GM in `make`).
 `Session.freeze: Pair<String?, List<Pair<label, value>>>?`: the code that triggered it plus
 label/value rows, with values already in the chosen units (they follow a change of units when read
 again); `null` = not read yet; empty = car has none. The numbers themselves are in

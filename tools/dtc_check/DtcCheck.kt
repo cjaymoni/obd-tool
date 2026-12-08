@@ -114,6 +114,8 @@ fun main() {
     makerSources(d)
     eachMakeLooksUp(d)
     europeanAndRemoved(d)
+    modelYears(d)
+    ownWording(d)
 
     println(if (failures == 0) "ALL PASSED" else "$failures FAILED")
     if (failures > 0) kotlin.system.exitProcess(1)
@@ -136,6 +138,8 @@ private fun makerSources(d: DtcDescriptions) {
     if (offSite.isNotEmpty()) println("      off-site: ${offSite.joinToString { "${it.first} ${it.second} ${it.third.source.url}" }}")
     check("every date read is an ISO date", entries.all { Regex("\\d{4}-\\d{2}-\\d{2}").matches(it.third.source.read) })
     check("maker descriptions are one short line", entries.all { it.third.text.length <= 100 && '\n' !in it.third.text })
+    check("no code is listed twice for one make", d.duplicateMakerCodes.isEmpty())
+    if (d.duplicateMakerCodes.isNotEmpty()) println("      twice: ${d.duplicateMakerCodes}")
     check("info() gives the source of a maker code", entries.all { (make, code, e) ->
         d.info(code, VIN_OF.getValue(make)).source == e.source
     })
@@ -151,7 +155,7 @@ private val VIN_OF = mapOf(
     DtcDescriptions.Make.HONDA to HONDA_VIN,
     DtcDescriptions.Make.FORD to "1FAFP34P63W123456",
     DtcDescriptions.Make.GM to "1G1ZD5ST0JF000001",
-    DtcDescriptions.Make.CHRYSLER to "1C4RJFAG0FC000001",
+    DtcDescriptions.Make.CHRYSLER to "1C4RJFAG0SC000001", // a 2025: every Chrysler entry applies
     DtcDescriptions.Make.HYUNDAI_KIA to "KMHDH4AE0FU000001",
     DtcDescriptions.Make.VOLKSWAGEN to "3VWD17AJ0FM000001",
     DtcDescriptions.Make.AUDI to "WAUFFAFL0CN000001",
@@ -164,10 +168,10 @@ private fun eachMakeLooksUp(d: DtcDescriptions) {
         Triple(DtcDescriptions.Make.TOYOTA, "P1604", "Engine hard to start (startability fault)"),
         Triple(DtcDescriptions.Make.HONDA, "P1457", "EVAP leak (canister side)"),
         Triple(DtcDescriptions.Make.FORD, "P1450", "Unable to bleed up fuel tank vacuum (too much vacuum in the EVAP system)"),
-        Triple(DtcDescriptions.Make.GM, "P1101", "Intake air flow system performance"),
+        Triple(DtcDescriptions.Make.GM, "P1101", "Measured intake air flow doesn't match what the engine expects"),
         Triple(DtcDescriptions.Make.CHRYSLER, "P1607", "Engine computer internal shutdown timer check failed"),
         Triple(DtcDescriptions.Make.HYUNDAI_KIA, "P1326", "Knock sensor detection system (KSDS): possible engine bearing wear, limp-home mode"),
-        Triple(DtcDescriptions.Make.VOLKSWAGEN, "P1250", "Fuel level too low (clears after refuelling and a drive of about 10 miles)"),
+        Triple(DtcDescriptions.Make.VOLKSWAGEN, "P1250", "Fuel level too low (clears after refuelling and a drive of at least 10 miles)"),
         Triple(DtcDescriptions.Make.AUDI, "P310B", "Low-pressure fuel system: fuel pressure out of range"),
     )
     for ((make, code, text) in lookups) {
@@ -199,7 +203,164 @@ private fun europeanAndRemoved(d: DtcDescriptions) {
     // old entries no maker document confirmed were removed: they now fall back for their make
     for ((code, vin) in listOf("P1656" to TOYOTA_VIN, "P1009" to HONDA_VIN, "P1259" to HONDA_VIN, "P1399" to HONDA_VIN,
             "P1130" to VIN_OF.getValue(DtcDescriptions.Make.FORD), "P1150" to VIN_OF.getValue(DtcDescriptions.Make.FORD),
-            "P1281" to VIN_OF.getValue(DtcDescriptions.Make.CHRYSLER), "P1684" to VIN_OF.getValue(DtcDescriptions.Make.CHRYSLER))) {
+            "P1281" to VIN_OF.getValue(DtcDescriptions.Make.CHRYSLER), "P1684" to VIN_OF.getValue(DtcDescriptions.Make.CHRYSLER),
+            // diesel-only codes whose numbers meant other things on older Chryslers
+            "P1288" to VIN_OF.getValue(DtcDescriptions.Make.CHRYSLER), "P1289" to VIN_OF.getValue(DtcDescriptions.Make.CHRYSLER),
+            "P1296" to VIN_OF.getValue(DtcDescriptions.Make.CHRYSLER), "P1297" to VIN_OF.getValue(DtcDescriptions.Make.CHRYSLER))) {
         check("unconfirmed $code was removed", !d.info(code, vin).known && d.info(code, vin).make != null)
     }
 }
+
+/** Model years from the VIN, and the codes that only hold from a model year or only for some VIN prefixes. */
+private fun modelYears(d: DtcDescriptions) {
+    check("model year: 1996 (T, digit in 7th place)", d.modelYear("1J4FJ68S4TL000001") == 1996)
+    check("model year: 2005 (5)", d.modelYear("1B3ES56C35D000001") == 2005)
+    check("model year: 2015 (F, letter in 7th place)", d.modelYear("1C4RJFAG0FC000001") == 2015)
+    check("model year: 2025 (S, letter in 7th place)", d.modelYear("1C4RJFAG0SC000001") == 2025)
+    check("model year: unknown for a code that isn't a year (0, U, Z)",
+        listOf("1C4RJFAG00C000001", "1C4RJFAG0UC000001", "1C4RJFAG0ZC000001").all { d.modelYear(it) == null })
+    check("model year: unknown for a short VIN", d.modelYear("1C4RJ") == null)
+
+    val chrysler = d.manufacturerEntries.getValue(DtcDescriptions.Make.CHRYSLER)
+    check("every Chrysler entry is limited to a model year (their numbers were reused)", chrysler.values.all { it.validFrom != null })
+    for ((name, vin) in listOf("1996 Jeep (1J4)" to "1J4FJ68S4TL000001", "1990s Dodge (1B3)" to "1B3ES56C3VD000001",
+            "Chrysler with no readable year" to "1C4RJFAG00C000001")) {
+        val shown = chrysler.keys.filter { d.info(it, vin).known }
+        check("$name: no Chrysler entry from a modern bulletin applies", shown.isEmpty())
+        if (shown.isNotEmpty()) println("      shown: $shown")
+        check("$name: still named Chrysler/Dodge/Jeep/Ram", d.info("P1607", vin).make == "Chrysler/Dodge/Jeep/Ram")
+    }
+    check("P1626 (2024 on) not on a 2019 Jeep, shown on a 2025",
+        !d.info("P1626", "1C4RJFAG0KC000001").known && d.info("P1626", "1C4RJFAG0SC000001").known)
+    check("P1607 (2008 on) on a 2015 Jeep", d.info("P1607", "1C4RJFAG0FC000001").known)
+
+    // European Fords keep their name but not Ford's North American codes
+    val europeanFord = "WF0XXXGCDX8000001"
+    check("WF0 Ford is still named Ford", DtcDescriptions.Make.fromVin(europeanFord) == DtcDescriptions.Make.FORD &&
+        d.info("P1000", europeanFord).make == "Ford/Lincoln")
+    check("WF0 Ford gets no Ford table entry", d.manufacturerTables.getValue(DtcDescriptions.Make.FORD).keys.none { d.info(it, europeanFord).known })
+    check("a US Ford still gets P1000", d.info("P1000", VIN_OF.getValue(DtcDescriptions.Make.FORD)).known)
+
+    // Korean-built Chevrolets: GM's table only from 2012
+    val gm = d.manufacturerTables.getValue(DtcDescriptions.Make.GM).keys
+    val daewooEra = "KL1TD56698B000001" // 2008
+    val newKorean = "KL1JC5SB0FB000001" // 2015
+    check("Daewoo-era Chevrolet (KL1, 2008) gets no GM table entry", gm.none { d.info(it, daewooEra).known } &&
+        d.info("P1101", daewooEra).make == DtcDescriptions.Make.GM.label)
+    check("2015 Korean-built Chevrolet (KL1) gets GM's table", gm.all { d.info(it, newKorean).known })
+    check("KL1 with no readable year falls back", !d.info("P1101", "KL1JC5SB00B000001").known)
+}
+
+/**
+ * The maker's own titles for the codes, as the source documents word them. Kept here in the checks only,
+ * never in the app, to make sure the app's descriptions are its own words and not the source's.
+ */
+private val SOURCE_TITLES: Map<String, String> = mapOf(
+    "TOYOTA P1604" to "Startability Malfunction", "TOYOTA P1605" to "Rough Idling",
+    "TOYOTA P107B" to "Fuel Rail Pressure Sensor \"B\" Circuit Range/Performance",
+    "TOYOTA P10A0" to "Valvematic Angle Difference [CSS]", "TOYOTA P1055" to "Valvematic Angle Difference [ECU]",
+    "TOYOTA P1440" to "Secondary Air Injection System Control Valve Circuit Bank 1",
+    "TOYOTA P1443" to "Secondary Air Injection System Control Valve Circuit Bank 2",
+    "TOYOTA P1441" to "Secondary Air Injection System Switching Valve No. 2 Bank 1 Stuck Open",
+    "TOYOTA P1444" to "Secondary Air Injection System Switching Valve No. 2 Bank 2 Stuck Open",
+    "TOYOTA P1442" to "Secondary Air Injection System Switching Valve No. 2 Bank 1 Stuck Close",
+    "TOYOTA P1445" to "Secondary Air Injection System Switching Valve No. 2 Bank 2 Stuck Close",
+    "TOYOTA P3190" to "Poor Engine Power", "TOYOTA P3191" to "Engine Does Not Start",
+    "TOYOTA P3000" to "HV Battery Control System Malfunction", "TOYOTA P1423" to "Fuel Tank Gross Leak",
+    "TOYOTA P1349" to "Variable Valve Timing (VVTi) Malfunction",
+    "HONDA P1456" to "EVAP Control System Leakage (Fuel Tank System)",
+    "HONDA P1457" to "EVAP Control System Leakage (EVAP Canister System)",
+    "HONDA P1486" to "Thermostat Range / Performance Problem", "HONDA P1163" to "Air Fuel Ratio Sensor Slow Response",
+    "HONDA P1122" to "Throttle Position Sensor Higher Than Expected",
+    "HONDA P1077" to "Intake Manifold Runner Control (IMRC) / Intake Manifold Tuning (IMT) System Malfunction (Low RPM)",
+    "HONDA P1298" to "ELD Circuit High Voltage", "HONDA P1441" to "EVAP System Flow During Non-Purge",
+    "HONDA P154A" to "Battery Sensor Internal Failure", "HONDA P16E3" to "PGM-FI Battery Sensor LIN Communication Error",
+    "HONDA P100C" to "Electric VTC Motor Speed Signal Circuit Malfunction", "HONDA P1706" to "Transmission Range Switch Open",
+    "HONDA P1705" to "Short in Transmission Range Circuit", "HONDA P16F7" to "Starter Inhibitor Relay Stuck On",
+    "HONDA P1381" to "Cylinder Position Sensor Intermittent Interruption", "HONDA P1361" to "TDC Sensor",
+    "HONDA P1890" to "CVT Speed Control System",
+    "FORD P1000" to "OBD Systems Readiness Test Not Complete",
+    "FORD P1131" to "Lack of switching, sensor indicates lean, Bank 1", "FORD P1132" to "Lack of switching, sensor indicates rich, Bank 1",
+    "FORD P1151" to "Lack of switching, sensor indicates lean, Bank 2", "FORD P1152" to "Lack of switching, sensor indicates rich, Bank 2",
+    "FORD P1450" to "Unable to Bleed Up Fuel Tank Vacuum", "FORD P1451" to "Canister Vent Solenoid Circuit",
+    "FORD P1400" to "DPFE Circuit Low", "FORD P1401" to "DPFE Circuit High", "FORD P1405" to "Upstream Hose Off or Plugged",
+    "FORD P1406" to "Downstream Hose Off or Plugged", "FORD P1409" to "EVR circuit open or shorted",
+    "FORD P1309" to "AICE chip communication failure", "FORD P1289" to "CHT high input", "FORD P1290" to "CHT low input",
+    "FORD P1299" to "Fail-safe cooling activated", "FORD P1233" to "FPDM disabled or offline",
+    "FORD P1235" to "Fuel pump control out of range", "FORD P1237" to "Fuel pump secondary circuit",
+    "FORD P1380" to "Camshaft Position Actuator Circuit (Bank 1)", "FORD P1381" to "Cam Position Actuator Over Advanced (Bank 1)",
+    "FORD P1383" to "Cam Position Actuator Over Retarded (Bank 1)", "FORD P1385" to "Camshaft Position Actuator Circuit (Bank 2)",
+    "FORD P1386" to "Cam Position Actuator Over Advanced (Bank 2)", "FORD P1388" to "Cam Position Actuator Over Retarded (Bank 2)",
+    "FORD P1351" to "IDM circuit malfunctioning", "FORD P1633" to "Loss of Keep Alive Memory (KAM) power",
+    "FORD P1639" to "VID block not programmed or corrupted", "FORD P1336" to "Noisy crank sensor, no cam/crank synchronization",
+    "FORD P1090" to "FRP stuck in range", "FORD P100F" to "Wastegate Control Pressure/BARO Correlation",
+    "FORD P1012" to "Wastegate Control Pressure Sensor Circuit Low", "FORD P1013" to "Wastegate Control Pressure Sensor Circuit High",
+    "FORD P1015" to "Wastegate Control Pressure Lower Than Expected", "FORD P144A" to "EVAP System Purge Vapor Line Restricted/Blocked",
+    "FORD P144C" to "Evaporative Emission System Purge Check Valve Performance", "FORD P139A" to "EGR Sensor \"C\" Hoses Reversed",
+    "FORD P130D" to "Engine Knock / Combustion Performance - Forced Limited Power",
+    "FORD P1674" to "Internal control module software corrupted",
+    "GM P1125" to "Accelerator Pedal Position (APP) System", "GM P1133" to "O2S Insufficient Switching Bank 1 Sensor 1",
+    "GM P1134" to "O2S Transition Time Ratio Bank 1 Sensor 1", "GM P1153" to "O2S Insufficient Switching Bank 2 Sensor 1",
+    "GM P1154" to "O2S Transition Time Ratio Bank 2 Sensor 1",
+    "GM P1258" to "Engine Coolant Overtemperature - Protection Mode Active",
+    "GM P1380" to "Misfire Detected - Rough Road Data Not Available",
+    "GM P1381" to "ABS System Rough Road Detection Communication Fault",
+    "GM P1404" to "Exhaust Gas Recirculation (EGR) Closed Position Performance",
+    "GM P1518" to "Throttle Actuator Control (TAC) Module Serial Data Circuit", "GM P1101" to "Inlet Airflow System Performance",
+    "GM P1516" to "Throttle Actuator Control (TAC) Module Throttle Actuator Position Performance",
+    "GM P1682" to "Ignition Voltage Correlation", "GM P16F3" to "Internal Control Module Redundant Memory Performance",
+    "GM P1174" to "Air Fuel Imbalance Bank 1", "GM P1175" to "Air Fuel Imbalance Bank 2",
+    "CHRYSLER P1004" to "Short Runner Valve Control Performance",
+    "CHRYSLER P1066" to "Cylinder 1 Oil Supply Solenoid Valve Switch Off Time Out Of Range",
+    "CHRYSLER P1068" to "Cylinder 2 Oil Supply Solenoid Valve Switch Off Time Out Of Range",
+    "CHRYSLER P106A" to "Cylinder 3 Oil Supply Solenoid Valve Switch Off Time Out Of Range",
+    "CHRYSLER P106C" to "Cylinder 4 Oil Supply Solenoid Valve Switch Off Time Out Of Range",
+    "CHRYSLER P1185" to "General Pressure Sensor Correlation", "CHRYSLER P1128" to "Closed Loop Fueling Not Achieved - Bank 1 Upstream",
+    "CHRYSLER P1129" to "Closed Loop Fueling Not Achieved - Bank 2 Upstream",
+    "CHRYSLER P1206" to "Fuel Pump Control Module Open Circuit To Fuel Pump", "CHRYSLER P1404" to "EGR Close Position Performance",
+    "CHRYSLER P1451" to "Diesel Particulate Filter System Performance",
+    "CHRYSLER P1477" to "Intake Air Diverter Valve Position Sensor Circuit Shorted To Ground",
+    "CHRYSLER P1507" to "Crankcase Filter Restriction", "CHRYSLER P1524" to "Oil Pressure Out Of Range - Camshaft Advance/Retard Disabled",
+    "CHRYSLER P1607" to "PCM Internal Shutdown Timer Rationality", "CHRYSLER P1614" to "ECU Reset-Recovery Occurred",
+    "CHRYSLER P1625" to "Park Pawl System Failure", "CHRYSLER P1626" to "Park Pawl Motor Stuck",
+    "CHRYSLER P1720" to "Output Speed Sensor-Wheel Speed Rationality",
+    "CHRYSLER P1775" to "Solenoid Switch Valve Latched In TCC Position", "CHRYSLER P1776" to "Solenoid Switch Valve Latched In LR Position",
+    "CHRYSLER P1217" to "Active Exhaust Valve 1 Performance", "CHRYSLER P121B" to "Active Exhaust Valve 2 Performance",
+    "CHRYSLER P1239" to "Engine Oil Temperature Too Low", "CHRYSLER P1621" to "O2 Sensor Reference Voltage Circuit Low",
+    "CHRYSLER P1622" to "O2 Sensor Reference Voltage Circuit High", "CHRYSLER P113C" to "O2 Sensor Power Supply Circuit Performance",
+    "CHRYSLER P113D" to "O2 Sensor 1/1 Slow Response", "CHRYSLER P1115" to "General Temperature Rationality",
+    "CHRYSLER P152F" to "Engine Hood Switch 2 / Engine Hood Switch 1 Correlation",
+    "CHRYSLER P141B" to "Starter Control 1 Circuit Performance", "CHRYSLER P141C" to "Starter Control 2 Circuit Performance",
+    "VOLKSWAGEN P1250" to "Fuel Level Too Low", "VOLKSWAGEN P130A" to "Hide Cylinder",
+    "AUDI P310B" to "Low Pressure Fuel System Regulation, Fuel Pressure Outside Tolerance",
+)
+
+private fun words(s: String): Set<String> = s.lowercase().split(Regex("[^a-z0-9]+")).filter { it.isNotEmpty() }.toSet()
+
+/** Share of words two phrases have in common (Jaccard): 1.0 = the same words. */
+private fun overlap(a: String, b: String): Double {
+    val x = words(a); val y = words(b)
+    return if (x.isEmpty() && y.isEmpty()) 1.0 else (x intersect y).size.toDouble() / (x union y).size
+}
+
+/** The app's descriptions are its own wording: none reuses (nearly) the same words as its source's title. */
+private fun ownWording(d: DtcDescriptions) {
+    val copied = d.manufacturerTables.flatMap { (make, t) ->
+        t.mapNotNull { (code, text) ->
+            val title = SOURCE_TITLES["${make.name} $code"] ?: return@mapNotNull null
+            "${make.name} $code: \"$text\" ~ \"$title\"".takeIf { overlap(text, title) >= COPY_OVERLAP }
+        }
+    }
+    check("no maker description copies its source's title", copied.isEmpty())
+    copied.forEach { println("      $it") }
+    val untitled = d.manufacturerTables.flatMap { (make, t) -> t.keys.map { "${make.name} $it" } }
+        .filter { it !in SOURCE_TITLES && it !in NO_TITLE }
+    check("every maker entry's source title is on file for the wording check", untitled.isEmpty())
+    if (untitled.isNotEmpty()) println("      no title: $untitled")
+}
+
+/** Word overlap at or above which a description counts as copied. */
+private const val COPY_OVERLAP = 0.75
+
+/** Entries whose source describes the code in a sentence rather than giving it a title. */
+private val NO_TITLE = setOf("TOYOTA P1135", "TOYOTA P1155", "HYUNDAI_KIA P1326", "HYUNDAI_KIA P1327")
