@@ -16,6 +16,11 @@ captures/
 # Machine-specific (contains your SDK path)
 local.properties
 
+# Release signing key and its passwords: never commit
+keystore.properties
+*.jks
+*.keystore
+
 # OS / editors
 .DS_Store
 *.swp
