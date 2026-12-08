@@ -169,7 +169,7 @@ MainActivity (UI)  ──calls──▶  ObdController (functionality)  ──fi
   `resetTrip()`, `startRecording()`, `stopRecording()`, `recordings()`, `shareIntent(file)`,
   `deleteRecording(file)`, `checkHistory()`, `checkDiff(record)`, `comebacks()`,
   `deleteCheck(id)`, `clearHistory()`, `exportHistoryIntent()`, `importHistoryIntent()`, `importHistory(uri)`,
-  `lastAdapterName()`, `forgetAdapter()`, `dismissAlert(kind)`, `cars()`, `addCar(details, isConnectedCar)`,
+  `lastAdapterName()`, `carAdapterName(car)`, `forgetAdapter()`, `dismissAlert(kind)`, `cars()`, `addCar(details, isConnectedCar)`,
   `updateCar(id, details)`, `selectCar(id)`, `deleteCar(id, deleteChecks)`, `assignCheck(checkId, carId)`,
   `connectedCarMake()`, `scanAllComputers()`,
   plus helpers for the device picker: `bluetoothPermissions()`, `hasBluetoothPermissions(ctx)`,
@@ -193,7 +193,8 @@ MainActivity (UI)  ──calls──▶  ObdController (functionality)  ──fi
 ```
 HistoryBackup.kt      check-history file format: backup/storage JSON, import checks, merge, CSV
 Alerts.kt             driving alert rules (thresholds, debounce, new-code detection): Alert, AlertKind
-AutoConnect.kt        remembered adapter + auto-connect-on-launch setting and rules; adapters that skip the
+AutoConnect.kt        remembered adapter + auto-connect-on-launch setting and rules (which saved cars' adapters
+                      to try, in what order, how many), adapter names, forgotten adapters; adapters that skip the
                       automatic VIN read
 VinAutoRead.kt        rules for reading the VIN by itself after connecting
 Units.kt              display units (metric / US / UK): converts and formats metric values for screens
@@ -581,20 +582,37 @@ notification (screen off / other app in front). On Android 13+ the notification 
 if the user grants `ObdController.notificationPermissions()`; ask for it once, for example after
 the first successful connection. The connection works either way.
 
-**Auto-connect:** the last adapter that connected successfully is remembered on the phone. When
-the app opens (first screen of the process only, not on a theme change), the controller connects
-to it by itself if `ObdController.autoConnect` is on (default) and, for a Bluetooth adapter,
-Bluetooth is on and permitted and the adapter is still paired, for a USB cable, it's plugged in (and
-also when it's plugged in later while the app is open), or for a Wi-Fi adapter, the phone is
+**Auto-connect:** the last adapter that connected successfully is remembered on the phone, and so is
+the adapter last used with each saved car (`Car.adapterKey`). When the app opens (first screen of the
+process only, not on a theme change), if `ObdController.autoConnect` is on (default), the controller
+tries by itself, in this order: the current car's adapter (so choosing a car with `selectCar` offline
+makes its adapter the first one tried), then the last adapter that connected, then the other saved
+cars' adapters, most recently used first. Each adapter once (two cars can share one), and only those
+it can reach now: for a Bluetooth adapter, Bluetooth is on and permitted and the adapter is still
+paired; for a USB cable, it's plugged in (and also when one of these cables is plugged in later while
+the app is open); or for a Wi-Fi adapter, the phone is
 on a Wi-Fi without internet whose addresses include the adapter's, like an adapter's own (so
 normally not on home Wi-Fi, and not on the emulator, whose Wi-Fi has internet; a home router on
-the adapter's subnet, e.g. 192.168.0.x, can still get one quiet attempt in the seconds before Android has checked its internet). You'll see the usual CONNECTING → CONNECTED callbacks. If that
-attempt fails (for example, the phone is away from the car), there is **no** `onConnectFailed`:
-the state goes back to OFFLINE with a `detail` starting "Couldn't connect automatically:" plus
-the reason. The UI should show that detail, since nothing else tells the user. Away from the car,
-the attempt can take 20–40 s; `disconnect()` cancels it straight away (so does picking another
-adapter or the demo), so offer a Cancel while CONNECTING. `lastAdapterName()` (null = none yet)
-and `forgetAdapter()` are for a settings row; these and `autoConnect` throw if used before
+the adapter's subnet, e.g. 192.168.0.x, can still get one quiet attempt in the seconds before Android has checked its internet).
+It tries at most 3, one after the other, stopping at the first that connects, and starts no new one
+once 45 s have passed. You'll see the usual CONNECTING → CONNECTED callbacks; while it moves to the
+next adapter the state stays CONNECTING (`onStateChanged(CONNECTING, null)` may come again). Which car
+it is then follows the usual rules (Saved cars, below): an adapter that belongs to another saved car
+doesn't make that car the current one by itself. If every attempt fails (for example, the phone is
+away from the car), there is **no** `onConnectFailed`:
+the state goes back to OFFLINE with one `detail` starting "Couldn't connect automatically:" plus
+the last reason, and the adapters tried when there were several ("… (tried OBDII, Vgate)"). The UI
+should show that detail, since nothing else tells the user. Away from the car,
+each attempt can take 20–40 s; `disconnect()` cancels it straight away, between adapters too (so does
+picking another adapter or the demo), so offer a Cancel while CONNECTING. `lastAdapterName()` (null =
+none yet) and `forgetAdapter()` are for a settings row. `forgetAdapter()` forgets the last adapter and
+stops auto-connect to every saved car's adapter until each connects again (so auto-connect waits for
+the next successful connection, as before); the cars keep their adapter, since it's how a car without
+a VIN is recognised. `carAdapterName(car)` names a car's adapter for My cars (#52): "OBDII",
+"IOS-Vlink (Bluetooth LE)", "Wi-Fi adapter 192.168.0.10:35000"; null = the car has no adapter yet (saved
+by hand and never connected). An adapter that never connected on this phone (a car from a backup) gets
+a plain name ("USB adapter", "Bluetooth adapter 00:1D:…", or its paired name). A car's adapter changes
+when the car is connected through another one. These and `autoConnect` throw if used before
 `attach()`. The detail text after the colon is technical (Android's own message), not user copy.
 The demo car is never remembered.
 

@@ -140,7 +140,7 @@ object ObdController {
             loadUnits(ctx)
             chosenCarId = carPrefs(ctx).getString(KEY_CURRENT_CAR, null)
             registerUsbReceiver(ctx)
-            connectLastAdapter(ctx)
+            startAutoConnect(ctx, autoConnectCandidates(ctx))
         }
     }
 
@@ -175,6 +175,7 @@ object ObdController {
 
     /** Call when the app is really closing (not on a theme change): stops everything. */
     fun shutdown() {
+        autoRun = null
         cancelConnect()
         stopPolling()
         stopBleScan()
@@ -398,9 +399,11 @@ object ObdController {
     /**
      * A connection that can't start: reported like any failed connect (with [quiet] and [keepIds] respected).
      * An adapter that's already connected stays connected: a refused cable is no reason to drop it.
+     * A quiet (automatic) attempt only starts when nothing else is connecting, or as auto-connect's next
+     * try while still CONNECTING: its failure goes through [runConnect] so auto-connect moves on.
      */
     private fun failConnect(reason: String, quiet: Boolean, keepIds: Boolean) {
-        if (!keepIds && state != State.OFFLINE) { // connected, or another connection is being made
+        if (!keepIds && !quiet && state != State.OFFLINE) { // connected, or another connection is being made
             Session.log("Couldn't connect to the USB adapter: $reason")
             if (!quiet) emit { it.onConnectFailed(reason) }
             return
@@ -455,15 +458,17 @@ object ObdController {
     }
 
     /**
-     * The remembered USB adapter was plugged in while the app is open: auto-connect, by the usual rules.
-     * Not once the app was closed (no screen), though the process may live on for a while.
+     * A USB adapter auto-connect knows (the last adapter, or a saved car's) was plugged in while the app is
+     * open: auto-connect to it, by the usual rules. Not once the app was closed (no screen), though the
+     * process may live on for a while.
      */
     private fun onUsbPlugged(ctx: Context, device: UsbDevice) {
         if (view == null) return
-        val saved = AutoConnect.saved(ctx) ?: return
-        if (saved.address != UsbAdapter.keyFor(device.vendorId, device.productId)) return
+        val key = UsbAdapter.keyFor(device.vendorId, device.productId)
+        val known = autoConnectCandidates(ctx).filter { it.address == key }
+        if (known.isEmpty()) return
         Session.log("USB adapter plugged in")
-        connectLastAdapter(ctx)
+        startAutoConnect(ctx, known)
     }
 
     /**
@@ -579,16 +584,38 @@ object ObdController {
 
     // ================================================================ auto-connect on launch
 
-    /** Connect to the last adapter by itself when the app opens. On by default; persisted. */
+    /**
+     * Connect by itself when the app opens: to the current car's adapter, the last adapter, or another
+     * saved car's (see [AutoConnect.candidates]). On by default; persisted.
+     */
     var autoConnect: Boolean
         get() = AutoConnect.isEnabled(requireContext("autoConnect"))
         set(on) = AutoConnect.setEnabled(requireContext("autoConnect"), on)
 
-    /** Name of the adapter auto-connect would use (Wi-Fi ones: "Wi-Fi adapter 192.168.0.10:35000"), or null if none has connected yet. */
+    /** Name of the last adapter that connected (Wi-Fi ones: "Wi-Fi adapter 192.168.0.10:35000"), or null if none has connected yet or it was forgotten. */
     fun lastAdapterName(): String? = AutoConnect.saved(requireContext("lastAdapterName"))?.name
 
-    /** Forget the remembered adapter (auto-connect then waits for the next successful connection). */
-    fun forgetAdapter() = AutoConnect.forget(requireContext("forgetAdapter"))
+    /**
+     * Name of the adapter last used with [car] ("OBDII", "IOS-Vlink (Bluetooth LE)", "Wi-Fi adapter
+     * 192.168.0.10:35000"), or null if it has none yet (saved by hand and never connected). An adapter that
+     * hasn't connected on this phone (e.g. a car from a backup) gets a plain name from its kind, or its
+     * paired Bluetooth name. Still shown after [forgetAdapter]: the car keeps it to recognise itself.
+     * Fine on the main thread; throws before [attach].
+     */
+    fun carAdapterName(car: Car): String? {
+        val ctx = requireContext("carAdapterName")
+        return car.adapterKey?.takeIf { it.isNotBlank() }?.let { adapterName(ctx, it) }
+    }
+
+    /**
+     * Forget the last adapter, and don't auto-connect to it or to any saved car's adapter until each one
+     * connects again (auto-connect then waits for the next successful connection). The cars keep their
+     * adapter for recognising the car and for [carAdapterName].
+     */
+    fun forgetAdapter() {
+        val ctx = requireContext("forgetAdapter")
+        AutoConnect.forget(ctx, CheckHistory.cars(ctx).map { it.adapterKey })
+    }
 
     /**
      * True if driving alerts can show as phone notifications: notifications are on for the app and
@@ -599,36 +626,93 @@ object ObdController {
     private fun requireContext(op: String): Context =
         checkNotNull(appContext) { "ObdController.$op called before attach()" }
 
+    /** An adapter's name: the one it last connected under, or one from its kind (see [carAdapterName]). */
+    private fun adapterName(ctx: Context, key: String): String =
+        AutoConnect.nameOf(ctx, key) ?: AutoConnect.fallbackName(key, pairedDevice(ctx, key)?.let { deviceName(it) })
+
+    /** The paired Bluetooth Classic device with [address], or null (none, Bluetooth off, or no permission). */
     @SuppressLint("MissingPermission") // bondedDevices is only read when hasBluetoothPermissions() is true
-    private fun connectLastAdapter(ctx: Context) {
-        val saved = AutoConnect.saved(ctx)
-        val usb = if (saved?.usb == true) pluggedUsb(ctx) else emptyList()
+    private fun pairedDevice(ctx: Context, address: String): BluetoothDevice? {
+        if (!hasBluetoothPermissions(ctx)) return null
+        val adapter = ctx.getSystemService(BluetoothManager::class.java)?.adapter?.takeIf { it.isEnabled } ?: return null
+        return adapter.bondedDevices.orEmpty().firstOrNull { it.address.equals(address, ignoreCase = true) }
+    }
+
+    /** The adapters auto-connect may try, best first (see [AutoConnect.candidates]). Main thread. */
+    private fun autoConnectCandidates(ctx: Context): List<AutoConnect.Adapter> {
+        val cars = CheckHistory.cars(ctx)
+        val current = cars.firstOrNull { it.id == chosenCarId }
+        fun of(car: Car) = AutoConnect.CarAdapter(car.adapterKey, car.lastUsedMs)
+        return AutoConnect.candidates(current?.let(::of), AutoConnect.saved(ctx), cars.map(::of),
+            AutoConnect.forgotten(ctx)) { key -> adapterName(ctx, key) }
+    }
+
+    /**
+     * Auto-connect on launch, or when a known USB cable is plugged in, while it goes from one adapter to the
+     * next: those still to try, when it began, and the names tried so far. Main thread; null when none is
+     * running. A user's connect or disconnect ends it ([runConnect], [disconnect]).
+     */
+    private class AutoConnectRun(val remaining: ArrayDeque<AutoConnect.Adapter>, val startedMs: Long) {
+        val tried = mutableListOf<String>()
+    }
+    private var autoRun: AutoConnectRun? = null
+
+    /**
+     * Try [candidates] quietly, one after the other, by [AutoConnect.plan]: at most [AutoConnect.MAX_TRIES]
+     * of those that can be reached now, stopping at the first that connects. Main thread.
+     */
+    @SuppressLint("MissingPermission") // bondedDevices is only read when hasBluetoothPermissions() is true
+    private fun startAutoConnect(ctx: Context, candidates: List<AutoConnect.Adapter>) {
+        val usb = if (candidates.any { it.usb }) pluggedUsb(ctx) else emptyList()
         val hasPermission = hasBluetoothPermissions(ctx)
         val adapter = ctx.getSystemService(BluetoothManager::class.java)?.adapter
         val bluetoothOn = adapter?.isEnabled == true
         val paired = if (hasPermission && bluetoothOn) adapter?.bondedDevices.orEmpty() else emptySet()
-        val decision = AutoConnect.decide(AutoConnect.isEnabled(ctx), saved, hasPermission, bluetoothOn,
+        val networks = if (candidates.any { it.wifi != null }) networkCandidates(ctx) else emptyList()
+        val plan = AutoConnect.plan(AutoConnect.isEnabled(ctx), candidates, hasPermission, bluetoothOn,
             paired.map { it.address }.toSet(), offline = state == State.OFFLINE,
-            onAdapterWifi = saved?.wifi?.let { WifiNetworks.onAdapterLikeWifi(networkCandidates(ctx), it) } == true,
+            onAdapterWifi = { WifiNetworks.onAdapterLikeWifi(networks, it) },
             usbPlugged = usb.map { it.key }.toSet())
-        when (decision) {
-            is AutoConnect.Decision.Wait -> Session.log("Auto-connect skipped: ${decision.skip.reason}")
-            is AutoConnect.Decision.Connect -> {
-                Session.log("Auto-connecting to ${saved?.name ?: decision.address}…")
-                val wifi = decision.wifi
-                val ble = decision.ble
-                val device = paired.firstOrNull { it.address.equals(decision.address, ignoreCase = true) }
-                val usbDevice = usb.firstOrNull { it.key == decision.address }?.device
-                when {
-                    wifi != null -> connectWifi(wifi, quiet = true)
-                    usbDevice != null -> connectUsb(usbDevice, quiet = true)
-                    ble != null && adapter != null ->
-                        connectBle(adapter.getRemoteDevice(ble), BleUart.nameFromDisplay(saved?.name), quiet = true)
-                    device != null -> connectBluetooth(device, quiet = true)
-                    else -> Session.log("Auto-connect skipped: ${decision.address} isn't paired") // decide() checked; can't happen
-                }
-            }
+        plan.skipped.forEach { (a, skip) -> Session.log("Auto-connect: not trying ${a.name}: ${skip.reason}") }
+        plan.wait?.let { Session.log("Auto-connect skipped: ${it.reason}"); return }
+        autoRun = AutoConnectRun(ArrayDeque(plan.tries), System.currentTimeMillis())
+        tryNextAdapter(ctx)
+    }
+
+    /** Start [autoRun]'s next attempt; an adapter gone since the plan counts as a failed try. Main thread. */
+    @SuppressLint("MissingPermission") // only adapters the plan found reachable, which needs the permission
+    private fun tryNextAdapter(ctx: Context) {
+        val run = autoRun ?: return
+        val next = run.remaining.removeFirstOrNull() ?: return
+        run.tried += next.name
+        Session.log("Auto-connecting to ${next.name}…")
+        val bluetooth = ctx.getSystemService(BluetoothManager::class.java)?.adapter
+        val wifi = next.wifi
+        val ble = next.ble
+        when {
+            wifi != null -> connectWifi(wifi, quiet = true)
+            next.usb -> pluggedUsb(ctx).firstOrNull { it.key == next.address }?.let { connectUsb(it.device, quiet = true) }
+                ?: autoTryFailed(ctx, "the USB adapter isn't plugged in")
+            ble != null && bluetooth != null ->
+                connectBle(bluetooth.getRemoteDevice(ble), BleUart.nameFromDisplay(next.name), quiet = true)
+            else -> pairedDevice(ctx, next.address)?.let { connectBluetooth(it, quiet = true) }
+                ?: autoTryFailed(ctx, "${next.name} isn't paired or Bluetooth is off")
         }
+    }
+
+    /**
+     * An auto-connect attempt failed for [reason]: try the next adapter while [AutoConnect.mayTryAnother],
+     * else go offline with [AutoConnect.failureDetail] (no [ObdView.onConnectFailed]). Main thread.
+     */
+    private fun autoTryFailed(ctx: Context, reason: String) {
+        Session.log("Auto-connect failed: $reason")
+        val run = autoRun
+        if (run != null && run.remaining.isNotEmpty()) {
+            if (AutoConnect.mayTryAnother(run.startedMs, System.currentTimeMillis())) { tryNextAdapter(ctx); return }
+            Session.log("Auto-connect: out of time, not trying ${run.remaining.joinToString { it.name }}")
+        }
+        autoRun = null
+        setState(State.OFFLINE, AutoConnect.failureDetail(reason, run?.tried.orEmpty()))
     }
 
     /** After a successful real connection: this is the adapter to auto-connect to next time. */
@@ -645,6 +729,7 @@ object ObdController {
         // a reconnect after a dropout (keepIds) always starts with the link already gone: it keeps the drive
         check(!keepIds || Session.link == null) { "a same-car reconnect must not replace an open link" }
         stopBleScan() // a scan slows a connection down
+        if (!quiet) autoRun = null // the user's own connection (or a reconnect) replaces auto-connect's next tries
 
         when {
             // another adapter is open (e.g. connecting from the developer menu): let go of it first,
@@ -705,6 +790,7 @@ object ObdController {
                         return@post
                     }
                     cancelPending = null
+                    autoRun = null // connected: no more adapters to try
                     setState(State.CONNECTED)
                     matchCar()
                     val pids = Session.activePids
@@ -730,9 +816,10 @@ object ObdController {
                         endDrive() // the reconnect failed: the drive is over
                     }
                     if (quiet) {
-                        // e.g. the app was opened away from the car: no error sheet, just stay offline
-                        Session.log("Auto-connect failed: $reason")
-                        setState(State.OFFLINE, "Couldn't connect automatically: $reason")
+                        // e.g. the app was opened away from the car: no error sheet; the next adapter, or offline
+                        val ctx = appContext
+                        if (ctx != null) autoTryFailed(ctx, reason)
+                        else setState(State.OFFLINE, AutoConnect.failureDetail(reason, emptyList()))
                     } else {
                         setState(State.OFFLINE)
                         emit { it.onConnectFailed(reason) }
@@ -755,6 +842,7 @@ object ObdController {
     }
 
     private fun disconnect(message: String, keepIds: Boolean) {
+        autoRun = null // a Disconnect while auto-connect is going stops it, including between adapters
         cancelConnect()
         stopPolling()
         Recorder.event("disconnected", message)
