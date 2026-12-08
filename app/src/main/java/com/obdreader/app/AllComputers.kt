@@ -229,21 +229,13 @@ object AllComputers {
         val knowsMake: Boolean,
         val stoppedEarly: Boolean = false,
         val restored: Boolean = true,
+        /**
+         * One plain line for the user about the read as it was made, e.g. "Asked 11 computers: 3 answered, 2 with
+         * codes (3 codes). 1 refused." Worked out when the read is made, so [afterEmissionsScan] keeps its counts
+         * (and adds a sentence saying the engine range's results were replaced).
+         */
+        val summary: String = describe(reports, codes, knowsMake, stoppedEarly),
     ) {
-        /** One plain line for the user, e.g. "Asked 11 computers: 3 answered, 2 with codes (3 codes). 1 refused." */
-        val summary: String
-            get() = buildString {
-                val answered = reports.count { it.outcome == Outcome.ANSWERED }
-                val withCodes = codes.mapNotNull { it.address }.distinct().size
-                append("Asked ${reports.size} computers: $answered answered")
-                append(if (codes.isEmpty()) ", no codes." else ", $withCodes with codes (${codes.size} codes).")
-                val refused = reports.count { it.outcome == Outcome.REFUSED }
-                if (refused > 0) append(" $refused refused.")
-                val unread = reports.count { it.outcome == Outcome.UNREADABLE || it.outcome == Outcome.BUSY || it.outcome == Outcome.NOT_ASKED }
-                if (unread > 0) append(" $unread couldn't be read.")
-                if (!knowsMake) append(" Only the standard addresses were asked: the app doesn't know where this make keeps its other computers.")
-                if (stoppedEarly) append(" Stopped before the last one.")
-            }
 
         /** How each computer answered, one line each, for the log or a developer screen. */
         fun lines(): List<String> = reports.map { r ->
@@ -257,9 +249,26 @@ object AllComputers {
          */
         fun afterEmissionsScan(): Scan {
             val engineRange = STANDARD.map { it.reply }.toSet()
-            return copy(reports = reports.filter { it.computer.reply !in engineRange },
-                codes = codes.filter { it.address !in engineRange })
+            val kept = reports.filter { it.computer.reply !in engineRange }
+            if (kept.size == reports.size) return this
+            return copy(reports = kept, codes = codes.filter { it.address !in engineRange }, summary = summary + REPLACED)
         }
+    }
+
+    /** Added to [Scan.summary] once the engine range's results are dropped by [Scan.afterEmissionsScan]. */
+    const val REPLACED = " The engine and gearbox results (7E0–7E7) have since been replaced by a later code scan."
+
+    private fun describe(reports: List<Report>, codes: List<Dtc>, knowsMake: Boolean, stoppedEarly: Boolean): String = buildString {
+        val answered = reports.count { it.outcome == Outcome.ANSWERED }
+        val withCodes = codes.mapNotNull { it.address }.distinct().size
+        append("Asked ${reports.size} computers: $answered answered")
+        append(if (codes.isEmpty()) ", no codes." else ", $withCodes with codes (${codes.size} codes).")
+        val refused = reports.count { it.outcome == Outcome.REFUSED }
+        if (refused > 0) append(" $refused refused.")
+        val unread = reports.count { it.outcome == Outcome.UNREADABLE || it.outcome == Outcome.BUSY || it.outcome == Outcome.NOT_ASKED }
+        if (unread > 0) append(" $unread couldn't be read.")
+        if (!knowsMake) append(" Only the standard addresses were asked: the app doesn't know where this make keeps its other computers.")
+        if (stoppedEarly) append(" Stopped before the last one.")
     }
 
     /**
@@ -278,7 +287,9 @@ object AllComputers {
      * @param knowsMake passed through to [Scan.knowsMake].
      * @param pause waits before asking a busy computer again (checks pass one that doesn't wait).
      * @throws IOException when the link breaks (the adapter is put back first, if the link still takes commands).
-     * @throws Failed for any other error, saying whether the adapter was put back.
+     * @throws Failed for any other error, saying whether the adapter was put back (never after an interrupt,
+     *   when nothing more is sent: the thread keeps its interrupt flag).
+     * On a link that isn't 11-bit CAN nothing is sent at all: every computer comes back NOT_ASKED.
      */
     fun run(
         link: ObdLink,
@@ -288,6 +299,11 @@ object AllComputers {
         stop: () -> Boolean = { false },
         pause: (Long) -> Unit = { Thread.sleep(it) },
     ): Scan {
+        // an older car's or 29-bit CAN's headers aren't these: ATSH7DF would set a wrong one, so touch nothing
+        if (!link.isCan || link.is29bit) {
+            log("All computers: not an 11-bit CAN car, nothing asked")
+            return Scan(computers.map { Report(it, Outcome.NOT_ASKED) }, emptyList(), knowsMake)
+        }
         if (!confirmed(link, HEADERS_ON)) {
             log("All computers: the adapter didn't switch reply headers on, which this read needs")
             return Scan(computers.map { Report(it, Outcome.NOT_ASKED) }, emptyList(), knowsMake, restored = putBack(link, log))
@@ -310,7 +326,7 @@ object AllComputers {
             throw e
         } catch (e: InterruptedException) {
             Thread.currentThread().interrupt() // keep the flag for whoever is stopping this thread; nothing more is sent
-            throw e
+            throw Failed(e, restored = false) // not put back, so the caller resets the adapter
         } catch (e: Exception) {
             throw Failed(e, restored = putBack(link, log))
         }

@@ -384,9 +384,10 @@ not read on this connection), **not** in `Session.dtcList`: `codes: List<Dtc>` (
 `reports` (one per computer: `computer.name`, `computer.system`, `computer.reply`, and `outcome` ANSWERED /
 REFUSED / BUSY / NO_ANSWER / UNREADABLE / NOT_ASKED, with `text(codeCount)` in words; its codes are the
 `codes` whose `address` is `computer.reply`), `knowsMake` (false = the make isn't known, so only the
-standard engine-range addresses were asked: say the ABS and airbags couldn't be reached) and `summary`.
-It's as of that read: a later "scan for codes" or code clear drops the engine range's reports and codes
-(7E0–7E7, which that scan has newer word on, and which a clear wipes) and keeps the rest; a code clear
+standard engine-range addresses were asked: say the ABS and airbags couldn't be reached) and `summary`
+(about the read as it was made). It's as of that read: a later "scan for codes" or code clear drops the
+engine range's reports and codes (7E0–7E7, which that scan has newer word on, and which a clear wipes) and
+keeps the rest, and `summary` then keeps its counts with a sentence added saying so; a code clear
 (Mode 04) doesn't reach the ABS, airbag and other computers, so their codes stay: don't promise the clear
 removes them. Which computers: every car's engine range (7E0–7E7), plus the ABS, airbag, body and
 instrument computers of Toyota/Lexus, Hyundai/Kia and Ford/Lincoln, by the make from the VIN (or the saved
@@ -396,7 +397,10 @@ there is no PERMANENT from these computers. **Older cars:** only the engine's co
 sentence to show ("On this car only the engine's codes can be read…"; also for 29-bit CAN cars, which
 aren't done yet); calling `scanAllComputers()` then only sends that sentence as `onMessage`. If the adapter
 doesn't confirm it's back to normal afterwards, the app reconnects to reset it (state detail "Resetting the
-adapter. Reconnecting…"); the read's result is kept. These codes aren't saved in the check history yet.
+adapter. Reconnecting…", even straight after another automatic reconnect); the read's result is kept
+through that reconnect. If the reconnect fails, the result stays in `Session.computerScan` while offline
+(like the VIN) until the next connection, so label it as from the last connection. The demo car never
+needs a reset. These codes aren't saved in the check history yet.
 On the demo car (CAN), the ABS answers with C0035 (warning light on), C0040 (pending) and U0100, the
 gearbox refuses, the airbag answers after a "busy" with no codes, the instruments don't answer; the older
 demo buses say engine only. The developer menu has "Read codes from every computer" until there's a screen (#55).

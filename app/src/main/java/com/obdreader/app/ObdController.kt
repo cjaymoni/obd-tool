@@ -776,8 +776,11 @@ object ObdController {
     /**
      * Called from the worker thread when the adapter link breaks, or the adapter needs resetting.
      * @param detail the state detail while it reconnects.
+     * @param isReset the app is resetting an adapter that didn't go back to normal, not recovering from a dropout:
+     *   it reconnects even within 20 s of the last automatic reconnect (that limit is against an adapter that keeps
+     *   dropping out; a reset follows one user action, so it can't loop).
      */
-    private fun onLinkLost(e: Exception, detail: String = DROPPED_OUT) {
+    private fun onLinkLost(e: Exception, detail: String = DROPPED_OUT, isReset: Boolean = false) {
         noteVinReadLoss()
         lostLink = Session.link // worker thread: polling skips this link instead of reporting it again
         Session.log("Link lost: ${e.message}")
@@ -788,7 +791,7 @@ object ObdController {
             // a USB cable that was pulled out: nothing to reconnect to (the unplug broadcast often comes later)
             if (target is AdapterTarget.Usb && isUnplugged(target)) { disconnect(USB_UNPLUGGED, false); return@post }
             val canRetry = !Session.isDemo && target != null &&
-                System.currentTimeMillis() - Session.lastAutoReconnect > 20_000
+                (isReset || System.currentTimeMillis() - Session.lastAutoReconnect > 20_000)
             if (target == null || !canRetry) { disconnect("Connection lost. Tap Connect to retry.", false); return@post }
             // Cheap adapters often reboot after a long reply: reconnect by ourselves.
             Session.lastAutoReconnect = System.currentTimeMillis()
@@ -900,10 +903,11 @@ object ObdController {
     /**
      * Report a broken link once, however many ticks run before the disconnect lands. Worker thread.
      * @param detail the state detail while it reconnects.
+     * @param isReset see [onLinkLost].
      */
-    private fun linkLost(l: ObdLink, e: IOException, detail: String = DROPPED_OUT) {
+    private fun linkLost(l: ObdLink, e: IOException, detail: String = DROPPED_OUT, isReset: Boolean = false) {
         if (l === lostLink) return
-        onLinkLost(e, detail)
+        onLinkLost(e, detail, isReset)
         lostLink = l
     }
 
@@ -1313,7 +1317,7 @@ object ObdController {
      */
     private fun resetAfterAllComputers(l: ObdLink) {
         Session.log("The adapter didn't confirm it's back to normal after reading every computer: reconnecting to reset it")
-        linkLost(l, IOException("Resetting the adapter after reading every computer"), RESETTING_ADAPTER)
+        linkLost(l, IOException("Resetting the adapter after reading every computer"), RESETTING_ADAPTER, isReset = true)
     }
 
     // ================================================================ Mode 06 test results

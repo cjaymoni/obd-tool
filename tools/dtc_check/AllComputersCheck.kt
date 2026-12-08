@@ -28,14 +28,14 @@ private fun frames(head: String, hex: String): String {
 /** A link that answers AT commands with OK (or [at]) and requests with [reply]; [addressed] is what toComputer passes. */
 private class FakeLink(
     private val addressed: Boolean = true,
+    override val isCan: Boolean = true,
+    override val protocol: String = "6",
     private val at: (String) -> String = { "OK" },
     private val reply: (to: String, cmd: String) -> String,
 ) : ObdLink {
     val sent = mutableListOf<String>()
     private var to = "7DF"
     override val isConnected = true
-    override val isCan = true
-    override val protocol = "6"
     override val elmVersion = "fake"
     override fun send(cmd: String, timeoutMs: Long): String {
         sent += cmd
@@ -200,6 +200,11 @@ private fun listKeepingChecks(check: (String, Boolean) -> Unit) {
     val onlyEngine = AllComputers.Scan(listOf(AllComputers.Report(engine, Outcome.ANSWERED)), listOf(engineUds), knowsMake = false)
     check("after an emissions scan: a read of the engine range only is left empty",
         onlyEngine.afterEmissionsScan().let { it.reports.isEmpty() && it.codes.isEmpty() })
+    check("after an emissions scan: the summary keeps the read's counts and says the engine range was replaced",
+        after.summary == read.summary + AllComputers.REPLACED &&
+            read.summary.startsWith("Asked 4 computers: 3 answered, 3 with codes (3 codes). 1 refused."))
+    check("after an emissions scan with no engine-range results: nothing changes, summary included",
+        after.afterEmissionsScan().summary == after.summary)
 }
 
 private fun demoChecks(check: (String, Boolean) -> Unit) {
@@ -240,8 +245,8 @@ private fun demoChecks(check: (String, Boolean) -> Unit) {
     val olderSent = mutableListOf<String>()
     val olderLogged = DemoLink(bus = DemoLink.Bus.KWP_FAST, clock = { now }, pause = {}, log = { if (it.startsWith("> ")) olderSent += it })
     val olderScan = AllComputers.run(olderLogged, AllComputers.computersFor(Make.TOYOTA), knowsMake = true, log = {}, pause = {})
-    check("older demo car: no computer is switched to or asked", olderScan.reports.all { it.outcome == Outcome.NOT_ASKED } &&
-        olderSent.none { "1902" in it || ("ATSH" in it && "ATSH7DF" !in it) })
+    check("older demo car: nothing sent, every computer not asked", olderScan.reports.all { it.outcome == Outcome.NOT_ASKED } &&
+        olderSent.isEmpty() && olderScan.codes.isEmpty())
     check("older demo car: answers no UDS request", older.send(AllComputers.REQUEST).contains("NO DATA"))
 }
 
@@ -294,6 +299,21 @@ private fun runChecks(check: (String, Boolean) -> Unit) {
     link = FakeLink(at = { if (it == "ATSH7DF") "?" else "OK" }) { _, _ -> throw IllegalStateException("bug") }
     failed = try { AllComputers.run(link, listOf(ABS), knowsMake = true, log = {}, pause = {}); null } catch (e: AllComputers.Failed) { e }
     check("run: another error with the put-back unconfirmed says so", failed != null && !failed.restored)
+
+    // interrupted (the app is closing): nothing more sent, and the caller is told it wasn't put back
+    link = FakeLink { _, _ -> throw InterruptedException() }
+    failed = try { AllComputers.run(link, listOf(ABS), knowsMake = true, log = {}, pause = {}); null } catch (e: AllComputers.Failed) { e }
+    val stillInterrupted = Thread.interrupted() // clears the flag for the checks that follow
+    check("run: an interrupt comes through as not put back, flag kept, nothing more sent",
+        failed?.cause is InterruptedException && !failed.restored && stillInterrupted && link.sent.last() == AllComputers.REQUEST)
+
+    // not 11-bit CAN: nothing at all is sent (ATH1 or ATSH7DF would change an older car's or 29-bit header)
+    for ((name, l) in listOf("29-bit CAN" to FakeLink(protocol = "7") { _, _ -> error("nothing should be asked") },
+        "older car" to FakeLink(isCan = false, protocol = "3") { _, _ -> error("nothing should be asked") })) {
+        scan = AllComputers.run(l, listOf(ENGINE, ABS), knowsMake = true, log = {}, pause = {})
+        check("run on $name: nothing sent, every computer not asked", l.sent.isEmpty() &&
+            scan.reports.all { it.outcome == Outcome.NOT_ASKED } && scan.codes.isEmpty())
+    }
 
     // told to stop while a computer is busy: not asked again
     var busyPauses = 0
