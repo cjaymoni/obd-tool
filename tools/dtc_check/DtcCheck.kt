@@ -105,7 +105,9 @@ fun main() {
     }
     check("Canadian Chevrolet (2CN) is GM, not Chrysler", DtcDescriptions.Make.fromVin("2CNDL73F956000001") == DtcDescriptions.Make.GM)
     check("Mexican Honda (3CZ) is Honda, not Chrysler", DtcDescriptions.Make.fromVin("3CZRU6H50GM700001") == DtcDescriptions.Make.HONDA)
-    check("Chrysler's P1607 isn't shown on a Mexican Honda", d.info("P1607", "3CZRU6H50GM700001").let { !it.known && it.make == "Honda/Acura" })
+    check("Chrysler's P1607 isn't shown on a Mexican Honda", d.info("P1607", "3CZRU6H50GM700001").let {
+        !it.isCited() && it.make == "Honda/Acura" &&
+            it.description != d.manufacturerTables.getValue(DtcDescriptions.Make.CHRYSLER).getValue("P1607") })
     check("Hino truck (JHF) isn't taken for a Honda", DtcDescriptions.Make.fromVin("JHFAF04H808000001") == null)
     check("Chevrolet Tahoe (1GN) is GM", DtcDescriptions.Make.fromVin("1GNSKBKC5FR000001") == DtcDescriptions.Make.GM)
     check("older Chrysler (1B3) is detected", DtcDescriptions.Make.fromVin("1B3ES56C35D000001") == DtcDescriptions.Make.CHRYSLER)
@@ -118,12 +120,18 @@ fun main() {
     summaryYears(d)
     ownWording(d)
 
+    // the maker code lists (second tier)
+    makerListChecks(::check)
+
     // codes from every computer (UDS service 19)
     allComputersChecks(::check)
 
     println(if (failures == 0) "ALL PASSED" else "$failures FAILED")
     if (failures > 0) kotlin.system.exitProcess(1)
 }
+
+/** A description from a cited maker document (not a fallback, not a list row). */
+internal fun DtcDescriptions.Info.isCited() = known && manufacturerSpecific && !fromList
 
 /** Hosts a maker source may come from: NHTSA's bulletin files, Ford's and GM's own public documents. */
 private val SOURCE_HOSTS = listOf("https://static.nhtsa.gov/", "https://www.fordservicecontent.com/",
@@ -196,7 +204,10 @@ private fun eachMakeLooksUp(d: DtcDescriptions) {
         d.info("P1381", vinFor(d, DtcDescriptions.Make.GM, "P1381")))
     check("P1381 means different things on a Ford, a Honda and a GM car", p1381.all { it.known } && p1381.map { it.description }.toSet().size == 3)
     check("a code from one make's table isn't used for another make",
-        !d.info("P1250", VIN_OF.getValue(DtcDescriptions.Make.AUDI)).known && !d.info("P310B", VIN_OF.getValue(DtcDescriptions.Make.VOLKSWAGEN)).known)
+        d.info("P1250", VIN_OF.getValue(DtcDescriptions.Make.AUDI)).let {
+            !it.isCited() && it.description != d.manufacturerTables.getValue(DtcDescriptions.Make.VOLKSWAGEN).getValue("P1250") } &&
+            d.info("P310B", VIN_OF.getValue(DtcDescriptions.Make.VOLKSWAGEN)).let {
+                !it.isCited() && it.description != d.manufacturerTables.getValue(DtcDescriptions.Make.AUDI).getValue("P310B") })
 }
 
 private fun europeanAndRemoved(d: DtcDescriptions) {
@@ -219,7 +230,7 @@ private fun europeanAndRemoved(d: DtcDescriptions) {
             // diesel-only codes whose numbers meant other things on older Chryslers
             "P1288" to VIN_OF.getValue(DtcDescriptions.Make.CHRYSLER), "P1289" to VIN_OF.getValue(DtcDescriptions.Make.CHRYSLER),
             "P1296" to VIN_OF.getValue(DtcDescriptions.Make.CHRYSLER), "P1297" to VIN_OF.getValue(DtcDescriptions.Make.CHRYSLER))) {
-        check("unconfirmed $code was removed", !d.info(code, vin).known && d.info(code, vin).make != null)
+        check("unconfirmed $code isn't in the cited table", !d.info(code, vin).isCited() && d.info(code, vin).make != null)
     }
 }
 
@@ -247,13 +258,13 @@ private fun modelYears(d: DtcDescriptions) {
         .forEach { println("      $it: table ${years[it]}, pinned ${MODEL_YEARS[it]}") }
     for ((name, vin) in listOf("1996 Jeep (1J4)" to "1J4FJ68S4TL000001", "1990s Dodge (1B3)" to "1B3ES56C3VD000001",
             "Chrysler with no readable year" to "1C4RJFAG00C000001")) {
-        val shown = chrysler.keys.filter { d.info(it, vin).known }
+        val shown = chrysler.keys.filter { d.info(it, vin).isCited() }
         check("$name: no Chrysler entry from a modern bulletin applies", shown.isEmpty())
         if (shown.isNotEmpty()) println("      shown: $shown")
         check("$name: still named Chrysler/Dodge/Jeep/Ram", d.info("P1607", vin).make == "Chrysler/Dodge/Jeep/Ram")
     }
     check("P1626 (2024 on) not on a 2019 Jeep, shown on a 2025",
-        !d.info("P1626", "1C4RJFAG0KC000001").known && d.info("P1626", "1C4RJFAG0SC000001").known)
+        !d.info("P1626", "1C4RJFAG0KC000001").isCited() && d.info("P1626", "1C4RJFAG0SC000001").isCited())
     check("P1607 (2008 on) on a 2015 Jeep", d.info("P1607", "1C4RJFAG0FC000001").known)
 
     // European Fords keep their name but not Ford's North American codes

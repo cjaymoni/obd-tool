@@ -100,6 +100,12 @@ object AllComputers {
         ),
     )
 
+    /**
+     * Whether the app knows where [make] keeps its other computers (so more than the standard range is asked). A
+     * make can be known from the VIN without that: Mercedes-Benz, for one, has fault-code lists but no addresses.
+     */
+    fun knowsComputersOf(make: DtcDescriptions.Make?): Boolean = make != null && make in MAKER_COMPUTERS
+
     /** Every computer to ask on a car of [make] (null = not known: the standard range only). */
     fun computersFor(make: DtcDescriptions.Make?): List<Computer> =
         (STANDARD + MAKER_COMPUTERS[make].orEmpty()).distinctBy { it.request }

@@ -49,6 +49,17 @@ android {
     }
 }
 
+// The maker fault-code lists (maker-codes/*.csv at the repo root) go into the app as Java resources under
+// maker-codes/, read by DtcDescriptions with getResourceAsStream. Only the CSVs: not the folder's README.
+val makerCodesResources = layout.buildDirectory.dir("generated/makerCodes")
+val syncMakerCodes = tasks.register<Sync>("syncMakerCodes") {
+    from(rootProject.file("maker-codes")) { include("*.csv") }
+    into(makerCodesResources.map { it.dir("maker-codes") })
+}
+// The resource folder comes from the copy task itself, so any task reading the resources runs after the copy.
+android.sourceSets.getByName("main").resources.srcDir(syncMakerCodes.map { it.destinationDir.parentFile })
+tasks.named("preBuild") { dependsOn(syncMakerCodes) }
+
 // The app uses the Android framework + Kotlin stdlib, plus one library:
 dependencies {
     // USB OBD cables: drivers for their USB-serial chips (FTDI, CH340, CP210x, PL2303, CDC). MIT licence.

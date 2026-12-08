@@ -3,6 +3,7 @@
 # Gradle already downloaded (no project dependency). Needs a JDK 17+ in JAVA_HOME and the app built once.
 #   tools/kotlin_check.sh <MainClass> <source.kt>...
 # Sources may use org.json (desktop jar from the Gradle cache) and, to compile only, android.* types.
+# KOTLIN_CHECK_RUN_CP, if set, is added to the classpath the check runs with (for resources, e.g. the repo root).
 set -euo pipefail
 main="$1"; shift
 C="$HOME/.gradle/caches/modules-2/files-2.1"
@@ -28,4 +29,4 @@ if ! "${JAVA_HOME:?set JAVA_HOME to a JDK 17+}/bin/java" -cp "$CP" org.jetbrains
   echo "Compile failed" >&2
   exit 1
 fi
-"$JAVA_HOME/bin/java" -cp "$out:$STD${JSON:+:$JSON}" "$main"
+"$JAVA_HOME/bin/java" -cp "$out:$STD${JSON:+:$JSON}${KOTLIN_CHECK_RUN_CP:+:$KOTLIN_CHECK_RUN_CP}" "$main"

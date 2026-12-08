@@ -38,3 +38,28 @@ One CSV per car maker: `code,description,applies_to,source_url`, sorted by code,
 - B, C and U codes are sparse everywhere except Mercedes, Hyundai/Kia and BMW. No maker had a clear, sourced body/chassis list.
 - Descriptions are short rewordings, not quotes. "Reading out of expected range" stands for the usual "range/performance" wording.
 - obd-codes.com, engine-codes.com, autocodes.com and dtcdecode.com block automated reading, so they weren't used. A spot check of dtcdecode.com before it blocked us showed at least one wrong-maker meaning (Toyota P1010), so treat any single-source list with care.
+
+## In the app
+
+`app/build.gradle.kts` packages the CSVs (not this README) in the app as Java resources under `maker-codes/`;
+nothing is copied by hand. `tools/dtc_check` reads every row and fails on any it can't use; after changing a
+CSV, also update `LISTS_READ` in `DtcDescriptions.kt` (the check fails while it's older than the CSVs' last
+commit).
+
+`DtcDescriptions` uses a row only when no cited entry holds for the code on the car, and then:
+- `applies_to` years against the VIN's model year; a row the CSV gives no years gets its page's era (the
+  years in the page's address, else up to 2009 for troublecodes.net). For European-built cars (VIN S to Z),
+  whose VIN's 10th character needn't be the year, and VINs whose year can't be read, the car's saved year is
+  used instead; without one they get no year-limited row.
+- `applies_to` models against the saved car's model, matched whole (plus a few family names such as F-150 in
+  the F-Series). A row the CSV gives no models for, from a troublecodes.net page about some models, holds
+  only for that page's models (`PAGE_MODELS` in `MakerCodeList.kt`, which must list every such page: the
+  check fails otherwise). The Mazda, Subaru and Mini Cooper pages cover their brand's whole line-up, and the
+  Cummins diesel Ram pages reach no car without the CSV naming models.
+- A row from one brand's folder (`/acura/`, `/lexuscodes/`…) holds only for that brand's VINs: Acura vs
+  Honda, Lexus vs Toyota, Infiniti vs Nissan, Kia vs Hyundai. The Mini page is Mini's only, BMW's pages
+  BMW's only.
+- Cars built for other markets get no row: European-built Fords (WF0) and Turkish-built ones (NM0), Toyotas
+  from Thailand, Indonesia, South Africa and Turkey (MR0, MHF, AHT, NMT), Hyundais and Kias from Czechia,
+  Slovakia and India (TMA, U5Y, MAL), and Daewoo-era Korean Chevrolets (KL…, before 2012).
+- When the rows that hold disagree, nothing is shown.

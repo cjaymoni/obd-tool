@@ -135,6 +135,8 @@ object ObdController {
         val ctx = appContext
         if (!launchChecked && ctx != null) {
             launchChecked = true
+            // the maker code lists take a moment to read: do it now, off the main thread, not at the first code shown
+            io.execute { DtcDescriptions.preloadLists() }
             loadUnits(ctx)
             chosenCarId = carPrefs(ctx).getString(KEY_CURRENT_CAR, null)
             registerUsbReceiver(ctx)
@@ -1302,7 +1304,7 @@ object ObdController {
     /** The read itself. Worker thread. @throws IOException when the link breaks. */
     private fun readAllComputers(l: ObdLink, make: DtcDescriptions.Make?) {
         Session.log("Reading every computer (make: ${make?.label ?: "not known"})")
-        val scan = AllComputers.run(l, AllComputers.computersFor(make), knowsMake = make != null, log = Session::log,
+        val scan = AllComputers.run(l, AllComputers.computersFor(make), knowsMake = AllComputers.knowsComputersOf(make), log = Session::log,
             stop = { Session.link !== l || Session.bridgeBusy })
         if (Session.link !== l) return // the user let go of this adapter meanwhile
         Session.computerScan = scan
@@ -1497,7 +1499,7 @@ object ObdController {
     }
 
     private fun newAlertMonitor() = AlertMonitor(
-        describe = { DtcDescriptions.describe(it, Session.vin) },
+        describe = { code -> currentCar.let { car -> DtcDescriptions.describe(code, Session.vin, car?.model, car?.year) } },
         temperatureText = { Units.temperature(it).text },
     )
 

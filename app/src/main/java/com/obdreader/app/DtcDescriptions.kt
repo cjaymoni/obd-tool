@@ -8,24 +8,33 @@ import java.time.Year
  * Generic (SAE J2012) codes mean the same on every car, so most are listed here; many come in
  * regular families (one per cylinder, per sensor, per bank) and are generated. Codes set by the car
  * maker (P1xxx, P30xx–P33xx, B/C/U 1xxx and 2xxx) mean different things per brand: they're only
- * described when the make is known from the VIN, and only for codes a maker document confirms.
+ * described when the make is known from the VIN, from a maker document or the maker code lists.
  * Anything else gets a fallback that says which system it belongs to and that it isn't in the list.
  *
- * Rule for the maker tables: every description is written in the app's own short, plain words from
+ * Maker codes come in two tiers. First the cited tables below ([MANUFACTURER]); then, only when no cited
+ * entry holds for the code on the car, the maker code lists ([MakerCodeList], from the repo's maker-codes
+ * CSVs), whose meanings come mostly from code-lookup websites: the owner chose to use them, and their
+ * descriptions are marked [Info.fromList] so screens can show them more quietly.
+ *
+ * Rule for the cited tables: every description is written in the app's own short, plain words from
  * a free public maker document (Ford's OBD System Operation Summaries, GM's public OBD-II diagnostic
  * parameter tables) or a maker's service bulletin as filed with NHTSA, and every entry records that
  * document as its [DtcSource]. The code's meaning is taken as fact; the wording is never copied. Never
- * take descriptions from code-lookup websites, copies of manuals on document-sharing sites, unlicensed
- * or GPL code lists, or paid service portals. Keep each table to codes that turn up in real bulletins,
+ * take a cited table's descriptions from code-lookup websites (those belong in the lists), copies of
+ * manuals on document-sharing sites, unlicensed or GPL code lists, or paid service portals. Keep each table to codes that turn up in real bulletins,
  * not whole ranges, and leave a code out when its meaning differs between the brand's models.
- * European-only makes (Opel/Vauxhall, Skoda, Seat, Peugeot/Citroën, Renault) have no table and get the
- * fallback; GM's table never applies to Opel/Vauxhall, whose VINs aren't GM's here. Some entries hold only
- * for the model years (VIN position 10) their source covers: Chrysler's from their bulletin's first year,
+ * European-only makes (Opel/Vauxhall, Skoda, Seat, Peugeot/Citroën, Renault) have no table or list and get
+ * the fallback; GM's table never applies to Opel/Vauxhall, whose VINs aren't GM's here. Some cited entries hold
+ * only for the model years (VIN position 10) their source covers: Chrysler's from their bulletin's first year,
  * the Ford and GM summary documents' for those documents' years (Ford codes in both its 2004 and 2020–2023
- * summaries with the same meaning for 2004–2023), Kia P1326 for its bulletin's. European-built
- * Fords and older Korean-built Chevrolets keep their make's name but not its table.
+ * summaries with the same meaning for 2004–2023), Kia P1326 for its bulletin's; outside those
+ * years the list may fill in. European-built Fords and older Korean-built Chevrolets keep their make's name but
+ * not its table or list. A list row limited to model years or models holds only when the car's model year
+ * (from the VIN, or the saved year where the VIN's can't be trusted or read) or saved model says so; when the rows
+ * that hold disagree, none is shown.
  *
- * Pure (no Android). Safe to call from any thread.
+ * Pure (no Android). Safe to call from any thread. The lists are read once: in the background at start-up
+ * ([preloadLists]), or else on first use; rows that break the format are skipped and logged.
  */
 object DtcDescriptions {
 
@@ -41,17 +50,29 @@ object DtcDescriptions {
         val manufacturerSpecific: Boolean,
         /** The make the description applies to (only for a known manufacturer-specific code). */
         val make: String?,
-        /** The maker document the description comes from (only for a known manufacturer-specific code). */
+        /**
+         * Where the description comes from (only for a known manufacturer-specific code): the maker document, or
+         * for a [fromList] description the lookup site's page.
+         */
         val source: DtcSource? = null,
+        /**
+         * True when the description comes from the maker code lists (mostly code-lookup websites) rather than a
+         * cited maker document: less certain, so worth showing more quietly. Always false when [known] is false.
+         */
+        val fromList: Boolean = false,
     )
 
     /**
-     * A maker document a manufacturer-specific description was written from.
-     * @property title what the document is, e.g. "Toyota service bulletin T-SB-0058-13 Rev, 11 Dec 2014"
-     * @property documentId how to find it: a bulletin number with its NHTSA ID, or the document's own name
+     * A maker document a manufacturer-specific description was written from, or for a list description the
+     * lookup page it came from.
+     * @property title what the document is, e.g. "Toyota service bulletin T-SB-0058-13 Rev, 11 Dec 2014"; for a
+     *   list row the site's name, e.g. "troublecodes.net"
+     * @property documentId how to find it: a bulletin number with its NHTSA ID, or the document's own name; for a
+     *   list row the page's path, e.g. "/fordcodes/"
      * @property url where it can be read (for older bulletins NHTSA only publishes the summary, in its
      *   manufacturer-communications data file, under the NHTSA ID)
-     * @property read when its link and the code meanings taken from it were last checked (ISO date)
+     * @property read when its link and the code meanings taken from it were last checked (ISO date); for a list
+     *   row, when the lists were last changed
      * @property linkIsDocument false when [url] is NHTSA's zipped data file rather than the document itself:
      *   show [documentId] as text to look up instead of linking the file
      */
@@ -72,11 +93,17 @@ object DtcDescriptions {
      * The description to show for [code] (case and spaces are ignored).
      * @param vin the car's VIN, if known: needed to describe manufacturer-specific codes. Pass the VIN
      * of the car the code came from (for saved checks, the record's own VIN), not the current car's.
+     * @param model the saved model of that same car (`Car.model`), if any: some list meanings hold only for
+     * certain models, and without it those are skipped.
+     * @param year the saved model year of that same car (`Car.year`), if any: list meanings limited to model years
+     * use it when the VIN's own year can't be read or can't be trusted (a car built in Europe, VIN starting S to Z).
+     * A VIN year that can be trusted always wins over it; the cited tables go by the VIN alone.
      */
-    fun describe(code: String, vin: String? = null): String = info(code, vin).description
+    fun describe(code: String, vin: String? = null, model: String? = null, year: Int? = null): String =
+        info(code, vin, model, year).description
 
-    /** Like [describe], plus whether the code was found and whether it's manufacturer-specific. */
-    fun info(code: String, vin: String? = null): Info {
+    /** Like [describe], plus whether the code was found, whether it's manufacturer-specific, and where it's from. */
+    fun info(code: String, vin: String? = null, model: String? = null, year: Int? = null): Info {
         val c = code.filterNot { it.isWhitespace() }.uppercase()
         if (!CODE.matches(c)) return Info(c, "Not a valid fault code", known = false, manufacturerSpecific = false, make = null)
         if (isReserved(c)) return Info(c, "Reserved code (not defined by the standard)", known = false, manufacturerSpecific = false, make = null)
@@ -90,21 +117,31 @@ object DtcDescriptions {
                 known = false, manufacturerSpecific = true, make = null)
         }
         val listed = MANUFACTURER[make]?.get(c)
-        val year = modelYear(vin)
-        val tableCovers = tableCoversCar(vin, year)
-        val entry = listed?.takeIf { tableCovers && holdsFor(it, year) }
+        val vinYear = modelYear(vin)
+        val tableCovers = tableCoversCar(vin, vinYear)
+        val entry = listed?.takeIf { tableCovers && holdsFor(it, vinYear) }
         if (entry != null) {
             return Info(c, entry.text, known = true, manufacturerSpecific = true, make = make.label, source = entry.source)
         }
-        // When the make's table is off for this car (its VIN prefix or model year), or has this code only for
-        // other model years, the code may well be known for the make's other cars: say it's this car's gap.
-        val notListed = if (tableCovers && listed == null) NOT_LISTED else "$NOT_LISTED for this car"
+        // second tier: the lists, only where no cited entry holds for this car (one outside its own years doesn't)
+        val listRows = lists.byMake[make]?.get(c).orEmpty()
+        val wmi = vin.trim().uppercase().take(3)
+        val brandRows = listRows.filter { brandHas(it.brand, wmi) }
+        val row = if (tableCovers) MakerCodeList.meaning(brandRows, listYear(vin, vinYear, year), model) else null
+        if (row != null) {
+            return Info(c, row.text, known = true, manufacturerSpecific = true, make = make.label, source = row.source,
+                fromList = true)
+        }
+        // When the make's table and list are off for this car (its VIN prefix or model year), or have this code only
+        // for other model years or models, or disagree on it, the code may well be known for the make's other cars:
+        // say it's this car's gap.
+        val notListed = if (tableCovers && listed == null && listRows.isEmpty()) NOT_LISTED else "$NOT_LISTED for this car"
         return Info(c, "${make.label} code for the ${makerArea(c)} ($notListed)",
             known = false, manufacturerSpecific = true, make = make.label)
     }
 
     /** P1xxx, P30xx–P33xx and B/C/U 1xxx–2xxx are defined by each maker; the rest by SAE (J2012). */
-    private fun isManufacturerSpecific(c: String): Boolean = when (c[0]) {
+    internal fun isManufacturerSpecific(c: String): Boolean = when (c[0]) {
         'P' -> c[1] == '1' || (c[1] == '3' && c[2] in '0'..'3')
         else -> c[1] == '1' || c[1] == '2'
     }
@@ -394,7 +431,18 @@ object DtcDescriptions {
             "1B3", "1B4", "1B7", "1D4", "1D7", "1J4", "1J8", "2B3", "2D4", "3D7"),
         HYUNDAI_KIA("Hyundai/Kia", "KMH", "KM8", "5NP", "5NM", "KNA", "KND", "5XY", "3KP", "U5Y", "TMA", "MAL"),
         VOLKSWAGEN("Volkswagen", "WVW", "WVG", "1VW", "3VW", "3VV"),
-        AUDI("Audi", "WAU", "WA1", "WUA");
+        AUDI("Audi", "WAU", "WA1", "WUA"),
+        // Makes with a list only, at the Japanese and North American plants whose cars the lists' pages cover
+        // (European-plant Nissans, SJN and VSK, aren't here).
+        NISSAN("Nissan/Infiniti", "JN1", "JN8", "1N4", "1N6", "5N1", "3N1", "JNK", "JNR", "5N3"),
+        MERCEDES("Mercedes-Benz", "WDB", "WDC", "WDD", "4JG", "55S", "W1K", "W1N"),
+        // BMW and Mini share a list file but not its pages: the Mini Cooper page (2002–2008, a Chrysler-built
+        // engine) is Mini's only; the BMW page and list are BMW's only
+        BMW("BMW", "WBA", "WBS", "WBX", "WBY", "4US", "5UX", "5YM"),
+        MINI("Mini", "WMW", "WMZ"),
+        MAZDA("Mazda", "JM1", "JM3", "1YV", "4F2", "4F4", "3MZ"),
+        MITSUBISHI("Mitsubishi", "JA3", "JA4", "4A3", "4A4", "ML3"),
+        SUBARU("Subaru", "JF1", "JF2", "4S3", "4S4");
 
         companion object {
             /** The make from the VIN's first characters (its world manufacturer code), or null. */
@@ -443,6 +491,12 @@ object DtcDescriptions {
         // GM Korea: Daewoo-era Chevrolets (Aveo, Optra, Epica…) used their own computers; GM's own OBD
         // pages list them apart. From 2012 the Korean-built Chevrolets (Sonic, Spark, Trax) use GM's.
         "KL1" to 2012, "KL4" to 2012, "KL7" to 2012, "KL8" to 2012,
+        // Hyundai and Kia built for Europe (Czechia, Slovakia) and India: not the North American cars the
+        // bulletins and lists cover
+        "TMA" to NEVER, "MAL" to NEVER, "U5Y" to NEVER,
+        // Toyotas built in Thailand (MR0), Indonesia (MHF), South Africa (AHT) and Turkey (NMT), and Fords built in
+        // Turkey (NM0): other markets' cars, not the North American ones the bulletins and lists cover
+        "MR0" to NEVER, "MHF" to NEVER, "AHT" to NEVER, "NMT" to NEVER, "NM0" to NEVER,
     )
 
     /**
@@ -731,6 +785,133 @@ object DtcDescriptions {
                 "P310B" to "Low-pressure fuel system: fuel pressure out of range")
         },
     )
+
+    // ------------------------------------------------------------------ maker code lists (second tier)
+
+    /**
+     * The model year a list row is checked against: the VIN's, unless it can't be read or the car was built in
+     * Europe (VIN starting S to Z, whose 10th character needn't be a year); then the year the user saved for the
+     * car, if any (with none, rows limited by year don't hold; rows with no limit still do).
+     */
+    private fun listYear(vin: String, vinYear: Int?, savedYear: Int?): Int? {
+        val isVinYearTrusted = vinYear != null && vin.trim().uppercase()[0] !in 'S'..'Z'
+        return if (isVinYearTrusted) vinYear else savedYear
+    }
+
+    private val ACURA = setOf("JH4", "19U", "5J8", "2HN")
+    // JT8 (LS400, ES300, SC in the 1990s and early 2000s) and JT6 (RX300, LX470) are older Lexus prefixes;
+    // JTK and JTL (Scion) stay Toyota
+    private val LEXUS = setOf("JTH", "JTJ", "JT8", "JT6", "2T2", "58A")
+    private val INFINITI = setOf("JNK", "JNR", "5N3")
+    private val KIA = setOf("KNA", "KND", "5XY", "3KP", "U5Y")
+
+    /**
+     * Brands that share a make but not their list pages, by the VIN prefixes each builds under: a page in the
+     * "acura" folder holds for Acuras only, one in "honda" for Hondas only. Folders not here (GM's, Chrysler's,
+     * Ford's and Lincoln's, VW's and Audi's) hold for the whole make.
+     */
+    private val BRAND_WMIS: Map<String, Set<String>> by lazy {
+        mapOf(
+            "acura" to ACURA, "honda" to Make.HONDA.wmi.toSet() - ACURA,
+            "lexus" to LEXUS, "toyota" to Make.TOYOTA.wmi.toSet() - LEXUS,
+            "infiniti" to INFINITI, "nissan" to Make.NISSAN.wmi.toSet() - INFINITI,
+            "kia" to KIA, "hyundai" to Make.HYUNDAI_KIA.wmi.toSet() - KIA,
+        )
+    }
+
+    /** Whether a row from [brand]'s pages may describe a code on a car with VIN prefix [wmi]. */
+    private fun brandHas(brand: String?, wmi: String): Boolean = brand == null || BRAND_WMIS[brand]?.contains(wmi) ?: true
+
+    /** The brand folders whose pages are kept to their own VIN prefixes, for the checks. */
+    internal val splitBrands: Map<String, Set<String>> get() = BRAND_WMIS
+
+    /** Every source page of a list file. */
+    private val ALL_PAGES: (String) -> Boolean = { true }
+    private const val MINI_PAGES = "/mini/"
+
+    /**
+     * Each list file (maker-codes/<name>.csv), the makes that use it and which of its pages (by URL path) each
+     * takes. VW and Audi share one list, as its README says the group's P1 codes are the same; it isn't used for
+     * Skoda or Seat, which none of its pages cover and which, like European Fords, keep the fallback.
+     */
+    private val LIST_FILES: Map<String, List<Pair<Make, (String) -> Boolean>>> = mapOf(
+        "toyota-lexus" to listOf(Make.TOYOTA to ALL_PAGES),
+        "honda-acura" to listOf(Make.HONDA to ALL_PAGES),
+        "ford-lincoln" to listOf(Make.FORD to ALL_PAGES),
+        "gm" to listOf(Make.GM to ALL_PAGES),
+        "chrysler-dodge-jeep-ram" to listOf(Make.CHRYSLER to ALL_PAGES),
+        "hyundai-kia" to listOf(Make.HYUNDAI_KIA to ALL_PAGES),
+        "nissan-infiniti" to listOf(Make.NISSAN to ALL_PAGES),
+        "vw-audi" to listOf(Make.VOLKSWAGEN to ALL_PAGES, Make.AUDI to ALL_PAGES),
+        "mercedes-benz" to listOf(Make.MERCEDES to ALL_PAGES),
+        "bmw-mini" to listOf(Make.BMW to { path -> !path.startsWith(MINI_PAGES) }, Make.MINI to { path -> path.startsWith(MINI_PAGES) }),
+        "mazda" to listOf(Make.MAZDA to ALL_PAGES),
+        "mitsubishi" to listOf(Make.MITSUBISHI to ALL_PAGES),
+        "subaru" to listOf(Make.SUBARU to ALL_PAGES),
+    )
+
+    /** The lists by make and code (rows in file order), and the rows skipped. */
+    internal class Lists(val byMake: Map<Make, Map<String, List<MakerCodeList.Row>>>, val problems: List<MakerCodeList.Problem>)
+
+    /**
+     * When the lists were last changed (the CSVs' last commit): every list source's date read. tools/dtc_check
+     * fails when the CSVs have a later commit.
+     */
+    internal const val LISTS_READ = "2026-12-08"
+
+    /** Where the CSVs are packaged, as Java resources (app/build.gradle.kts copies the maker-codes CSVs there). */
+    private const val LIST_RESOURCES = "/maker-codes/"
+
+    /** Read once, on first use; skipped rows and missing files are logged (on a phone, to logcat as System.err). */
+    private val lists: Lists by lazy {
+        loadLists(LIST_FILES.keys.map { it to readListResource(it) }, LISTS_READ).also { l ->
+            l.problems.forEach { System.err.println("DtcDescriptions: skipped $it") }
+        }
+    }
+
+    /** One list file's text from the app's resources; null when it isn't packaged. */
+    private fun readListResource(name: String): String? =
+        DtcDescriptions::class.java.getResourceAsStream("$LIST_RESOURCES$name.csv")?.use { it.readBytes().toString(Charsets.UTF_8) }
+
+    /**
+     * Builds [Lists] from list files (name without .csv → text, null = missing). A missing file, or one no make
+     * uses, is a problem, not an error.
+     */
+    internal fun loadLists(files: List<Pair<String, String?>>, read: String): Lists {
+        val byMake = HashMap<Make, HashMap<String, MutableList<MakerCodeList.Row>>>()
+        val problems = mutableListOf<MakerCodeList.Problem>()
+        for ((name, text) in files) {
+            val makes = LIST_FILES[name]
+            if (makes == null) {
+                problems += MakerCodeList.Problem(name, 0, "no make uses this file (add it to LIST_FILES)")
+                continue
+            }
+            if (text == null) {
+                problems += MakerCodeList.Problem(name, 0, "isn't packaged in the app (see app/build.gradle.kts)")
+                continue
+            }
+            val parsed = MakerCodeList.parse(name, text, read)
+            problems += parsed.problems
+            for (row in parsed.rows) for ((make, takesPage) in makes) {
+                if (takesPage(row.source.documentId)) byMake.getOrPut(make) { HashMap() }.getOrPut(row.code) { mutableListOf() } += row
+            }
+        }
+        return Lists(byMake, problems)
+    }
+
+    /**
+     * Reads the lists now rather than at the first maker code described (on a phone that first read can take a
+     * noticeable fraction of a second). Call it off the main thread; a [describe] meanwhile waits for it.
+     */
+    fun preloadLists() {
+        lists
+    }
+
+    /** The lists the app uses, for the checks. */
+    internal val makerLists: Lists get() = lists
+
+    /** The list files the app reads (names without .csv), for the checks. */
+    internal val listFileNames: Set<String> get() = LIST_FILES.keys
 
     /** Listed codes that replace a generated family entry, for the checks (a typo would show up here). */
     internal fun overriddenFamilyCodes(): Set<String> = generated().keys.intersect(LISTED.map { it.first }.toSet())

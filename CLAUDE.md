@@ -238,7 +238,11 @@ DemoLink.kt           ObdLink interface + simulated car, on CAN or an older prot
 BridgeServer.kt       Wi-Fi bridge (TCP 35000)
 Session.kt            state that survives Activity recreation
 DtcDescriptions.kt    fault-code descriptions (generic codes, maker codes per make from the VIN with the maker
-                      document each comes from, fallbacks)
+                      document each comes from, then the maker code lists, fallbacks)
+MakerCodeList.kt      the maker code lists: reading maker-codes/<maker>.csv, applies_to (years, models), each source
+                      page's models, years and brand, matching a saved car's model, one meaning or none
+maker-codes/          the maker code lists as CSV (one per maker, see its README), mostly from code-lookup sites;
+                      app/build.gradle.kts packages the CSVs (not the README) as Java resources under maker-codes/
 AndroidManifest.xml   permissions (UI may only touch label/icon/theme attributes)
 MakerProbe.kt         manufacturer-specific data probe (Mode 21/22, read-only requests to the engine and gearbox
                       computers, report + samples to share); developer menu only, for mapping a car's extra values
@@ -252,7 +256,8 @@ tools/                laptop-side scripts; tools/alerts_check, history_check, li
                       and every computer's codes (UDS),
                       the VIN read, the units and Wi-Fi addresses, Bluetooth LE, auto-connect, the ELM327 connection (with
                       fake OBDLink, ELM327 and clone chips), the extra-data probe, the fuel range, and older (non-CAN) cars'
-                      replies and the demo car's non-CAN modes, on the computer
+                      replies and the demo car's non-CAN modes, on the computer (dtc_check also checks every row of
+                      maker-codes/ and fails on any it can't read)
 ```
 
 ---
@@ -353,13 +358,37 @@ as text to look up rather than linking the zip. A bulletin with no number of its
 bulletin, Feb 2014 (unnumbered)", its `documentId` "NHTSA 10139609". Null for generic codes and fallbacks.
 Maker codes (125): Toyota/Lexus 16, Honda/Acura 17, Ford/Lincoln 39 (not European-built Fords, VIN WF0…),
 GM's US brands 16, Chrysler/Dodge/Jeep/Ram 32, Hyundai/Kia 2, Volkswagen 2, Audi 1. Many hold only for some
-model years (VIN position 10), and a VIN whose year can't be read gets the fallback for those: every Chrysler
+model years (VIN position 10), and a VIN whose year can't be read gets no cited meaning for those: every Chrysler
 code from the first year its bulletin covers, Ford's 2004 summary codes for 2004 cars and its 2020–2023 ones
 for those years (the 7 codes both give the same meaning, P1233, P1235, P1237, P1289, P1290, P1299 and P1450,
 for 2004–2023), GM's 2004 V6 codes for 2004 cars and its 2012 ones from 2012 (Korean-built KL… cars get only
-those, from 2012), Kia P1326 for 2014–2015. Other makes, and Opel/Vauxhall, always get the fallback (a WF0 or
-older KL… car is still named Ford or GM in `make`). When the make's table is off for the car, or has the code
-only for other model years, the fallback says the code isn't in the app's list "for this car".
+those, from 2012), Kia P1326 for 2014–2015. Where no cited entry holds for the car (outside its years too), the description may come from the **maker code lists**
+(`maker-codes/*.csv`, about 5,300 rows, mostly from code-lookup websites such as troublecodes.net): then
+`fromList` is true (false for cited, generic and fallback descriptions), so style it more quietly than a
+cited one (e.g. "From a public code list" next to the source), and `source` is the page it came from
+(`title` the site, e.g. "troublecodes.net", `documentId` the page's path, `url` the page, `read` when the
+lists last changed, `linkIsDocument` true). The lists add Nissan/Infiniti, Mercedes-Benz, BMW, Mini, Mazda, Mitsubishi and Subaru
+(as `make`) to the makes above. A list meaning holds only for its source page's era: the years the CSV or the
+page's address gives, else up to model year 2009 for troublecodes.net (almost every row), so newer cars get
+few or none. The year is the VIN's, but a European-built car's VIN (starting S to Z) isn't trusted for it (its
+10th character needn't be a year), and some VINs' year can't be read: for those the car's saved year
+(`Car.year`) is used, and without one they get no year-limited list meaning (of the European makes only
+Mercedes-Benz's list, another site with no years, still applies; with the year saved, a 2005 Audi gets the
+VW/Audi list, a 2005 BMW or Mini theirs). A VIN year that can be trusted always wins over a typed one, and the
+cited tables go by the VIN alone. A page about some models holds only for those models, and a page of one
+brand only for that brand's VINs (Acura vs Honda, Lexus vs Toyota, Infiniti vs Nissan, Kia vs Hyundai). So
+pass the car's saved model and year too: `describe(code, vin, model, year)` / `info(code, vin, model, year)`,
+with `Car.model` and `Car.year` of the car the code came from (`currentCar?.model` and `currentCar?.year` for
+the current car, the check's own car's for a saved check, null when there's none). The model is matched whole, case, accents, spaces and punctuation aside ("CR-V" =
+"cr v"), plus a few family names ("F-150" is in the F-Series, "1500" a Ram pickup, "ES" any non-hybrid ES):
+"Civic EX" or "Ram ProMaster" don't match "Civic" or "Ram", so a model typed with its trim gets the fallback.
+Without a model, model-limited meanings are skipped, which is most list codes for Toyota, Honda, Nissan, GM
+and Chrysler. When the rows that hold disagree, none is shown. Other makes (Opel/Vauxhall, Skoda, Seat, Peugeot/Citroën, Renault…) always get the fallback (a
+WF0 or older KL… car is still named Ford or GM in `make`, and gets neither table nor list; so do cars built for
+other markets: Toyotas from Thailand, Indonesia, South Africa or Turkey (MR0, MHF, AHT, NMT), Turkish-built
+Fords (NM0), and Hyundais and Kias from Czechia, Slovakia or India (TMA, U5Y, MAL)). When the make's
+table or list is off for the car, has the code only for other model years or models, or disagrees on it, the
+fallback says the code isn't in the app's list "for this car".
 `Session.freeze: Pair<String?, List<Pair<label, value>>>?`: the code that triggered it plus
 label/value rows, with values already in the chosen units (they follow a change of units when read
 again); `null` = not read yet; empty = car has none. The numbers themselves are in
@@ -403,7 +432,8 @@ result as `onCodesChanged()` and a one-line summary as `onMessage(text)` ("Asked
 not read on this connection), **not** in `Session.dtcList`: `codes: List<Dtc>` (all `source == UDS`), and
 `reports` (one per computer: `computer.name`, `computer.system`, `computer.reply`, and `outcome` ANSWERED /
 REFUSED / BUSY / NO_ANSWER / UNREADABLE / NOT_ASKED, with `text(codeCount)` in words; its codes are the
-`codes` whose `address` is `computer.reply`), `knowsMake` (false = the make isn't known, so only the
+`codes` whose `address` is `computer.reply`), `knowsMake` (false = the app has no addresses for this make's
+other computers, whether the make is unknown or known without them, like Honda or Mercedes-Benz, so only the
 standard engine-range addresses were asked: say the ABS and airbags couldn't be reached) and `summary`
 (about the read as it was made). It's as of that read: a later "scan for codes" or code clear drops the
 engine range's reports and codes (7E0–7E7, which that scan has newer word on, and which a clear wipes) and

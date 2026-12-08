@@ -93,7 +93,7 @@ object DevActions {
     private fun codesByModule(list: List<Dtc>): String = list.groupBy { it.module }.entries.joinToString("\n\n") { (module, codes) ->
         module + "\n" + codes.joinToString("\n") { d ->
             val detail = d.failureType?.let { " -%02X".format(it) }.orEmpty() + if (d.warningLightOn == true) " · light on" else ""
-            "   ${d.code}$detail · ${d.kind.name.lowercase()} · ${DtcDescriptions.describe(d.code, Session.vin)}"
+            "   ${d.code}$detail · ${d.kind.name.lowercase()} · ${ObdController.currentCar.let { car -> DtcDescriptions.describe(d.code, Session.vin, car?.model, car?.year) }}"
         }
     }
 
