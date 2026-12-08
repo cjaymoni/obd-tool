@@ -1,0 +1,530 @@
+code,description,applies_to,source_url
+P1000,System diagnosis incomplete,1995-2006,https://www.troublecodes.net/kia/amanti-optima-rio-sedona-sephia-sorento-spectra-sportage-1995-2006/
+P1100,"Manifold absolute pressure (MAP) sensor, EGR circuit fault",1995-2008,https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1101,"Manifold absolute pressure (MAP) sensor, abnormal",,https://www.troublecodes.net/hyundaicodes/
+P1102,"Manifold absolute pressure (MAP) sensor, EGR mode 3",1995-2008,https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1103,"Manifold absolute pressure (MAP) sensor, EGR mode 2",1995-2008,https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1104,Air flow sensor,,https://www.troublecodes.net/hyundaicodes/
+P1105,"Air flow sensor, abnormal",,https://www.troublecodes.net/hyundaicodes/
+P1106,"Manifold absolute pressure (MAP) sensor, signal high",1995-2009,https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1107,"Manifold absolute pressure (MAP) sensor, signal low",1995-2009,https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1108,Fuel pump fault,,https://www.troublecodes.net/hyundaicodes/
+P1109,"Fuel pump, abnormal",,https://www.troublecodes.net/hyundaicodes/
+P1110,Electronic throttle system (ETS) fault,1995-2009,https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1111,"Intake air temperature (IAT) sensor, circuit signal low/intermittent",1995-2009,https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1112,"Intake air temperature (IAT) sensor, circuit signal high/intermittent",1995-2009,https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1113,Manifold diff. sensor-abnormal,,https://www.troublecodes.net/hyundaicodes/
+P1114,"Engine coolant temperature (ECT) sensor, signal fault",1995-2009,https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1115,"Engine coolant temperature (ECT) sensor, signal fault",1995-2009,https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1116,Boost pressure sensor-fault,,https://www.troublecodes.net/hyundaicodes/
+P1117,HO2S circuit low voltage bank 1 sensor 2,,https://www.troublecodes.net/kiacodes/
+P1118,"Electronic throttle system (ETS), throttle motor fault",1995-2008,https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1119,Inlet metering valve control,,https://www.troublecodes.net/hyundaicodes/
+P1120,Electronic governor-fault,,https://www.troublecodes.net/hyundaicodes/
+P1121,AT- TP sensor signal,1995-2006,https://www.troublecodes.net/kia/amanti-optima-rio-sedona-sephia-sorento-spectra-sportage-1995-2006/
+P1122,Over boost pressure-fault,,https://www.troublecodes.net/hyundaicodes/
+P1123,"Long term fuel trim, additive, mixture too rich",1996-2008,https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1124,"Long term fuel trim, additive, mixture too lean",1996-2008,https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1125,Fuel pressure sensor1,,https://www.troublecodes.net/hyundaicodes/
+P1126,Fuel pressure sensor2,,https://www.troublecodes.net/hyundaicodes/
+P1127,"Long term fuel trim, system too rich",1996-2008,https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1128,"Long term fuel trim, system too lean",1996-2008,https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1129,2Nd lock solenoid fault,,https://www.troublecodes.net/hyundaicodes/
+P1130,Start solenoid fault,,https://www.troublecodes.net/hyundaicodes/
+P1131,Fuel adjustment resistor,,https://www.troublecodes.net/hyundaicodes/
+P1132,Liquid fuel solenoid fault,,https://www.troublecodes.net/hyundaicodes/
+P1133,Vapor fuel solenoid fault,,https://www.troublecodes.net/hyundaicodes/
+P1134,"Heated oxygen sensor (HO2S), front, bank 1, signal fault","1995-2006 Amanti, Optima, RIo, Sedona, Sephia, Sorento, Spectra, Sportage",https://www.troublecodes.net/kia/amanti-optima-rio-sedona-sephia-sorento-spectra-sportage-1995-2006/
+P1134,"Heated oxygen sensor (HO2S) 1, bank 1, slow response","1996-2008 Accent, Elantra, Santa Fe, Sonata, Tiburon, XG300",https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1135,Injection timing servo-fault,,https://www.troublecodes.net/hyundaicodes/
+P1140,"Engine load monitoring (MAFfrP), signals not plausible",1996-2008,https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1141,Slow duty solenoid fault,,https://www.troublecodes.net/hyundaicodes/
+P1144,Slow cut solenoid fault,,https://www.troublecodes.net/hyundaicodes/
+P1145,Main duty solenoid fault,,https://www.troublecodes.net/hyundaicodes/
+P1146,Idle CO potentiometer,,https://www.troublecodes.net/hyundaicodes/
+P1147,Accelerator pedal position (APP) sensor 1 circuit fault,1996-2008,https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1150,Barometric pressure sensor fault,,https://www.troublecodes.net/hyundaicodes/
+P1151,Accelerator pedal position (APP) sensor circuit fault,1995-2006,https://www.troublecodes.net/kia/amanti-optima-rio-sedona-sephia-sorento-spectra-sportage-1995-2006/
+P1152,"Accelerator pedal position (APP) sensor, signal low","1995-2006 Amanti, Optima, RIo, Sedona, Sephia, Sorento, Spectra, Sportage",https://www.troublecodes.net/kia/amanti-optima-rio-sedona-sephia-sorento-spectra-sportage-1995-2006/
+P1152,"Accelerator pedal position (APP) sensor 2, low voltage","1996-2008 Accent, Elantra, Santa Fe, Sonata, Tiburon, XG300",https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1153,"Accelerator pedal position (APP) sensor, signal high","1995-2006 Amanti, Optima, RIo, Sedona, Sephia, Sorento, Spectra, Sportage",https://www.troublecodes.net/kia/amanti-optima-rio-sedona-sephia-sorento-spectra-sportage-1995-2006/
+P1153,"Accelerator pedal position (APP) sensor 2, high voltage","1996-2008 Accent, Elantra, Santa Fe, Sonata, Tiburon, XG300",https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1154,"Heated oxygen sensor (HO2S), front, bank 2, signal fault","1995-2006 Amanti, Optima, RIo, Sedona, Sephia, Sorento, Spectra, Sportage",https://www.troublecodes.net/kia/amanti-optima-rio-sedona-sephia-sorento-spectra-sportage-1995-2006/
+P1154,"Heated oxygen sensor (HO2S) 1, bank 2, slow response","1996-2008 Accent, Elantra, Santa Fe, Sonata, Tiburon, XG300",https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1155,Limp-home solenoid fault,"1995-2006 Amanti, Optima, RIo, Sedona, Sephia, Sorento, Spectra, Sportage",https://www.troublecodes.net/kia/amanti-optima-rio-sedona-sephia-sorento-spectra-sportage-1995-2006/
+P1155,Electronic throttle system (ETS) fault,"1996-2008 Accent, Elantra, Santa Fe, Sonata, Tiburon, XG300",https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1159,"Intake manifold air control, target position fault",1995-2008,https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1162,High pressure pump&fuel line,,https://www.troublecodes.net/hyundaicodes/
+P1166,"Heated oxygen sensor (HO2S), front, bank 1, control limit","1995-2009 Amanti, Borrego, Optima, Rio, Rondo, Sedona, Spectra, Sportage, Sorento, RIo, Sephia",https://www.troublecodes.net/kia/amanti-borrego-optima-rio-rondo-sedona-spectra-sportage-sorento-2004-2009/
+P1166,"Heated oxygen sensor (HO2S) 1, bank 1, control limit reached","1996-2008 Accent, Elantra, Santa Fe, Sonata, Tiburon, XG300",https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1167,"Heated oxygen sensor (HO2S), front, bank 2, control limit","1995-2006 Amanti, Optima, RIo, Sedona, Sephia, Sorento, Spectra, Sportage",https://www.troublecodes.net/kia/amanti-optima-rio-sedona-sephia-sorento-spectra-sportage-1995-2006/
+P1167,"Heated oxygen sensor (HO2S) 1, bank 2, control limit reached","1996-2008 Accent, Elantra, Santa Fe, Sonata, Tiburon, XG300",https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1168,"Heated oxygen sensor (HO2S), heater, rear, bank 1 circuit fault","1995-2006 Amanti, Optima, RIo, Sedona, Sephia, Sorento, Spectra, Sportage",https://www.troublecodes.net/kia/amanti-optima-rio-sedona-sephia-sorento-spectra-sportage-1995-2006/
+P1168,"Heated oxygen sensor (HO2S) 2, bank 1, heater control circuit fault","1996-2008 Accent, Elantra, Santa Fe, Sonata, Tiburon, XG300",https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1169,"Heated oxygen sensor (HO2S), heater, rear, bank 2, circuit fault","1995-2006 Amanti, Optima, RIo, Sedona, Sephia, Sorento, Spectra, Sportage",https://www.troublecodes.net/kia/amanti-optima-rio-sedona-sephia-sorento-spectra-sportage-1995-2006/
+P1169,"Heated oxygen sensor (HO2S) 2, bank 2, heater control circuit fault","1996-2008 Accent, Elantra, Santa Fe, Sonata, Tiburon, XG300",https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1170,"Heated oxygen sensor (HO2S), front, no signal change",1995-2006,https://www.troublecodes.net/kia/amanti-optima-rio-sedona-sephia-sorento-spectra-sportage-1995-2006/
+P1171,"Electronic throttle system (ETS), WOT fault",1995-2008,https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1172,"Electronic throttle system (ETS), throttle motor circuit fault",1995-2008,https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1173,"Electronic throttle system (ETS), throttle valve command/actual throttle valve position, correlation","1995-2006 Amanti, Optima, RIo, Sedona, Sephia, Sorento, Spectra, Sportage",https://www.troublecodes.net/kia/amanti-optima-rio-sedona-sephia-sorento-spectra-sportage-1995-2006/
+P1173,"ETS throttle motor, abnormal voltage","1996-2008 Accent, Elantra, Santa Fe, Sonata, Tiburon, XG300",https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1174,"Electronic throttle system (ETS), closed throttle, reading out of expected range",1995-2008,https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1175,"Electronic throttle system (ETS), closed throttle, reading out of expected range",1995-2008,https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1176,"Electronic throttle system (ETS), throttle motor, circuit 1 fault",1995-2008,https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1177,"Electronic throttle system (ETS), throttle motor, circuit 2 fault",1995-2008,https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1178,Electronic throttle system (ETS) relay fault,1995-2008,https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1179,"Throttle actuator control system throttle position F/B, mismatch",,https://www.troublecodes.net/hyundaicodes/
+P1180,Fuel pressure regulator fault,,https://www.troublecodes.net/hyundaicodes/
+P1181,Fuel pressure monitoring fault,,https://www.troublecodes.net/hyundaicodes/
+P1182,"Fuel pressure regulator, short circuit",,https://www.troublecodes.net/hyundaicodes/
+P1183,"Fuel pressure regulator, open circuit",,https://www.troublecodes.net/hyundaicodes/
+P1184,"Heated oxygen sensor (HO2S) 1, bank 2, no activity detected",1996-2008,https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1185,Maximum pressure exceeded,,https://www.troublecodes.net/hyundaicodes/
+P1186,Minimum pressure at engine speed too low,,https://www.troublecodes.net/hyundaicodes/
+P1187,"Fuel pressure monitoring, regulator valve stuck",,https://www.troublecodes.net/hyundaicodes/
+P1188,"Fuel pressure monitoring, leakage",,https://www.troublecodes.net/hyundaicodes/
+P1189,Governer deviation,,https://www.troublecodes.net/hyundaicodes/
+P1190,Intake throttle actuator-fault,,https://www.troublecodes.net/hyundaicodes/
+P1191,"Electronic throttle system (ETS), limp-home valve fault",1996-2008,https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1192,"Limp-home solenoid, signal fault","1995-2006 Amanti, Optima, RIo, Sedona, Sephia, Sorento, Spectra, Sportage",https://www.troublecodes.net/kia/amanti-optima-rio-sedona-sephia-sorento-spectra-sportage-1995-2006/
+P1192,"Electronic throttle system (ETS), limp-home valve ON","1996-2008 Accent, Elantra, Santa Fe, Sonata, Tiburon, XG300",https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1193,"Limp-home solenoid, rpm lower than expected","1995-2006 Amanti, Optima, RIo, Sedona, Sephia, Sorento, Spectra, Sportage",https://www.troublecodes.net/kia/amanti-optima-rio-sedona-sephia-sorento-spectra-sportage-1995-2006/
+P1193,"Electronic throttle system (ETS), limp-home valve ON","1996-2008 Accent, Elantra, Santa Fe, Sonata, Tiburon, XG300",https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1194,"Limp-home solenoid, signal fault","1995-2006 Amanti, Optima, RIo, Sedona, Sephia, Sorento, Spectra, Sportage",https://www.troublecodes.net/kia/amanti-optima-rio-sedona-sephia-sorento-spectra-sportage-1995-2006/
+P1194,"Electronic throttle system (ETS), limp-home valve ON","1996-2008 Accent, Elantra, Santa Fe, Sonata, Tiburon, XG300",https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1195,"Electronic throttle system (ETS), limp-home valve ON",1996-2008,https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1196,Limp-home solenoid fault,"1995-2006 Amanti, Optima, RIo, Sedona, Sephia, Sorento, Spectra, Sportage",https://www.troublecodes.net/kia/amanti-optima-rio-sedona-sephia-sorento-spectra-sportage-1995-2006/
+P1196,"Electronic throttle system (ETS), limp-home","1996-2008 Accent, Elantra, Santa Fe, Sonata, Tiburon, XG300",https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1229,LPG relay circuit high,,https://www.troublecodes.net/hyundaicodes/
+P1230,Slow duty solenoid,,https://www.troublecodes.net/hyundaicodes/
+P1231,Fuel pump fault,,https://www.troublecodes.net/hyundaicodes/
+P1235,Active Air flap system fail,,https://www.troublecodes.net/hyundaicodes/
+P1236,Active Air flap F/B voltage low,,https://www.troublecodes.net/hyundaicodes/
+P1237,Active Air flap F/B voltage high,,https://www.troublecodes.net/hyundaicodes/
+P1240,Second lock solenoid,,https://www.troublecodes.net/hyundaicodes/
+P1250,Fuel pressure regulator control solenoid circuit fault,1995-2006,https://www.troublecodes.net/kia/amanti-optima-rio-sedona-sephia-sorento-spectra-sportage-1995-2006/
+P1252,Pressure regulator solenoid high,,https://www.troublecodes.net/hyundaicodes/
+P1282,"Humidity sensor open (high), AUTO defog",,https://www.troublecodes.net/hyundaicodes/
+P1283,"Direction potentiometer open (low), AUTO defog",,https://www.troublecodes.net/hyundaicodes/
+P1284,"Direction potentiometer short (high), auto defog",,https://www.troublecodes.net/hyundaicodes/
+P1285,"Direction control motor, AUTO defog",,https://www.troublecodes.net/hyundaicodes/
+P1290,Pressure limit valve (DVB3) error,,https://www.troublecodes.net/hyundaicodes/
+P1295,"Throttle position (TP) motor, power management mode","1995-2006 Amanti, Optima, RIo, Sedona, Sephia, Sorento, Spectra, Sportage",https://www.troublecodes.net/kia/amanti-optima-rio-sedona-sephia-sorento-spectra-sportage-1995-2006/
+P1295,Electronic throttle system (ETS) circuit fault,"1996-2009 Accent, Elantra, Santa Fe, Sonata, Tiburon, XG300, Azera, Entourage, Genesis, Tucson, Veracruz, Amanti, Borrego, Optima, Rio, Rondo, Sedona, Spectra, Sportage, Sorento",https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1301,"TDC sensor, abnormal",,https://www.troublecodes.net/hyundaicodes/
+P1302,"TDC sensor, signal low",,https://www.troublecodes.net/hyundaicodes/
+P1303,"TDC sensor, signal high",,https://www.troublecodes.net/hyundaicodes/
+P1304,Phase sensor fault,,https://www.troublecodes.net/hyundaicodes/
+P1305,"Phase sensor, abnormal",,https://www.troublecodes.net/hyundaicodes/
+P1306,"Phase sensor, signal low",,https://www.troublecodes.net/hyundaicodes/
+P1307,"G-force sensor, signal fault","1995-2006 Amanti, Optima, RIo, Sedona, Sephia, Sorento, Spectra, Sportage",https://www.troublecodes.net/kia/amanti-optima-rio-sedona-sephia-sorento-spectra-sportage-1995-2006/
+P1307,Rough road sensor fault,"1996-2008 Accent, Elantra, Santa Fe, Sonata, Tiburon, XG300",https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1308,"G-force sensor, signal low","1995-2006 Amanti, Optima, RIo, Sedona, Sephia, Sorento, Spectra, Sportage",https://www.troublecodes.net/kia/amanti-optima-rio-sedona-sephia-sorento-spectra-sportage-1995-2006/
+P1308,"Rough road sensor, voltage low","1996-2008 Accent, Elantra, Santa Fe, Sonata, Tiburon, XG300",https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1309,"G-force sensor, signal high","1995-2006 Amanti, Optima, RIo, Sedona, Sephia, Sorento, Spectra, Sportage",https://www.troublecodes.net/kia/amanti-optima-rio-sedona-sephia-sorento-spectra-sportage-1995-2006/
+P1309,"Rough road sensor, voltage high","1996-2008 Accent, Elantra, Santa Fe, Sonata, Tiburon, XG300",https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1310,"Ignition coil 1, output low",,https://www.troublecodes.net/hyundaicodes/
+P1311,"Ignition coil 1, output high",,https://www.troublecodes.net/hyundaicodes/
+P1312,Ignition coil 2 fault,,https://www.troublecodes.net/hyundaicodes/
+P1313,"Ignition coil 2, abnormal signal",,https://www.troublecodes.net/hyundaicodes/
+P1314,"Ignition coil 2, output low",,https://www.troublecodes.net/hyundaicodes/
+P1315,"Ignition coil 2, output high",,https://www.troublecodes.net/hyundaicodes/
+P1316,Ignition coil 3 fault,,https://www.troublecodes.net/hyundaicodes/
+P1317,"Ignition coil 3, abnormal signal",,https://www.troublecodes.net/hyundaicodes/
+P1318,"Ignition coil 3, output low",,https://www.troublecodes.net/hyundaicodes/
+P1319,"Ignition coil 3, output high",,https://www.troublecodes.net/hyundaicodes/
+P1320,Ignition coil 4 fault,,https://www.troublecodes.net/hyundaicodes/
+P1321,"Ignition coil 4, abnormal signal",,https://www.troublecodes.net/hyundaicodes/
+P1322,"Ignition coil 4, output low",,https://www.troublecodes.net/hyundaicodes/
+P1323,"Ignition coil 4, output high",,https://www.troublecodes.net/hyundaicodes/
+P1324,Glow relay fault,,https://www.troublecodes.net/hyundaicodes/
+P1325,Glow relay abnormal,,https://www.troublecodes.net/hyundaicodes/
+P1326,Glow relay stuck on,,https://www.troublecodes.net/hyundaicodes/
+P1327,Glow relay electrical,,https://www.troublecodes.net/hyundaicodes/
+P1330,"Ignition adjustment connector, short to ground","1995-2006 Amanti, Optima, RIo, Sedona, Sephia, Sorento, Spectra, Sportage",https://www.troublecodes.net/kia/amanti-optima-rio-sedona-sephia-sorento-spectra-sportage-1995-2006/
+P1330,Ignition spark timing fault,"1996-2008 Accent, Elantra, Santa Fe, Sonata, Tiburon, XG300",https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1331,Cylinder 1 MF signal line short circuit,,https://www.troublecodes.net/hyundaicodes/
+P1332,Cylinder 2 MF signal line short circuit,,https://www.troublecodes.net/hyundaicodes/
+P1333,Cylinder 3 MF signal line short circuit,,https://www.troublecodes.net/hyundaicodes/
+P1334,Cylinder 4 MF signal line short circuit,,https://www.troublecodes.net/hyundaicodes/
+P1335,Cylinder 5 MF signal line short circuit,,https://www.troublecodes.net/hyundaicodes/
+P1336,Cylinder 6 MF signal line short circuit,,https://www.troublecodes.net/hyundaicodes/
+P1337,Cylinder 7 MF signal line short circuit,,https://www.troublecodes.net/hyundaicodes/
+P1338,Cylinder 8 MF signal line short circuit,,https://www.troublecodes.net/hyundaicodes/
+P1341,Cylinder 1 ion-sensing line open circuit,,https://www.troublecodes.net/hyundaicodes/
+P1342,Cylinder 2 ion-sensing line open circuit,,https://www.troublecodes.net/hyundaicodes/
+P1343,Cylinder 3 ion-sensing line open circuit,,https://www.troublecodes.net/hyundaicodes/
+P1344,Cylinder 4 ion-sensing line open circuit,,https://www.troublecodes.net/hyundaicodes/
+P1345,Cylinder 5 ion-sensing line open circuit,,https://www.troublecodes.net/hyundaicodes/
+P1346,Cylinder 6 ion-sensing line open circuit,,https://www.troublecodes.net/hyundaicodes/
+P1347,Cylinder 7 ion-sensing line open circuit,,https://www.troublecodes.net/hyundaicodes/
+P1348,Cylinder 8 ion-sensing line open circuit,,https://www.troublecodes.net/hyundaicodes/
+P1351,Cylinder 1 MF signal line open circuit,,https://www.troublecodes.net/hyundaicodes/
+P1352,Cylinder 2 MF signal line open circuit,,https://www.troublecodes.net/hyundaicodes/
+P1353,Cylinder 3 MF signal line open circuit,,https://www.troublecodes.net/hyundaicodes/
+P1354,Cylinder 4 MF signal line open circuit,,https://www.troublecodes.net/hyundaicodes/
+P1355,Cylinder 5 MF signal line open circuit,,https://www.troublecodes.net/hyundaicodes/
+P1356,Cylinder 6 MF signal line open circuit,,https://www.troublecodes.net/hyundaicodes/
+P1357,Cylinder 7 MF signal line open circuit,,https://www.troublecodes.net/hyundaicodes/
+P1358,Cylinder 8 MF signal line open circuit,,https://www.troublecodes.net/hyundaicodes/
+P1372,"Crankshaft position (CKP) sensor, signal fault","1995-2009 Amanti, Borrego, Optima, Rio, Rondo, Sedona, Spectra, Sportage, Sorento, RIo, Sephia",https://www.troublecodes.net/kia/amanti-borrego-optima-rio-rondo-sedona-spectra-sportage-sorento-2004-2009/
+P1372,"Vehicle speed sensor (VSS), reading out of expected range","1996-2008 Accent, Elantra, Santa Fe, Sonata, Tiburon, XG300",https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1386,Knock sensor (KS),1995-2006,https://www.troublecodes.net/kia/amanti-optima-rio-sedona-sephia-sorento-spectra-sportage-1995-2006/
+P1400,"Exhaust gas recirculation (EGR) system, monitor fault",1996-2008,https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1401,"Fuel tank leakage diagnostic module, system fault",1996-2008,https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1402,"Fuel tank leakage diagnostic module, motor fault",1996-2008,https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1403,Evaporative emission (EVAP) leak detection module solenoid circuit fault,"1995-2006 Amanti, Optima, RIo, Sedona, Sephia, Sorento, Spectra, Sportage",https://www.troublecodes.net/kia/amanti-optima-rio-sedona-sephia-sorento-spectra-sportage-1995-2006/
+P1403,"Fuel tank leakage diagnostic module, valve fault","1996-2008 Accent, Elantra, Santa Fe, Sonata, Tiburon, XG300",https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1404,Evaporative emission (EVAP) leak detection module heater circuit fault,"1995-2006 Amanti, Optima, RIo, Sedona, Sephia, Sorento, Spectra, Sportage",https://www.troublecodes.net/kia/amanti-optima-rio-sedona-sephia-sorento-spectra-sportage-1995-2006/
+P1404,"Fuel tank leakage diagnostic module, heater fault","1996-2008 Accent, Elantra, Santa Fe, Sonata, Tiburon, XG300",https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1405,EGR temperature incorrect,,https://www.troublecodes.net/hyundaicodes/
+P1406,Exhaust gas temperature not plausible between calculated and simulated,,https://www.troublecodes.net/hyundaicodes/
+P1415,2Nd Air injection insufﬁcient (B1),,https://www.troublecodes.net/hyundaicodes/
+P1416,Secondary Air injection,,https://www.troublecodes.net/hyundaicodes/
+P1418,2Nd Air injection insufﬁcient (B2),,https://www.troublecodes.net/hyundaicodes/
+P1419,2Nd Air injection valve,,https://www.troublecodes.net/hyundaicodes/
+P1440,"Evaporative emission (EVAP) system, vent",1996-2008,https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1443,EVAP system: fuel tank cap missing,,https://www.troublecodes.net/hyundaicodes/
+P1446,Evaporative emission (EVAP) leak detection module solenoid circuit fault,1995-2006,https://www.troublecodes.net/kia/amanti-optima-rio-sedona-sephia-sorento-spectra-sportage-1995-2006/
+P1447,Evaporative emission (EVAP) leak detection module pump circuit fault,1995-2006,https://www.troublecodes.net/kia/amanti-optima-rio-sedona-sephia-sorento-spectra-sportage-1995-2006/
+P1448,Evaporative emission (EVAP) leak detection module heater circuit fault,1995-2006,https://www.troublecodes.net/kia/amanti-optima-rio-sedona-sephia-sorento-spectra-sportage-1995-2006/
+P1449,Evaporative emission (EVAP) canister purge valve circuit fault,1995-2006,https://www.troublecodes.net/kia/amanti-optima-rio-sedona-sephia-sorento-spectra-sportage-1995-2006/
+P1450,"Evaporative emission (EVAP) canister purge system, vacuum leak detected",1995-2006,https://www.troublecodes.net/kia/amanti-optima-rio-sedona-sephia-sorento-spectra-sportage-1995-2006/
+P1455,Fuel tank level sensor circuit fault,1995-2006,https://www.troublecodes.net/kia/amanti-optima-rio-sedona-sephia-sorento-spectra-sportage-1995-2006/
+P1457,Evaporative emission (EVAP) canister purge valve (low),1995-2006,https://www.troublecodes.net/kia/amanti-optima-rio-sedona-sephia-sorento-spectra-sportage-1995-2006/
+P1458,"A/C compressor control, signal fault",1995-2006,https://www.troublecodes.net/kia/amanti-optima-rio-sedona-sephia-sorento-spectra-sportage-1995-2006/
+P1485,Exhaust gas recirculation (EGR) solenoid,1995-2006,https://www.troublecodes.net/kia/amanti-optima-rio-sedona-sephia-sorento-spectra-sportage-1995-2006/
+P1486,Exhaust gas recirculation (EGR) solenoid,1995-2006,https://www.troublecodes.net/kia/amanti-optima-rio-sedona-sephia-sorento-spectra-sportage-1995-2006/
+P1487,"Manifold absolute pressure (MAP) sensor solenoid, EGR system circuit fault",1995-2006,https://www.troublecodes.net/kia/amanti-optima-rio-sedona-sephia-sorento-spectra-sportage-1995-2006/
+P1496,"Exhaust gas recirculation (EGR) valve, circuit 1 fault",1995-2006,https://www.troublecodes.net/kia/amanti-optima-rio-sedona-sephia-sorento-spectra-sportage-1995-2006/
+P1497,"Exhaust gas recirculation (EGR) valve, circuit 2 fault",1995-2006,https://www.troublecodes.net/kia/amanti-optima-rio-sedona-sephia-sorento-spectra-sportage-1995-2006/
+P1498,"Exhaust gas recirculation (EGR) valve, circuit 3 fault",1995-2006,https://www.troublecodes.net/kia/amanti-optima-rio-sedona-sephia-sorento-spectra-sportage-1995-2006/
+P1499,"Exhaust gas recirculation (EGR) valve, circuit 4 fault",1995-2006,https://www.troublecodes.net/kia/amanti-optima-rio-sedona-sephia-sorento-spectra-sportage-1995-2006/
+P1500,Vehicle speed signal fault,1995-2006,https://www.troublecodes.net/kia/amanti-optima-rio-sedona-sephia-sorento-spectra-sportage-1995-2006/
+P1501,"Battery sensor, high temperature",2005-2009,https://www.troublecodes.net/hyundai/accent-1-6l-azera-3-33-8l-entourage-3-8l-genesis-3-33-84-6l-santa-fe-2-73-3l-tucson-2-02-7l-veracruz-3-8l-2005-2009/
+P1502,"Wheel speed sensor, open circuit","1996-2008 Accent, Elantra, Santa Fe, Sonata, Tiburon, XG300",https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1502,"Battery sensor, charge circuit low","2005-2009 Accent, Azera, Entourage, Genesis, Santa Fe, Tucson, Veracruz",https://www.troublecodes.net/hyundai/accent-1-6l-azera-3-33-8l-entourage-3-8l-genesis-3-33-84-6l-santa-fe-2-73-3l-tucson-2-02-7l-veracruz-3-8l-2005-2009/
+P1503,Cruise control switch circuit fault,1995-2008,https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1504,"Cruise control switch, CANCEL circuit fault",1995-2008,https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1505,"Idle air control (IAC) valve, opening coil signal low","1995-2009 Amanti, Borrego, Optima, Rio, Rondo, Sedona, Spectra, Sportage, Sorento, RIo, Sephia",https://www.troublecodes.net/kia/amanti-borrego-optima-rio-rondo-sedona-spectra-sportage-sorento-2004-2009/
+P1505,"Idle air control (IAC) valve, opening coil circuit, open circuit","1996-2009 Accent, Elantra, Santa Fe, Sonata, Tiburon, XG300, Azera, Entourage, Genesis, Tucson, Veracruz",https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1506,"Idle air control (IAC) valve, opening coil signal high","1995-2009 Amanti, Borrego, Optima, Rio, Rondo, Sedona, Spectra, Sportage, Sorento, RIo, Sephia",https://www.troublecodes.net/kia/amanti-borrego-optima-rio-rondo-sedona-spectra-sportage-sorento-2004-2009/
+P1506,"Idle air control (IAC) valve, opening coil circuit, short circuit","1996-2009 Accent, Elantra, Santa Fe, Sonata, Tiburon, XG300, Azera, Entourage, Genesis, Tucson, Veracruz",https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1507,"Idle air control (IAC) valve, closing coil signal low","1995-2009 Amanti, Borrego, Optima, Rio, Rondo, Sedona, Spectra, Sportage, Sorento, RIo, Sephia",https://www.troublecodes.net/kia/amanti-borrego-optima-rio-rondo-sedona-spectra-sportage-sorento-2004-2009/
+P1507,"Idle air control (IAC) valve, closing coil circuit, open circuit","1996-2009 Accent, Elantra, Santa Fe, Sonata, Tiburon, XG300, Azera, Entourage, Genesis, Tucson, Veracruz",https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1508,"Idle air control (IAC) valve, closing coil signal high","1995-2009 Amanti, Borrego, Optima, Rio, Rondo, Sedona, Spectra, Sportage, Sorento, RIo, Sephia",https://www.troublecodes.net/kia/amanti-borrego-optima-rio-rondo-sedona-spectra-sportage-sorento-2004-2009/
+P1508,"Idle air control (IAC) valve, closing coil circuit, short circuit","1996-2009 Accent, Elantra, Santa Fe, Sonata, Tiburon, XG300, Azera, Entourage, Genesis, Tucson, Veracruz",https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1510,"Idle air control (IAC) valve, coil 1 circuit fault","1995-2006 Amanti, Optima, RIo, Sedona, Sephia, Sorento, Spectra, Sportage",https://www.troublecodes.net/kia/amanti-optima-rio-sedona-sephia-sorento-spectra-sportage-1995-2006/
+P1510,"Idle air control (IAC) valve, circuit fault, open/short circuit","1996-2008 Accent, Elantra, Santa Fe, Sonata, Tiburon, XG300",https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1511,"Idle air control (IAC) valve, coil 2 circuit fault","1995-2006 Amanti, Optima, RIo, Sedona, Sephia, Sorento, Spectra, Sportage",https://www.troublecodes.net/kia/amanti-optima-rio-sedona-sephia-sorento-spectra-sportage-1995-2006/
+P1511,"Idle air control (IAC) valve, circuit fault, open/short circuit","1996-2008 Accent, Elantra, Santa Fe, Sonata, Tiburon, XG300",https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1512,"Engine coolant temperature sensor, low",,https://www.troublecodes.net/hyundaicodes/
+P1513,"Idle air control (IAC) valve, opening coil circuit, short circuit",1996-2008,https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1515,"Idle air control (IAC) valve, coil 1, signal fault",1996-2008,https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1516,"Idle air control (IAC) valve, coil 2, signal fault",1996-2008,https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1517,"Oil temperature sensor, high",,https://www.troublecodes.net/hyundaicodes/
+P1520,"Alternator, FR terminal fault",1996-2008,https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1521,Power steering pressure (PSP) switch circuit fault,1995-2008,https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1522,Battery fault,,https://www.troublecodes.net/hyundaicodes/
+P1523,Intake manifold air control solenoid,"1995-2008 Accent, Elantra, Santa Fe, Sonata, Tiburon, XG300, Amanti, Optima, RIo, Sedona, Sephia, Sorento, Spectra, Sportage",https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1523,Electronic throttle system (ETS) fault,"2004-2009 Amanti, Borrego, Optima, Rio, Rondo, Sedona, Spectra, Sportage, Sorento",https://www.troublecodes.net/kia/amanti-borrego-optima-rio-rondo-sedona-spectra-sportage-sorento-2004-2009/
+P1523,"Throttle control system, lower stop not reached","2005-2009 Accent, Azera, Entourage, Genesis, Santa Fe, Tucson, Veracruz",https://www.troublecodes.net/hyundai/accent-1-6l-azera-3-33-8l-entourage-3-8l-genesis-3-33-84-6l-santa-fe-2-73-3l-tucson-2-02-7l-veracruz-3-8l-2005-2009/
+P1524,Sensor supply voltage 2-signal low,,https://www.troublecodes.net/hyundaicodes/
+P1525,Aps/boost pressure sensor power,,https://www.troublecodes.net/hyundaicodes/
+P1526,Sensor supply voltage 1-fault,,https://www.troublecodes.net/hyundaicodes/
+P1527,Sensor supply voltage 2-fault,,https://www.troublecodes.net/hyundaicodes/
+P1529,"Check-engine light request signal, TCM to ECM","1995-2009 Amanti, Borrego, Optima, Rio, Rondo, Sedona, Spectra, Sportage, Sorento, RIo, Sephia",https://www.troublecodes.net/kia/amanti-borrego-optima-rio-rondo-sedona-spectra-sportage-sorento-2004-2009/
+P1529,"Transmission control module (TCM), communication","1996-2008 Accent, Elantra, Santa Fe, Sonata, Tiburon, XG300",https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1530,Maximum vehicle speed limiting-fault,,https://www.troublecodes.net/hyundaicodes/
+P1532,Electronic throttle control system fault throttle valve stuck,,https://www.troublecodes.net/hyundaicodes/
+P1533,VICS solenoid valve 2 circuit fault,,https://www.troublecodes.net/hyundaicodes/
+P1539,LPI gas injection,,https://www.troublecodes.net/hyundaicodes/
+P1540,LPI gas system,,https://www.troublecodes.net/hyundaicodes/
+P1543,Brake switch signal fault,,https://www.troublecodes.net/hyundaicodes/
+P1545,A/C compressor switch open/short,,https://www.troublecodes.net/hyundaicodes/
+P1550,Knock sensor (KS) circuit fault,1995-2009,https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1552,"Idle air control (IAC) valve, closing coil circuit, short circuit",1996-2008,https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1553,"Idle air control (IAC) valve, closing coil circuit, open circuit",1996-2008,https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1555,Idle CO potentiometer open/short,,https://www.troublecodes.net/hyundaicodes/
+P1560,Knock sensor (KS)/serial communication interface circuit fault,"1995-2009 Amanti, Borrego, Optima, Rio, Rondo, Sedona, Spectra, Sportage, Sorento, RIo, Sephia",https://www.troublecodes.net/kia/amanti-borrego-optima-rio-rondo-sedona-spectra-sportage-sorento-2004-2009/
+P1560,"Knock sensor (KS), signal fault","1996-2009 Accent, Elantra, Santa Fe, Sonata, Tiburon, XG300, Azera, Entourage, Genesis, Tucson, Veracruz",https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1566,Analog battery sensor circuit,,https://www.troublecodes.net/hyundaicodes/
+P1567,Fuel pressure valve current low,,https://www.troublecodes.net/hyundaicodes/
+P1568,Fuel pressure valve current hi,,https://www.troublecodes.net/hyundaicodes/
+P1569,Fuel pressure control valve current abnormal,,https://www.troublecodes.net/hyundaicodes/
+P1572,Cruise Control System-Vehicle Speed lower than target speed,,https://www.troublecodes.net/hyundaicodes/
+P1573,Cruise control system-vehicle speed too low,,https://www.troublecodes.net/hyundaicodes/
+P1586,"Automatic transmission coding, signal not plausible",1995-2008,https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1587,CAN communication error MT/Automatic transmission recognition error,,https://www.troublecodes.net/hyundaicodes/
+P1593,VICS solenoid valve 1 circuit fault,,https://www.troublecodes.net/hyundaicodes/
+P1601,ECU 'L' line,,https://www.troublecodes.net/hyundaicodes/
+P1602,"Transmission control module (TCM), serial communication problem",1995-2008,https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1603,ECM-TCS control module communication line,,https://www.troublecodes.net/hyundaicodes/
+P1604,CAN-bus-off (TCU fail or circuit fail),,https://www.troublecodes.net/hyundaicodes/
+P1605,G-force sensor circuit fault,1996-2008,https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1606,"G-force sensor, signal not plausible",1996-2008,https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1607,"Engine control module (ECM)/electronic throttle system (ETS) control module, communication fault",1995-2008,https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1608,"Electronic throttle system (ETS) control module/engine control module (ECM), communication fault",1995-2008,https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1609,Immobilizer fault,"1995-2006 Amanti, Optima, RIo, Sedona, Sephia, Sorento, Spectra, Sportage",https://www.troublecodes.net/kia/amanti-optima-rio-sedona-sephia-sorento-spectra-sportage-1995-2006/
+P1609,Immobilizer control module fault,"1996-2008 Accent, Elantra, Santa Fe, Sonata, Tiburon, XG300",https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1610,Non-immobilizer-EMS connected to an immobilizer,,https://www.troublecodes.net/hyundaicodes/
+P1611,"Check-engine light request signal, circuit voltage low",1995-2008,https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1612,Ventilation solenoid valve electrical,,https://www.troublecodes.net/hyundaicodes/
+P1615,Electronic throttle system (ETS) control module fault,1995-2008,https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1616,Engine control relay circuit fault,1995-2008,https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1617,Check-engine light power stage fault,,https://www.troublecodes.net/hyundaicodes/
+P1618,"Engine torque control, limit reached/exceeded",1996-2008,https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1619,Main relay fault,,https://www.troublecodes.net/hyundaicodes/
+P161B,Engine control module (ECM)/torque information fault,1995-2009,https://www.troublecodes.net/kia/amanti-borrego-optima-rio-rondo-sedona-spectra-sportage-sorento-2004-2009/
+P1620,A/C cut relay fault,,https://www.troublecodes.net/hyundaicodes/
+P1621,Fuel cut valve-fault,,https://www.troublecodes.net/hyundaicodes/
+P1622,A/C control circuit fail,,https://www.troublecodes.net/hyundaicodes/
+P1623,Check-engine light circuit fault,1995-2008,https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1625,"Engine coolant blower motor relay, high speed circuit fault",1995-2008,https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1626,Immobilizer indicator fault,,https://www.troublecodes.net/hyundaicodes/
+P1627,A/C condenser fan,,https://www.troublecodes.net/hyundaicodes/
+P1628,Vapor lamp fault,,https://www.troublecodes.net/hyundaicodes/
+P1629,Condenser fan relay (high) circuit-fault,,https://www.troublecodes.net/hyundaicodes/
+P1630,CAN communication BUS OFF,,https://www.troublecodes.net/hyundaicodes/
+P1631,"Generator voltage, no charge",1995-2006,https://www.troublecodes.net/kia/amanti-optima-rio-sedona-sephia-sorento-spectra-sportage-1995-2006/
+P1633,"Battery voltage, overcharging",1995-2006,https://www.troublecodes.net/kia/amanti-optima-rio-sedona-sephia-sorento-spectra-sportage-1995-2006/
+P1634,"Generator terminal B, open circuit",1995-2006,https://www.troublecodes.net/kia/amanti-optima-rio-sedona-sephia-sorento-spectra-sportage-1995-2006/
+P1635,Water heater relay-fault,,https://www.troublecodes.net/hyundaicodes/
+P1636,Voltage regulator for injector,,https://www.troublecodes.net/hyundaicodes/
+P1638,ECM (microcontroller) fault,,https://www.troublecodes.net/hyundaicodes/
+P1639,ECM (monitoring ADC) fault,,https://www.troublecodes.net/hyundaicodes/
+P1640,"Engine control relay, voltage low/high",1995-2006,https://www.troublecodes.net/kia/amanti-optima-rio-sedona-sephia-sorento-spectra-sportage-1995-2006/
+P1641,Variable intake motor-2,,https://www.troublecodes.net/hyundaicodes/
+P1642,"Engine control module (ECM), non immobilizer/incorrect type",1995-2008,https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1645,Booster voltage-operating injector,,https://www.troublecodes.net/hyundaicodes/
+P1646,Booster voltage-too high,,https://www.troublecodes.net/hyundaicodes/
+P1647,Booster voltage-too low,,https://www.troublecodes.net/hyundaicodes/
+P1650,Check-engine light control circuit,,https://www.troublecodes.net/hyundaicodes/
+P1652,Ignition switch fault,,https://www.troublecodes.net/hyundaicodes/
+P1653,Error check after ignition off-fault,,https://www.troublecodes.net/hyundaicodes/
+P1655,Unused power stage B,,https://www.troublecodes.net/hyundaicodes/
+P1657,Unused power stage C,,https://www.troublecodes.net/hyundaicodes/
+P1660,Cruise control switch fault,,https://www.troublecodes.net/hyundaicodes/
+P1661,Cruise control indicator lamp-fault,,https://www.troublecodes.net/hyundaicodes/
+P1665,Ignition power stage A circuit fault,1996-2008,https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1670,Ignition power stage B circuit fault,1996-2008,https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1671,Injector classiﬁcation-write error,,https://www.troublecodes.net/hyundaicodes/
+P1672,Fan relay fault-low speed,,https://www.troublecodes.net/hyundaicodes/
+P1673,Coolant blower motor circuit fault,1995-2006,https://www.troublecodes.net/kia/amanti-optima-rio-sedona-sephia-sorento-spectra-sportage-1995-2006/
+P1674,Cooling fan control 3 circuit fault,,https://www.troublecodes.net/hyundaicodes/
+P1675,Cooling fan control 1 circuit low,,https://www.troublecodes.net/hyundaicodes/
+P1676,Cooling fan control 1 circuit high,,https://www.troublecodes.net/hyundaicodes/
+P1677,Cooling fan control 2 circuit low,,https://www.troublecodes.net/hyundaicodes/
+P1678,Cooling fan control 2 circuit high,,https://www.troublecodes.net/hyundaicodes/
+P1679,Cooling fan control 3 circuit low,,https://www.troublecodes.net/hyundaicodes/
+P1688,Immobilizer lock,,https://www.troublecodes.net/hyundaicodes/
+P1689,"Immobilizer, unregistered transponder",,https://www.troublecodes.net/hyundaicodes/
+P1690,Immobilizer control module fault,"1995-2006 Amanti, Optima, RIo, Sedona, Sephia, Sorento, Spectra, Sportage",https://www.troublecodes.net/kia/amanti-optima-rio-sedona-sephia-sorento-spectra-sportage-1995-2006/
+P1690,Immobilizer system fault,"1996-2008 Accent, Elantra, Santa Fe, Sonata, Tiburon, XG300",https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1691,Immobilizer read coil,"1995-2006 Amanti, Optima, RIo, Sedona, Sephia, Sorento, Spectra, Sportage",https://www.troublecodes.net/kia/amanti-optima-rio-sedona-sephia-sorento-spectra-sportage-1995-2006/
+P1691,"Immobilizer system, antenna fault","1996-2008 Accent, Elantra, Santa Fe, Sonata, Tiburon, XG300",https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1692,Immobilizer indicator lamp,,https://www.troublecodes.net/hyundaicodes/
+P1693,Check-engine light circuit fault,1995-2006,https://www.troublecodes.net/kia/amanti-optima-rio-sedona-sephia-sorento-spectra-sportage-1995-2006/
+P1694,"CAN data bus, immobilizer control module, signal fault","1995-2006 Amanti, Optima, RIo, Sedona, Sephia, Sorento, Spectra, Sportage",https://www.troublecodes.net/kia/amanti-optima-rio-sedona-sephia-sorento-spectra-sportage-1995-2006/
+P1694,"Immobilizer system, ECM signal fault","1996-2008 Accent, Elantra, Santa Fe, Sonata, Tiburon, XG300",https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1695,"Engine control module (ECM), EEPROM error","1995-2006 Amanti, Optima, RIo, Sedona, Sephia, Sorento, Spectra, Sportage",https://www.troublecodes.net/kia/amanti-optima-rio-sedona-sephia-sorento-spectra-sportage-1995-2006/
+P1695,"Immobilizer system, ECM EPROM","1996-2008 Accent, Elantra, Santa Fe, Sonata, Tiburon, XG300",https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1696,"Immobilizer control module, invalid data received","1995-2006 Amanti, Optima, RIo, Sedona, Sephia, Sorento, Spectra, Sportage",https://www.troublecodes.net/kia/amanti-optima-rio-sedona-sephia-sorento-spectra-sportage-1995-2006/
+P1696,"Immobilizer system, ECM EPROM","1996-2008 Accent, Elantra, Santa Fe, Sonata, Tiburon, XG300",https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1697,Immobilizer-tool message error,,https://www.troublecodes.net/hyundaicodes/
+P1698,Cooling fan relay circuit-high,,https://www.troublecodes.net/hyundaicodes/
+P1699,Immobilizer-twice overtrial,,https://www.troublecodes.net/hyundaicodes/
+P169A,Immobilizer-smartra authentication fail,,https://www.troublecodes.net/hyundaicodes/
+P1700,Overdrive lamp circuit fault,1995-2006,https://www.troublecodes.net/kia/amanti-optima-rio-sedona-sephia-sorento-spectra-sportage-1995-2006/
+P1701,Throttle position sensor (TPS),,https://www.troublecodes.net/hyundaicodes/
+P1702,Throttle position sensor (TPS)-abnormal,,https://www.troublecodes.net/hyundaicodes/
+P1703,Throttle position sensor (TPS)-open/short (GND),,https://www.troublecodes.net/hyundaicodes/
+P1704,Throttle position sensor (TPS)-signal high,,https://www.troublecodes.net/hyundaicodes/
+P1706,Inhibitor switch,,https://www.troublecodes.net/hyundaicodes/
+P1707,Cruise/brake switch circuit fault,"1995-2006 Amanti, Optima, RIo, Sedona, Sephia, Sorento, Spectra, Sportage",https://www.troublecodes.net/kia/amanti-optima-rio-sedona-sephia-sorento-spectra-sportage-1995-2006/
+P1707,"Cruise control, brake pedal position (BPP)","1996-2008 Accent, Elantra, Santa Fe, Sonata, Tiburon, XG300",https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1708,Accelerator Switch,,https://www.troublecodes.net/hyundaicodes/
+P1709,K/D servo switch-open/short,,https://www.troublecodes.net/hyundaicodes/
+P1710,Oil temperature sensor,,https://www.troublecodes.net/hyundaicodes/
+P1711,Oil temperature sensor abnormal,,https://www.troublecodes.net/hyundaicodes/
+P1712,Oil temperature sensor signal low,,https://www.troublecodes.net/hyundaicodes/
+P1713,Oil temperature sensor signal high,,https://www.troublecodes.net/hyundaicodes/
+P1714,Closed throttle position switch,,https://www.troublecodes.net/hyundaicodes/
+P1715,"Automatic transmission pulse generators, open circuit",1996-2008,https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1716,Steering wheel angle sensor-input signal fault,,https://www.troublecodes.net/hyundaicodes/
+P1717,Steering wheel angle sensor 1-input signal,,https://www.troublecodes.net/hyundaicodes/
+P1718,Steering wheel angle sensor 2-input signal,,https://www.troublecodes.net/hyundaicodes/
+P1719,Steering wheel angle sensor N-input signal,,https://www.troublecodes.net/hyundaicodes/
+P1721,Control relay fault,,https://www.troublecodes.net/hyundaicodes/
+P1722,"Control relay, abnormal",,https://www.troublecodes.net/hyundaicodes/
+P1723,"Control relay, stuck on",,https://www.troublecodes.net/hyundaicodes/
+P1724,"Control relay, electrical",,https://www.troublecodes.net/hyundaicodes/
+P1725,TOD control module error,,https://www.troublecodes.net/hyundaicodes/
+P1726,Throttle position sensor (TPS) input-loss of signal,,https://www.troublecodes.net/hyundaicodes/
+P1727,Throttle position sensor (TPS) input-out of range,,https://www.troublecodes.net/hyundaicodes/
+P1728,EMC-open or short to battery,,https://www.troublecodes.net/hyundaicodes/
+P1729,EMC-short to ground,,https://www.troublecodes.net/hyundaicodes/
+P1730,Front speed sensor-signal low,,https://www.troublecodes.net/hyundaicodes/
+P1731,Front speed sensor-signal high,,https://www.troublecodes.net/hyundaicodes/
+P1732,Rear speed sensor-signal low,,https://www.troublecodes.net/hyundaicodes/
+P1733,Rear speed sensor-signal high,,https://www.troublecodes.net/hyundaicodes/
+P1734,Vehicle speed sensor reference voltage low,,https://www.troublecodes.net/hyundaicodes/
+P1735,Vehicle speed sensor reference voltage high,,https://www.troublecodes.net/hyundaicodes/
+P1736,Shift motor-open or short to battery,,https://www.troublecodes.net/hyundaicodes/
+P1737,Shift motor-open or short to ground,,https://www.troublecodes.net/hyundaicodes/
+P1738,Shift system time out,,https://www.troublecodes.net/hyundaicodes/
+P1739,General position encoder fault,,https://www.troublecodes.net/hyundaicodes/
+P1740,Position 1-short to ground,,https://www.troublecodes.net/hyundaicodes/
+P1741,Position 2-short to ground,,https://www.troublecodes.net/hyundaicodes/
+P1742,Position 3-short to ground,,https://www.troublecodes.net/hyundaicodes/
+P1743,Position 4-short to ground,,https://www.troublecodes.net/hyundaicodes/
+P1744,Abnormal vibration occurrence,,https://www.troublecodes.net/hyundaicodes/
+P1745,TCM 'K' line,,https://www.troublecodes.net/hyundaicodes/
+P1746,TCM 'L' line,,https://www.troublecodes.net/hyundaicodes/
+P1747,TCM-ECM communication line #1 fault,,https://www.troublecodes.net/hyundaicodes/
+P1748,TCM-ECM communication line #2 fault,,https://www.troublecodes.net/hyundaicodes/
+P1749,Serial communication link-open or short,,https://www.troublecodes.net/hyundaicodes/
+P1750,"Automatic transmission, shift control solenoids",1996-2008,https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1751,Auto control relay-fault,,https://www.troublecodes.net/hyundaicodes/
+P1752,Shift position lamp 'P' fault,,https://www.troublecodes.net/hyundaicodes/
+P1753,Shift position lamp 'R' fault,,https://www.troublecodes.net/hyundaicodes/
+P1754,Shift position lamp 'N' fault,,https://www.troublecodes.net/hyundaicodes/
+P1755,Shift position lamp 'D' fault,,https://www.troublecodes.net/hyundaicodes/
+P1756,Shift position lamp '3' fault,,https://www.troublecodes.net/hyundaicodes/
+P1757,Shift position lamp '2' fault,,https://www.troublecodes.net/hyundaicodes/
+P1758,Shift position lamp 'L' fault,,https://www.troublecodes.net/hyundaicodes/
+P1759,Control module-check sum,,https://www.troublecodes.net/hyundaicodes/
+P1760,Control module-programming,,https://www.troublecodes.net/hyundaicodes/
+P1761,Control module-KAM,,https://www.troublecodes.net/hyundaicodes/
+P1762,Control module-RAM,,https://www.troublecodes.net/hyundaicodes/
+P1763,Control module-ROM,,https://www.troublecodes.net/hyundaicodes/
+P1764,CAN controller-fault,,https://www.troublecodes.net/hyundaicodes/
+P1765,"Transmission control module (TCM), torque reduction fault",1995-2008,https://www.troublecodes.net/hyundai/accent-1-51-6l-elantra-1-82-0l-santa-fe-2-42-73-5l-sonata-2-03-02-42-52-7l-tiburon-1-82-02-7l-xg300-3-03-5l-1996-2008/
+P1766,Transmission fluid pressure sensor signal high,,https://www.troublecodes.net/hyundaicodes/
+P1767,CAN ABS loss of signal,,https://www.troublecodes.net/hyundaicodes/
+P1769,Tire size fault,,https://www.troublecodes.net/hyundaicodes/
+P1770,Secondary speed sensor-system error,,https://www.troublecodes.net/hyundaicodes/
+P1771,"EMC thermal protection, shutdown",,https://www.troublecodes.net/hyundaicodes/
+P1773,Gearbox input speed sensor,,https://www.troublecodes.net/hyundaicodes/
+P1774,Speed command PWM line,,https://www.troublecodes.net/hyundaicodes/
+P1775,Transmission control module (TCM) fault,,https://www.troublecodes.net/hyundaicodes/
+P1776,Power control module-fault,,https://www.troublecodes.net/hyundaicodes/
+P1777,PCM output-fault,,https://www.troublecodes.net/hyundaicodes/
+P1778,Electro valve output-fault,,https://www.troublecodes.net/hyundaicodes/
+P1779,Starter inhibit relay-fault,,https://www.troublecodes.net/hyundaicodes/
+P1780,"Transmission control module (TCM), ignition advance circuit fault",1995-2006,https://www.troublecodes.net/kia/amanti-optima-rio-sedona-sephia-sorento-spectra-sportage-1995-2006/
+P1781,Battery voltage low,,https://www.troublecodes.net/hyundaicodes/
+P1782,Ignition voltage fault,,https://www.troublecodes.net/hyundaicodes/
+P1783,ABS-CVT communication line short,,https://www.troublecodes.net/hyundaicodes/
+P1784,EOP 3-Phase Wiring line open,,https://www.troublecodes.net/hyundaicodes/
+P1785,Primary speed sensor-open or short,,https://www.troublecodes.net/hyundaicodes/
+P1786,Inhibitor switch circuit high,,https://www.troublecodes.net/hyundaicodes/
+P1787,Hydraulic ratio checking,,https://www.troublecodes.net/hyundaicodes/
+P1791,Throttle position sensor (TPS) input circuit fault,,https://www.troublecodes.net/hyundaicodes/
+P1794,Supply voltage,1995-2006,https://www.troublecodes.net/kia/amanti-optima-rio-sedona-sephia-sorento-spectra-sportage-1995-2006/
+P1795,4WD low gear position switch circuit fault,1995-2006,https://www.troublecodes.net/kia/amanti-optima-rio-sedona-sephia-sorento-spectra-sportage-1995-2006/
+P17C1,Clutch1 actuator error,,https://www.troublecodes.net/hyundaicodes/
+P17C2,Clutch2 actuator error,,https://www.troublecodes.net/hyundaicodes/
+P1800,Engine torque signal fault,1995-2006,https://www.troublecodes.net/kia/amanti-optima-rio-sedona-sephia-sorento-spectra-sportage-1995-2006/
+P1801,Immobilizer transponder error,,https://www.troublecodes.net/kiacodes/
+P1802,Immobilizer-antenna error,,https://www.troublecodes.net/hyundaicodes/
+P1803,Immobilizer ECM signal,,https://www.troublecodes.net/hyundaicodes/
+P1805,Immobilizer-EEPROM error,,https://www.troublecodes.net/hyundaicodes/
+P1807,Clutch position sensor B circuit low,,https://www.troublecodes.net/hyundaicodes/
+P1808,Clutch position sensor B circuit high,,https://www.troublecodes.net/hyundaicodes/
+P1811,ESP (TCS) torque increase over,,https://www.troublecodes.net/hyundaicodes/
+P1815,ESP (TCS) auto recognition error,,https://www.troublecodes.net/hyundaicodes/
+P1820,Pump for 4WD motor high overcurrent detected,,https://www.troublecodes.net/hyundaicodes/
+P1821,Pump for 4WD motor wire short to battery,,https://www.troublecodes.net/hyundaicodes/
+P1822,Pump for 4WD motor wire open load,,https://www.troublecodes.net/hyundaicodes/
+P1823,Pump for 4WD motor wire short to GND,,https://www.troublecodes.net/hyundaicodes/
+P1824,Pump for 4WD slow thermal overload,,https://www.troublecodes.net/hyundaicodes/
+P1825,Pressure sensor for 4WD supply short to battery,,https://www.troublecodes.net/hyundaicodes/
+P1826,Pressure sensor for 4WD supply short to ground,,https://www.troublecodes.net/hyundaicodes/
+P1827,Pressure sensor for 4WD signal wire short to battery,,https://www.troublecodes.net/hyundaicodes/
+P1828,Pressure sensor for 4WD signal wire short to ground,,https://www.troublecodes.net/hyundaicodes/
+P1829,Clutch torque tolerance upper limit,,https://www.troublecodes.net/hyundaicodes/
+P1830,Clutch torque tolerance lower limit,,https://www.troublecodes.net/hyundaicodes/
+P1831,Clutch thermal overstress warning,,https://www.troublecodes.net/hyundaicodes/
+P1832,Clutch thermal overstress shutdown,,https://www.troublecodes.net/hyundaicodes/
+P1833,Actuator thermal overstress warning,,https://www.troublecodes.net/hyundaicodes/
+P1834,Actuator thermal overstress shutdown,,https://www.troublecodes.net/hyundaicodes/
+P1835,Pressure sensor for 4WD supply offset failure,,https://www.troublecodes.net/hyundaicodes/
+P1836,Bleed pressure line test error,,https://www.troublecodes.net/hyundaicodes/
+P1837,Vehicle variant Can not be detected,,https://www.troublecodes.net/hyundaicodes/
+P1925,Reverse lamp relay,,https://www.troublecodes.net/hyundaicodes/
+P1929,Shift lock solenoid,,https://www.troublecodes.net/hyundaicodes/
+P1986,EOP relay error,,https://www.troublecodes.net/hyundaicodes/
+P1A71,Airbag deployment signal circuit low,,https://www.troublecodes.net/hyundaicodes/
+P1A77,Check generator belt,,https://www.troublecodes.net/hyundaicodes/
+P1A86,Inappropriate and low SOC,,https://www.troublecodes.net/hyundaicodes/
+P1A88,DC/DC converter cooling system fault,,https://www.troublecodes.net/hyundaicodes/
+P1A89,DC/DC converter current sensor fault,,https://www.troublecodes.net/hyundaicodes/
+P1B25,High voltage battery path fault,,https://www.troublecodes.net/hyundaicodes/
+P1B62,High voltage battery current sensor circuit,,https://www.troublecodes.net/hyundaicodes/
+P1B67,High voltage battery current sensor circuit fault,,https://www.troublecodes.net/hyundaicodes/
+P1B70,High voltage battery voltage too low,,https://www.troublecodes.net/hyundaicodes/
+P1B71,High voltage battery voltage too high,,https://www.troublecodes.net/hyundaicodes/
+P1B74,High voltage battery voltage sensor circuit,,https://www.troublecodes.net/hyundaicodes/
+P1B75,High voltage battery current value error,,https://www.troublecodes.net/hyundaicodes/
+P1B76,High voltage battery relay fault,,https://www.troublecodes.net/hyundaicodes/
+P1B77,High voltage battery precharging fault,,https://www.troublecodes.net/hyundaicodes/
+P1B78,High voltage battery temperature sensor circuit level 1,,https://www.troublecodes.net/hyundaicodes/
+P1B79,High voltage battery temperature sensor circuit level 2,,https://www.troublecodes.net/hyundaicodes/
+P1B84,High voltage battery cell voltage deviation too high,,https://www.troublecodes.net/hyundaicodes/
+P1B95,High voltage battery pack deterioration,,https://www.troublecodes.net/hyundaicodes/
+P1B96,High voltage battery voltage sensor circuit fault,,https://www.troublecodes.net/hyundaicodes/
+P1B97,High voltage battery temperature sensor circuit fault,,https://www.troublecodes.net/hyundaicodes/
+P1BA0,High voltage battery & MCU cooling fan relay circuit,,https://www.troublecodes.net/hyundaicodes/
+P1BA1,High voltage battery FAN fault,,https://www.troublecodes.net/hyundaicodes/
+P1C2B,OPI hall sensor error,,https://www.troublecodes.net/hyundaicodes/
+P1C64,Drive motor A phase cable circuit open,,https://www.troublecodes.net/hyundaicodes/
+P1C6A,Generator phase cable circuit open,,https://www.troublecodes.net/hyundaicodes/
+P1C76,Generator position sensor not learned,,https://www.troublecodes.net/hyundaicodes/
+U1001,HW watchdog executed,,https://www.troublecodes.net/hyundaicodes/
+U1002,Microphone 1 shortcut,,https://www.troublecodes.net/hyundaicodes/
+U1003,Temperature sensor signal error in head unit,,https://www.troublecodes.net/hyundaicodes/
+U1004,Temperature sensor signal error in tunner and ampliﬁer,,https://www.troublecodes.net/hyundaicodes/
+U1005,Lost communication with drive motor control module (H-CAN),,https://www.troublecodes.net/hyundaicodes/
+U1006,Lost communication with battery energy control module A (H-CAN),,https://www.troublecodes.net/hyundaicodes/
+U1007,CAN time out OPU on C-CAN,,https://www.troublecodes.net/hyundaicodes/
+U1010,Low voltage detected,,https://www.troublecodes.net/hyundaicodes/
+U1011,High voltage detected,,https://www.troublecodes.net/hyundaicodes/
+U1045,Sticking key on central control panel,,https://www.troublecodes.net/hyundaicodes/
+U1065,Sticking key on rear armrest controller,,https://www.troublecodes.net/hyundaicodes/
+U1100,High speed CAN 2 lost communication (EMS-DCT),,https://www.troublecodes.net/hyundaicodes/
+U1103,Lost communication with TGS lever,,https://www.troublecodes.net/hyundaicodes/
+U1111,Battery Sensor fault detected by ECU,,https://www.troublecodes.net/hyundaicodes/
+U1112,LIN communication error,,https://www.troublecodes.net/hyundaicodes/
+U1116,Lost communication with motor electronics coolant pump (C-CAN),,https://www.troublecodes.net/hyundaicodes/
+U1117,High speed CAN2 communication (EMS-DCT),,https://www.troublecodes.net/hyundaicodes/
+U1121,Lost communication with electric stability program module,,https://www.troublecodes.net/hyundaicodes/
+U1138,Fan Operation Error (Fan is running although should be off),,https://www.troublecodes.net/hyundaicodes/
+U1139,"Fan Operation Error, no plug put or line open (Fan is not running although it should be on)",,https://www.troublecodes.net/hyundaicodes/
+U1401,MOST critical unlock detected,,https://www.troublecodes.net/hyundaicodes/
+U1440,Ring break between head unit and TV unit,,https://www.troublecodes.net/hyundaicodes/
+U1441,Ring break before position 1,,https://www.troublecodes.net/hyundaicodes/
+U1442,Ring break between TV unit and ampliﬁer unit,,https://www.troublecodes.net/hyundaicodes/
+U1443,"Mozen: ring break between ampliﬁer unit and mozen unit, non mozen: ampliﬁer unit and head unit",,https://www.troublecodes.net/hyundaicodes/
+U1444,"Mozen: ring break between mozen unit and head unit, non mozen: ignore",,https://www.troublecodes.net/hyundaicodes/
+U144F,Ring break with out position detection,,https://www.troublecodes.net/hyundaicodes/
+U1500,Wakeup line short circuit to ground,,https://www.troublecodes.net/hyundaicodes/
+U1750,HDD invalid media,,https://www.troublecodes.net/hyundaicodes/
+U1900,GPS antenna line break,,https://www.troublecodes.net/hyundaicodes/
+U1920,DVD drive error,,https://www.troublecodes.net/hyundaicodes/
+U1940,Front display SDC communication error,,https://www.troublecodes.net/hyundaicodes/
+U1941,AmFm Antenna circuit Open (not connected),,https://www.troublecodes.net/hyundaicodes/
+U1942,Rear display SDC communication error,,https://www.troublecodes.net/hyundaicodes/
+U1943,Fm2 antenna circuit open,,https://www.troublecodes.net/hyundaicodes/
+U1944,XM antenna circuit low (UTA US only),,https://www.troublecodes.net/hyundaicodes/
+U1945,XM antenna circuit open (UTA US only),,https://www.troublecodes.net/hyundaicodes/
+U1965,Central control panel serial communication error,,https://www.troublecodes.net/hyundaicodes/
+U1970,Multimedia CAN bus off error,,https://www.troublecodes.net/hyundaicodes/
+U1971,Multimedia CAN single line error,,https://www.troublecodes.net/hyundaicodes/
+U1972,Multimedia CAN limp home status,,https://www.troublecodes.net/hyundaicodes/
+U1980,"Time out multimedia CAN message (Air conditioner, cluster, audio)",,https://www.troublecodes.net/hyundaicodes/
+U1981,Time out multimedia CAN message (vehicle speed),,https://www.troublecodes.net/hyundaicodes/
+U1982,"Time out multimedia CAN message (body CAN signal, camera, ECS, trip computer, alternator, auto light)",,https://www.troublecodes.net/hyundaicodes/
+U1983,Time out multimedia CAN message (trip computer),,https://www.troublecodes.net/hyundaicodes/
+U1984,Time out multimedia CAN message (inhibitor signal),,https://www.troublecodes.net/hyundaicodes/
+U1985,Multimedia CAN: no response from head unit to car settings request,,https://www.troublecodes.net/hyundaicodes/
