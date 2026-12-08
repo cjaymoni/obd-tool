@@ -99,6 +99,8 @@ class MainActivity : Activity(), ObdView {
     }
     private var insetTop = 0
     private var insetBottom = 0
+    /** The on-screen keyboard's height over the bottom of the window (0 = hidden). */
+    private var insetIme = 0
 
     // progress flags reported by the controller (the screens read these)
     var scanning = false; private set
@@ -307,7 +309,9 @@ class MainActivity : Activity(), ObdView {
         val hasNav = (stack.lastOrNull()?.navTab ?: -1) >= 0
         val bottom = if (hasNav) ui.dp(112) else ui.dp(28)
         val full = stack.lastOrNull() is FullBleed  // draws under the system bars itself
-        contentHost?.setPadding(0, if (full) 0 else insetTop, 0, if (full) 0 else bottom + insetBottom)
+        // with the keyboard up, the page ends just above it (the nav bar is behind the keyboard)
+        val end = if (insetIme > 0) insetIme + ui.dp(16) else bottom + insetBottom
+        contentHost?.setPadding(0, if (full) 0 else insetTop, 0, if (full) 0 else end)
         statusScrim.layoutParams = statusScrim.layoutParams.apply { height = insetTop }
         statusScrim.visibility = if (insetTop > 0 && !full) View.VISIBLE else View.GONE
         navFade.layoutParams = navFade.layoutParams.apply { height = ui.dp(112) + insetBottom }
@@ -457,6 +461,8 @@ class MainActivity : Activity(), ObdView {
             setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
             setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             setGravity(Gravity.BOTTOM)
+            @Suppress("DEPRECATION")  // a sheet with a text box rises above the keyboard
+            setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
             // slide up from the bottom edge, like a real sheet
             if (Motion.enabled) setWindowAnimations(android.R.style.Animation_InputMethod)
         }
@@ -607,16 +613,46 @@ class MainActivity : Activity(), ObdView {
     }
 
     /** Android 15+ draws apps edge-to-edge; pad so nothing hides under the system bars. */
+    /**
+     * Scrolls the text box being typed in (and a little below it) clear of the keyboard. Done here
+     * because ScrollView's own focus scrolling ignores its bottom padding, which is where the keyboard is.
+     */
+    private fun keepFocusVisible() {
+        val sv = scroll ?: return
+        val f = sv.findFocus() ?: return
+        val r = android.graphics.Rect(0, 0, f.width, f.height)
+        sv.offsetDescendantRectToMyCoords(f, r)
+        val visibleBottom = sv.scrollY + sv.height - sv.paddingBottom
+        val below = r.bottom + ui.dp(24) - visibleBottom
+        if (below > 0) sv.smoothScrollBy(0, below)
+    }
+
+    /**
+     * From Android 15 the app draws edge to edge and the window no longer shrinks for the keyboard:
+     * the bars' and the keyboard's insets pad the content instead. Older phones resize the window.
+     */
     private fun handleEdgeToEdge() {
-        if (Build.VERSION.SDK_INT < 35) return
+        if (Build.VERSION.SDK_INT < 35) {
+            @Suppress("DEPRECATION")
+            window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+            return
+        }
         val root = findViewById<View>(R.id.root)
+        // moving to the next box with the keyboard up
+        root.viewTreeObserver.addOnGlobalFocusChangeListener { _, now ->
+            if (insetIme > 0 && now != null) root.post { keepFocusVisible() }
+        }
         root.setOnApplyWindowInsetsListener { _, insets ->
             val bars = insets.getInsets(WindowInsets.Type.systemBars())
             insetTop = bars.top
             insetBottom = bars.bottom
+            val ime = insets.getInsets(WindowInsets.Type.ime()).bottom
+            val imeOpened = ime > 0 && insetIme == 0
+            insetIme = ime
             (navHost.layoutParams as FrameLayout.LayoutParams).bottomMargin = ui.dp(4) + bars.bottom
             navHost.requestLayout()
             applyContentPadding()
+            if (imeOpened) root.post { keepFocusVisible() }
             insets
         }
     }
