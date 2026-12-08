@@ -210,7 +210,12 @@ Recorder.kt           drive recording to CSV + RecordingsProvider (sharing files
 ObdService.kt         foreground service + notification: stays connected in the background
 DevActions.kt         developer menu (long-press header): plain dialogs for the features
                       above until the UI has real screens for them
-Elm327Link.kt         the ELM327 conversation over any connection: init, command/reply I/O, engine-only
+Elm327Link.kt         the ELM327 conversation over any connection: init, command/reply I/O, engine-only,
+                      falling back when a clone refuses a command
+AdapterChip.kt        telling OBDLink/STN chips, ELM327s and clones apart (AdapterInfo, AdapterKind), which
+                      optional commands to use, engine-only addresses; the sources for each clone rule
+FormatGuard.kt        after the bridge: skip adapter work while the adapter is half put back, and end the
+                      connection (automatic reconnect) when putting it back stopped part-way
 Elm327Connection.kt   Bluetooth Classic socket (uses Elm327Link)
 WifiElm327Connection.kt  Wi-Fi (TCP) socket (uses Elm327Link)
 BleElm327Connection.kt   Bluetooth LE (GATT) connection (uses Elm327Link)
@@ -236,9 +241,9 @@ CodeCheck.kt          the driving-alert code check, one request per polling tick
 tools/                laptop-side scripts; tools/alerts_check, history_check, live_check, dtc_check,
                       vin_check, units_check, adapter_check, maker_check, range_check and legacy_check (each run.sh) check the
                       alert rules, the history format and saved cars, the live polling order, the fault-code descriptions,
-                      the VIN read, the units and Wi-Fi addresses, Bluetooth LE, auto-connect, the ELM327 connection, the
-                      extra-data probe, the fuel range, and older (non-CAN) cars' replies and the demo car's non-CAN modes,
-                      on the computer
+                      the VIN read, the units and Wi-Fi addresses, Bluetooth LE, auto-connect, the ELM327 connection (with
+                      fake OBDLink, ELM327 and clone chips), the extra-data probe, the fuel range, and older (non-CAN) cars'
+                      replies and the demo car's non-CAN modes, on the computer
 ```
 
 ---
@@ -300,6 +305,27 @@ slowly (each reply takes about 100 ms, and the first can wait 2–3 s while the 
 `connectDemo(bus: DemoLink.Bus = DemoLink.Bus.CAN)`: `connectDemo()` is the usual demo car; pass
 `DemoLink.Bus.ISO_9141`, `J1850_VPW` or `KWP_FAST` for the same car on an older protocol
 (`Bus.label` is a name for a menu row).
+
+When the laptop leaves and the adapter won't go back to the app's settings, the connection drops and
+reconnects by itself (detail "Adapter dropped out. Reconnecting…"); a button pressed in the seconds before
+that gets `onMessage("The adapter isn't answering clearly yet; try again in a moment")` instead of a result.
+
+**Adapter type** (for an "Adapter" row, #54): `Session.link?.adapterInfo: AdapterInfo?`. It's null for the
+demo car and when offline, set partway through connecting (so it may already be there while CONNECTING), and
+complete by CONNECTED: redraw it at `onStateChanged(CONNECTED)`. `kind`
+(`AdapterKind`): STN (an OBDLink, or another adapter on an STN chip), ELM327 (says it's an ELM327 and showed no
+sign of being a copy; a good copy can't be told apart, so don't call it "genuine"), CLONE (a copy: it claims a
+version Elm Electronics never made, such as the common "v1.5", or lacks commands its version has). `name` is a
+short name to show as is ("OBDLink MX+", "ELM327 v1.4b", "ELM327 v1.5 (clone)", "ELM327 clone").
+For a details view: `claimedVersion` ("1.5", null = it names none), `chip` (STN chip and firmware, "STN2120
+v5.6.19"), `device` (STN device name with its hardware revision), `cloneSigns` (plain sentences saying why it's
+taken for a clone, e.g. "it claims v1.5, which Elm Electronics never released"; empty = none), `refused` (commands
+it answered "?" to, which the app works around), `fastTiming` (faster reply timing in use, OBDLink only) and
+`summary` (the one line the adapter log shows). After CONNECTED the verdict (`kind`, `name`, `cloneSigns`)
+doesn't change; only `refused` can grow, at an engine-only read (the VIN, about 2 s after connecting), and no
+callback says so: read it when drawing rather than keeping a copy. A clone is no fault of the user's and works with the app; word it calmly
+("a copy of the ELM327: it works, but may be slower or drop out more"), not as an error. `elmVersion` is
+unchanged: still what the adapter says it is.
 
 **Codes tab:** `Session.mil: Triple<Boolean?, Int, Int>` (check-engine light on? / stored count /
 pending count; `null` = unknown), `Session.codes: Pair<stored, pending>?` (`null` = not

@@ -1,5 +1,6 @@
 package com.obdreader.app
 
+import com.obdreader.app.AdapterChip.Answer
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
@@ -12,8 +13,8 @@ import java.io.OutputStream
  */
 abstract class Elm327Link(protected val log: (String) -> Unit) : ObdLink {
 
-    private var input: InputStream? = null
-    private var output: OutputStream? = null
+    @Volatile private var input: InputStream? = null
+    @Volatile private var output: OutputStream? = null
 
     /** OBD protocol number reported by ATDPN (6..9 = CAN). */
     final override var protocol: String = "?"
@@ -23,6 +24,37 @@ abstract class Elm327Link(protected val log: (String) -> Unit) : ObdLink {
 
     final override var elmVersion: String = ""
         private set
+
+    /**
+     * What the adapter turned out to be (see [AdapterChip]): null until the reset and echo-off have run, set
+     * partway through connecting and complete when [start] returns. Later only its refused list can grow.
+     */
+    @Volatile final override var adapterInfo: AdapterInfo? = null
+        private set
+    /** What the adapter said and refused, behind [adapterInfo]. */
+    @Volatile private var findings: AdapterChip.Findings? = null
+    private val findingsLock = Any()
+    /** True while [initialise] runs: only refusals found then count towards the clone verdict. */
+    @Volatile private var starting = false
+    /** What the adapter answers to ATI, to recognise it when getting back in step; null = not known. */
+    @Volatile private var adapterName: String? = null
+
+    /** True from a [restoreFormat] that had to stop until one finishes: the format may still be a laptop's. */
+    @Volatile final override var formatRestorePending = false
+        private set
+
+    /**
+     * How long to wait for AT/ST commands, between tries to get back in step, for the reset (ATZ) and for
+     * ATDPN, and until when [restoreFormat] may start another step. Settable so the checks can use short waits.
+     */
+    internal data class Timing(
+        val settingMs: Long = SETTING_TIMEOUT_MS,
+        val settlePauseMs: Long = SETTLE_PAUSE_MS,
+        val resetMs: Long = RESET_TIMEOUT_MS,
+        val protocolMs: Long = PROTOCOL_TIMEOUT_MS,
+        val restoreStepsWithinMs: Long = RESTORE_STEPS_WITHIN_MS,
+    )
+    @Volatile internal var timing = Timing()
 
     /** Close the underlying connection (socket); must not throw. */
     protected abstract fun closeTransport()
@@ -43,48 +75,333 @@ abstract class Elm327Link(protected val log: (String) -> Unit) : ObdLink {
         }
     }
 
+    /**
+     * Reset, identify the chip ([adapterInfo]) and set the adapter up. Settings a clone refuses are worked
+     * around and logged; only echo off is required.
+     * @throws IOException when echo can't be turned off or the car doesn't answer.
+     */
     private fun initialise() {
-        elmVersion = send("ATZ", RESET_TIMEOUT_MS).lines().firstOrNull { it.contains("ELM", true) }?.trim() ?: "ELM327"
-        send("ATE0")   // echo off
-        send("ATL0")   // linefeeds off
-        send("ATS0")   // spaces off
-        send("ATH0")   // headers off
-        send("ATAT1")  // adaptive timing
-        send("ATSP0")  // automatic protocol detection
+        starting = true
+        try {
+            identifyAndSetUp()
+        } finally {
+            starting = false
+        }
+    }
+
+    private fun identifyAndSetUp() {
+        val reset = send("ATZ", timing.resetMs)
+        elmVersion = reset.lines().firstOrNull { it.contains("ELM", true) }?.trim() ?: "ELM327"
+        // known before the first settle: a banner that came late leaves no name, and settle() then asks for
+        // two equal answers in a row instead
+        val bannerName = AdapterChip.resetName(reset)
+        adapterName = bannerName
+        // echoed requests would be read as replies, so this is the one setting the app can't do without
+        if (ask(AdapterChip.ECHO_OFF) == Answer.REFUSED) {
+            throw IOException("The adapter refused to turn echo off (${AdapterChip.ECHO_OFF}), so its replies can't be read. " +
+                "It may not be an OBD adapter.")
+        }
+        val identity = if (bannerName != null) {
+            AdapterChip.adapterName(send(AdapterChip.IDENTIFY, timing.settingMs))?.let { adapterName = it }
+            reset
+        } else {
+            // the banner came too late (or never): what the adapter answers to ATI says the same, but only once
+            // settle() has confirmed it (two equal answers and quiet after), since a single one may be a leftover
+            if (settle()) adapterName.orEmpty() else ""
+        }
+        if (bannerName == null) AdapterChip.claimedVersion(identity)?.let { elmVersion = identity }
+        update { AdapterChip.Findings(identity) }
+        trySetting(AdapterChip.LINEFEEDS_OFF, "replies keep their line feeds, which the app skips")
+        // OBDLink/STN chips name themselves; anything else should answer "?"
+        var firmware = send(AdapterChip.FIRMWARE_ID, timing.settingMs)
+        // a muddled answer (a search, a timeout, a leftover): get back in step and ask once more
+        if (!AdapterChip.isClearFirmwareReply(firmware) && settle()) firmware = send(AdapterChip.FIRMWARE_ID, timing.settingMs)
+        val device = if (AdapterChip.stnFirmware(firmware) != null) send(AdapterChip.DEVICE_ID, timing.settingMs) else null
+        update { it.copy(firmware = firmware, device = device) }
+        trySetting(AdapterChip.SPACES_OFF, "replies keep their spaces, which the app removes")
+        trySetting(AdapterChip.HEADERS_OFF, "headers stay as they are (off after a reset)")
+        trySetting(AdapterChip.TIMING_NORMAL, "the adapter keeps its own reply timing")
+        if (AdapterChip.shouldCheckActivityMonitor(identity, firmware)) checkActivityMonitor()
+        send("ATSP0", timing.settingMs)  // automatic protocol detection
         // First real request makes the adapter search for the car's protocol (can take ~10 s)
         val r = send("0100", SEARCH_TIMEOUT_MS)
         if (ObdParser.isError(r)) {
             throw IOException("Adapter connected, but the car did not answer.\n" +
                 "Is the ignition ON? Reply was: ${r.trim()}")
         }
-        protocol = send("ATDPN").trim().removePrefix("A").ifEmpty { "?" }
+        protocol = readProtocol() ?: UNKNOWN_PROTOCOL.also {
+            log("Couldn't read which protocol the car uses (ATDPN): treated as unknown, so as not CAN, until it reconnects")
+        }
+        if (AdapterChip.timingFor(firmware) == AdapterChip.TIMING_FAST) useFastTiming(AdapterChip.answeringComputers(r))
+        adapterInfo?.let { log(it.summary) }
         log("Protocol: $protocol (${if (isCan) "CAN" else "legacy"})")
+    }
+
+    /** ATDPN's protocol number, asked once more after getting back in step; null when no clear answer came. */
+    private fun readProtocol(): String? {
+        AdapterChip.protocolNumber(send("ATDPN", timing.protocolMs))?.let { return it }
+        if (!settle()) return null
+        return AdapterChip.protocolNumber(send("ATDPN", timing.protocolMs))
+    }
+
+    /** Read-only ATAMC: a genuine v2.x prints a count, a clone of the v1.4 firmware answers "?". */
+    private fun checkActivityMonitor() {
+        val cmd = AdapterChip.ACTIVITY_COUNT
+        when (ask(cmd) { AdapterChip.activityAnswer(it) }) {
+            Answer.REFUSED -> { noteRefused(cmd); log("Adapter refused $cmd, which an ELM327 v2.0 or later has") }
+            Answer.NO_ANSWER, null -> log("Adapter gave no clear answer to $cmd: not counted either way")
+            Answer.ACCEPTED -> Unit
+        }
+    }
+
+    /**
+     * ATAT2 on chips whose manual lists it (STN): shorter waits after the last reply. Set only once the car
+     * has answered with ATAT1, then checked with one more 0100: if fewer computers answer than the
+     * [answeringBefore] that did with ATAT1 (a slower second computer cut off), ATAT1 goes back. The check is
+     * one 0100, so a computer that's only sometimes slow can slip through; every doubt falls back to ATAT1,
+     * which is the safe direction (slower, never missing a reply).
+     */
+    private fun useFastTiming(answeringBefore: Int) {
+        when (trySetting(AdapterChip.TIMING_FAST, "staying on ${AdapterChip.TIMING_NORMAL}")) {
+            Answer.ACCEPTED -> Unit
+            // no clear answer: it may have taken, so put the usual timing back to be sure
+            Answer.NO_ANSWER -> { backToNormalTiming(); return }
+            Answer.REFUSED, null -> return
+        }
+        val reply = send("0100")
+        val answering = AdapterChip.answeringComputers(reply)
+        if (ObdParser.isError(reply) || answering < answeringBefore) {
+            backToNormalTiming()
+            log("With ${AdapterChip.TIMING_FAST} $answering computer(s) answered, with ${AdapterChip.TIMING_NORMAL} " +
+                "$answeringBefore: back to ${AdapterChip.TIMING_NORMAL}")
+            return
+        }
+        update { it.copy(fastTiming = true) }
+    }
+
+    private fun backToNormalTiming() {
+        if (!isRefused(AdapterChip.TIMING_NORMAL)) send(AdapterChip.TIMING_NORMAL, timing.settingMs)
     }
 
     override fun <T> engineOnly(block: () -> T): T {
         if (!isCan) return block()
-        // physical request to the engine ECU, and listen only to its reply address
-        send(if (is29bit) "ATSHDA10F1" else "ATSH7E0")
-        send(if (is29bit) "ATCRA18DAF110" else "ATCRA7E8")
+        val target = AdapterChip.engineTarget(is29bit)
+        // null = not sent. Set inside the try, so whatever was sent is undone even if setting up fails part-way
+        var header: Answer? = null
+        var filter: Answer? = null
         try {
+            // a physical request to the engine computer: on its own this already means only the engine answers
+            header = trySetting(target.header, "may be asking every computer (long replies may overflow a cheap adapter)")
+            // and listen only to its reply address, so other computers' frames can't fill the adapter. There's
+            // always a way back: the switch-back commands are never remembered as refused, so they're always sent.
+            if (header == Answer.ACCEPTED) filter = trySetting(target.filter, "asking the engine only, without a reply filter")
             return block()
         } finally {
-            // back to broadcast (functional) requests and all reply addresses
-            try {
-                send("ATAR")
-                send(if (is29bit) "ATSHDB33F1" else "ATSH7DF")
-            } catch (e: Exception) {
-                // the adapter stays engine-only: other modules' codes won't be seen until it reconnects
-                log("Couldn't switch back to all modules: ${e.message}")
-            }
+            // whatever was sent is undone, whatever its reply was: an unclear reply may still have taken
+            switchBack(buildList {
+                if (filter != null) add(AdapterChip.CLEAR_FILTERS to "other computers' replies stay filtered out")
+                if (header != null) add(listOf(target.broadcast) to "requests still go to the engine only")
+            })
         }
     }
 
-    /** After a laptop used the bridge: echo, linefeeds, spaces and headers back off. */
+    /**
+     * After a laptop used the bridge: echo, linefeeds, spaces, headers and timing back to the app's, and on
+     * CAN every reply address and broadcast requests again (laptop tools set ATSH and ATCRA).
+     *
+     * Each command is asked like a setting ([ask]: a muddled reply, such as STOPPED from a monitor the laptop
+     * left running, is settled and asked again) but a refusal isn't remembered. One that still gets no clear
+     * answer is logged and the rest go on. When the adapter can't be brought back in step, or no time is left
+     * for another step ([Timing.restoreStepsWithinMs], so the whole thing fits the bridge's 15 s wait), it stops
+     * and [formatRestorePending] stays true: the controller then ends the connection like a dropped link, and the
+     * reconnect's ATZ resets whatever the laptop changed.
+     */
     override fun restoreFormat() {
-        send("ATE0"); send("ATL0"); send("ATS0"); send("ATH0")
-        val p = send("ATDPN").trim().removePrefix("A")
-        if (p.isNotEmpty() && p.length <= 2) protocol = p
+        formatRestorePending = true
+        val started = System.nanoTime()
+        fun timeLeft() = (System.nanoTime() - started) / NANOS_PER_MS < timing.restoreStepsWithinMs
+        val timingCmd = if (adapterInfo?.fastTiming == true) AdapterChip.TIMING_FAST else AdapterChip.TIMING_NORMAL
+        val settings = listOf(AdapterChip.ECHO_OFF, AdapterChip.LINEFEEDS_OFF, AdapterChip.SPACES_OFF, AdapterChip.HEADERS_OFF, timingCmd)
+        for (cmd in settings.filterNot { isRefused(it) }) {
+            if (!timeLeft()) return stopRestoring(cmd)
+            when (ask(cmd)) {
+                Answer.ACCEPTED -> Unit
+                Answer.REFUSED, Answer.NO_ANSWER -> log("The adapter gave no clear answer to $cmd after the bridge; going on")
+                null -> return stopRestoring(cmd)
+            }
+        }
+        if (!timeLeft()) return stopRestoring("ATDPN")
+        val p = AdapterChip.protocolNumber(send("ATDPN", timing.protocolMs))
+        if (p != null) protocol = p else log("Couldn't read the protocol after the bridge: kept $protocol")
+        if (isCan) {
+            val steps = listOf(
+                AdapterChip.CLEAR_FILTERS to "a laptop's reply filter stays on",
+                listOf(AdapterChip.engineTarget(is29bit).broadcast) to "requests still go where the laptop sent them",
+            )
+            for ((commands, consequence) in steps) {
+                if (!undo(commands, consequence, ::timeLeft)) return stopRestoring(commands.first())
+            }
+        }
+        formatRestorePending = false
+    }
+
+    private fun stopRestoring(at: String) {
+        log("Stopped putting the adapter back after the bridge at $at: the app reconnects to reset it")
+    }
+
+    /**
+     * Send the optional setting [cmd] unless the adapter refused it before. A refusal (a clean "?" twice, see
+     * [ask]) is remembered (see [adapterInfo]) and logged with [fallback], what happens instead.
+     * @return how the adapter answered (NO_ANSWER also when it's out of step), or null when it wasn't sent.
+     */
+    private fun trySetting(cmd: String, fallback: String): Answer? {
+        if (isRefused(cmd)) return null
+        val answer = ask(cmd) ?: Answer.NO_ANSWER
+        when (answer) {
+            Answer.REFUSED -> { noteRefused(cmd); log("Adapter refused $cmd: $fallback") }
+            Answer.NO_ANSWER -> log("Adapter gave no clear answer to $cmd: $fallback")
+            Answer.ACCEPTED -> Unit
+        }
+        return answer
+    }
+
+    /**
+     * Send [cmd] and judge the reply with [judge]. Anything but a clear yes is checked: a "?" may be the
+     * leftover of an interrupted command and no answer one still on its way, so replies are first brought
+     * back in step ([settle]) and [cmd] is sent once more; only that clean second reply counts.
+     * @return the answer, or null when the adapter couldn't be brought back in step (busy, or gone).
+     */
+    private fun ask(cmd: String, judge: (String) -> Answer = { AdapterChip.answer(it, cmd) }): Answer? {
+        val first = judge(send(cmd, timing.settingMs))
+        if (first == Answer.ACCEPTED) return first
+        // a clean "?" is the adapter refusing, not a sign of being out of step: no need to wait for late replies
+        if (!settle(checkQuiet = first != Answer.REFUSED)) return null
+        return judge(send(cmd, timing.settingMs))
+    }
+
+    /**
+     * Ask the adapter its name until it answers with it, so whatever it was still printing ("STOPPED", a
+     * late reply, a "?" for the rest of an interrupted command) is taken by these rather than by a real
+     * command. With the name not known yet, one clean answer may still be the previous command's late reply,
+     * so two equal clean answers in a row are needed, and the name is learned from them. At most
+     * [SETTLE_TRIES] tries of [Timing.settingMs], so this can't hold the worker for long.
+     * @param checkQuiet also make sure no reply is still on its way after one that looks settled
+     *   ([quietAfterReply]); false when nothing suggests replies are late.
+     * @return false when it never answered like itself.
+     */
+    private fun settle(checkQuiet: Boolean = true): Boolean {
+        var previous: List<String>? = null
+        for (attempt in 1..SETTLE_TRIES) {
+            // a moment between tries: whatever is still on its way arrives, and the next send drains it
+            if (attempt > 1) Thread.sleep(timing.settlePauseMs)
+            val sentAt = System.nanoTime()
+            val reply = send(AdapterChip.IDENTIFY, timing.settingMs)
+            val roundTripMs = (System.nanoTime() - sentAt) / NANOS_PER_MS
+            fun quiet() = !checkQuiet || quietAfterReply(roundTripMs)
+            val name = adapterName
+            if (name != null) {
+                if (AdapterChip.isSettled(reply, name) && quiet()) return true
+                continue
+            }
+            val clean = AdapterChip.cleanIdentify(reply)
+            if (clean != null && clean == previous && quiet()) {
+                adapterName = AdapterChip.adapterName(reply)
+                return true
+            }
+            previous = clean
+        }
+        log("The adapter's replies are out of step: it didn't answer ${AdapterChip.IDENTIFY} like itself")
+        return false
+    }
+
+    /**
+     * After an ATI answer that looks right: nothing more may arrive. When the adapter's round trip is longer
+     * than the settle pause, that answer was the previous ATI's and this one's is still on its way. It comes
+     * about one try later (the answered send's [roundTripMs] plus the pause), so the wait is twice the round
+     * trip plus the pause, never more than [Timing.settingMs]. Anything that arrives is dropped and the try
+     * doesn't count. Only after an unclear reply, so it costs nothing on a clean connection.
+     * The drain is partial on purpose: a reply still arriving after it is dropped by the next send, which
+     * empties the input before writing.
+     * @return true if nothing arrived.
+     */
+    @Synchronized
+    private fun quietAfterReply(roundTripMs: Long): Boolean {
+        val inp = input ?: return false
+        val waitMs = (2 * roundTripMs + timing.settlePauseMs).coerceAtMost(timing.settingMs)
+        val deadline = System.nanoTime() + waitMs * NANOS_PER_MS
+        while (System.nanoTime() - deadline < 0) {
+            if (inp.available() > 0) {
+                Thread.sleep(timing.settlePauseMs) // let the rest of it come, then drop what's there
+                while (inp.available() > 0) inp.read()
+                return false
+            }
+            Thread.sleep(POLL_SLEEP_MS)
+        }
+        return true
+    }
+
+    /**
+     * Undo settings: each step is a list of commands, the first the adapter takes wins. Each step is tried on
+     * its own, so one not taking doesn't skip the next. Stops when the adapter can't be brought back in step,
+     * or the connection is gone; never throws, so an engine-only read's own error comes through.
+     */
+    private fun switchBack(steps: List<Pair<List<String>, String>>) {
+        try {
+            for ((commands, consequence) in steps) {
+                if (!undo(commands, consequence)) return
+            }
+        } catch (e: IOException) {
+            log("Couldn't switch the adapter back to all computers: ${e.message}")
+        } catch (e: InterruptedException) {
+            Thread.currentThread().interrupt() // keep the flag for whoever is stopping this thread
+            log("Switching the adapter back to all computers was interrupted")
+        }
+    }
+
+    /**
+     * One step of [switchBack] or [restoreFormat]. Never remembered as refused: the way back must always be tried.
+     * [timeLeft] is checked before each command (the restore has a deadline). False = stop.
+     */
+    private fun undo(commands: List<String>, consequence: String, timeLeft: () -> Boolean = { true }): Boolean {
+        for (cmd in commands) {
+            if (!timeLeft()) {
+                log("Stopped switching back at $cmd: out of time, so $consequence for now")
+                return false
+            }
+            when (ask(cmd)) {
+                Answer.ACCEPTED -> return true
+                Answer.REFUSED, Answer.NO_ANSWER -> continue
+                null -> {
+                    log("Stopped switching back at $cmd: the adapter isn't answering clearly, so $consequence for now")
+                    return false
+                }
+            }
+        }
+        log("The adapter didn't take ${commands.joinToString(" or ")}: $consequence until it reconnects")
+        return true
+    }
+
+    private fun isRefused(cmd: String) = findings?.let { cmd in it.refusedAtStart || cmd in it.refusedLater } == true
+
+    /** Remember a refusal: while connecting it counts towards the verdict, later it's only worked around. */
+    // on a closed link update() drops this on purpose: a closed link has no adapter info to add to
+    private fun noteRefused(cmd: String) = update {
+        when {
+            cmd in it.refusedAtStart || cmd in it.refusedLater -> it
+            starting -> it.copy(refusedAtStart = it.refusedAtStart + cmd)
+            else -> it.copy(refusedLater = it.refusedLater + cmd)
+        }
+    }
+
+    /**
+     * Change what's known about the adapter and work [adapterInfo] out again. Not once closed: [close] clears
+     * them under the same lock after letting go of the streams, so a closed link never gets them back.
+     */
+    private fun update(change: (AdapterChip.Findings) -> AdapterChip.Findings) = synchronized(findingsLock) {
+        if (output == null) return@synchronized
+        val now = change(findings ?: AdapterChip.Findings(reset = ""))
+        findings = now
+        adapterInfo = AdapterChip.identify(now)
     }
 
     /**
@@ -128,12 +445,28 @@ abstract class Elm327Link(protected val log: (String) -> Unit) : ObdLink {
         closeTransport()
         input = null; output = null
         protocol = "?"
+        synchronized(findingsLock) { findings = null; adapterInfo = null }
     }
 
     private companion object {
         const val RESET_TIMEOUT_MS = 3_000L
+        /** ATDPN, as before the AT timeout was shortened: a wrong answer here would last the whole session. */
+        const val PROTOCOL_TIMEOUT_MS = 4_000L
+        /**
+         * No new [restoreFormat] step starts after this. One step takes at most about 9.5 s (a setting that times
+         * out, three settle tries each with its quiet wait and the pause to drain a late reply, and the second
+         * try), so the restore ends inside the bridge's 15 s wait.
+         */
+        const val RESTORE_STEPS_WITHIN_MS = 4_000L
+        /** What [protocol] is when the adapter didn't say: not CAN. */
+        const val UNKNOWN_PROTOCOL = "?"
         const val SEARCH_TIMEOUT_MS = 15_000L
         const val POLL_SLEEP_MS = 5L
+        /** AT and ST commands: a real chip answers in milliseconds; this leaves room for Bluetooth's delays. */
+        const val SETTING_TIMEOUT_MS = 1_000L
+        /** Between tries to get back in step: whatever is still on its way arrives meanwhile. */
+        const val SETTLE_PAUSE_MS = 300L
+        const val SETTLE_TRIES = 3
         const val NANOS_PER_MS = 1_000_000L
     }
 }

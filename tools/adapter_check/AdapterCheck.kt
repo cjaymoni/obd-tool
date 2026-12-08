@@ -29,16 +29,72 @@ private fun check(name: String, ok: Boolean) {
 }
 
 /**
- * A fake ELM327 on a free local port: answers like a real one, or with [carAnswer] to 0100, or
- * never answers at all ([silent]). [clientGone] opens when the app's side closes the connection.
+ * How a fake adapter's chip behaves: what it says after a reset and to ATI ([reset]), to STI/STDI/ATAMC
+ * (null = what a chip without them says: "?", or "OK" with [okToAll]), the commands it answers "?" to
+ * ([refuses]), its protocol, and whether the car stops answering once ATAT2 is on ([carSlowForFastTiming]).
+ * Trouble on the line: commands it never answers ([silentTo]); commands that, the first time, arrive while
+ * it's still busy ([stoppedOnce]): it prints STOPPED, doesn't run them, and its "?" for the rest of the
+ * command lands on the next one; and a command after which it never answers again ([deafAfter]).
+ * [secondComputer]: a second computer answers 0100 too, too late for ATAT2 if [secondLateWithFastTiming].
+ * A slow clone: [lateBanner] prints its reset banner only after the app has given up waiting for it (when
+ * the next command arrives), and [latencyMs] delays every reply, like a Bluetooth link, so a reply that came
+ * late keeps arriving after the app's next command unless the app pauses to catch up.
  */
-private class FakeAdapter(private val carAnswer: String = "4100BE3EB813", private val silent: Boolean = false) : AutoCloseable {
+class FakeChip(
+    val reset: String = "ELM327 v1.5",
+    val firmware: String? = null,
+    val device: String? = null,
+    val activityCount: String? = null,
+    val refuses: Set<String> = emptySet(),
+    val okToAll: Boolean = false,
+    val protocol: String = "A6",
+    val carSlowForFastTiming: Boolean = false,
+    val silentTo: Set<String> = emptySet(),
+    val stoppedOnce: Set<String> = emptySet(),
+    val deafAfter: String? = null,
+    val secondComputer: Boolean = false,
+    val secondLateWithFastTiming: Boolean = false,
+    val lateBanner: Boolean = false,
+    val latencyMs: Long = 0,
+)
+
+/**
+ * A fake ELM327 on a free local port: answers like a real one (or like [chip]), or with [carAnswer] to
+ * 0100, or never answers at all ([silent]). [clientGone] opens when the app's side closes the connection.
+ * It keeps the request header and receive filter it was given, to check none is left switched.
+ */
+class FakeAdapter(
+    private val carAnswer: String = "4100BE3EB813",
+    private val silent: Boolean = false,
+    private val chip: FakeChip = FakeChip(),
+) : AutoCloseable {
     private val server = ServerSocket(0)
     val port: Int get() = server.localPort
     val commands = mutableListOf<String>()
     val clientGone = CountDownLatch(1)
     /** The app's socket reached the adapter (counted when accepted). */
     val clientCame = CountDownLatch(1)
+    /** Where requests go (the last ATSH taken; "7DF" = every computer), and the ATCRA filter (null = none). */
+    @Volatile var header = "7DF"
+    @Volatile var filter: String? = null
+    @Volatile private var fastTiming = false
+    /** Echo is on after power-up and ATZ, like a real ELM327, until ATE0. */
+    @Volatile private var echo = true
+    /** Answers nothing while true; a check can switch it at any time (an adapter that hangs, then recovers). */
+    @Volatile var deaf = false
+    /** Headers on (ATH1) or off (ATH0). */
+    @Volatile var headersOn = false
+    /** What an interrupted command left to print, sent before the next reply. */
+    private var leftover = ""
+    private val stoppedAlready = mutableSetOf<String>()
+    /** Like [FakeChip.silentTo] and [FakeChip.stoppedOnce], but set by a check after connecting. */
+    val silentNow: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+    val stoppedOnceNow: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+    /** A [FakeChip.lateBanner] reset whose banner hasn't been printed yet. */
+    private var bannerPending = false
+
+    /** The commands received so far, copied. */
+    fun sent(): List<String> = synchronized(commands) { commands.toList() }
 
     init {
         thread(isDaemon = true) {
@@ -61,18 +117,69 @@ private class FakeAdapter(private val carAnswer: String = "4100BE3EB813", privat
             if (c.toChar() != '\r') { line.append(c.toChar()); continue }
             val cmd = line.toString(); line.clear()
             synchronized(commands) { commands += cmd }
-            val reply = when (cmd) {
-                "ATZ" -> "\r\rELM327 v1.5"
-                "0100" -> carAnswer
-                "ATDPN" -> "A6"
-                "010C" -> "410C1AF8"
-                else -> "OK"
+            if (deaf || cmd in chip.silentTo || cmd in silentNow) continue
+            if (cmd == chip.deafAfter) { deaf = true; continue }
+            if (chip.latencyMs > 0) Thread.sleep(chip.latencyMs)
+            if (bannerPending) {
+                out.write("\r\r${chip.reset}\r\r>".toByteArray()); out.flush()
+                bannerPending = false
+                if (chip.latencyMs > 0) Thread.sleep(chip.latencyMs)
             }
-            out.write("$reply\r\r>".toByteArray()); out.flush()
+            if (cmd == "ATZ" && chip.lateBanner) {
+                reply(cmd) // resets the settings; the banner comes with the next command
+                out.write("$cmd\r".toByteArray()); out.flush()
+                bannerPending = true
+                continue
+            }
+            val echoed = if (echo) "$cmd\r" else ""
+            if ((cmd in chip.stoppedOnce && stoppedAlready.add(cmd)) || stoppedOnceNow.remove(cmd)) {
+                // the first character stopped what it was doing; the rest of the command is read as "?"
+                out.write("${echoed}STOPPED\r\r>".toByteArray()); out.flush()
+                leftover = "?\r\r>"
+                continue
+            }
+            out.write("$leftover$echoed${reply(cmd)}\r\r>".toByteArray()); out.flush()
+            leftover = ""
+        }
+    }
+
+    private fun reply(cmd: String): String {
+        val unknown = if (chip.okToAll) "OK" else "?"
+        if (cmd in chip.refuses) return "?"
+        return when {
+            cmd == "ATZ" -> "\r\r${chip.reset}".also { header = "7DF"; filter = null; fastTiming = false; echo = true }
+            cmd == "ATE0" -> "OK".also { echo = false }
+            cmd == "ATE1" -> "OK".also { echo = true }
+            cmd == "ATH0" -> "OK".also { headersOn = false }
+            cmd == "ATH1" -> "OK".also { headersOn = true }
+            cmd == "ATI" -> chip.reset
+            cmd == "STI" -> chip.firmware ?: unknown
+            cmd == "STDI" -> chip.device ?: unknown
+            cmd == "ATAMC" -> chip.activityCount ?: unknown
+            cmd == "0100" -> when {
+                fastTiming && chip.carSlowForFastTiming -> "NO DATA"
+                // the gearbox answers after the engine; ATAT2 stops listening before it does
+                chip.secondComputer && !(fastTiming && chip.secondLateWithFastTiming) -> "$carAnswer\r4100${SECOND_COMPUTER_PIDS}"
+                else -> carAnswer
+            }
+            cmd == "ATDPN" -> chip.protocol
+            cmd == "010C" -> "410C1AF8"
+            cmd.startsWith("ATSH") -> "OK".also { header = cmd.removePrefix("ATSH") }
+            cmd == "ATAR" || cmd == "ATCRA" -> "OK".also { filter = null }
+            cmd.startsWith("ATCRA") -> "OK".also { filter = cmd.removePrefix("ATCRA") }
+            cmd == "ATAT2" -> "OK".also { fastTiming = true }
+            cmd.startsWith("ATAT") -> "OK".also { fastTiming = false }
+            cmd.startsWith("AT") -> "OK"
+            cmd.startsWith("ST") -> unknown
+            else -> "NO DATA"
         }
     }
 
     override fun close() = server.close()
+
+    private companion object {
+        const val SECOND_COMPUTER_PIDS = "98180001"
+    }
 }
 
 private fun wifiChecks() {
@@ -304,7 +411,7 @@ private fun connectionChecks() {
         val link = WifiElm327Connection(log)
         link.connect(WifiAddress("127.0.0.1", fake.port))
         check("connects and sets the adapter up", link.isConnected && link.protocol == "6" && link.isCan && link.elmVersion == "ELM327 v1.5")
-        check("set-up commands in order", synchronized(fake.commands) { fake.commands.take(3) } == listOf("ATZ", "ATE0", "ATL0"))
+        check("set-up starts with a reset and echo off", fake.sent().take(2) == listOf("ATZ", "ATE0"))
         check("a request gets its reply", link.send("010C") == "410C1AF8")
         link.close()
         check("closed", !link.isConnected && link.protocol == "?")
@@ -313,11 +420,14 @@ private fun connectionChecks() {
 
     FakeAdapter(carAnswer = "NO DATA").use { fake ->
         val link = WifiElm327Connection(log)
+        val started = System.currentTimeMillis()
         val error = try { link.connect(WifiAddress("127.0.0.1", fake.port)); null } catch (e: IOException) { e.message }
         check("car not answering: clear error", error?.contains("car did not answer") == true)
-        if (error?.contains("car did not answer") != true)
-            println("      got: $error; sent ${synchronized(fake.commands) { fake.commands.toList() }}; protocol ${link.protocol}, ${link.elmVersion}")
-        check("car not answering: socket released", !link.isConnected && fake.clientGone.await(2, TimeUnit.SECONDS))
+        val released = !link.isConnected && fake.clientGone.await(5, TimeUnit.SECONDS)
+        check("car not answering: socket released", released)
+        if (error?.contains("car did not answer") != true || !released)
+            println("      got: $error after ${System.currentTimeMillis() - started} ms; connected ${link.isConnected}; " +
+                "sent ${fake.sent()}; protocol ${link.protocol}, ${link.elmVersion}")
     }
 
     FakeAdapter(silent = true).use { fake ->
@@ -363,6 +473,10 @@ fun main() {
     probeChecks()
     connectionChecks()
     bleChecks(::check)
+    chipRuleChecks(::check)
+    formatGuardChecks(::check)
+    chipConnectionChecks(::check)
+    slowAdapterChecks(::check)
     println(if (failures == 0) "ALL PASSED" else "$failures FAILED")
     if (failures > 0) kotlin.system.exitProcess(1)
 }
