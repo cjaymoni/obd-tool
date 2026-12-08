@@ -106,13 +106,13 @@ object AdapterChip {
     /**
      * The ELM327 version each command first appeared in (Elm's command sheet, above). A clone that refuses a
      * command older than the version it claims gives itself away; one that claims an old version may honestly
-     * lack it. Only refusals while connecting are judged; commands not listed aren't.
+     * lack it. Only refusals while connecting are judged, so only the optional settings sent then are listed
+     * (ATE0 isn't: refusing it ends the connection).
      */
     private val SINCE = listOf(
-        Regex("ATE[01]|ATL[01]|ATH[01]|ATI|ATSH[0-9A-F]{3}|ATSH[0-9A-F]{6}") to Version(1, 0),
-        Regex("ATAT[012]|ATAR") to Version(1, 2),
-        Regex("ATS[01]|ATCRA[0-9A-F]+") to Version(1, 3),
-        Regex(FILTER_RESET) to Version(1, 4, 'b'),
+        Regex("ATL[01]|ATH[01]") to Version(1, 0),
+        Regex("ATAT[012]") to Version(1, 2),
+        Regex("ATS[01]") to Version(1, 3),
         Regex(ACTIVITY_COUNT) to ACTIVITY_MONITOR_SINCE,
     )
 
@@ -124,6 +124,8 @@ object AdapterChip {
     private val HEX_COUNT = Regex("^[0-9A-F]{1,2}$", RegexOption.IGNORE_CASE)
     /** "OBDLink MX+ r1.2" → "OBDLink MX+": the hardware revision isn't part of the name. */
     private val HARDWARE_REVISION = Regex("""\s+r\d+(\.\d+)*$""", RegexOption.IGNORE_CASE)
+    /** ATDPN's answer: protocol 0–9, A, B or C, "A" in front when it was found automatically. */
+    private val PROTOCOL = Regex("^A?([0-9A-C])$")
     /** A reply to 0100 from one computer: "41 00" and its 4 bytes. */
     private val PIDS_SUPPORTED_REPLY = Regex("^4100[0-9A-F]{8}")
 
@@ -183,15 +185,29 @@ object AdapterChip {
     /** True if [line] could be an adapter's name rather than a refused, failed or bare-OK reply. */
     fun isNameLike(line: String): Boolean = line.length >= MIN_NAME && NOT_A_NAME.none { line.contains(it, ignoreCase = true) }
 
-    /**
-     * True if [reply] to ATI shows the adapter is back in step: it carries the adapter's [name], or, for an
-     * adapter whose name isn't known (one that answers "OK" to ATI), it's a clean reply with no "?" or error.
-     */
-    fun isSettled(reply: String, name: String?): Boolean {
-        val lines = replyLines(reply, IDENTIFY)
-        if (lines.isEmpty() || hasErrorWord(lines) || REFUSED_REPLY in lines) return false
-        return name == null || lines.any { it.contains(name, ignoreCase = true) }
+    /** True if [reply] to ATI carries the adapter's [name] and nothing muddled: the adapter is back in step. */
+    fun isSettled(reply: String, name: String): Boolean {
+        val lines = cleanIdentify(reply) ?: return false
+        return lines.any { it.contains(name, ignoreCase = true) }
     }
+
+    /**
+     * [reply] to ATI as its lines when it's clean (no "?", error word or timeout), else null. With no known
+     * name, one clean reply proves nothing: it may be the previous command's late "OK". Two equal ones in a
+     * row, with a pause between, do.
+     */
+    fun cleanIdentify(reply: String): List<String>? {
+        val lines = replyLines(reply, IDENTIFY)
+        return lines.takeUnless { it.isEmpty() || hasErrorWord(it) || REFUSED_REPLY in it }
+    }
+
+    /** The adapter's name in its reply to ATZ (the "ELM327 v1.5" line), null when the banner didn't come. */
+    fun resetName(reset: String): String? =
+        replyLines(reset, "ATZ").firstOrNull { it.contains("ELM", ignoreCase = true) && isNameLike(it) }
+
+    /** The protocol number in a reply to ATDPN ("A6" → "6"), null when the reply isn't one (a timeout, "?"…). */
+    fun protocolNumber(reply: String): String? =
+        replyLines(reply, "ATDPN").singleOrNull()?.let { PROTOCOL.matchEntire(it.uppercase())?.groupValues?.get(1) }
 
     /** How many computers answered a 0100 sent with headers off: one "4100…" line each. */
     fun answeringComputers(reply: String): Int =

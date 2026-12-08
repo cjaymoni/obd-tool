@@ -36,6 +36,9 @@ private fun check(name: String, ok: Boolean) {
  * it's still busy ([stoppedOnce]): it prints STOPPED, doesn't run them, and its "?" for the rest of the
  * command lands on the next one; and a command after which it never answers again ([deafAfter]).
  * [secondComputer]: a second computer answers 0100 too, too late for ATAT2 if [secondLateWithFastTiming].
+ * A slow clone: [lateBanner] prints its reset banner only after the app has given up waiting for it (when
+ * the next command arrives), and [latencyMs] delays every reply, like a Bluetooth link, so a reply that came
+ * late keeps arriving after the app's next command unless the app pauses to catch up.
  */
 class FakeChip(
     val reset: String = "ELM327 v1.5",
@@ -51,6 +54,8 @@ class FakeChip(
     val deafAfter: String? = null,
     val secondComputer: Boolean = false,
     val secondLateWithFastTiming: Boolean = false,
+    val lateBanner: Boolean = false,
+    val latencyMs: Long = 0,
 )
 
 /**
@@ -79,6 +84,8 @@ class FakeAdapter(
     /** What an interrupted command left to print, sent before the next reply. */
     private var leftover = ""
     private val stoppedAlready = mutableSetOf<String>()
+    /** A [FakeChip.lateBanner] reset whose banner hasn't been printed yet. */
+    private var bannerPending = false
 
     /** The commands received so far, copied. */
     fun sent(): List<String> = synchronized(commands) { commands.toList() }
@@ -106,6 +113,18 @@ class FakeAdapter(
             synchronized(commands) { commands += cmd }
             if (deaf || cmd in chip.silentTo) continue
             if (cmd == chip.deafAfter) { deaf = true; continue }
+            if (chip.latencyMs > 0) Thread.sleep(chip.latencyMs)
+            if (bannerPending) {
+                out.write("\r\r${chip.reset}\r\r>".toByteArray()); out.flush()
+                bannerPending = false
+                if (chip.latencyMs > 0) Thread.sleep(chip.latencyMs)
+            }
+            if (cmd == "ATZ" && chip.lateBanner) {
+                reply(cmd) // resets the settings; the banner comes with the next command
+                out.write("$cmd\r".toByteArray()); out.flush()
+                bannerPending = true
+                continue
+            }
             val echoed = if (echo) "$cmd\r" else ""
             if (cmd in chip.stoppedOnce && stoppedAlready.add(cmd)) {
                 // the first character stopped what it was doing; the rest of the command is read as "?"
@@ -448,6 +467,7 @@ fun main() {
     bleChecks(::check)
     chipRuleChecks(::check)
     chipConnectionChecks(::check)
+    slowAdapterChecks(::check)
     println(if (failures == 0) "ALL PASSED" else "$failures FAILED")
     if (failures > 0) kotlin.system.exitProcess(1)
 }

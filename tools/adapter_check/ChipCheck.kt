@@ -17,7 +17,9 @@ private const val STN_RESET = "ELM327 v1.4b"
 private const val STN_FIRMWARE = "STN2120 v5.6.19"
 private const val STN_DEVICE = "OBDLink MX+ r1.2"
 /** Short waits so the checks with silent commands run quickly: the fake answers in well under this. */
-private val CHECK_TIMING = Elm327Link.Timing(settingMs = 250, settlePauseMs = 20)
+private val CHECK_TIMING = Elm327Link.Timing(settingMs = 250, settlePauseMs = 20, resetMs = 300, protocolMs = 400)
+/** The bridge waits 15 s for restoreFormat; scaled down the way the check's AT timeout is (250 ms for 1 s). */
+private const val BRIDGE_BUDGET_SCALED_MS = 15_000L * 250 / 1_000
 /** A request the fake leaves unanswered gets this long. */
 private const val SHORT_REQUEST_MS = 200L
 /** Requests to every computer: 11-bit and 29-bit CAN. */
@@ -47,8 +49,17 @@ fun chipRuleChecks(check: (String, Boolean) -> Unit) {
     check("in step: the adapter's name comes back", AdapterChip.isSettled("ELM327 v1.5", "ELM327 v1.5") &&
         !AdapterChip.isSettled("?", "ELM327 v1.5") && !AdapterChip.isSettled("STOPPED", "ELM327 v1.5") &&
         !AdapterChip.isSettled("ELM327 v1.5\nNO DATA", "ELM327 v1.5") && !AdapterChip.isSettled("OK", "ELM327 v1.5"))
-    check("in step: with no known name, a clean reply", AdapterChip.isSettled("OK", null) && AdapterChip.isSettled("ATI\rELM327 v1.5", null) &&
-        !AdapterChip.isSettled("?", null) && !AdapterChip.isSettled("", null) && !AdapterChip.isSettled("?\rOK", null))
+    check("in step, no known name: only clean replies are compared", AdapterChip.cleanIdentify("OK") == listOf("OK") &&
+        AdapterChip.cleanIdentify("ATI\rELM327 v1.5") == listOf("ELM327 v1.5") && AdapterChip.cleanIdentify("?") == null &&
+        AdapterChip.cleanIdentify("") == null && AdapterChip.cleanIdentify("?\rOK") == null && AdapterChip.cleanIdentify("STOPPED") == null)
+    check("reset banner: the name in it", AdapterChip.resetName("ATZ\r\r\rELM327 v1.5") == "ELM327 v1.5" &&
+        AdapterChip.resetName("\r\rELM327 v2.1") == "ELM327 v2.1")
+    check("reset banner: none when it didn't come", AdapterChip.resetName("ATZ") == null && AdapterChip.resetName("ATZ\nNO DATA") == null &&
+        AdapterChip.resetName("OK") == null && AdapterChip.resetName("") == null)
+    check("ATDPN: the protocol number", AdapterChip.protocolNumber("A6") == "6" && AdapterChip.protocolNumber("7") == "7" &&
+        AdapterChip.protocolNumber("ATDPN\rA8") == "8" && AdapterChip.protocolNumber("AA") == "A" && AdapterChip.protocolNumber("C") == "C")
+    check("ATDPN: no number from a timeout, ? or a muddle", listOf("", "?", "\nNO DATA", "OK", "STOPPED", "A6\rOK", "AD", "A12", "41 00")
+        .all { AdapterChip.protocolNumber(it) == null })
 
     check("computers answering 0100", AdapterChip.answeringComputers("4100BE3EB813") == 1 &&
         AdapterChip.answeringComputers("41 00 BE 3E B8 13\r41 00 98 18 00 01") == 2 &&
@@ -100,12 +111,13 @@ fun chipRuleChecks(check: (String, Boolean) -> Unit) {
     check("identify: a claimed v1.1 may honestly lack adaptive timing",
         AdapterChip.identify(Findings("ELM327 v1.1", "?", refusedAtStart = listOf("ATAT1"))).kind == AdapterKind.ELM327)
     check("identify: a refusal while connecting counts, one found later is only worked around",
-        AdapterChip.identify(Findings("ELM327 v1.4", "?", refusedAtStart = listOf("ATCRA7E8"))).kind == AdapterKind.CLONE &&
-            AdapterChip.identify(Findings("ELM327 v1.4", "?", refusedLater = listOf("ATCRA7E8"))).let {
-                it.kind == AdapterKind.ELM327 && it.refused == listOf("ATCRA7E8")
+        AdapterChip.identify(Findings("ELM327 v1.4", "?", refusedAtStart = listOf("ATS0"))).kind == AdapterKind.CLONE &&
+            AdapterChip.identify(Findings("ELM327 v1.4", "?", refusedLater = listOf("ATS0"))).let {
+                it.kind == AdapterKind.ELM327 && it.refused == listOf("ATS0")
             })
-    check("identify: the bare ATCRA (v1.4b) doesn't give away a v1.4",
-        AdapterChip.identify(Findings("ELM327 v1.4", "?", refusedAtStart = listOf("ATCRA"))).kind == AdapterKind.ELM327)
+    check("identify: a command newer than the claimed version may honestly be missing",
+        AdapterChip.identify(Findings("ELM327 v1.2", "?", refusedAtStart = listOf("ATS0"))).kind == AdapterKind.ELM327 &&
+            AdapterChip.identify(Findings("ELM327 v1.2", "?", refusedAtStart = listOf("ATAT1"))).kind == AdapterKind.CLONE)
     check("identify: commands with no known version aren't judged",
         AdapterChip.identify(Findings("ELM327 v1.4b", "?", refusedAtStart = listOf("ATPPS"))).kind == AdapterKind.ELM327)
     val okAll = AdapterChip.identify(Findings("OK", "OK"))
@@ -172,6 +184,7 @@ private fun detectionChecks(check: (String, Boolean) -> Unit) {
         check("STN: fast timing after the car answered, then checked", info?.fastTiming == true &&
             fake.sent().dropWhile { it != "ATDPN" }.take(3) == listOf("ATDPN", "ATAT2", "0100"))
         check("STN: not asked the ELM327 v2 check", "ATAMC" !in fake.sent())
+        check("STN: everything clear, so ATI only once (to learn the name)", fake.sent().count { it == "ATI" } == 1)
         check("STN: one plain log line", log.count { it.startsWith("Adapter:") && "OBDLink MX+" in it } == 1)
         check("STN: engine-only switches and comes back", link.engineRead(fake) == ("7E0" to "7E8") && fake.backToAll())
         val mark = fake.sent().size
@@ -204,6 +217,7 @@ private fun detectionChecks(check: (String, Boolean) -> Unit) {
         val info = link.adapterInfo
         check("genuine v1.4b: connects as an ELM327 with no clone signs", link.isConnected && info.kindIs(AdapterKind.ELM327) &&
             info?.name == "ELM327 v1.4b" && info.refused.isEmpty())
+        check("genuine v1.4b: everything clear, so ATI only once", fake.sent().count { it == "ATI" } == 1)
         check("genuine v1.4b: no STN commands beyond STI, normal timing", "STDI" !in fake.sent() && "ATAT2" !in fake.sent() &&
             info?.fastTiming == false)
         check("genuine v1.4b: engine-only switches and comes back", link.engineRead(fake) == ("7E0" to "7E8") && fake.backToAll())
@@ -345,6 +359,7 @@ private fun switchBackChecks(check: (String, Boolean) -> Unit) {
         val lost = try { link.engineOnly<Unit> { link.close(); throw IOException("read failed") }; null } catch (e: IOException) { e.message }
         check("connection gone while switching back: logged, and the read's own error comes through",
             lost == "read failed" && log.any { it.contains("Couldn't switch", ignoreCase = true) })
+        check("a closed link has no adapter info", link.adapterInfo == null)
     }
 
     withChip(FakeChip(reset = "ELM327 v1.4b")) { link, _, fake ->
@@ -352,5 +367,44 @@ private fun switchBackChecks(check: (String, Boolean) -> Unit) {
         link.send("ATSH7E1"); link.send("ATCRA7E9")
         link.restoreFormat()
         check("after the bridge on CAN: every reply address and broadcast requests again", fake.backToAll())
+    }
+
+    withChip(FakeChip(reset = "ELM327 v1.4b", deafAfter = "0902")) { link, log, _ ->
+        link.send("0902", SHORT_REQUEST_MS)
+        val started = System.nanoTime()
+        link.restoreFormat()
+        val tookMs = (System.nanoTime() - started) / 1_000_000
+        check("after the bridge, an adapter that stopped answering: gives up within the bridge's wait",
+            tookMs < BRIDGE_BUDGET_SCALED_MS && log.mentions("ATE0", "didn't answer"))
+        if (tookMs >= BRIDGE_BUDGET_SCALED_MS) println("      took $tookMs ms")
+    }
+}
+
+/** Slow clones: replies that come late, and answers muddled once. */
+fun slowAdapterChecks(check: (String, Boolean) -> Unit) {
+    // the reset banner comes after the app stopped waiting, and every reply takes a moment (like Bluetooth):
+    // without care every later command would read the previous one's reply
+    withChip(FakeChip(reset = "ELM327 v1.4b", lateBanner = true, latencyMs = 10)) { link, log, fake ->
+        val info = link.adapterInfo
+        check("late reset banner: connects, back in step", link.isConnected && link.protocol == "6" && link.send("010C") == "410C1AF8")
+        check("late reset banner: nothing taken for refused, no clone sign", info?.refused?.isEmpty() == true &&
+            info.kindIs(AdapterKind.ELM327))
+        check("late reset banner: back in step before the settings, so each is answered clearly and the name is known",
+            info?.name == "ELM327 v1.4b" && link.elmVersion == "ELM327 v1.4b" && log.none { it.contains("no clear answer", ignoreCase = true) })
+        check("late reset banner: engine-only switches and comes back", link.engineRead(fake) == ("7E0" to "7E8") && fake.backToAll())
+    }
+
+    withChip(FakeChip(reset = STN_RESET, firmware = STN_FIRMWARE, device = STN_DEVICE, stoppedOnce = setOf("STI"))) { link, _, _ ->
+        check("muddled STI on an STN chip: asked again after getting back in step", link.adapterInfo.kindIs(AdapterKind.STN) &&
+            link.adapterInfo?.name == "OBDLink MX+")
+    }
+
+    withChip(FakeChip(reset = "ELM327 v1.4b", stoppedOnce = setOf("ATDPN"))) { link, _, _ ->
+        check("muddled ATDPN: asked again, the protocol is right", link.protocol == "6" && link.isCan)
+    }
+
+    withChip(FakeChip(reset = "ELM327 v1.4b", silentTo = setOf("ATDPN"))) { link, log, _ ->
+        check("no answer to ATDPN: still connects, protocol unknown and said so", link.isConnected && link.protocol == "?" &&
+            !link.isCan && log.mentions("ATDPN", "protocol"))
     }
 }

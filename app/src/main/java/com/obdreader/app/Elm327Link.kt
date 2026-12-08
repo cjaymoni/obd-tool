@@ -13,8 +13,10 @@ import java.io.OutputStream
  */
 abstract class Elm327Link(protected val log: (String) -> Unit) : ObdLink {
 
-    private var input: InputStream? = null
-    private var output: OutputStream? = null
+    @Volatile private var input: InputStream? = null
+    @Volatile private var output: OutputStream? = null
+    /** The last [send] ended without the adapter's prompt. */
+    @Volatile private var lastSendTimedOut = false
 
     /** OBD protocol number reported by ATDPN (6..9 = CAN). */
     final override var protocol: String = "?"
@@ -39,8 +41,16 @@ abstract class Elm327Link(protected val log: (String) -> Unit) : ObdLink {
     /** What the adapter answers to ATI, to recognise it when getting back in step; null = not known. */
     @Volatile private var adapterName: String? = null
 
-    /** How long to wait for AT/ST commands, and between tries to get back in step. Settable for the checks. */
-    internal data class Timing(val settingMs: Long = SETTING_TIMEOUT_MS, val settlePauseMs: Long = SETTLE_PAUSE_MS)
+    /**
+     * How long to wait for AT/ST commands, between tries to get back in step, for the reset (ATZ) and for
+     * ATDPN. Settable so the checks can use short waits.
+     */
+    internal data class Timing(
+        val settingMs: Long = SETTING_TIMEOUT_MS,
+        val settlePauseMs: Long = SETTLE_PAUSE_MS,
+        val resetMs: Long = RESET_TIMEOUT_MS,
+        val protocolMs: Long = PROTOCOL_TIMEOUT_MS,
+    )
     @Volatile internal var timing = Timing()
 
     /** Close the underlying connection (socket); must not throw. */
@@ -77,27 +87,32 @@ abstract class Elm327Link(protected val log: (String) -> Unit) : ObdLink {
     }
 
     private fun identifyAndSetUp() {
-        adapterName = null
-        val reset = send("ATZ", RESET_TIMEOUT_MS)
+        val reset = send("ATZ", timing.resetMs)
         elmVersion = reset.lines().firstOrNull { it.contains("ELM", true) }?.trim() ?: "ELM327"
+        // known before the first settle: a banner that came late leaves no name, and settle() then asks for
+        // two equal answers in a row instead
+        adapterName = AdapterChip.resetName(reset)
         // echoed requests would be read as replies, so this is the one setting the app can't do without
         if (ask(AdapterChip.ECHO_OFF) == Answer.REFUSED) {
             throw IOException("The adapter refused to turn echo off (${AdapterChip.ECHO_OFF}), so its replies can't be read. " +
                 "It may not be an OBD adapter.")
         }
-        adapterName = AdapterChip.adapterName(send(AdapterChip.IDENTIFY, timing.settingMs))
-        update { AdapterChip.Findings(reset) }
+        AdapterChip.adapterName(send(AdapterChip.IDENTIFY, timing.settingMs))?.let { adapterName = it }
+        // a banner that came too late says nothing: what the adapter answers to ATI says the same
+        val identity = if (AdapterChip.resetName(reset) != null) reset else adapterName.orEmpty()
+        if (AdapterChip.resetName(reset) == null) adapterName?.takeIf { it.contains("ELM", true) }?.let { elmVersion = it }
+        update { AdapterChip.Findings(identity) }
         trySetting(AdapterChip.LINEFEEDS_OFF, "replies keep their line feeds, which the app skips")
         // OBDLink/STN chips name themselves; anything else should answer "?"
-        val firmware = send(AdapterChip.FIRMWARE_ID, timing.settingMs)
-        // a clone that took STI for something else (a search, a timeout) is out of step until it settles
-        if (!AdapterChip.isClearFirmwareReply(firmware)) settle()
+        var firmware = send(AdapterChip.FIRMWARE_ID, timing.settingMs)
+        // a muddled answer (a search, a timeout, a leftover): get back in step and ask once more
+        if (!AdapterChip.isClearFirmwareReply(firmware) && settle()) firmware = send(AdapterChip.FIRMWARE_ID, timing.settingMs)
         val device = if (AdapterChip.stnFirmware(firmware) != null) send(AdapterChip.DEVICE_ID, timing.settingMs) else null
         update { it.copy(firmware = firmware, device = device) }
         trySetting(AdapterChip.SPACES_OFF, "replies keep their spaces, which the app removes")
         trySetting(AdapterChip.HEADERS_OFF, "headers stay as they are (off after a reset)")
         trySetting(AdapterChip.TIMING_NORMAL, "the adapter keeps its own reply timing")
-        if (AdapterChip.shouldCheckActivityMonitor(reset, firmware)) checkActivityMonitor()
+        if (AdapterChip.shouldCheckActivityMonitor(identity, firmware)) checkActivityMonitor()
         send("ATSP0", timing.settingMs)  // automatic protocol detection
         // First real request makes the adapter search for the car's protocol (can take ~10 s)
         val r = send("0100", SEARCH_TIMEOUT_MS)
@@ -105,10 +120,19 @@ abstract class Elm327Link(protected val log: (String) -> Unit) : ObdLink {
             throw IOException("Adapter connected, but the car did not answer.\n" +
                 "Is the ignition ON? Reply was: ${r.trim()}")
         }
-        protocol = send("ATDPN", timing.settingMs).trim().removePrefix("A").ifEmpty { "?" }
+        protocol = readProtocol() ?: UNKNOWN_PROTOCOL.also {
+            log("Couldn't read which protocol the car uses (ATDPN): treated as unknown, so as not CAN, until it reconnects")
+        }
         if (AdapterChip.timingFor(firmware) == AdapterChip.TIMING_FAST) useFastTiming(AdapterChip.answeringComputers(r))
         adapterInfo?.let { log(it.summary) }
         log("Protocol: $protocol (${if (isCan) "CAN" else "legacy"})")
+    }
+
+    /** ATDPN's protocol number, asked once more after getting back in step; null when no clear answer came. */
+    private fun readProtocol(): String? {
+        AdapterChip.protocolNumber(send("ATDPN", timing.protocolMs))?.let { return it }
+        if (!settle()) return null
+        return AdapterChip.protocolNumber(send("ATDPN", timing.protocolMs))
     }
 
     /** Read-only ATAMC: a genuine v2.x prints a count, a clone of the v1.4 firmware answers "?". */
@@ -124,7 +148,9 @@ abstract class Elm327Link(protected val log: (String) -> Unit) : ObdLink {
     /**
      * ATAT2 on chips whose manual lists it (STN): shorter waits after the last reply. Set only once the car
      * has answered with ATAT1, then checked with one more 0100: if fewer computers answer than the
-     * [answeringBefore] that did with ATAT1 (a slower second computer cut off), ATAT1 goes back.
+     * [answeringBefore] that did with ATAT1 (a slower second computer cut off), ATAT1 goes back. The check is
+     * one 0100, so a computer that's only sometimes slow can slip through; every doubt falls back to ATAT1,
+     * which is the safe direction (slower, never missing a reply).
      */
     private fun useFastTiming(answeringBefore: Int) {
         when (trySetting(AdapterChip.TIMING_FAST, "staying on ${AdapterChip.TIMING_NORMAL}")) {
@@ -151,12 +177,15 @@ abstract class Elm327Link(protected val log: (String) -> Unit) : ObdLink {
     override fun <T> engineOnly(block: () -> T): T {
         if (!isCan) return block()
         val target = AdapterChip.engineTarget(is29bit)
-        // a physical request to the engine computer: on its own this already means only the engine answers
-        val header = trySetting(target.header, "asking every computer instead (long replies may overflow a cheap adapter)")
-        // and listen only to its reply address, so other computers' frames can't fill the adapter. There's
-        // always a way back: the switch-back commands are never remembered as refused, so they're always sent.
-        val filter = if (header == Answer.ACCEPTED) trySetting(target.filter, "asking the engine only, without a reply filter") else null
+        // null = not sent. Set inside the try, so whatever was sent is undone even if setting up fails part-way
+        var header: Answer? = null
+        var filter: Answer? = null
         try {
+            // a physical request to the engine computer: on its own this already means only the engine answers
+            header = trySetting(target.header, "may be asking every computer (long replies may overflow a cheap adapter)")
+            // and listen only to its reply address, so other computers' frames can't fill the adapter. There's
+            // always a way back: the switch-back commands are never remembered as refused, so they're always sent.
+            if (header == Answer.ACCEPTED) filter = trySetting(target.filter, "asking the engine only, without a reply filter")
             return block()
         } finally {
             // whatever was sent is undone, whatever its reply was: an unclear reply may still have taken
@@ -169,16 +198,21 @@ abstract class Elm327Link(protected val log: (String) -> Unit) : ObdLink {
 
     /**
      * After a laptop used the bridge: echo, linefeeds, spaces, headers and timing back to the app's, and on
-     * CAN every reply address and broadcast requests again (laptop tools set ATSH and ATCRA).
+     * CAN every reply address and broadcast requests again (laptop tools set ATSH and ATCRA). An adapter that
+     * stops answering ends it at once, so it stays well inside the bridge's wait.
      */
     override fun restoreFormat() {
-        send(AdapterChip.ECHO_OFF, timing.settingMs)
         val timingCmd = if (adapterInfo?.fastTiming == true) AdapterChip.TIMING_FAST else AdapterChip.TIMING_NORMAL
-        for (cmd in listOf(AdapterChip.LINEFEEDS_OFF, AdapterChip.SPACES_OFF, AdapterChip.HEADERS_OFF, timingCmd)) {
-            if (!isRefused(cmd)) send(cmd, timing.settingMs)
+        val settings = listOf(AdapterChip.ECHO_OFF, AdapterChip.LINEFEEDS_OFF, AdapterChip.SPACES_OFF, AdapterChip.HEADERS_OFF, timingCmd)
+        for (cmd in settings.filterNot { isRefused(it) }) {
+            send(cmd, timing.settingMs)
+            if (lastSendTimedOut) {
+                log("The adapter didn't answer $cmd after the bridge: left as it is until it reconnects")
+                return
+            }
         }
-        val p = send("ATDPN", timing.settingMs).trim().removePrefix("A")
-        if (p.isNotEmpty() && p.length <= 2) protocol = p
+        val p = AdapterChip.protocolNumber(send("ATDPN", timing.protocolMs))
+        if (p != null) protocol = p else log("Couldn't read the protocol after the bridge: kept $protocol")
         if (isCan) {
             switchBack(listOf(
                 AdapterChip.CLEAR_FILTERS to "a laptop's reply filter stays on",
@@ -219,14 +253,28 @@ abstract class Elm327Link(protected val log: (String) -> Unit) : ObdLink {
     /**
      * Ask the adapter its name until it answers with it, so whatever it was still printing ("STOPPED", a
      * late reply, a "?" for the rest of an interrupted command) is taken by these rather than by a real
-     * command. At most [SETTLE_TRIES] tries of [Timing.settingMs], so this can't hold the worker for long.
+     * command. With the name not known yet, one clean answer may still be the previous command's late reply,
+     * so two equal clean answers in a row are needed, and the name is learned from them. At most
+     * [SETTLE_TRIES] tries of [Timing.settingMs], so this can't hold the worker for long.
      * @return false when it never answered like itself.
      */
     private fun settle(): Boolean {
+        var previous: List<String>? = null
         for (attempt in 1..SETTLE_TRIES) {
             // a moment between tries: whatever is still on its way arrives, and the next send drains it
             if (attempt > 1) Thread.sleep(timing.settlePauseMs)
-            if (AdapterChip.isSettled(send(AdapterChip.IDENTIFY, timing.settingMs), adapterName)) return true
+            val reply = send(AdapterChip.IDENTIFY, timing.settingMs)
+            val name = adapterName
+            if (name != null) {
+                if (AdapterChip.isSettled(reply, name)) return true
+                continue
+            }
+            val clean = AdapterChip.cleanIdentify(reply)
+            if (clean != null && clean == previous) {
+                adapterName = AdapterChip.adapterName(reply)
+                return true
+            }
+            previous = clean
         }
         log("The adapter's replies are out of step: it didn't answer ${AdapterChip.IDENTIFY} like itself")
         return false
@@ -277,8 +325,12 @@ abstract class Elm327Link(protected val log: (String) -> Unit) : ObdLink {
         }
     }
 
-    /** Change what's known about the adapter and work [adapterInfo] out again. */
+    /**
+     * Change what's known about the adapter and work [adapterInfo] out again. Not once closed: [close] clears
+     * them under the same lock after letting go of the streams, so a closed link never gets them back.
+     */
     private fun update(change: (AdapterChip.Findings) -> AdapterChip.Findings) = synchronized(findingsLock) {
+        if (output == null) return@synchronized
         val now = change(findings ?: AdapterChip.Findings(reset = ""))
         findings = now
         adapterInfo = AdapterChip.identify(now)
@@ -295,6 +347,7 @@ abstract class Elm327Link(protected val log: (String) -> Unit) : ObdLink {
 
         // Drop any stale bytes left from a previous command
         while (inp.available() > 0) inp.read()
+        lastSendTimedOut = false
 
         log("> $cmd")
         out.write((cmd + "\r").toByteArray(Charsets.US_ASCII))
@@ -318,6 +371,7 @@ abstract class Elm327Link(protected val log: (String) -> Unit) : ObdLink {
             }
         }
         log("< (timeout) ${sb.toString().trim()}")
+        lastSendTimedOut = true
         return sb.toString().trim() + "\nNO DATA"
     }
 
@@ -330,6 +384,10 @@ abstract class Elm327Link(protected val log: (String) -> Unit) : ObdLink {
 
     private companion object {
         const val RESET_TIMEOUT_MS = 3_000L
+        /** ATDPN, as before the AT timeout was shortened: a wrong answer here would last the whole session. */
+        const val PROTOCOL_TIMEOUT_MS = 4_000L
+        /** What [protocol] is when the adapter didn't say: not CAN. */
+        const val UNKNOWN_PROTOCOL = "?"
         const val SEARCH_TIMEOUT_MS = 15_000L
         const val POLL_SLEEP_MS = 5L
         /** AT and ST commands: a real chip answers in milliseconds; this leaves room for Bluetooth's delays. */
