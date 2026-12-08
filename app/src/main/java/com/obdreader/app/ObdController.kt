@@ -1499,7 +1499,7 @@ object ObdController {
     }
 
     private fun newAlertMonitor() = AlertMonitor(
-        describe = { DtcDescriptions.describe(it, Session.vin, currentCar?.model) },
+        describe = { code -> currentCar.let { car -> DtcDescriptions.describe(code, Session.vin, car?.model, car?.year) } },
         temperatureText = { Units.temperature(it).text },
     )
 

@@ -369,14 +369,17 @@ cited one (e.g. "From a public code list" next to the source), and `source` is t
 (`title` the site, e.g. "troublecodes.net", `documentId` the page's path, `url` the page, `read` when the
 lists last changed, `linkIsDocument` true). The lists add Nissan/Infiniti, Mercedes-Benz, BMW, Mini, Mazda, Mitsubishi and Subaru
 (as `make`) to the makes above. A list meaning holds only for its source page's era: the years the CSV or the
-page's address gives, else up to model year 2009 for troublecodes.net (almost every row), so newer cars and
-cars whose VIN year can't be read get few or none. A European-built car (VIN starting S to Z) gets no
-year-limited list meaning at all (its VIN's 10th character needn't be a year): of those, only Mercedes-Benz's
-list (another site, no years) applies. A page about some models holds only for those models, and a page of one
+page's address gives, else up to model year 2009 for troublecodes.net (almost every row), so newer cars get
+few or none. The year is the VIN's, but a European-built car's VIN (starting S to Z) isn't trusted for it (its
+10th character needn't be a year), and some VINs' year can't be read: for those the car's saved year
+(`Car.year`) is used, and without one they get no year-limited list meaning (of the European makes only
+Mercedes-Benz's list, another site with no years, still applies; with the year saved, a 2005 Audi gets the
+VW/Audi list, a 2005 BMW or Mini theirs). A VIN year that can be trusted always wins over a typed one, and the
+cited tables go by the VIN alone. A page about some models holds only for those models, and a page of one
 brand only for that brand's VINs (Acura vs Honda, Lexus vs Toyota, Infiniti vs Nissan, Kia vs Hyundai). So
-pass the car's saved model too: `describe(code, vin, model)` / `info(code, vin, model)`, with `Car.model` of
-the car the code came from (`currentCar?.model` for the current car, the check's own car for a saved check,
-null when there's none). The model is matched whole, case, accents, spaces and punctuation aside ("CR-V" =
+pass the car's saved model and year too: `describe(code, vin, model, year)` / `info(code, vin, model, year)`,
+with `Car.model` and `Car.year` of the car the code came from (`currentCar?.model` and `currentCar?.year` for
+the current car, the check's own car's for a saved check, null when there's none). The model is matched whole, case, accents, spaces and punctuation aside ("CR-V" =
 "cr v"), plus a few family names ("F-150" is in the F-Series, "1500" a Ram pickup, "ES" any non-hybrid ES):
 "Civic EX" or "Ram ProMaster" don't match "Civic" or "Ram", so a model typed with its trim gets the fallback.
 Without a model, model-limited meanings are skipped, which is most list codes for Toyota, Honda, Nissan, GM

@@ -309,9 +309,37 @@ private fun newMakes(d: DtcDescriptions, check: (String, Boolean) -> Unit) {
     val audiPageCode = d.makerLists.byMake.getValue(Make.VOLKSWAGEN).entries
         .first { (code, rows) -> code !in vwCited && rows.size == 1 && rows[0].source.documentId == "/audi/audi-1995-2008/" }.key
     check("a US-built VW gets the Audi page (shared VAG codes): $audiPageCode", d.info(audiPageCode, vinFor("3VW", 2005)).fromList)
-    check("a European VW or Audi doesn't (its VIN year isn't trusted)", !d.info(audiPageCode, vinFor("WVW", 2005)).known &&
+    check("a European VW or Audi doesn't without a saved year (its VIN year isn't trusted)", !d.info(audiPageCode, vinFor("WVW", 2005)).known &&
         !d.info(audiPageCode, vinFor("WAU", 2005)).known)
     check("VW's cited P1250 still beats the VW/Audi list", d.info("P1250", vinFor("WVW", 2005)).let { it.known && !it.fromList })
+    savedYear(d, audiPageCode, check)
+}
+
+/** The saved model year stands in for a VIN year that can't be trusted or read, never for one that can. */
+private fun savedYear(d: DtcDescriptions, audiPageCode: String, check: (String, Boolean) -> Unit) {
+    val usMeaning = d.describe(audiPageCode, vinFor("3VW", 2005))
+    // the VIN's 10th character says 2015 here: it's ignored for a European VIN, the saved year used instead
+    val audi = vinFor("WAU", 2015)
+    check("a 2005 Audi with saved year 2005 gets the VW/Audi list", d.info(audiPageCode, audi, year = 2005).let {
+        it.fromList && it.description == usMeaning })
+    check("the same Audi with no saved year gets nothing", !d.info(audiPageCode, audi).known)
+    check("the same Audi with a saved year past the page's era gets nothing", !d.info(audiPageCode, audi, year = 2015).known)
+    check("a European VW with saved year 2005 gets it too", d.info(audiPageCode, vinFor("WVW", 2015), year = 2005).fromList)
+    val audiCount = d.makerLists.byMake.getValue(Make.AUDI).keys.count { d.info(it, audi, year = 2005).fromList }
+    check("a 2005 Audi with its saved year gets most of the list ($audiCount)", audiCount > 600)
+    val miniCount = d.makerLists.byMake.getValue(Make.MINI).keys.count { d.info(it, vinFor("WMW", 2015), year = 2005).fromList }
+    check("a 2005 Mini with its saved year gets the Mini page ($miniCount)", miniCount > 0)
+    // a trusted VIN year wins over a wrongly typed one
+    check("a 2005 US-built VW typed as 2015 still gets the list", d.info(audiPageCode, vinFor("3VW", 2005), year = 2015).fromList)
+    check("a 2015 US-built VW typed as 2005 still gets nothing", !d.info(audiPageCode, vinFor("3VW", 2015), year = 2005).known)
+    check("2007 Malibu typed as 2023: the VIN's year holds", d.info("P1011", vinFor("1G1", 2007), "Malibu", 2023).fromList)
+    // a VIN whose year can't be read (10th character 0) uses the saved year for the list, not for cited entries
+    val noYear = "1B3ZZZ0ZZ00000001"
+    check("Chrysler VIN with no readable year + saved 2005 Neon: the list's P1128", d.info("P1128", noYear, "Neon", 2005).let {
+        it.fromList && it.description == "Closed loop fuel control not achieved, bank 1" })
+    check("the same VIN with no saved year: the fallback", !d.info("P1128", noYear, "Neon").known)
+    check("a saved year doesn't make a cited entry hold (the cited tables go by the VIN)",
+        d.info("P1128", noYear, "Neon", 2015).let { !it.known })
 }
 
 private fun safetyRules(d: DtcDescriptions, check: (String, Boolean) -> Unit) {
@@ -357,9 +385,10 @@ private fun usablePerMake(d: DtcDescriptions) {
         val vin = vinFor(wmi.getValue(make), 2005)
         val rows = codes.values.sumOf { it.size }
         val noModel = codes.keys.count { d.info(it, vin).fromList }
+        val savedYear = codes.keys.count { d.info(it, vin, year = 2005).fromList }
         val modelOnly = codes.count { (_, r) -> r.all { it.models != null } }
         val never = codes.values.flatten().count { it.models?.isEmpty() == true }
-        println("      (${make.label}: $rows rows, ${codes.size} codes; a 2005 ${wmi[make]} car with no saved model gets $noModel; " +
-            "$modelOnly codes need a model; $never rows never used)")
+        println("      (${make.label}: $rows rows, ${codes.size} codes; a 2005 ${wmi[make]} car with no saved model gets $noModel, " +
+            "$savedYear with its year saved; $modelOnly codes need a model; $never rows never used)")
     }
 }

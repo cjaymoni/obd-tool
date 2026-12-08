@@ -30,7 +30,8 @@ import java.time.Year
  * summaries with the same meaning for 2004–2023), Kia P1326 for its bulletin's; outside those
  * years the list may fill in. European-built Fords and older Korean-built Chevrolets keep their make's name but
  * not its table or list. A list row limited to model years or models holds only when the car's model year
- * (from the VIN) or saved model says so; when the rows that hold disagree, none is shown.
+ * (from the VIN, or the saved year where the VIN's can't be trusted or read) or saved model says so; when the rows
+ * that hold disagree, none is shown.
  *
  * Pure (no Android). Safe to call from any thread. The lists are read once: in the background at start-up
  * ([preloadLists]), or else on first use; rows that break the format are skipped and logged.
@@ -94,11 +95,15 @@ object DtcDescriptions {
      * of the car the code came from (for saved checks, the record's own VIN), not the current car's.
      * @param model the saved model of that same car (`Car.model`), if any: some list meanings hold only for
      * certain models, and without it those are skipped.
+     * @param year the saved model year of that same car (`Car.year`), if any: list meanings limited to model years
+     * use it when the VIN's own year can't be read or can't be trusted (a car built in Europe, VIN starting S to Z).
+     * A VIN year that can be trusted always wins over it; the cited tables go by the VIN alone.
      */
-    fun describe(code: String, vin: String? = null, model: String? = null): String = info(code, vin, model).description
+    fun describe(code: String, vin: String? = null, model: String? = null, year: Int? = null): String =
+        info(code, vin, model, year).description
 
     /** Like [describe], plus whether the code was found, whether it's manufacturer-specific, and where it's from. */
-    fun info(code: String, vin: String? = null, model: String? = null): Info {
+    fun info(code: String, vin: String? = null, model: String? = null, year: Int? = null): Info {
         val c = code.filterNot { it.isWhitespace() }.uppercase()
         if (!CODE.matches(c)) return Info(c, "Not a valid fault code", known = false, manufacturerSpecific = false, make = null)
         if (isReserved(c)) return Info(c, "Reserved code (not defined by the standard)", known = false, manufacturerSpecific = false, make = null)
@@ -112,9 +117,9 @@ object DtcDescriptions {
                 known = false, manufacturerSpecific = true, make = null)
         }
         val listed = MANUFACTURER[make]?.get(c)
-        val year = modelYear(vin)
-        val tableCovers = tableCoversCar(vin, year)
-        val entry = listed?.takeIf { tableCovers && holdsFor(it, year) }
+        val vinYear = modelYear(vin)
+        val tableCovers = tableCoversCar(vin, vinYear)
+        val entry = listed?.takeIf { tableCovers && holdsFor(it, vinYear) }
         if (entry != null) {
             return Info(c, entry.text, known = true, manufacturerSpecific = true, make = make.label, source = entry.source)
         }
@@ -122,7 +127,7 @@ object DtcDescriptions {
         val listRows = lists.byMake[make]?.get(c).orEmpty()
         val wmi = vin.trim().uppercase().take(3)
         val brandRows = listRows.filter { brandHas(it.brand, wmi) }
-        val row = if (tableCovers) MakerCodeList.meaning(brandRows, listYear(vin, year), model) else null
+        val row = if (tableCovers) MakerCodeList.meaning(brandRows, listYear(vin, vinYear, year), model) else null
         if (row != null) {
             return Info(c, row.text, known = true, manufacturerSpecific = true, make = make.label, source = row.source,
                 fromList = true)
@@ -781,10 +786,14 @@ object DtcDescriptions {
     // ------------------------------------------------------------------ maker code lists (second tier)
 
     /**
-     * The model year a list row is checked against: none for a car built in Europe (VIN starting S to Z), whose
-     * 10th character needn't be a year (rows limited by year then don't hold; rows with no limit still do).
+     * The model year a list row is checked against: the VIN's, unless it can't be read or the car was built in
+     * Europe (VIN starting S to Z, whose 10th character needn't be a year); then the year the user saved for the
+     * car, if any (with none, rows limited by year don't hold; rows with no limit still do).
      */
-    private fun listYear(vin: String, year: Int?): Int? = year?.takeIf { vin.trim().uppercase()[0] !in 'S'..'Z' }
+    private fun listYear(vin: String, vinYear: Int?, savedYear: Int?): Int? {
+        val isVinYearTrusted = vinYear != null && vin.trim().uppercase()[0] !in 'S'..'Z'
+        return if (isVinYearTrusted) vinYear else savedYear
+    }
 
     private val ACURA = setOf("JH4", "19U", "5J8", "2HN")
     private val LEXUS = setOf("JTH", "JTJ", "2T2", "58A")

@@ -48,8 +48,9 @@ commit).
 
 `DtcDescriptions` uses a row only when no cited entry holds for the code on the car, and then:
 - `applies_to` years against the VIN's model year; a row the CSV gives no years gets its page's era (the
-  years in the page's address, else up to 2009 for troublecodes.net). European-built cars (VIN S to Z) get
-  no year-limited row, since their VIN's 10th character needn't be the year.
+  years in the page's address, else up to 2009 for troublecodes.net). For European-built cars (VIN S to Z),
+  whose VIN's 10th character needn't be the year, and VINs whose year can't be read, the car's saved year is
+  used instead; without one they get no year-limited row.
 - `applies_to` models against the saved car's model, matched whole (plus a few family names such as F-150 in
   the F-Series). A row the CSV gives no models for, from a troublecodes.net page about some models, holds
   only for that page's models (`PAGE_MODELS` in `MakerCodeList.kt`, which must list every such page: the
