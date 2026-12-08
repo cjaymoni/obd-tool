@@ -114,7 +114,10 @@ object ObdController {
 
     init {
         Session.onLog = { emit { it.onLogChanged() } }
-        Session.onBridge = { emit { it.onBridgeChanged(); it.onLiveRunningChanged(pollTask != null) } }
+        Session.onBridge = {
+            checkBridgeRestore()
+            emit { it.onBridgeChanged(); it.onLiveRunningChanged(pollTask != null) }
+        }
     }
 
     // ================================================================ screen attach / detach
@@ -817,12 +820,7 @@ object ObdController {
         if (Session.bridgeBusy) { codeCheck.cancel(); return } // the laptop has the adapter (and may clear codes)
         val l = Session.link ?: return
         if (l === lostLink) return // already reported; the reconnect or disconnect replaces it
-        if (l.formatRestorePending) {
-            // putting the adapter back after the bridge stopped part-way: finish it before reading anything,
-            // or a laptop's echo, spaces or headers would be read as data
-            try { l.restoreFormat() } catch (e: IOException) { linkLost(l, e); return }
-            if (l.formatRestorePending) return
-        }
+        if (!formatReady(l, tellUser = false)) return // a message every tick would flood; the reconnect is on its way
         val alertTurn = lastTickWasValue
         lastTickWasValue = false
         if (alertTurn && alertCheckStep(l)) return
@@ -861,6 +859,29 @@ object ObdController {
         Session.log("Alert check failed: ${e.message}") // CodeCheck cancelled itself
         true
     }
+
+    /**
+     * Any thread (the bridge calls it from its own after each change). Once the laptop has gone and the
+     * bridge's restore has run: if it stopped part-way, end the connection like a dropped link, so the
+     * automatic reconnect resets the adapter. Queued on the worker, so it runs after the restore even when
+     * the bridge stopped waiting for it.
+     */
+    private fun checkBridgeRestore() {
+        val l = Session.link ?: return
+        if (Session.bridgeBusy || !l.formatRestorePending) return
+        worker.execute {
+            if (Session.link !== l) return@execute // already replaced by a disconnect or another connection
+            FormatGuard.restoreFailure(l)?.let { linkLost(l, it) }
+        }
+    }
+
+    /**
+     * Guard at the top of every adapter job: false while the bridge's restore is left unfinished, until the
+     * reconnect replaces the link, so nothing is read in the laptop's format. Worker thread.
+     * @param tellUser say so with a message (user actions); false for automatic work.
+     */
+    private fun formatReady(l: ObdLink, tellUser: Boolean = true): Boolean =
+        FormatGuard.ready(l, if (tellUser) { text -> emit { it.onMessage(text) } } else null)
 
     /** Report a broken link once, however many ticks run before the disconnect lands. Worker thread. */
     private fun linkLost(l: ObdLink, e: IOException) {
@@ -922,6 +943,7 @@ object ObdController {
         if (bridgeBlocks()) return
         val l = Session.link ?: return
         worker.execute {
+            if (!formatReady(l)) return@execute
             try {
                 runScan(l)
             } catch (e: IOException) {
@@ -967,6 +989,7 @@ object ObdController {
         val l = Session.link ?: return
         val codesBefore = (Session.codes?.let { it.first + it.second } ?: emptyList()).distinct()
         worker.execute {
+            if (!formatReady(l)) return@execute
             codeCheck.cancel() // readings from before the clear must not be compared with after it
             try {
                 val r = l.send("04", 8000)
@@ -1010,6 +1033,7 @@ object ObdController {
         if (bridgeBlocks()) return
         val l = Session.link ?: return
         worker.execute {
+            if (!formatReady(l)) return@execute
             try {
                 readBasics(l)
                 emit { it.onVehicleChanged() }
@@ -1040,6 +1064,7 @@ object ObdController {
         val l = Session.link ?: return
         emit { it.onEcuReadRunning(true) }
         worker.execute {
+            if (!formatReady(l)) { emit { it.onEcuReadRunning(false) }; return@execute }
             try { l.engineOnly {
                 val sup9 = ObdParser.supportedPids(l.send("0900"), 0x00, "49")
                 Session.log("Mode 09 supports: ${sup9.sorted().joinToString { "%02X".format(it) }}")
@@ -1090,6 +1115,7 @@ object ObdController {
     private fun readVinOnce(l: ObdLink, address: String?, gen: Int) {
         if (Session.link !== l || Session.vin != Session.VIN_UNKNOWN) return
         if (Session.bridgeBusy) { main.post { if (gen == connectGen) scheduleVinRead(l, VinAutoRead.BRIDGE_RETRY_MS) }; return }
+        if (!formatReady(l, tellUser = false)) return // the reconnect replaces this link and reads the VIN again
         vinBlame.started(l, address)
         try {
             val vin = l.engineOnly {
@@ -1209,6 +1235,7 @@ object ObdController {
         }
         emit { it.onTestsRunning(true) }
         worker.execute {
+            if (!formatReady(l)) { emit { it.onTestsRunning(false) }; return@execute }
             try {
                 val results = l.engineOnly {
                     withHeaders(l) {
@@ -1277,6 +1304,7 @@ object ObdController {
         emit { it.onMessage("Probing the car: live values and warnings pause for a few minutes") }
         worker.execute {
             try {
+                if (!formatReady(l)) return@execute // finally lets go of the probe flag
                 val started = Date()
                 // a disconnect, or a connection to anything else, replaces Session.link: stop at the next request.
                 // The probe turns headers on and off itself, so a failure putting them back can't lose its results.

@@ -474,6 +474,7 @@ fun main() {
     connectionChecks()
     bleChecks(::check)
     chipRuleChecks(::check)
+    formatGuardChecks(::check)
     chipConnectionChecks(::check)
     slowAdapterChecks(::check)
     println(if (failures == 0) "ALL PASSED" else "$failures FAILED")

@@ -9,6 +9,8 @@ import com.obdreader.app.AdapterChip.Version
 import com.obdreader.app.AdapterInfo
 import com.obdreader.app.AdapterKind
 import com.obdreader.app.Elm327Link
+import com.obdreader.app.FormatGuard
+import com.obdreader.app.ObdLink
 import com.obdreader.app.WifiAddress
 import com.obdreader.app.WifiElm327Connection
 import java.io.IOException
@@ -23,6 +25,15 @@ private val CHECK_TIMING = Elm327Link.Timing(settingMs = 250, settlePauseMs = 20
 private const val BRIDGE_BUDGET_SCALED_MS = 15_000L * 250 / 1_000
 /** A request the fake leaves unanswered gets this long. */
 private const val SHORT_REQUEST_MS = 200L
+/**
+ * A v1.5 clone refusing two settings connects within this (with the check's short waits): a refusal is a clean
+ * "?", so it costs a resend, not a wait for late replies. Each such wait would add up to the AT timeout (250 ms).
+ */
+private const val REFUSING_CLONE_CONNECT_MS = 400L
+/** An engine-only read whose filter is refused: the same, one refusal. */
+private const val REFUSED_FILTER_READ_MS = 150L
+/** How long the last [withChip] took to connect. */
+private var lastConnectMs = 0L
 /** Requests to every computer: 11-bit and 29-bit CAN. */
 private val BROADCAST_HEADERS = setOf("7DF", "DB33F1")
 
@@ -146,7 +157,9 @@ private fun withChip(chip: FakeChip, body: (WifiElm327Connection, List<String>, 
     FakeAdapter(chip = chip).use { fake ->
         val link = checkLink { synchronized(logLines) { logLines += it } }
         try {
+            val started = System.nanoTime()
             link.connect(WifiAddress("127.0.0.1", fake.port))
+            lastConnectMs = (System.nanoTime() - started) / 1_000_000
             body(link, synchronized(logLines) { logLines }, fake)
         } finally {
             link.close()
@@ -169,6 +182,28 @@ private fun FakeAdapter.sentSince(from: Int) = sent().drop(from)
 /** A log line about [cmd] that says what the words in [meaning] say (any case, any order). */
 private fun List<String>.mentions(cmd: String, vararg meaning: String) =
     any { line -> cmd in line && meaning.all { line.contains(it, ignoreCase = true) } }
+
+/** Only what [FormatGuard] looks at: whether the bridge's restore was left unfinished. */
+private class RestoreStateLink(override val formatRestorePending: Boolean) : ObdLink {
+    override val isConnected = true
+    override val isCan = true
+    override val protocol = "6"
+    override val elmVersion = STN_RESET
+    override fun send(cmd: String, timeoutMs: Long): String = throw IOException("FormatGuard must not send")
+    override fun close() = Unit
+}
+
+fun formatGuardChecks(check: (String, Boolean) -> Unit) {
+    val told = mutableListOf<String>()
+    check("guard: an adapter put back goes ahead, nothing said",
+        FormatGuard.ready(RestoreStateLink(false)) { told += it } && told.isEmpty())
+    check("guard: half put back, a user action is skipped and told why",
+        !FormatGuard.ready(RestoreStateLink(true)) { told += it } && told == listOf(FormatGuard.NOT_READY_MESSAGE))
+    check("guard: half put back, automatic work is skipped quietly", !FormatGuard.ready(RestoreStateLink(true), null))
+    check("guard: a restore left unfinished ends the connection, with the reason",
+        FormatGuard.restoreFailure(RestoreStateLink(true))?.message == FormatGuard.RESTORE_FAILED &&
+            FormatGuard.restoreFailure(RestoreStateLink(false)) == null)
+}
 
 fun chipConnectionChecks(check: (String, Boolean) -> Unit) {
     detectionChecks(check)
@@ -255,11 +290,18 @@ private fun cloneChecks(check: (String, Boolean) -> Unit) {
 
     withChip(FakeChip(reset = "ELM327 v1.5", refuses = setOf("ATCRA7E8", "ATAT1", "ATS0"))) { link, log, fake ->
         val info = link.adapterInfo
+        val connectMs = lastConnectMs
         check("v1.5 clone refusing ATCRA, ATAT1, ATS0: connects", link.isConnected && link.send("010C") == "410C1AF8")
+        check("v1.5 clone: refusals don't wait for late replies, so connecting stays quick", connectMs < REFUSING_CLONE_CONNECT_MS)
+        if (connectMs >= REFUSING_CLONE_CONNECT_MS) println("      took $connectMs ms")
         check("v1.5 clone: detected, refusals listed", info.kindIs(AdapterKind.CLONE) && info?.refused == listOf("ATS0", "ATAT1") &&
             info.cloneSigns.size == 3)
         check("v1.5 clone: each refusal logged", log.mentions("ATAT1", "refused") && log.mentions("ATS0", "refused"))
+        val readStarted = System.nanoTime()
         check("v1.5 clone: engine-only falls back to the header alone", link.engineRead(fake) == ("7E0" to null))
+        val readMs = (System.nanoTime() - readStarted) / 1_000_000
+        check("v1.5 clone: the refused filter doesn't slow the read", readMs < REFUSED_FILTER_READ_MS)
+        if (readMs >= REFUSED_FILTER_READ_MS) println("      took $readMs ms")
         check("v1.5 clone: back to every computer", fake.backToAll())
         check("v1.5 clone: the refusal is remembered, without a new clone sign",
             link.adapterInfo?.refused?.contains("ATCRA7E8") == true && link.adapterInfo?.cloneSigns?.size == 3 &&
@@ -376,8 +418,12 @@ private fun switchBackChecks(check: (String, Boolean) -> Unit) {
         link.restoreFormat()
         val tookMs = (System.nanoTime() - started) / 1_000_000
         check("after the bridge, an adapter that stopped answering: stops within the bridge's wait and says so",
-            tookMs < BRIDGE_BUDGET_SCALED_MS && log.mentions("ATE0", "stopped", "tried again"))
-        check("after the bridge, an adapter that stopped answering: the restore is left for the next poll", link.formatRestorePending)
+            tookMs < BRIDGE_BUDGET_SCALED_MS && log.mentions("ATE0", "stopped", "reconnects"))
+        check("after the bridge, an adapter that stopped answering: the controller ends the connection",
+            link.formatRestorePending && FormatGuard.restoreFailure(link)?.message == FormatGuard.RESTORE_FAILED)
+        val told = mutableListOf<String>()
+        check("after the bridge, an adapter that stopped answering: adapter work is skipped and the user told why",
+            !FormatGuard.ready(link) { told += it } && told == listOf(FormatGuard.NOT_READY_MESSAGE))
         if (tookMs >= BRIDGE_BUDGET_SCALED_MS) println("      took $tookMs ms")
     }
 
@@ -402,15 +448,22 @@ private fun switchBackChecks(check: (String, Boolean) -> Unit) {
         check("after the bridge, no answer to ATE0 only: logged and gone on from", log.mentions("ATE0", "no clear answer", "going on"))
     }
 
-    withChip(FakeChip(reset = "ELM327 v1.4b")) { link, _, fake ->
-        link.send("ATH1"); link.send("ATCRA7E9")
-        fake.deaf = true
+    withChip(FakeChip(reset = "ELM327 v1.4b")) { link, log, fake ->
+        link.send("ATCRA7E9")
+        fake.silentNow += "ATAR" // costs two AT timeouts, so the deadline passes before ATCRA
+        link.timing = CHECK_TIMING.copy(restoreStepsWithinMs = 400)
+        val mark = fake.sent().size
         link.restoreFormat()
-        val stopped = link.formatRestorePending
-        fake.deaf = false
+        val after = fake.sentSince(mark)
+        check("after the bridge, out of time between ATAR and ATCRA: stops there instead of overrunning",
+            "ATAR" in after && "ATCRA" !in after && link.formatRestorePending && log.mentions("ATCRA", "out of time"))
+    }
+
+    withChip(FakeChip(reset = "ELM327 v1.4b")) { link, _, _ ->
         link.restoreFormat()
-        check("after the bridge, a stop then a retry on the next tick: finished the second time",
-            stopped && !link.formatRestorePending && !fake.headersOn && fake.backToAll())
+        val told = mutableListOf<String>()
+        check("after a restore that finished: adapter work goes ahead, nothing said",
+            FormatGuard.restoreFailure(link) == null && FormatGuard.ready(link) { told += it } && told.isEmpty())
     }
 }
 

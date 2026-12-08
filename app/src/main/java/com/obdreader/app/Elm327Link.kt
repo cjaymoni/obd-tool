@@ -213,7 +213,8 @@ abstract class Elm327Link(protected val log: (String) -> Unit) : ObdLink {
      * left running, is settled and asked again) but a refusal isn't remembered. One that still gets no clear
      * answer is logged and the rest go on. When the adapter can't be brought back in step, or no time is left
      * for another step ([Timing.restoreStepsWithinMs], so the whole thing fits the bridge's 15 s wait), it stops
-     * and [formatRestorePending] stays true: the next polling tick runs this again before reading anything.
+     * and [formatRestorePending] stays true: the controller then ends the connection like a dropped link, and the
+     * reconnect's ATZ resets whatever the laptop changed.
      */
     override fun restoreFormat() {
         formatRestorePending = true
@@ -238,15 +239,14 @@ abstract class Elm327Link(protected val log: (String) -> Unit) : ObdLink {
                 listOf(AdapterChip.engineTarget(is29bit).broadcast) to "requests still go where the laptop sent them",
             )
             for ((commands, consequence) in steps) {
-                if (!timeLeft()) return stopRestoring(commands.first())
-                if (!undo(commands, consequence)) return stopRestoring(commands.first())
+                if (!undo(commands, consequence, ::timeLeft)) return stopRestoring(commands.first())
             }
         }
         formatRestorePending = false
     }
 
     private fun stopRestoring(at: String) {
-        log("Stopped putting the adapter back after the bridge at $at: it's tried again before the next reading")
+        log("Stopped putting the adapter back after the bridge at $at: the app reconnects to reset it")
     }
 
     /**
@@ -274,7 +274,8 @@ abstract class Elm327Link(protected val log: (String) -> Unit) : ObdLink {
     private fun ask(cmd: String, judge: (String) -> Answer = { AdapterChip.answer(it, cmd) }): Answer? {
         val first = judge(send(cmd, timing.settingMs))
         if (first == Answer.ACCEPTED) return first
-        if (!settle()) return null
+        // a clean "?" is the adapter refusing, not a sign of being out of step: no need to wait for late replies
+        if (!settle(checkQuiet = first != Answer.REFUSED)) return null
         return judge(send(cmd, timing.settingMs))
     }
 
@@ -284,21 +285,26 @@ abstract class Elm327Link(protected val log: (String) -> Unit) : ObdLink {
      * command. With the name not known yet, one clean answer may still be the previous command's late reply,
      * so two equal clean answers in a row are needed, and the name is learned from them. At most
      * [SETTLE_TRIES] tries of [Timing.settingMs], so this can't hold the worker for long.
+     * @param checkQuiet also make sure no reply is still on its way after one that looks settled
+     *   ([quietAfterReply]); false when nothing suggests replies are late.
      * @return false when it never answered like itself.
      */
-    private fun settle(): Boolean {
+    private fun settle(checkQuiet: Boolean = true): Boolean {
         var previous: List<String>? = null
         for (attempt in 1..SETTLE_TRIES) {
             // a moment between tries: whatever is still on its way arrives, and the next send drains it
             if (attempt > 1) Thread.sleep(timing.settlePauseMs)
+            val sentAt = System.nanoTime()
             val reply = send(AdapterChip.IDENTIFY, timing.settingMs)
+            val roundTripMs = (System.nanoTime() - sentAt) / NANOS_PER_MS
+            fun quiet() = !checkQuiet || quietAfterReply(roundTripMs)
             val name = adapterName
             if (name != null) {
-                if (AdapterChip.isSettled(reply, name) && quietAfterReply()) return true
+                if (AdapterChip.isSettled(reply, name) && quiet()) return true
                 continue
             }
             val clean = AdapterChip.cleanIdentify(reply)
-            if (clean != null && clean == previous && quietAfterReply()) {
+            if (clean != null && clean == previous && quiet()) {
                 adapterName = AdapterChip.adapterName(reply)
                 return true
             }
@@ -309,19 +315,23 @@ abstract class Elm327Link(protected val log: (String) -> Unit) : ObdLink {
     }
 
     /**
-     * After an ATI answer that looks right: nothing more may arrive. When the round trip is longer than the
-     * settle pause, that answer was the previous ATI's and this one's is still on its way, so wait as long as
-     * a setting may take ([Timing.settingMs]); anything that arrives is dropped and the try doesn't count.
-     * Only after an unclear reply, so the wait costs nothing on a clean connection.
+     * After an ATI answer that looks right: nothing more may arrive. When the adapter's round trip is longer
+     * than the settle pause, that answer was the previous ATI's and this one's is still on its way. It comes
+     * about one try later (the answered send's [roundTripMs] plus the pause), so the wait is twice the round
+     * trip plus the pause, never more than [Timing.settingMs]. Anything that arrives is dropped and the try
+     * doesn't count. Only after an unclear reply, so it costs nothing on a clean connection.
+     * The drain is partial on purpose: a reply still arriving after it is dropped by the next send, which
+     * empties the input before writing.
      * @return true if nothing arrived.
      */
     @Synchronized
-    private fun quietAfterReply(): Boolean {
+    private fun quietAfterReply(roundTripMs: Long): Boolean {
         val inp = input ?: return false
-        val deadline = System.nanoTime() + timing.settingMs * NANOS_PER_MS
+        val waitMs = (2 * roundTripMs + timing.settlePauseMs).coerceAtMost(timing.settingMs)
+        val deadline = System.nanoTime() + waitMs * NANOS_PER_MS
         while (System.nanoTime() - deadline < 0) {
             if (inp.available() > 0) {
-                Thread.sleep(timing.settlePauseMs) // let the rest of it come, then drop it all
+                Thread.sleep(timing.settlePauseMs) // let the rest of it come, then drop what's there
                 while (inp.available() > 0) inp.read()
                 return false
             }
@@ -348,9 +358,16 @@ abstract class Elm327Link(protected val log: (String) -> Unit) : ObdLink {
         }
     }
 
-    /** One step of [switchBack]. Never remembered as refused: the way back must always be tried. False = stop. */
-    private fun undo(commands: List<String>, consequence: String): Boolean {
+    /**
+     * One step of [switchBack] or [restoreFormat]. Never remembered as refused: the way back must always be tried.
+     * [timeLeft] is checked before each command (the restore has a deadline). False = stop.
+     */
+    private fun undo(commands: List<String>, consequence: String, timeLeft: () -> Boolean = { true }): Boolean {
         for (cmd in commands) {
+            if (!timeLeft()) {
+                log("Stopped switching back at $cmd: out of time, so $consequence for now")
+                return false
+            }
             when (ask(cmd)) {
                 Answer.ACCEPTED -> return true
                 Answer.REFUSED, Answer.NO_ANSWER -> continue

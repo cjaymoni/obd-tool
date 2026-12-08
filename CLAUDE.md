@@ -201,6 +201,8 @@ Elm327Link.kt         the ELM327 conversation over any connection: init, command
                       falling back when a clone refuses a command
 AdapterChip.kt        telling OBDLink/STN chips, ELM327s and clones apart (AdapterInfo, AdapterKind), which
                       optional commands to use, engine-only addresses; the sources for each clone rule
+FormatGuard.kt        after the bridge: skip adapter work while the adapter is half put back, and end the
+                      connection (automatic reconnect) when putting it back stopped part-way
 Elm327Connection.kt   Bluetooth Classic socket (uses Elm327Link)
 WifiElm327Connection.kt  Wi-Fi (TCP) socket (uses Elm327Link)
 BleElm327Connection.kt   Bluetooth LE (GATT) connection (uses Elm327Link)
@@ -283,6 +285,9 @@ needle trail the engine.
 `ObdController.isLive`, `Session.isDemo`,
 `Session.link?.elmVersion`, `Session.link?.protocol` (→ `protocolName()`),
 `Session.liveOn`, `Session.bridgeBusy` (a laptop is using the adapter, so live data is paused).
+When the laptop leaves and the adapter won't go back to the app's settings, the connection drops and
+reconnects by itself (detail "Adapter dropped out. Reconnecting…"); a button pressed in the seconds before
+that gets `onMessage("The adapter isn't answering clearly yet; try again in a moment")` instead of a result.
 
 **Adapter type** (for an "Adapter" row, #54): `Session.link?.adapterInfo: AdapterInfo?`. It's null for the
 demo car and when offline, set partway through connecting (so it may already be there while CONNECTING), and
