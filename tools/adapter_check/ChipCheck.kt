@@ -146,6 +146,9 @@ fun chipRuleChecks(check: (String, Boolean) -> Unit) {
     val can29 = AdapterChip.engineTarget(is29bit = true)
     check("engine target: 11-bit", can11.header == "ATSH7E0" && can11.filter == "ATCRA7E8" && can11.broadcast == "ATSH7DF")
     check("engine target: 29-bit", can29.header == "ATSHDA10F1" && can29.filter == "ATCRA18DAF110" && can29.broadcast == "ATSHDB33F1")
+    check("other computer: 11-bit, any case", AdapterChip.canTarget("7d1", "7D9") == AdapterChip.CanTarget("ATSH7D1", "ATCRA7D9", "ATSH7DF"))
+    check("other computer: only 11-bit ids, nothing else in the command", listOf("7B" to "7B8", "800" to "808", "7B0\r" to "7B8",
+        "7B0" to "7B8;ATZ", "G00" to "7B8").all { (r, f) -> runCatching { AdapterChip.canTarget(r, f) }.isFailure })
 }
 
 /** A link with the check's short waits. */
@@ -210,6 +213,36 @@ fun chipConnectionChecks(check: (String, Boolean) -> Unit) {
     cloneChecks(check)
     outOfStepChecks(check)
     switchBackChecks(check)
+    oneComputerChecks(check)
+}
+
+/** Requests to one computer other than the engine ([Elm327Link.toComputer]), as reading every computer's codes does. */
+private fun oneComputerChecks(check: (String, Boolean) -> Unit) {
+    val abs = AdapterChip.canTarget("7B0", "7B8")
+    withChip(FakeChip(reset = "ELM327 v1.4b")) { link, _, fake ->
+        val during = link.toComputer(abs) { addressed -> Triple(addressed, fake.header, fake.filter) }
+        check("one computer: requests to it and only its replies while the block runs", during == Triple(true, "7B0", "7B8"))
+        check("one computer: back to every computer afterwards", fake.backToAll())
+        val error = try { link.toComputer<Unit>(abs) { throw IOException("boom") }; null } catch (e: IOException) { e.message }
+        check("one computer: a failing read still switches back, and its error comes through", error == "boom" && fake.backToAll())
+    }
+
+    withChip(FakeChip(reset = "ELM327 v1.4b", refuses = setOf("ATSH7B0"))) { link, log, fake ->
+        val addressed = link.toComputer(abs) { it }
+        check("one computer: a refused header says it isn't addressed, and no filter is set",
+            !addressed && "ATCRA7B8" !in fake.sent() && fake.backToAll())
+        check("one computer: logged as not asked", log.mentions("ATSH7B0", "refused", "isn't asked"))
+    }
+
+    withChip(FakeChip(reset = "ELM327 v1.4b", refuses = setOf("ATCRA7B8"))) { link, _, fake ->
+        val during = link.toComputer(abs) { addressed -> addressed to fake.filter }
+        check("one computer: a refused filter still asks it (replies told apart by header)", during == (true to null) && fake.backToAll())
+    }
+
+    withChip(FakeChip(reset = "ELM327 v1.4b", protocol = "A7")) { link, _, fake ->
+        val mark = fake.sent().size
+        check("one computer: not on 29-bit CAN, nothing switched", !link.toComputer(abs) { it } && fake.sentSince(mark).isEmpty())
+    }
 }
 
 private fun detectionChecks(check: (String, Boolean) -> Unit) {

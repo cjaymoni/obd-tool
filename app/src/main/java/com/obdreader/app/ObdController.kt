@@ -975,7 +975,8 @@ object ObdController {
             val stored = of(Dtc.Kind.STORED)
             val pending = of(Dtc.Kind.PENDING)
             val permanent = of(Dtc.Kind.PERMANENT)
-            Session.dtcList = list
+            // the other computers' codes stay until they're read again (this scan doesn't reach them)
+            Session.dtcList = AllComputers.combine(list, Session.dtcList.filter { it.source == Dtc.Source.UDS })
             Session.mil = Triple(mil?.first, stored.size, pending.size)
             Session.codes = Pair(stored, pending)
             Session.permanent = permanent
@@ -1006,7 +1007,7 @@ object ObdController {
                 // permanent codes are NOT cleared by mode 04; the car removes them after re-testing
                 if (ok) {
                     Session.codes = Pair(emptyList(), emptyList()); Session.freezeFrame = null
-                    Session.dtcList = Session.dtcList.filter { it.kind == Dtc.Kind.PERMANENT }
+                    Session.dtcList = Session.dtcList.filter(AllComputers::keptAfterClear)
                     applyAlerts(alertMonitor.codesCleared(mil?.first), byUser = true)
                 }
                 Recorder.event("codes cleared", if (ok) "ok" else "refused: ${r.trim()}")
@@ -1229,6 +1230,74 @@ object ObdController {
                 .forEach { out += Dtc(it, kind, "Unknown module") }
         }
         return out
+    }
+
+    // ================================================================ codes from every computer
+
+    private val readingAllComputers = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    /**
+     * Why the connected car's other computers (ABS, airbags…) can't be read, as a sentence to show; null when they
+     * can (11-bit CAN), or when nothing is connected.
+     */
+    val otherComputersUnavailable: String?
+        get() = Session.link?.let { AllComputers.unavailableReason(it.isCan, it.is29bit) }
+
+    /**
+     * Read the codes of every computer the app knows for this car: the standard range and, by the make from the
+     * VIN (or the saved car's make), its ABS, airbag, body and instrument computers (see [AllComputers]).
+     * Read-only. Live values pause meanwhile (a few seconds). Progress: [ObdView.onScanRunning]; the codes go
+     * into [Session.dtcList] with [ObdView.onCodesChanged], how each computer answered into
+     * [Session.computerScan], and a one-line result comes as [ObdView.onMessage]. On a car where this can't be
+     * done, only the message (see [otherComputersUnavailable]).
+     */
+    fun scanAllComputers() {
+        if (bridgeBlocks()) return
+        val l = Session.link ?: run { message("Connect to the car first"); return }
+        AllComputers.unavailableReason(l.isCan, l.is29bit)?.let { message(it); return }
+        if (!readingAllComputers.compareAndSet(false, true)) { message("Already reading every computer"); return }
+        val make = if (Session.isDemo) AllComputers.DEMO_MAKE else AllComputers.makeOf(Session.vin, currentCar?.make)
+        emit { it.onScanRunning(true) }
+        worker.execute {
+            try {
+                if (!formatReady(l)) return@execute
+                readAllComputers(l, make)
+            } catch (e: IOException) {
+                Session.log("Reading every computer stopped: ${e.message}")
+                if (Session.link === l) linkLost(l, e) // else the user already let go of this adapter
+            } catch (e: Exception) {
+                // a bug, not the car: say so instead of ending without a word
+                Session.log("Reading every computer failed: ${e.javaClass.simpleName}: ${e.message}")
+                message("Reading every computer failed: ${e.message ?: e.javaClass.simpleName}. The Log tab has details.")
+                if (Session.link === l) resetAfterAllComputers(l)
+            } finally {
+                readingAllComputers.set(false)
+                emit { it.onScanRunning(false) } // also on a failure, so the spinner never sticks
+            }
+        }
+    }
+
+    /** The read itself. Worker thread. @throws IOException when the link breaks. */
+    private fun readAllComputers(l: ObdLink, make: DtcDescriptions.Make?) {
+        Session.log("Reading every computer (make: ${make?.label ?: "not known"})")
+        val scan = AllComputers.run(l, AllComputers.computersFor(make), knowsMake = make != null, log = Session::log,
+            stop = { Session.link !== l || Session.bridgeBusy })
+        if (Session.link !== l) return // the user let go of this adapter meanwhile
+        Session.computerScan = scan
+        val obd = Session.dtcList.filter { it.source == Dtc.Source.OBD }
+        Session.dtcList = AllComputers.combine(obd, scan.codes)
+        Recorder.event("all computers read", scan.summary)
+        emit { it.onCodesChanged(); it.onMessage(scan.summary) }
+        if (!scan.restored) resetAfterAllComputers(l)
+    }
+
+    /**
+     * Headers may still be on, or requests still go to one computer, and live values can't be read like that:
+     * reconnect, which sets the adapter up afresh. Worker thread.
+     */
+    private fun resetAfterAllComputers(l: ObdLink) {
+        Session.log("The adapter may not be back to normal after reading every computer: reconnecting to reset it")
+        linkLost(l, IOException("Reconnecting to reset the adapter after reading every computer"))
     }
 
     // ================================================================ Mode 06 test results
@@ -1574,7 +1643,9 @@ object ObdController {
             vin = Session.vin.takeIf { it.length == 17 },
             adapter = l.elmVersion,
             milOn = Session.mil.first,
-            dtcs = Session.dtcList,
+            // the emissions scan's codes only: the other computers' aren't saved yet (they aren't read with every
+            // scan, so comparing checks would show them as gone and back)
+            dtcs = Session.dtcList.filter { it.source == Dtc.Source.OBD },
             readinessComplete = ready?.count { it.state == Readiness.State.COMPLETE },
             readinessTotal = ready?.size,
             batteryV = Session.battery.filter { it.isDigit() || it == '.' }.toDoubleOrNull(),

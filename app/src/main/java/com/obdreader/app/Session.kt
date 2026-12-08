@@ -52,8 +52,13 @@ object Session {
     var ecu: List<Pair<String, String>> = emptyList()
     /** Permanent codes (mode 0A) from the last scan */
     var permanent: List<String> = emptyList()
-    /** Every code from the last scan with its kind and the module it came from */
-    var dtcList: List<Dtc> = emptyList()
+    /**
+     * Every code from the last scan with its kind and the module it came from: the emissions scan's
+     * ([Dtc.Source.OBD]) and, once read, every computer's ([Dtc.Source.UDS], see [computerScan]).
+     */
+    @Volatile var dtcList: List<Dtc> = emptyList()
+    /** How each computer answered the last read of every computer ([ObdController.scanAllComputers]); null = not read. */
+    @Volatile var computerScan: AllComputers.Scan? = null
     /** Modules (ECUs) that answer OBD requests, found when connecting */
     var modules: List<Module> = emptyList()
     /** Mode 06 test results (null = not read yet) */
@@ -88,7 +93,7 @@ object Session {
         // a same-car reconnect keeps alerts: a fault that made the adapter drop out must still show
         if (!keepIds) { vin = VIN_UNKNOWN; ecu = emptyList(); alerts = emptyList() }
         battery = "—"; mil = Triple(null, 0, 0); codes = null; permanent = emptyList()
-        dtcList = emptyList(); modules = emptyList(); tests = null; misfire = null; fuelType = null
+        dtcList = emptyList(); computerScan = null; modules = emptyList(); tests = null; misfire = null; fuelType = null
         info = emptyList(); readiness = null; freezeFrame = null
         supported = emptySet(); activePids = emptyList(); liveOn = false
     }

@@ -18,9 +18,68 @@ data class Module(
     val pidCount: Int = 0,
 )
 
-/** A fault code with where it came from. */
-data class Dtc(val code: String, val kind: Kind, val module: String) {
+/**
+ * A fault code with where it came from. The first three fields are all an emissions scan (Mode 03 / 07 / 0A)
+ * gives; codes read from one computer at a time with UDS service 19 ([AllComputers]) also fill the rest.
+ * Older callers and saved checks build it with the first three only.
+ */
+data class Dtc(
+    val code: String,
+    val kind: Kind,
+    /** The computer's name, e.g. "Engine (ECM)", "Brakes (ABS)"; "Unknown module" when the reply didn't say. */
+    val module: String,
+    /** Which part of the car that computer looks after; worked out from [module] unless given. */
+    val system: System = System.of(module),
+    /** How the code was read. */
+    val source: Source = Source.OBD,
+    /** Reply address of the computer that sent it ("7B8"), for [Source.UDS] codes; null for emissions-scan codes. */
+    val address: String? = null,
+    /**
+     * UDS failure-type byte (the third DTC byte, SAE J2012-DA): what kind of fault, e.g. 0x1C "circuit voltage out
+     * of range"; 0 = no detail. Null for [Source.OBD] codes, which have no such byte.
+     */
+    val failureType: Int? = null,
+    /** UDS status byte as the computer sent it (ISO 14229-1, DTC status bits); null for [Source.OBD] codes. */
+    val status: Int? = null,
+) {
     enum class Kind { STORED, PENDING, PERMANENT }
+
+    /**
+     * How a code was read. OBD: the emissions requests (Mode 03 / 07 / 0A) every engine and gearbox computer
+     * answers. UDS: service 19 sent to one computer at its own address, the only way to reach ABS, airbag and
+     * body computers.
+     */
+    enum class Source { OBD, UDS }
+
+    /** The part of the car a computer looks after, for grouping codes. */
+    enum class System(val label: String) {
+        ENGINE("Engine"),
+        TRANSMISSION("Gearbox"),
+        BRAKES("Brakes (ABS)"),
+        AIRBAG("Airbags"),
+        BODY("Body"),
+        INSTRUMENTS("Instruments"),
+        /** Any other computer, or one the reply didn't name. */
+        OTHER("Other computer");
+
+        companion object {
+            /** The system a module name stands for (the names [Diagnostics.moduleName] gives); OTHER for the rest. */
+            fun of(module: String): System = when (module) {
+                Diagnostics.ENGINE_MODULE -> ENGINE
+                Diagnostics.TRANSMISSION_MODULE -> TRANSMISSION
+                Diagnostics.BRAKES_MODULE -> BRAKES
+                else -> OTHER
+            }
+        }
+    }
+
+    /** The computer asks for its warning light for this code (UDS status bit 7); null when not known (OBD codes). */
+    val warningLightOn: Boolean? get() = status?.let { it and WARNING_INDICATOR != 0 }
+
+    companion object {
+        /** UDS status bit 7, warningIndicatorRequested (ISO 14229-1, annex D.2). */
+        const val WARNING_INDICATOR = 0x80
+    }
 }
 
 /** One Mode 06 test result. */
@@ -174,8 +233,8 @@ object Diagnostics {
     /** Friendly module name from its reply address. */
     fun moduleName(header: String, isCan: Boolean, is29bit: Boolean): String {
         if (isCan && !is29bit) return when (header) {
-            "7E8" -> "Engine (ECM)"
-            "7E9" -> "Transmission (TCM)"
+            "7E8" -> ENGINE_MODULE
+            "7E9" -> TRANSMISSION_MODULE
             else -> "Module $header"
         }
         // 29-bit CAN: 18DAF1xx, the source address xx
@@ -189,9 +248,9 @@ object Diagnostics {
      * engine computer at 11 is then named right, not "Module 11".
      */
     private fun addressName(address: String): String = when (address.toIntOrNull(16)) {
-        in ENGINE_ADDRESSES -> "Engine (ECM)"
-        in TRANSMISSION_ADDRESSES -> "Transmission (TCM)"
-        in BRAKE_ADDRESSES -> "Brakes (ABS)"
+        in ENGINE_ADDRESSES -> ENGINE_MODULE
+        in TRANSMISSION_ADDRESSES -> TRANSMISSION_MODULE
+        in BRAKE_ADDRESSES -> BRAKES_MODULE
         else -> "Module $address"
     }
 
@@ -375,6 +434,11 @@ object Diagnostics {
         0xB0 to Triple(0.003052, "%", 0.0), 0xFC to Triple(0.01, "kPa", 0.0), 0xFD to Triple(0.001, "kPa", 0.0),
         0xFE to Triple(0.25, "Pa", 0.0),
     )
+
+    /** Module names [moduleName] gives (also what [Dtc.System.of] recognises). */
+    const val ENGINE_MODULE = "Engine (ECM)"
+    const val TRANSMISSION_MODULE = "Transmission (TCM)"
+    const val BRAKES_MODULE = "Brakes (ABS)"
 
     /** ISO-TP consecutive frames count 1..F, then 0 again. */
     private const val SEQUENCE_WRAP = 16

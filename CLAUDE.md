@@ -167,12 +167,12 @@ MainActivity (UI)  ──calls──▶  ObdController (functionality)  ──fi
   `deleteCheck(id)`, `clearHistory()`, `exportHistoryIntent()`, `importHistoryIntent()`, `importHistory(uri)`,
   `lastAdapterName()`, `forgetAdapter()`, `dismissAlert(kind)`, `cars()`, `addCar(details, isConnectedCar)`,
   `updateCar(id, details)`, `selectCar(id)`, `deleteCar(id, deleteChecks)`, `assignCheck(checkId, carId)`,
-  `connectedCarMake()`,
+  `connectedCarMake()`, `scanAllComputers()`,
   plus helpers for the device picker: `bluetoothPermissions()`, `hasBluetoothPermissions(ctx)`,
   `pairedAdapters(ctx)` (→ `Paired.NoBluetooth` / `BluetoothOff` / `Devices(list)`),
   `deviceName(device)`, and `notificationPermissions()` (see Background below).
   Read `ObdController.state`, `isLive`, `isRecording`, `currentRecording`, `trip`, `currentCar`,
-  `unsavedCarConnected`, `likelyCar`; read and set
+  `unsavedCarConnected`, `likelyCar`, `otherComputersUnavailable`; read and set
   `ObdController.autoConnect` and `ObdController.units`.
 - The screen implements **`ObdView`** and calls `ObdController.attach(this)` in `onCreate`
   (the controller takes its application context from the attached Activity),
@@ -198,6 +198,8 @@ ObdController.kt      connect/disconnect, auto-reconnect, live polling, codes, f
                       calls ObdView callbacks
 Diagnostics.kt        modules, codes per module, Mode 06 decoding (Module, Dtc, TestResult),
                       misfire verdict (Misfire, MisfireSummary)
+AllComputers.kt       codes from every computer (ABS, airbag, body…) with UDS service 19 on 11-bit CAN: which
+                      addresses per make, reading the answers, status → kind, keeping the code list
 LegacyInfo.kt         reading Mode 09 (VIN, calibration IDs): an older (non-CAN) car's with headers on and sorted by
                       module, or headers off when the adapter's check bytes can't be used
 CheckHistory.kt       saved checks, clears and cars on the phone (CheckRecord, CheckDiff, Comeback),
@@ -210,7 +212,8 @@ Recorder.kt           drive recording to CSV + RecordingsProvider (sharing files
 ObdService.kt         foreground service + notification: stays connected in the background
 DevActions.kt         developer menu (long-press header): plain dialogs for the features
                       above until the UI has real screens for them
-Elm327Link.kt         the ELM327 conversation over any connection: init, command/reply I/O, engine-only,
+Elm327Link.kt         the ELM327 conversation over any connection: init, command/reply I/O, engine-only and
+                      one-computer addressing,
                       falling back when a clone refuses a command
 AdapterChip.kt        telling OBDLink/STN chips, ELM327s and clones apart (AdapterInfo, AdapterKind), which
                       optional commands to use, engine-only addresses; the sources for each clone rule
@@ -240,7 +243,8 @@ PollScheduler.kt      which live value to ask for next (RPM ~every 200 ms, speed
 CodeCheck.kt          the driving-alert code check, one request per polling tick
 tools/                laptop-side scripts; tools/alerts_check, history_check, live_check, dtc_check,
                       vin_check, units_check, adapter_check, maker_check, range_check and legacy_check (each run.sh) check the
-                      alert rules, the history format and saved cars, the live polling order, the fault-code descriptions,
+                      alert rules, the history format and saved cars, the live polling order, the fault-code descriptions
+                      and every computer's codes (UDS),
                       the VIN read, the units and Wi-Fi addresses, Bluetooth LE, auto-connect, the ELM327 connection (with
                       fake OBDLink, ELM327 and clone chips), the extra-data probe, the fuel range, and older (non-CAN) cars'
                       replies and the demo car's non-CAN modes, on the computer
@@ -359,7 +363,39 @@ name; a car with several calibration IDs gives them one per line in the one valu
 answers alongside the engine.
 
 **Codes per module:** `Session.dtcList: List<Dtc>` (`code`, `kind` STORED / PENDING / PERMANENT,
-`module` name). `Session.codes` / `Session.permanent` still hold the plain lists.
+`module` name). `Session.codes` / `Session.permanent` still hold the plain lists (engine and gearbox,
+emissions scan only). Each `Dtc` also has `system` (`Dtc.System`: ENGINE, TRANSMISSION, BRAKES, AIRBAG,
+BODY, INSTRUMENTS, OTHER, each with a `label` such as "Brakes (ABS)") and `source` (`Dtc.Source.OBD` = the
+emissions scan, `UDS` = read from one computer, below); a UDS code also has `address` (the computer's reply
+address, e.g. "7B8"), `failureType` (the byte after the code, e.g. 0x1C; 0 = no detail; could be shown as
+"C0035-1C") and `status` (the raw status byte), with `warningLightOn` (true = that computer has its warning
+light on for it). These are null on emissions-scan codes.
+
+**Codes from every computer** (ABS, airbags, body, instruments: C, B and U codes):
+`ObdController.scanAllComputers()` asks each computer the app knows for this car with the UDS request
+"read DTC information" (read-only; nothing is cleared). It runs on its own, not with "scan for codes":
+it takes a few seconds (each computer that isn't there costs a fraction of a second) and live values
+pause meanwhile. Progress comes as `onScanRunning(true/false)` (the same callback as the code scan), the
+codes as `onCodesChanged()` (they're added to `Session.dtcList` with `source == UDS`, next to the
+emissions scan's, which a later "scan for codes" keeps), and a one-line result as `onMessage(text)`
+("Asked 11 computers: 3 answered, 2 with codes (6 codes). 1 refused."). How each computer answered is in
+`Session.computerScan: AllComputers.Scan?` (null = not read since connecting): `reports` (one per computer:
+`computer.name`, `computer.system`, `computer.reply`, and `outcome` ANSWERED / REFUSED / BUSY / NO_ANSWER /
+UNREADABLE / NOT_ASKED, with `text(codeCount)` in words; its codes are the `dtcList` entries whose
+`address` is `computer.reply`), `knowsMake` (false = the make isn't known, so only the standard engine-range
+addresses were asked: say the ABS and airbags couldn't be reached) and `summary`.
+Which computers: every car's engine range (7E0–7E7), plus the ABS, airbag, body and instrument computers of
+Toyota/Lexus, Hyundai/Kia and Ford/Lincoln, by the make from the VIN (or the saved car's make). The UDS
+status maps to our kinds: confirmed = STORED, pending or failed this drive = PENDING; there is no PERMANENT
+from these computers. A code clear (Mode 04) doesn't reach them: their codes stay in `dtcList` after
+`onCodesCleared`, so don't promise the clear removes them. **Older cars:** only the engine's codes can be
+read. `ObdController.otherComputersUnavailable: String?` is null when the other computers can be read,
+else a sentence to show ("On this car only the engine's codes can be read…"; also for 29-bit CAN cars,
+which aren't done yet); calling `scanAllComputers()` then only sends that sentence as `onMessage`.
+These codes aren't saved in the check history yet (saved checks keep the emissions scan's codes only).
+On the demo car (CAN), the ABS answers with C0035 (warning light on), C0040 (pending) and U0100, the
+gearbox refuses, the airbag answers after a "busy" with no codes, the instruments don't answer; the older
+demo buses say engine only. The developer menu has "Read codes from every computer" until there's a screen (#55).
 
 **Test results (Mode 06):** `Session.tests: List<TestResult>?` (`null` = not read). Each has
 `monitor` (e.g. "Misfire cylinder 1", "Catalyst bank 1"), `test`, `value`, `min`, `max`,

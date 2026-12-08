@@ -29,6 +29,15 @@ object DevActions {
             "Demo car (older, non-CAN)…" to { legacyDemo(a) },
             "Modules answering" to { info(a, "Modules", modules()) },
             "Codes by module" to { info(a, "Codes by module", codes()) },
+            "Read codes from every computer" to {
+                val why = ctl.otherComputersUnavailable
+                if (why != null) info(a, "Every computer", why)
+                else {
+                    ctl.scanAllComputers()
+                    info(a, "Every computer", "Reading… this takes a few seconds.\nOpen \"Every computer's answers\" afterwards.")
+                }
+            },
+            "Every computer's answers" to { info(a, "Every computer", computers()) },
             "Read test results (Mode 06)" to {
                 ctl.readTests()
                 info(a, "Test results", "Reading… this takes a few seconds.\nOpen \"Show test results\" afterwards.")
@@ -79,8 +88,16 @@ object DevActions {
         if (Session.codes == null) return "Scan for codes first (Codes tab)."
         if (Session.dtcList.isEmpty()) return "No codes in any module."
         return Session.dtcList.groupBy { it.module }.entries.joinToString("\n\n") { (module, list) ->
-            module + "\n" + list.joinToString("\n") { "   ${it.code} · ${it.kind.name.lowercase()} · ${DtcDescriptions.describe(it.code, Session.vin)}" }
+            module + "\n" + list.joinToString("\n") { d ->
+                val detail = d.failureType?.let { " -%02X".format(it) }.orEmpty() + if (d.warningLightOn == true) " · light on" else ""
+                "   ${d.code}$detail · ${d.kind.name.lowercase()} · ${DtcDescriptions.describe(d.code, Session.vin)}"
+            }
         }
+    }
+
+    private fun computers(): String {
+        val scan = Session.computerScan ?: return "Not read yet: \"Read codes from every computer\" first."
+        return scan.summary + "\n\n" + scan.lines().joinToString("\n")
     }
 
     private fun tests(): String {

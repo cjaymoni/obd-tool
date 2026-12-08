@@ -185,17 +185,33 @@ abstract class Elm327Link(protected val log: (String) -> Unit) : ObdLink {
 
     override fun <T> engineOnly(block: () -> T): T {
         if (!isCan) return block()
-        val target = AdapterChip.engineTarget(is29bit)
+        return addressed(AdapterChip.engineTarget(is29bit), "the engine",
+            "may be asking every computer (long replies may overflow a cheap adapter)") { block() }
+    }
+
+    /** Like [engineOnly], for any 11-bit computer; on another protocol nothing is switched and [block] gets false. */
+    override fun <T> toComputer(target: AdapterChip.CanTarget, block: (addressed: Boolean) -> T): T {
+        if (!isCan || is29bit) return block(false)
+        return addressed(target, "that computer", "that computer isn't asked", block)
+    }
+
+    /**
+     * Run [block] with requests sent to [target] and only its replies taken; [block] gets whether the adapter
+     * confirmed the request header. Whatever was sent is undone afterwards, also when [block] throws.
+     * @param who the computer in words, for the log ("the engine").
+     * @param headerFallback what happens when the header doesn't take, for the log.
+     */
+    private fun <T> addressed(target: AdapterChip.CanTarget, who: String, headerFallback: String, block: (addressed: Boolean) -> T): T {
         // null = not sent. Set inside the try, so whatever was sent is undone even if setting up fails part-way
         var header: Answer? = null
         var filter: Answer? = null
         try {
-            // a physical request to the engine computer: on its own this already means only the engine answers
-            header = trySetting(target.header, "may be asking every computer (long replies may overflow a cheap adapter)")
+            // a physical request to the computer: on its own this already means only it answers
+            header = trySetting(target.header, headerFallback)
             // and listen only to its reply address, so other computers' frames can't fill the adapter. There's
             // always a way back: the switch-back commands are never remembered as refused, so they're always sent.
-            if (header == Answer.ACCEPTED) filter = trySetting(target.filter, "asking the engine only, without a reply filter")
-            return block()
+            if (header == Answer.ACCEPTED) filter = trySetting(target.filter, "asking $who only, without a reply filter")
+            return block(header == Answer.ACCEPTED)
         } finally {
             // whatever was sent is undone, whatever its reply was: an unclear reply may still have taken
             switchBack(buildList {
