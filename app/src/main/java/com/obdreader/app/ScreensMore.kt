@@ -287,14 +287,14 @@ class ProfileScreen(a: MainActivity) : Screen(a) {
             else -> "Add your car" to "Save it to keep its checks together"
         }
         return card(pad = 24, gap = 16) {
-            add(vehicleImage(Vehicles.current(a), 188, 125)).also { (it.layoutParams as android.widget.LinearLayout.LayoutParams).gravity = Gravity.CENTER_HORIZONTAL }
+            add(vehicleImage(Vehicles.current(a), 188, 125, Vehicles.colour(a, Vehicles.currentId()))).also { (it.layoutParams as android.widget.LinearLayout.LayoutParams).gravity = Gravity.CENTER_HORIZONTAL }
             add(hbox(12) {
                 add(vbox(4) {
                     add(text(name, 20f, weight = Ui.Weight.MEDIUM, maxLines = 2))
                     add(text(detail, 12f, R.color.muted))
                 }, weight = 1f)
                 when {
-                    car != null -> add(smallPill("Edit") { a.push(AddCarScreen(a, AddCarScreen.Mode.EDIT, Vehicles.of(a, car.id), carId = car.id)) })
+                    car != null -> add(smallPill("Edit") { a.push(AddCarScreen(a, AddCarScreen.Mode.EDIT, Vehicles.of(a, car.id), Vehicles.colour(a, car.id), carId = car.id)) })
                     unsaved -> add(smallPill("Save") { showUnsavedCarPrompt(a) })
                     !demo -> add(smallPill("Add") { startAddCar(a, this@ProfileScreen) })
                 }
@@ -308,7 +308,7 @@ class ProfileScreen(a: MainActivity) : Screen(a) {
                             add(FrameLayout(this@carCard.c).apply {
                                 background = shape(color(R.color.surface2), 20f, color(R.color.surface), 2f)
                                 clipToOutline = true
-                                addView(vehicleImage(Vehicles.of(a, c.id), 42, 28), FrameLayout.LayoutParams(dp(42), dp(28), Gravity.CENTER))
+                                addView(vehicleImage(Vehicles.of(a, c.id), 42, 28, Vehicles.colour(a, c.id)), FrameLayout.LayoutParams(dp(42), dp(28), Gravity.CENTER))
                             }, width = 40, height = 40).also { if (i > 0) (it.layoutParams as android.widget.LinearLayout.LayoutParams).leftMargin = -dp(12) }
                         }
                         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS

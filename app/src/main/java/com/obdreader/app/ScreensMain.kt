@@ -480,7 +480,7 @@ class HomeScreen(a: MainActivity) : Screen(a) {
     /** The car picture with a tag and leader line for each problem area. */
     private fun Ui.carPicture(): View {
         val type = Vehicles.current(c)
-        val view = HotspotCarView(c, type.picture)
+        val view = HotspotCarView(c, CarPaint.drawable(c, type.picture, type.paint, Vehicles.colour(c, Vehicles.currentId())))
         val codes = (CarStatus.stored + CarStatus.pending).distinct()
         val engineCodes = codes.filter { !it.startsWith("P04") }
         val exhaustCodes = codes.filter { it.startsWith("P04") }
@@ -734,7 +734,8 @@ class HealthScreen(a: MainActivity) : Screen(a) {
         val carTop = 16; val carW = 160; val carH = 320
         // each tag sits level with its dot
         fun tagTop(at: PicturePoint) = dp(carTop + (at.y * carH).toInt() - 24)
-        val car = CarView(c, top.picture, carW, carH).apply {
+        val picture = CarPaint.drawable(c, top.picture, top.paint, Vehicles.colour(c, Vehicles.currentId()))
+        val car = CarView(c, picture, carW, carH).apply {
             if (engine) addDot(top.engine.x, top.engine.y, engineColor, 24)
             if (exhaust) addDot(top.exhaust.x, top.exhaust.y, color(R.color.amber), 24)
             contentDescription = "Your car from above" + when {

@@ -286,12 +286,12 @@ class GridDrawable(private val color: Int, private val step: Float, private val 
 }
 
 /** A vehicle picture with status dots placed at fractions of its size. */
-class CarView(context: Context, picture: Int, private val wDp: Int, private val hDp: Int) : FrameLayout(context) {
+class CarView(context: Context, picture: Drawable, private val wDp: Int, private val hDp: Int) : FrameLayout(context) {
     private val d = resources.displayMetrics.density
 
     init {
         addView(ImageView(context).apply {
-            setImageResource(picture)
+            setImageDrawable(picture)
             scaleType = ImageView.ScaleType.FIT_XY
         }, LayoutParams((wDp * d).toInt(), (hDp * d).toInt()))
     }
@@ -370,13 +370,12 @@ class LeaderFrame(context: Context) : FrameLayout(context) {
  * fractions of the picture.
  */
 class HotspotCarView(
-    context: Context, picture: Int,
+    context: Context, private val pic: Drawable?,
     private val widthFraction: Float = 0.9f, private val picTopDp: Int = 40,
 ) : FrameLayout(context) {
     private class Spot(val fx: Float, val fy: Float, val paint: Paint, val tag: View, val left: Boolean, val dot: View)
 
     private val d = resources.displayMetrics.density
-    private val pic: Drawable? = context.getDrawable(picture)
     private val spots = mutableListOf<Spot>()
     private val path = Path()
     private var picW = 0f
