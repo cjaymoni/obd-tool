@@ -176,11 +176,11 @@ private fun eachMakeLooksUp(d: DtcDescriptions) {
     val lookups = listOf(
         Triple(DtcDescriptions.Make.TOYOTA, "P1604", "Engine hard to start (startability fault)"),
         Triple(DtcDescriptions.Make.HONDA, "P1457", "EVAP leak (canister side)"),
-        Triple(DtcDescriptions.Make.FORD, "P1450", "Unable to bleed up fuel tank vacuum (too much vacuum in the EVAP system)"),
+        Triple(DtcDescriptions.Make.FORD, "P1450", "EVAP system holds too much vacuum: the fuel tank can't vent"),
         Triple(DtcDescriptions.Make.GM, "P1101", "Measured intake air flow doesn't match what the engine expects"),
         Triple(DtcDescriptions.Make.CHRYSLER, "P1607", "Engine computer internal shutdown timer check failed"),
         Triple(DtcDescriptions.Make.HYUNDAI_KIA, "P1326", "Knock sensor detection system (KSDS): possible engine bearing wear, limp-home mode"),
-        Triple(DtcDescriptions.Make.VOLKSWAGEN, "P1250", "Fuel level too low (clears after refuelling and a drive of at least 10 miles)"),
+        Triple(DtcDescriptions.Make.VOLKSWAGEN, "P1250", "Fuel tank nearly empty (clears after refuelling and a drive of at least 10 miles)"),
         Triple(DtcDescriptions.Make.AUDI, "P310B", "Low-pressure fuel system: fuel pressure out of range"),
     )
     for ((make, code, text) in lookups) {
@@ -390,12 +390,41 @@ private val SOURCE_TEXT: Map<String, String> = mapOf(
     "GM P16F3" to "Detect Processor Calculation faults due to RAM corruptions, ALU failures and ROM failures",
 )
 
-private fun words(s: String): Set<String> = s.lowercase().split(Regex("[^a-z0-9]+")).filter { it.isNotEmpty() }.toSet()
+/** The words of [s] in order, lower case, punctuation dropped. */
+private fun wordList(s: String): List<String> = s.lowercase().split(Regex("[^a-z0-9]+")).filter { it.isNotEmpty() }
+
+private fun words(s: String): Set<String> = wordList(s).toSet()
 
 /** Share of words two phrases have in common (Jaccard): 1.0 = the same words. */
 private fun overlap(a: String, b: String): Double {
     val x = words(a); val y = words(b)
     return if (x.isEmpty() && y.isEmpty()) 1.0 else (x intersect y).size.toDouble() / (x union y).size
+}
+
+/**
+ * Share of the source's words that the description also uses: 1.0 = every word of the source is in it.
+ * Catches a description that is the source's title with words added, which [overlap] scores low.
+ */
+private fun coverage(description: String, source: String): Double {
+    val s = words(source)
+    return if (s.isEmpty()) 0.0 else (s intersect words(description)).size.toDouble() / s.size
+}
+
+/** True if [description] holds [source] word for word, as one phrase (case and punctuation ignored). */
+private fun containsPhrase(description: String, source: String): Boolean {
+    val s = wordList(source)
+    return s.isNotEmpty() && " ${wordList(description).joinToString(" ")} ".contains(" ${s.joinToString(" ")} ")
+}
+
+/** Why [description] counts as copied from [source], or null when it's the app's own wording. */
+private fun copyReason(key: String, description: String, source: String): String? {
+    val o = overlap(description, source)
+    if (o >= COPY_OVERLAP) return "word overlap %.2f".format(o)
+    if (key in EXPANDS_SOURCE) return null
+    if (containsPhrase(description, source)) return "contains the source's phrase"
+    val c = coverage(description, source)
+    if (c >= COPY_COVERAGE) return "uses %.0f%% of the source's words".format(c * 100)
+    return null
 }
 
 /** The app's descriptions are its own wording: none reuses (nearly) the same words as its source's title. */
@@ -404,10 +433,13 @@ private fun ownWording(d: DtcDescriptions) {
         t.flatMap { (code, text) ->
             val key = "${make.name} $code"
             listOfNotNull(SOURCE_TITLES[key], SOURCE_TEXT[key])
-                .filter { overlap(text, it) >= COPY_OVERLAP }
-                .map { "$key: \"$text\" ~ \"$it\"" }
+                .mapNotNull { source -> copyReason(key, text, source)?.let { "$key: \"$text\" ~ \"$source\" ($it)" } }
         }
     }
+    check("the copy check catches a title with words added", copyReason("TEST", "Fuel level too low (refuel)", "Fuel Level Too Low") != null)
+    check("the copy check catches most of a title reused", copyReason("TEST", "Unable to bleed fuel tank vacuum (EVAP)", "Unable to Bleed Up Fuel Tank Vacuum") != null)
+    check("the copy check passes the app's own wording", copyReason("TEST", "Fuel tank nearly empty", "Fuel Level Too Low") == null)
+    check("every acronym-expansion exception is a real entry", EXPANDS_SOURCE.keys.all { it in SOURCE_TITLES })
     check("no maker description copies its source's title", copied.isEmpty())
     copied.forEach { println("      $it") }
     val untitled = d.manufacturerTables.flatMap { (make, t) -> t.keys.map { "${make.name} $it" } }
@@ -419,5 +451,23 @@ private fun ownWording(d: DtcDescriptions) {
 /** Word overlap at or above which a description counts as copied. */
 private const val COPY_OVERLAP = 0.6
 
+/**
+ * Share of the source's words at or above which a description counts as copied (unless in [EXPANDS_SOURCE]).
+ * Below this, the shared words are the part names and bank numbers any faithful description has to use.
+ */
+private const val COPY_COVERAGE = 0.8
+
+/**
+ * Entries that hold all of a short source title only because they spell out what its abbreviation means
+ * (the abbreviation is the part's name, so it stays); each with the reason. Skips the phrase and coverage
+ * checks, not the word-overlap one.
+ */
+private val EXPANDS_SOURCE: Map<String, String> = mapOf(
+    "HONDA P1298" to "title is 'ELD' plus circuit/high/voltage; the entry spells out ELD (electrical load detector)",
+    "HONDA P1361" to "title is just 'TDC Sensor'; the entry spells out TDC (top dead centre)",
+    "FORD P1400" to "title is 'DPFE' plus circuit/low; the entry says DPFE is the EGR pressure sensor",
+    "FORD P1401" to "title is 'DPFE' plus circuit/high; the entry says DPFE is the EGR pressure sensor",
+)
+
 /** Entries whose source describes the code in a sentence rather than giving it a title. */
-private val NO_TITLE = setOf("TOYOTA P1135", "TOYOTA P1155", "HYUNDAI_KIA P1326", "HYUNDAI_KIA P1327")
+private val NO_TITLE = setOf("HYUNDAI_KIA P1326", "HYUNDAI_KIA P1327")
