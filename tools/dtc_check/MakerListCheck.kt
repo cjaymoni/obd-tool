@@ -148,9 +148,15 @@ private fun precedence(d: DtcDescriptions, check: (String, Boolean) -> Unit) {
         Make.GM to "1G1ZD5ST0JF000001", Make.CHRYSLER to "1C4RJFAG0SC000001", Make.HYUNDAI_KIA to "KMHDH4AE0FU000001",
         Make.VOLKSWAGEN to "3VWD17AJ0FM000001", Make.AUDI to "WAUFFAFL0CN000001")
     val models = listOf(null, "Camry", "Civic", "Malibu", "Grand Cherokee", "Neon", "Focus")
+    // a VIN from a year the cited entry holds for (its first year when it has years)
+    fun vinHeld(make: Make, entry: DtcDescriptions.MakerCode): String {
+        val vin = vins.getValue(make)
+        return entry.validFrom?.let { vinFor(vin.take(3), it) } ?: vin
+    }
     val lost = both.flatMap { (make, code) -> models.map { Triple(make, code, it) } }.filter { (make, code, model) ->
-        val i = d.info(code, vins.getValue(make), model)
-        i.fromList || i.description != d.manufacturerEntries.getValue(make).getValue(code).text
+        val entry = d.manufacturerEntries.getValue(make).getValue(code)
+        val i = d.info(code, vinHeld(make, entry), model)
+        i.fromList || i.description != entry.text
     }
     check("a cited entry beats the list wherever both have the code and the cited one holds", lost.isEmpty())
     lost.take(10).forEach { println("      list won: $it") }
@@ -162,6 +168,22 @@ private fun precedence(d: DtcDescriptions, check: (String, Boolean) -> Unit) {
     check("2005 Durango P1128: the other model's meaning", d.describe("P1128", vinFor("1D4", 2005), "Durango") ==
         "Heated oxygen sensor (HO2S) 1, bank 1 signal error")
     check("2015 Jeep P1128: the cited meaning", d.info("P1128", "1C4RJFAG0FC000001", "Neon").let { it.known && !it.fromList })
+    // validUntil works like validFrom: past a cited entry's last year the list fills in, if its own rows hold
+    val fordP1406 = d.manufacturerEntries.getValue(Make.FORD).getValue("P1406")
+    check("Ford P1406 is cited for 2004 only (so validUntil is tested)", fordP1406.validFrom == 2004 && fordP1406.validUntil == 2004)
+    check("2004 Explorer P1406: the cited meaning", d.info("P1406", vinFor("1FM", 2004), "Explorer").let {
+        !it.fromList && it.description == fordP1406.text })
+    check("2005 Explorer P1406: the list's meaning (the cited one ends in 2004)", d.info("P1406", vinFor("1FM", 2005), "Explorer").let {
+        it.fromList && it.description == "Exhaust gas recirculation (EGR) system, downstream hose off or blocked" })
+    check("2005 Ford P1406 with no model: the fallback (the list rows need a model)",
+        d.info("P1406", vinFor("1FM", 2005)).let { !it.known && it.description.endsWith(NOT_LISTED_FOR_THIS_CAR) })
+    check("2008 Focus P1336: the list's meaning (cited only 2020–2023)", d.info("P1336", vinFor("1FA", 2008), "Focus").let {
+        it.fromList && it.description.startsWith("Camshaft position (CMP) sensor/crankshaft") })
+    check("2021 Ford P1336: the cited meaning (the list's rows end in 2009)", d.info("P1336", vinFor("1FA", 2021), "Focus").let {
+        !it.fromList && it.known })
+    check("2005 Tahoe P1258: the list's meaning (GM's cited one is 2004 only)", d.info("P1258", vinFor("1GN", 2005), "Tahoe").let {
+        it.fromList && it.description == "Engine overheating" })
+    check("2004 Tahoe P1258: the cited meaning", d.info("P1258", vinFor("1GN", 2004), "Tahoe").let { !it.fromList && it.known })
     check("a cited code outside its years with no list row for the car: the fallback, not the cited text",
         d.info("P1128", vinFor("1B3", 2005)).let { !it.known && it.description.endsWith(NOT_LISTED_FOR_THIS_CAR) })
 }

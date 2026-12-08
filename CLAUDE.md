@@ -350,19 +350,23 @@ VIN, codes set by the car maker (P1xxx, B/C/U 1xxx…) only say that their meani
 `DtcDescriptions.info(code, vin)` also tells you whether the code was `known` (false = a fallback
 such as "Fuel and air system fault (this code isn't in the app's list)", which could be styled
 quieter or offer a web search) and whether it's `manufacturerSpecific`, with the `make` it applies to.
-A known maker code also has a `source` (`DtcSource`: `title`, `documentId`, `url`, `read`), the maker
-document or service bulletin its description was written from, e.g. for a "Source" line or link on the
-fault screen (`read` is the date its link and code meanings were last checked); null for generic codes
-and fallbacks. Cited maker codes (125): Toyota/Lexus 16, Honda/Acura 17, Ford/Lincoln 39 (not European-built
-Fords, VIN WF0…), GM's US brands 16 (Korean-built KL… cars from model year 2012 only),
-Chrysler/Dodge/Jeep/Ram 32 (each only from the model year its bulletin covers; a VIN whose year can't
-be read gets the fallback), Hyundai/Kia 2, Volkswagen 2, Audi 1.
-Where no cited entry holds for the car, the description may come from the **maker code lists**
+A known maker code also has a `source` (`DtcSource`: `title`, `documentId`, `url`, `read`, `linkIsDocument`), the
+maker document or service bulletin its description was written from, e.g. for a "Source" line or link on the
+fault screen (`read` is the date its link and code meanings were last checked). `linkIsDocument` false means
+`url` is NHTSA's zipped data file (older bulletins are only published there, as a summary): show `documentId`
+as text to look up rather than linking the zip. A bulletin with no number of its own reads "Honda service
+bulletin, Feb 2014 (unnumbered)", its `documentId` "NHTSA 10139609". Null for generic codes and fallbacks.
+Maker codes (125): Toyota/Lexus 16, Honda/Acura 17, Ford/Lincoln 39 (not European-built Fords, VIN WF0…),
+GM's US brands 16, Chrysler/Dodge/Jeep/Ram 32, Hyundai/Kia 2, Volkswagen 2, Audi 1. Many hold only for some
+model years (VIN position 10), and a VIN whose year can't be read gets no cited meaning for those: every Chrysler
+code from the first year its bulletin covers, Ford's 2004 summary codes for 2004 cars and its 2020–2023 ones
+for those years, GM's 2004 V6 codes for 2004 cars and its 2012 ones from 2012 (Korean-built KL… cars get only
+those, from 2012), Kia P1326 for 2014–2015. Where no cited entry holds for the car (outside its years too), the description may come from the **maker code lists**
 (`maker-codes/*.csv`, about 5,300 rows, mostly from code-lookup websites such as troublecodes.net): then
 `fromList` is true (false for cited, generic and fallback descriptions), so style it more quietly than a
 cited one (e.g. "From a public code list" next to the source), and `source` is the page it came from
 (`title` the site, e.g. "troublecodes.net", `documentId` the page's path, `url` the page, `read` when the
-lists last changed). The lists add Nissan/Infiniti, Mercedes-Benz, BMW, Mini, Mazda, Mitsubishi and Subaru
+lists last changed, `linkIsDocument` true). The lists add Nissan/Infiniti, Mercedes-Benz, BMW, Mini, Mazda, Mitsubishi and Subaru
 (as `make`) to the makes above. A list meaning holds only for its source page's era: the years the CSV or the
 page's address gives, else up to model year 2009 for troublecodes.net (almost every row), so newer cars and
 cars whose VIN year can't be read get few or none. A European-built car (VIN starting S to Z) gets no
