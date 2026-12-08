@@ -181,6 +181,15 @@ private fun precedence(d: DtcDescriptions, check: (String, Boolean) -> Unit) {
         it.fromList && it.description.startsWith("Camshaft position (CMP) sensor/crankshaft") })
     check("2021 Ford P1336: the cited meaning (the list's rows end in 2009)", d.info("P1336", vinFor("1FA", 2021), "Focus").let {
         !it.fromList && it.known })
+    // P1235 is cited for 2004–2023 (in both Ford summaries); the list's Explorer row covers 1994–2009
+    val fordP1235 = d.manufacturerEntries.getValue(Make.FORD).getValue("P1235")
+    check("Ford P1235 is cited for 2004–2023", fordP1235.validFrom == 2004 && fordP1235.validUntil == 2023)
+    for (y in listOf(2004, 2009, 2015, 2023)) check("$y Explorer P1235: the cited meaning", d.info("P1235", vinFor("1FM", y), "Explorer").let {
+        !it.fromList && it.description == fordP1235.text })
+    check("2003 Explorer P1235: the list's meaning (before the cited years)", d.info("P1235", vinFor("1FM", 2003), "Explorer").let {
+        it.fromList && it.description == "Fuel pump control, signal fault" })
+    check("2024 Explorer P1235: the fallback (after the cited years, and the list's rows end in 2009)",
+        d.info("P1235", vinFor("1FM", 2024), "Explorer").let { !it.known && it.description.endsWith(NOT_LISTED_FOR_THIS_CAR) })
     check("2005 Tahoe P1258: the list's meaning (GM's cited one is 2004 only)", d.info("P1258", vinFor("1GN", 2005), "Tahoe").let {
         it.fromList && it.description == "Engine overheating" })
     check("2004 Tahoe P1258: the cited meaning", d.info("P1258", vinFor("1GN", 2004), "Tahoe").let { !it.fromList && it.known })

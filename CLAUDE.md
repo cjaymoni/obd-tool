@@ -360,7 +360,8 @@ Maker codes (125): Toyota/Lexus 16, Honda/Acura 17, Ford/Lincoln 39 (not Europea
 GM's US brands 16, Chrysler/Dodge/Jeep/Ram 32, Hyundai/Kia 2, Volkswagen 2, Audi 1. Many hold only for some
 model years (VIN position 10), and a VIN whose year can't be read gets no cited meaning for those: every Chrysler
 code from the first year its bulletin covers, Ford's 2004 summary codes for 2004 cars and its 2020–2023 ones
-for those years, GM's 2004 V6 codes for 2004 cars and its 2012 ones from 2012 (Korean-built KL… cars get only
+for those years (the 7 codes both give the same meaning, P1233, P1235, P1237, P1289, P1290, P1299 and P1450,
+for 2004–2023), GM's 2004 V6 codes for 2004 cars and its 2012 ones from 2012 (Korean-built KL… cars get only
 those, from 2012), Kia P1326 for 2014–2015. Where no cited entry holds for the car (outside its years too), the description may come from the **maker code lists**
 (`maker-codes/*.csv`, about 5,300 rows, mostly from code-lookup websites such as troublecodes.net): then
 `fromList` is true (false for cited, generic and fallback descriptions), so style it more quietly than a
