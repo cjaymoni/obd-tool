@@ -237,7 +237,8 @@ PidTable.kt           Pids (all live values + formulas), InfoPids, Readiness dec
 DemoLink.kt           ObdLink interface + simulated car, on CAN or an older protocol (DemoLink.Bus)
 BridgeServer.kt       Wi-Fi bridge (TCP 35000)
 Session.kt            state that survives Activity recreation
-DtcDescriptions.kt    fault-code descriptions (generic codes, a few per make from the VIN, fallbacks)
+DtcDescriptions.kt    fault-code descriptions (generic codes, maker codes per make from the VIN with the maker
+                      document each comes from, fallbacks)
 AndroidManifest.xml   permissions (UI may only touch label/icon/theme attributes)
 MakerProbe.kt         manufacturer-specific data probe (Mode 21/22, read-only requests to the engine and gearbox
                       computers, report + samples to share); developer menu only, for mapping a car's extra values
@@ -344,6 +345,21 @@ VIN, codes set by the car maker (P1xxx, B/C/U 1xxx…) only say that their meani
 `DtcDescriptions.info(code, vin)` also tells you whether the code was `known` (false = a fallback
 such as "Fuel and air system fault (this code isn't in the app's list)", which could be styled
 quieter or offer a web search) and whether it's `manufacturerSpecific`, with the `make` it applies to.
+A known maker code also has a `source` (`DtcSource`: `title`, `documentId`, `url`, `read`, `linkIsDocument`), the
+maker document or service bulletin its description was written from, e.g. for a "Source" line or link on the
+fault screen (`read` is the date its link and code meanings were last checked). `linkIsDocument` false means
+`url` is NHTSA's zipped data file (older bulletins are only published there, as a summary): show `documentId`
+as text to look up rather than linking the zip. A bulletin with no number of its own reads "Honda service
+bulletin, Feb 2014 (unnumbered)", its `documentId` "NHTSA 10139609". Null for generic codes and fallbacks.
+Maker codes (125): Toyota/Lexus 16, Honda/Acura 17, Ford/Lincoln 39 (not European-built Fords, VIN WF0…),
+GM's US brands 16, Chrysler/Dodge/Jeep/Ram 32, Hyundai/Kia 2, Volkswagen 2, Audi 1. Many hold only for some
+model years (VIN position 10), and a VIN whose year can't be read gets the fallback for those: every Chrysler
+code from the first year its bulletin covers, Ford's 2004 summary codes for 2004 cars and its 2020–2023 ones
+for those years (the 7 codes both give the same meaning, P1233, P1235, P1237, P1289, P1290, P1299 and P1450,
+for 2004–2023), GM's 2004 V6 codes for 2004 cars and its 2012 ones from 2012 (Korean-built KL… cars get only
+those, from 2012), Kia P1326 for 2014–2015. Other makes, and Opel/Vauxhall, always get the fallback (a WF0 or
+older KL… car is still named Ford or GM in `make`). When the make's table is off for the car, or has the code
+only for other model years, the fallback says the code isn't in the app's list "for this car".
 `Session.freeze: Pair<String?, List<Pair<label, value>>>?`: the code that triggered it plus
 label/value rows, with values already in the chosen units (they follow a change of units when read
 again); `null` = not read yet; empty = car has none. The numbers themselves are in
@@ -473,7 +489,8 @@ hand. `CarDetails(name, make?, model?, year?, tankLitres?)`: `addCar` and `updat
 year outside 1900–2100, tank outside `Cars.TANK_LITRES`, 2–250 L). `Car.tankLitres` is the fuel tank
 size in litres (null = not given; it's what makes a range possible); turn a size typed in gallons into
 litres with `Units.litres(volume)`. `connectedCarMake()` suggests a make from the VIN ("Toyota/Lexus", null =
-unknown). `deleteCar(id, deleteChecks)`: say what happens to its checks (deleted, or kept without a
+unknown); it now also gives "Volkswagen" and "Audi" for their VINs, and a saved car's typed make "Volkswagen"
+or "Audi" is now recognised (for the codes from every computer). `deleteCar(id, deleteChecks)`: say what happens to its checks (deleted, or kept without a
 car). `assignCheck(checkId, carId)` moves one check by hand (e.g. old checks from before cars, which
 are only matched by VIN; a check with a saved car's VIN goes back under that car when it's next found,
 so moving one of those to "none" doesn't last). Changes arrive via `onCarsChanged()` (also sent after connecting, once the VIN
