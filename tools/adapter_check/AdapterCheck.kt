@@ -278,6 +278,140 @@ private fun autoConnectChecks() {
     check("adapter knows it's USB", usb.usb && !bt.usb && !wifi.usb && wifi.wifi != null && usb.wifi == null && usb.ble == null)
 }
 
+/** Auto-connect with several saved cars: which adapters, in what order, how many, and forgetting. */
+private fun multiCarChecks() {
+    val a = "00:1D:A5:68:98:8B" // car A's Bluetooth adapter
+    val b = "00:1D:A5:11:22:33" // car B's
+    val c = "00:1D:A5:44:55:66" // car C's
+    val wifiKey = WifiAddress.DEFAULT.key
+    val usbKey = UsbAdapter.keyFor(0x0403, 0x6015)
+    val bleKey = BleUart.keyFor("C0:FF:EE:00:00:01")
+    val names = mapOf(a to "OBDII", b to "Vgate", c to "Veepeak", wifiKey to "Wi-Fi adapter 192.168.0.10:35000",
+        usbKey to "OBDLink SX (USB)", bleKey to "IOS-Vlink (Bluetooth LE)")
+    fun nameOf(key: String) = names[key] ?: "?"
+    fun car(key: String?, used: Long) = AutoConnect.CarAdapter(key, used)
+    fun keys(list: List<Adapter>) = list.map { it.address }
+    fun candidates(current: AutoConnect.CarAdapter?, last: Adapter?, cars: List<AutoConnect.CarAdapter>, forgotten: Set<String> = emptySet()) =
+        AutoConnect.candidates(current, last, cars, forgotten, ::nameOf)
+    val carA = car(a, 300); val carB = car(b, 200); val carC = car(c, 100)
+    val lastA = Adapter(a, "OBDII")
+
+    // ordering
+    check("multi: current car's adapter first, then the last one, then the rest by use",
+        keys(candidates(carB, lastA, listOf(carC, carA, carB))) == listOf(b, a, c))
+    check("multi: choosing a car offline makes its adapter the first try",
+        keys(candidates(carA, lastA, listOf(carA, carB, carC))).first() == a &&
+            keys(candidates(carC, lastA, listOf(carA, carB, carC))).first() == c)
+    check("multi: other cars most recently used first, whatever order they come in",
+        keys(candidates(null, null, listOf(carC, carA, carB))) == listOf(a, b, c))
+    check("multi: the last adapter keeps its own name, the others are named by nameOf",
+        candidates(carB, Adapter(a, "OBDII old name"), listOf(carA, carB)).map { it.name } == listOf("Vgate", "OBDII old name"))
+
+    // edge cases
+    check("multi: no cars, no adapter: nothing to try", candidates(null, null, emptyList()).isEmpty())
+    check("multi: no cars: just the last adapter, as before", keys(candidates(null, lastA, emptyList())) == listOf(a))
+    check("multi: cars without an adapter add nothing",
+        keys(candidates(car(null, 900), lastA, listOf(car(null, 900), car(null, 5)))) == listOf(a) &&
+            candidates(car(null, 1), null, listOf(car(null, 1))).isEmpty())
+    check("multi: two cars sharing an adapter: tried once",
+        keys(candidates(car(a, 300), lastA, listOf(car(a, 300), car(a, 200), carB))) == listOf(a, b))
+    check("multi: the same Bluetooth address in other letters counts once (as the last adapter, with its name)",
+        candidates(car(a.lowercase(), 300), lastA, listOf(car(a.lowercase(), 300))) == listOf(lastA))
+    check("multi: a blank key isn't an adapter", candidates(car("", 1), null, listOf(car(" ", 2))).isEmpty())
+
+    // forgetting
+    val forgotten = AutoConnect.afterForget(emptySet(), a, listOf(a, b, null))
+    check("forget: the last adapter and every car's are forgotten", forgotten == setOf(a, b))
+    check("forget: auto-connect then has nothing to try", candidates(carA, null, listOf(carA, carB), forgotten).isEmpty())
+    check("forget: an adapter that connects again comes back, the others stay forgotten",
+        keys(candidates(carA, lastA, listOf(carA, carB), AutoConnect.afterRemember(forgotten, a))) == listOf(a))
+    check("forget: remembering ignores letter case", AutoConnect.afterRemember(setOf(a.lowercase(), b), a) == setOf(b))
+    check("forget: a car's new adapter isn't forgotten", keys(candidates(car(c, 400), null, listOf(car(c, 400), carB), forgotten)) == listOf(c))
+    check("forget: nothing remembered, no cars: still a valid (empty) set", AutoConnect.afterForget(emptySet(), null, emptyList()).isEmpty())
+    check("forget: matched in any letter case", candidates(carA, null, listOf(carA), setOf(a.lowercase())).isEmpty())
+
+    // the plan: availability, the try cap and the reasons
+    val all = listOf(Adapter(a, "OBDII"), Adapter(b, "Vgate"), Adapter(wifiKey, "Wi-Fi"), Adapter(usbKey, "USB"), Adapter(c, "Veepeak"))
+    fun plan(candidates: List<Adapter>, enabled: Boolean = true, permission: Boolean = true, btOn: Boolean = true,
+             paired: Set<String> = setOf(a, b, c), offline: Boolean = true, onWifi: Boolean = true,
+             plugged: Set<String> = setOf(usbKey), maxTries: Int = AutoConnect.MAX_TRIES) =
+        AutoConnect.plan(enabled, candidates, permission, btOn, paired, offline, { onWifi }, plugged, maxTries)
+    check("plan: tries at most ${AutoConnect.MAX_TRIES}, in order",
+        plan(all).tries.map { it.address } == listOf(a, b, wifiKey) && plan(all).wait == null)
+    check("plan: a cap of 1 tries only the first", keys(plan(all, maxTries = 1).tries) == listOf(a))
+    check("plan: an adapter no longer paired is skipped, without costing a try",
+        plan(all, paired = setOf(b, c)).let { p -> keys(p.tries) == listOf(b, wifiKey, usbKey) && p.skipped == listOf(all[0] to Skip.NOT_PAIRED) })
+    check("plan: Wi-Fi and USB follow today's rules",
+        plan(all, onWifi = false, plugged = emptySet()).let { p ->
+            keys(p.tries) == listOf(a, b, c) && p.skipped.map { it.second } == listOf(Skip.NO_WIFI, Skip.USB_NOT_PLUGGED_IN) })
+    check("plan: the Wi-Fi rule is asked for that adapter's address",
+        AutoConnect.plan(true, listOf(Adapter(wifiKey, "Wi-Fi")), true, true, emptySet(), true, { it == WifiAddress.DEFAULT }).tries.size == 1)
+    check("plan: Bluetooth off: only Wi-Fi and USB",
+        keys(plan(all, btOn = false).tries) == listOf(wifiKey, usbKey))
+    check("plan: a Bluetooth LE adapter is tried without pairing",
+        keys(plan(listOf(Adapter(bleKey, "Vlink")), paired = emptySet()).tries) == listOf(bleKey))
+    check("plan: nothing reachable: waits, with the first adapter's reason",
+        plan(all.take(2), paired = emptySet()).let { p -> p.tries.isEmpty() && p.wait == Skip.NOT_PAIRED && p.skipped.size == 2 })
+    check("plan: turned off, busy, or no adapters: waits",
+        plan(all, enabled = false).wait == Skip.DISABLED && plan(all, offline = false).wait == Skip.BUSY &&
+            plan(emptyList()).wait == Skip.NO_SAVED_ADAPTER && plan(all, offline = false).tries.isEmpty())
+    check("plan: a cap below 1 is refused",
+        try { plan(all, maxTries = 0); false } catch (e: IllegalArgumentException) { true })
+
+    check("plan: candidates past the cap are listed as not tried",
+        keys(plan(all).beyondCap) == listOf(usbKey, c) && plan(all.take(2)).beyondCap.isEmpty())
+
+    // one run, from adapter to adapter
+    val three = all.take(3)
+    val cutoff = AutoConnect.NEW_TRY_CUTOFF_MS
+    AutoConnect.Run(three, 0).let { run ->
+        check("run: starts with the first adapter", run.next() == three[0])
+        check("run: a failure moves to the next", run.failed("timeout", 1_000) == AutoConnect.Run.Step.TryNext(three[1]))
+        check("run: then the third", run.failed("timeout", 2_000) == AutoConnect.Run.Step.TryNext(three[2]))
+        check("run: all three failed: one detail naming them, the last reason",
+            run.failed("socket closed", 3_000) == AutoConnect.Run.Step.GiveUp(
+                "Couldn't connect automatically: socket closed (tried OBDII, Vgate, Wi-Fi)", emptyList()))
+    }
+    AutoConnect.Run(three, 0).let { run ->
+        run.next()
+        check("run: out of time with tries left: gives up, the rest not tried",
+            run.failed("timeout", cutoff) == AutoConnect.Run.Step.GiveUp("Couldn't connect automatically: timeout", three.drop(1)))
+    }
+    AutoConnect.Run(three, 0).let { run ->
+        run.next()
+        check("run: just inside the time: the next one", run.failed("timeout", cutoff - 1) == AutoConnect.Run.Step.TryNext(three[1]))
+        check("run: an adapter gone since the plan counts as a try",
+            run.failed("Vgate isn't paired or Bluetooth is off", cutoff - 1) == AutoConnect.Run.Step.TryNext(three[2]))
+    }
+    AutoConnect.Run(emptyList(), 0).let { run ->
+        check("run: nothing to try: no first adapter, and a failure gives up plainly",
+            run.next() == null && run.failed("x", 0) == AutoConnect.Run.Step.GiveUp("Couldn't connect automatically: x", emptyList()))
+    }
+    AutoConnect.Run(listOf(Adapter(a, "OBDII")), 0).let { run ->
+        run.next()
+        check("run: a single adapter says what it always said",
+            run.failed("read failed", 10) == AutoConnect.Run.Step.GiveUp("Couldn't connect automatically: read failed", emptyList()))
+    }
+
+    // time, failure text and names
+    check("failure: two adapters with the same name are named once",
+        AutoConnect.failureDetail("timeout", listOf("OBDII", "OBDII")) == "Couldn't connect automatically: timeout (tried OBDII)")
+    check("time: another try within the cut-off, none after",
+        AutoConnect.mayTryAnother(1_000, 1_000 + AutoConnect.NEW_TRY_CUTOFF_MS - 1) &&
+            !AutoConnect.mayTryAnother(1_000, 1_000 + AutoConnect.NEW_TRY_CUTOFF_MS))
+    check("failure: one adapter says what it always said",
+        AutoConnect.failureDetail("read failed", listOf("OBDII")) == "Couldn't connect automatically: read failed" &&
+            AutoConnect.failureDetail("read failed", emptyList()) == "Couldn't connect automatically: read failed")
+    check("failure: several adapters are named",
+        AutoConnect.failureDetail("timeout", listOf("OBDII", "Vgate")) == "Couldn't connect automatically: timeout (tried OBDII, Vgate)")
+    check("name: from the kind when none was kept",
+        AutoConnect.fallbackName(wifiKey) == "Wi-Fi adapter 192.168.0.10:35000" && AutoConnect.fallbackName(usbKey) == "USB adapter" &&
+            AutoConnect.fallbackName(bleKey) == "Adapter (Bluetooth LE)")
+    check("name: a paired Bluetooth adapter's name, else its address",
+        AutoConnect.fallbackName(a, "OBDII") == "OBDII" && AutoConnect.fallbackName(a, null) == "Bluetooth adapter $a" &&
+            AutoConnect.fallbackName(a, " ") == "Bluetooth adapter $a")
+}
+
 private fun usbChecks() {
     check("USB key: vendor and product in hex", UsbAdapter.keyFor(0x0403, 0x6015) == "usb:0403:6015")
     check("USB key: recognised, and not confused with other kinds",
@@ -471,6 +605,7 @@ fun main() {
     wifiChecks()
     networkChecks()
     autoConnectChecks()
+    multiCarChecks()
     usbChecks()
     probeChecks()
     connectionChecks()
