@@ -122,22 +122,29 @@ object Motion {
     }
 
     /**
-     * Swaps what a view shows with a short drive across: the old content leaves towards [dir]'s
-     * opposite side and the new one arrives from [dir] (1 = from the right, -1 = from the left).
+     * Swaps what a view shows by driving it across the screen: the old content leaves off one edge and
+     * the new one arrives from the other ([dir] 1 = arrives from the right, -1 = from the left).
      */
     fun slideSwap(v: View, dir: Int, swap: () -> Unit) {
         v.animate().cancel()
-        if (!enabled || dir == 0) { v.translationX = 0f; v.alpha = 1f; swap(); return }
-        val d = v.width * 0.35f * dir
-        v.animate().translationX(-d).alpha(0f).setDuration(110).setInterpolator(DecelerateInterpolator())
+        if (!enabled || dir == 0) { v.translationX = 0f; swap(); return }
+        unclip(v)
+        val d = v.rootView.width.toFloat() * dir
+        v.animate().translationX(-d).setDuration(220).setInterpolator(PathInterpolator(0.3f, 0f, 0.8f, 0.15f))
             .setListener(object : AnimatorListenerAdapter() {
                 override fun onAnimationEnd(animation: Animator) {
                     v.animate().setListener(null)
                     swap()
                     v.translationX = d
-                    v.animate().translationX(0f).alpha(1f).setDuration(260).setInterpolator(settle).start()
+                    v.animate().translationX(0f).setDuration(380).setInterpolator(settle).start()
                 }
             }).start()
+    }
+
+    /** Lets a view be drawn past its parents' bounds, out to the screen edge. */
+    fun unclip(v: View) {
+        var p = v.parent
+        while (p is ViewGroup) { p.clipChildren = false; p.clipToPadding = false; p = p.parent }
     }
 
     /** Fades a view in after a short wait (used for things that appear, like the nav pill label). */

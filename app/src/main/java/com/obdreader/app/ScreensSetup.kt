@@ -12,7 +12,11 @@ import android.text.InputFilter
 import android.text.InputType
 import android.text.TextWatcher
 import android.view.Gravity
+import android.view.MotionEvent
+import android.view.VelocityTracker
 import android.view.View
+import android.view.ViewConfiguration
+import android.view.animation.DecelerateInterpolator
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
@@ -25,6 +29,7 @@ import android.widget.ProgressBar
 import android.widget.TextView
 import com.obdreader.app.CarStatus.Level
 import com.obdreader.app.ObdController.State
+import kotlin.math.abs
 import kotlin.math.min
 
 // Onboarding (Welcome → What do you drive → Your car → Connect → First check) and saved cars
@@ -294,6 +299,54 @@ class VehicleTypeScreen(
             swatches.forEach { (col, v) -> paintSwatch(v, col, col == colour) }
         }
         fun paint() { paintStage(); paintTiles() }
+        // a new type: the tiles follow at once, the big picture drives in from that side
+        fun choose(t: VehicleType) {
+            if (t == picked) return
+            val dir = if (t.ordinal > picked.ordinal) 1 else -1
+            picked = t
+            paintTiles()
+            tiles[t]?.let { tile -> (tile.parent?.parent as? HorizontalScrollView)?.smoothScrollTo(tile.left - dp(16), 0) }
+            Motion.slideSwap(stagePicture, dir) { paintStage() }
+        }
+        // drag the big picture sideways for the next or previous type
+        stagePicture.setOnTouchListener(object : View.OnTouchListener {
+            private val slop = ViewConfiguration.get(c).scaledTouchSlop
+            private var x0 = 0f
+            private var dragging = false
+            private var velocity: VelocityTracker? = null
+            private fun neighbour(dx: Float) = VehicleType.values().getOrNull(picked.ordinal + if (dx < 0) 1 else -1)
+            override fun onTouch(v: View, e: MotionEvent): Boolean {
+                when (e.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> {
+                        x0 = e.rawX; dragging = false
+                        velocity?.recycle(); velocity = VelocityTracker.obtain().apply { addMovement(e) }
+                    }
+                    MotionEvent.ACTION_MOVE -> {
+                        velocity?.addMovement(e)
+                        val dx = e.rawX - x0
+                        if (!dragging && abs(dx) > slop) {
+                            dragging = true
+                            v.animate().cancel()
+                            v.parent.requestDisallowInterceptTouchEvent(true)
+                            Motion.unclip(v)
+                        }
+                        // at either end of the list the picture only gives a little
+                        if (dragging) v.translationX = if (neighbour(dx) != null) dx else dx * 0.25f
+                    }
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                        val vx = velocity?.run { computeCurrentVelocity(1000); xVelocity } ?: 0f
+                        velocity?.recycle(); velocity = null
+                        val dx = v.translationX
+                        val flung = abs(vx) > 800 && vx * dx > 0
+                        val next = neighbour(dx)
+                        if (dragging && next != null && e.actionMasked == MotionEvent.ACTION_UP && (abs(dx) > v.width * 0.25f || flung)) choose(next)
+                        else v.animate().translationX(0f).setDuration(220).setInterpolator(DecelerateInterpolator()).start()
+                        dragging = false
+                    }
+                }
+                return true
+            }
+        })
         val strip = HorizontalScrollView(c).apply {
             isHorizontalScrollBarEnabled = false
             clipToPadding = false
@@ -306,13 +359,7 @@ class VehicleTypeScreen(
                         add(vehicleImage(t, 84, 56, colour))
                         add(text(t.label, 12f, weight = Ui.Weight.MEDIUM, center = true, maxLines = 1))
                         isClickable = true; isFocusable = true
-                        setOnClickListener {
-                            if (t == picked) return@setOnClickListener
-                            val dir = if (t.ordinal > picked.ordinal) 1 else -1
-                            picked = t
-                            paintTiles()
-                            Motion.slideSwap(stagePicture, dir) { paintStage() }
-                        }
+                        setOnClickListener { choose(t) }
                         Motion.pressable(this)
                     }
                     tiles[t] = tile
