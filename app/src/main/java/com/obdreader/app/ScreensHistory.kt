@@ -87,8 +87,6 @@ private fun groupTitle(ms: Long, now: Long = System.currentTimeMillis()): String
     return SimpleDateFormat(if (sameYear) "LLLL" else "LLLL yyyy", Locale.getDefault()).format(Date(ms))
 }
 
-/** A saved check's code, described with that check's own VIN (never the current car's: it may be another car). */
-private fun describe(code: String, vin: String?) = DtcDescriptions.describe(code, vin).replaceFirstChar { it.uppercase() }
 
 private fun kindLabel(k: Dtc.Kind) = when (k) {
     Dtc.Kind.STORED -> "Confirmed"
@@ -204,7 +202,7 @@ class HistoryScreen(a: MainActivity) : Screen(a) {
             add(page(gap = 24) {
                 if (checks.isEmpty()) add(emptyState(car, hiddenDemoChecks = !demo && all.any { it.demo }))
                 else {
-                    if (comebacks.isNotEmpty()) add(comebackCard(comebacks, checks))
+                    if (comebacks.isNotEmpty()) add(comebackCard(comebacks, checks, cars.associateBy { it.id }))
                     if (checks.size > 1) add(segmented(Filter.values().map { it.label }, filter.ordinal) {
                         filter = Filter.values()[it]; shown = PAGE; a.rerender()
                     })
@@ -324,14 +322,15 @@ class HistoryScreen(a: MainActivity) : Screen(a) {
     }
 
     /** Warnings that were cleared and came back: the headline of the tab when there are any. */
-    private fun Ui.comebackCard(comebacks: List<Comeback>, checks: List<CheckRecord>): View = card(gap = 0) {
+    private fun Ui.comebackCard(comebacks: List<Comeback>, checks: List<CheckRecord>, carsById: Map<String, Car>): View = card(gap = 0) {
         val byTime = checks.associateBy { it.timeMs }
         add(hbox(12, center = false) {
             add(iconTile(R.drawable.ic_refresh, R.color.red_text, color(R.color.red_bg), 44, 18, 14f))
             add(vbox(4) {
                 add(text(if (comebacks.size == 1) "A warning came back" else "${comebacks.size} warnings came back", 15f, weight = Ui.Weight.MEDIUM))
                 comebacks.take(MAX_COMEBACKS).forEach { cb ->
-                    val what = describe(cb.code, byTime[cb.backAtMs]?.vin)
+                    // described for the car of the check it came back in, never the current car
+                    val what = (byTime[cb.backAtMs]?.let { CodeCar.of(it, carsById) } ?: CodeCar.UNKNOWN).describe(cb.code)
                     add(text("$what (${cb.code}) was cleared on ${shortDate(cb.clearedAtMs)} and came back on ${shortDate(cb.backAtMs)}.",
                         12f, R.color.text_secondary, spacing = 1.1f))
                 }
@@ -414,7 +413,7 @@ class CheckDetailScreen(a: MainActivity, private val opened: CheckRecord) : Scre
                     add(text("Warnings found", 15f, weight = Ui.Weight.MEDIUM))
                     add(text(r.dtcs.map { it.code }.distinct().size.toString(), 15f, R.color.muted))
                 })
-                add(codesList(r, diff, cameBack))
+                add(codesList(r, diff, cameBack, CodeCar.of(r, a.ctl.cars().associateBy { it.id })))
                 readingsCard(r)?.let { add(it) }
                 if (prev != null) add(linkRow(R.drawable.ic_clock, "Check before", checkTime(prev.timeMs)) { a.push(CheckDetailScreen(a, prev)) })
                 val cars = a.ctl.cars()
@@ -468,7 +467,8 @@ class CheckDetailScreen(a: MainActivity, private val opened: CheckRecord) : Scre
         add(text(label, 12f, R.color.muted, maxLines = 2))
     }
 
-    private fun Ui.codesList(r: CheckRecord, diff: CheckDiff?, cameBack: Set<String>): View = vbox(8) {
+    /** [car]: the check's own car, which its codes are described for. */
+    private fun Ui.codesList(r: CheckRecord, diff: CheckDiff?, cameBack: Set<String>, car: CodeCar): View = vbox(8) {
         if (r.dtcs.isEmpty()) add(card { add(note("Your car reported no warning codes.")) })
         r.dtcs.forEach { d ->
             val back = d.code in cameBack
@@ -480,11 +480,11 @@ class CheckDetailScreen(a: MainActivity, private val opened: CheckRecord) : Scre
                 else -> "still there"
             }
             val meta = listOfNotNull(kindLabel(d.kind), d.module.ifEmpty { null }, change).joinToString(" · ")
-            add(codeRow(d.code, describe(d.code, r.vin), meta, fg, bg))
+            add(codeRow(d.code, car.describe(d.code), meta, fg, bg))
         }
         if (diff != null && diff.goneCodes.isNotEmpty()) {
             add(text("Gone since the check before", 12f, R.color.muted).apply { setPadding(dp(8), dp(8), dp(8), 0) })
-            diff.goneCodes.forEach { code -> add(codeRow(code, describe(code, r.vin), "Not reported this time", R.color.green_text, R.color.green_bg)) }
+            diff.goneCodes.forEach { code -> add(codeRow(code, car.describe(code), "Not reported this time", R.color.green_text, R.color.green_bg)) }
         }
     }
 
@@ -657,6 +657,7 @@ class CheckDetailScreen(a: MainActivity, private val opened: CheckRecord) : Scre
     private fun reportText(r: CheckRecord, withReadings: Boolean, withVin: Boolean): String {
         val diff = a.ctl.checkDiff(r)
         val cameBack = a.ctl.comebacks(r.demo).filter { it.backAtMs == r.timeMs }.map { it.code }.toSet()
+        val car = CodeCar.of(r, a.ctl.cars().associateBy { it.id })
         val lines = mutableListOf("Car check report")
         carLine(a, r)?.let { lines += it }
         lines += SimpleDateFormat("d MMM yyyy, HH:mm", Locale.getDefault()).format(Date(r.timeMs))
@@ -674,7 +675,7 @@ class CheckDetailScreen(a: MainActivity, private val opened: CheckRecord) : Scre
             r.dtcs.forEach { d ->
                 val notes = listOfNotNull(kindLabel(d.kind).lowercase(), d.module.ifEmpty { null },
                     "came back after clearing".takeIf { d.code in cameBack })
-                lines += "• ${d.code} (${notes.joinToString(", ")}): ${describe(d.code, r.vin)}"
+                lines += "• ${d.code} (${notes.joinToString(", ")}): ${car.describe(d.code)}"
             }
         }
         if (diff != null) {

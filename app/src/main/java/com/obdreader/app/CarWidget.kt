@@ -69,7 +69,8 @@ class CarWidget : AppWidgetProvider() {
             companion object {
                 fun read(ctx: Context): Summary {
                     val checks = runCatching { CheckHistory.all(ctx) }.getOrDefault(emptyList())
-                    val car = ObdController.currentCar ?: runCatching { CheckHistory.cars(ctx).firstOrNull() }.getOrNull()
+                    val savedCars = runCatching { CheckHistory.cars(ctx) }.getOrDefault(emptyList())
+                    val car = ObdController.currentCar ?: savedCars.firstOrNull()
                     val real = checks.filter { !it.demo }
                     // the current car's last check; with no saved car, the last check of any car, then the demo's
                     val r = if (car != null) real.firstOrNull { it.carId == car.id } else real.firstOrNull() ?: checks.firstOrNull()
@@ -85,6 +86,7 @@ class CarWidget : AppWidgetProvider() {
                         CheckTone.OK -> Look.GREEN
                     }
                     val codes = r.dtcs.filter { it.kind != Dtc.Kind.PERMANENT }.distinctBy { it.code }.sortedBy { it.kind != Dtc.Kind.STORED }
+                    val codeCar = CodeCar.of(r, savedCars.associateBy { it.id }) // the check's own car, for its code meanings
                     val diff = runCatching { CheckHistory.diff(ctx, r) }.getOrNull()
                     val cameBack = runCatching { CheckHistory.comebacks(ctx, r.demo, r.carId) }.getOrDefault(emptyList()).map { it.code }.toSet()
                     val issues = codes.take(2).map { d ->
@@ -95,7 +97,7 @@ class CarWidget : AppWidgetProvider() {
                             d.kind == Dtc.Kind.PENDING -> "Seen once so far" to R.color.muted
                             else -> "Still there" to R.color.muted
                         }
-                        Issue(describeCode(d.code, r.vin), sub,
+                        Issue(codeCar.describe(d.code), sub,
                             if (d.kind == Dtc.Kind.STORED) R.drawable.widget_dot_red else R.drawable.widget_dot_amber, subColor)
                     }
                     val days = daysAgo(r.timeMs)
