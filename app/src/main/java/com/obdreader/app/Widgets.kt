@@ -327,6 +327,41 @@ class CarView(context: Context, picture: Int, private val wDp: Int, private val 
     }
 }
 
+/** The thin line from a tag to its spot on a car picture, in the spot's colour (Home and Health draw the same one). */
+private fun leaderPaint(density: Float, color: Int) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    style = Paint.Style.STROKE; strokeWidth = 1.5f * density; strokeCap = Paint.Cap.ROUND
+    this.color = (color and 0x00FFFFFF) or 0xCC000000.toInt()
+}
+
+/**
+ * A frame whose tags each point at their spot with a thin straight line (Health's car from above, where each tag
+ * sits level with its spot at the left or right edge). [link] takes the spot's centre in this frame's coordinates,
+ * read at draw time so it follows layout, and the radius of its halo, where the line stops.
+ */
+class LeaderFrame(context: Context) : FrameLayout(context) {
+    private class Leader(val tag: View, val paint: Paint, val haloPx: Float, val at: () -> android.graphics.PointF)
+    private val leaders = mutableListOf<Leader>()
+    private val d = resources.displayMetrics.density
+
+    fun link(tag: View, color: Int, haloDp: Int, at: () -> android.graphics.PointF) {
+        leaders += Leader(tag, leaderPaint(d, color), haloDp * d, at)
+    }
+
+    override fun dispatchDraw(canvas: Canvas) {
+        super.dispatchDraw(canvas)
+        val r = 10 * d
+        leaders.forEach { l ->
+            val p = l.at()
+            val fromRight = l.tag.left > p.x
+            val x0 = if (fromRight) l.tag.left.toFloat() else l.tag.right.toFloat()
+            val x1 = if (fromRight) p.x + l.haloPx else p.x - l.haloPx
+            if (if (fromRight) x1 >= x0 else x1 <= x0) return@forEach
+            val y = p.y.coerceIn(l.tag.top + r, l.tag.bottom - r)
+            canvas.drawLine(x0, y, x1, y, l.paint)
+        }
+    }
+}
+
 /**
  * The car's picture with its problem spots (Home): a dot with a soft halo on the part, a tag at the
  * left or right edge above the car, and a thin leader line from the tag down (and across) into the dot.
@@ -338,12 +373,11 @@ class HotspotCarView(
     context: Context, picture: Int,
     private val widthFraction: Float = 0.9f, private val picTopDp: Int = 40,
 ) : FrameLayout(context) {
-    private class Spot(val fx: Float, val fy: Float, val color: Int, val tag: View, val left: Boolean, val dot: View)
+    private class Spot(val fx: Float, val fy: Float, val paint: Paint, val tag: View, val left: Boolean, val dot: View)
 
     private val d = resources.displayMetrics.density
     private val pic: Drawable? = context.getDrawable(picture)
     private val spots = mutableListOf<Spot>()
-    private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.5f * d; strokeCap = Paint.Cap.ROUND }
     private val path = Path()
     private var picW = 0f
     private var picH = 0f
@@ -381,7 +415,7 @@ class HotspotCarView(
         addView(dot, LayoutParams(s, s))
         addView(tag, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT,
             android.view.Gravity.TOP or if (left) android.view.Gravity.START else android.view.Gravity.END))
-        spots += Spot(at.x, at.y, color, tag, left, dot)
+        spots += Spot(at.x, at.y, leaderPaint(d, color), tag, left, dot)
     }
 
     private val picLeft get() = (width - picW) / 2f
@@ -421,8 +455,7 @@ class HotspotCarView(
                 path.quadTo(ax, y, ax + dir * r, y)
                 path.lineTo(x - dir * halo, y)
             }
-            line.color = (s.color and 0x00FFFFFF) or 0xCC000000.toInt()
-            canvas.drawPath(path, line)
+            canvas.drawPath(path, s.paint)
         }
     }
 }
