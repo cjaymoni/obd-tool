@@ -488,9 +488,6 @@ object DtcDescriptions {
     /** Only codes a maker document confirms; a wrong description is worse than none. See the rule at the top. */
     private val MANUFACTURER: Map<Make, Map<String, MakerCode>> = mapOf(
         Make.TOYOTA to buildMap {
-            from(bulletin("Toyota", "EG00102", "18 Jan 2002", "628671", "${NHTSA_FILE}2000-2004.zip"),
-                "P1135" to "Air/fuel ratio sensor fault",
-                "P1155" to "Air/fuel ratio sensor fault")
             from(bulletin("Toyota", "00903", "19 May 2003", "10001995", "${NHTSA_FILE}2000-2004.zip"),
                 "P1349" to "Variable valve timing (VVT-i) system fault")
             from(bulletin("Toyota", "T-SB-0058-13 Rev", "11 Dec 2014", "10132332", "${NHTSA_PDF}2014/MC-10132332-9999.pdf"),
@@ -542,7 +539,7 @@ object DtcDescriptions {
             from(bulletin("Honda", "unnumbered", "Jun 2014", "10129307", "${NHTSA_PDF}2014/MC-10129307-9999.pdf"),
                 "P1705" to "Gear selector position switch: short circuit")
             from(bulletin("Honda", "A15-048", "Aug 2015", "10107128", "${NHTSA_PDF}2015/SB-10107128-9340.pdf"),
-                "P16F7" to "Starter cut-off relay stuck switched on")
+                "P16F7" to "Starter cut-off relay remains switched on")
             from(bulletin("Honda", "010101", "Jan 2001", "617880", "${NHTSA_FILE}2000-2004.zip"),
                 "P1381" to "Cylinder position (CYP) sensor signal drops out")
             from(bulletin("Honda", "603", "Jun 2003", "10003200", "${NHTSA_FILE}2000-2004.zip"),
@@ -558,19 +555,19 @@ object DtcDescriptions {
                 "P1132" to "Upstream O2 sensor not switching, reads rich (bank 1)",
                 "P1151" to "Upstream O2 sensor not switching, reads lean (bank 2)",
                 "P1152" to "Upstream O2 sensor not switching, reads rich (bank 2)",
-                "P1450" to "Unable to bleed up fuel tank vacuum (too much vacuum in the EVAP system)",
+                "P1450" to "EVAP system holds too much vacuum: the fuel tank can't vent",
                 "P1451" to "Electrical fault in the EVAP canister vent valve",
                 "P1400" to "EGR pressure (DPFE) sensor circuit low",
                 "P1401" to "EGR pressure (DPFE) sensor circuit high",
-                "P1405" to "EGR pressure (DPFE) sensor upstream hose off or blocked",
-                "P1406" to "EGR pressure (DPFE) sensor downstream hose off or blocked",
-                "P1409" to "EGR vacuum regulator circuit open or shorted",
+                "P1405" to "EGR pressure (DPFE) sensor: upstream hose disconnected or blocked",
+                "P1406" to "EGR pressure (DPFE) sensor: downstream hose disconnected or blocked",
+                "P1409" to "EGR vacuum regulator wiring broken or shorted",
                 "P1309" to "Ignition timing chip (AICE) communication fault",
                 "P1289" to "Cylinder head temperature sensor circuit high",
                 "P1290" to "Cylinder head temperature sensor circuit low",
                 "P1299" to "Engine overheating: fail-safe cooling mode active",
                 "P1233" to "Fuel pump driver module offline",
-                "P1235" to "Engine computer's fuel pump command out of range",
+                "P1235" to "Engine computer's fuel pump command beyond its limits",
                 "P1237" to "Fuel pump wiring fault on the pump side of the driver module",
                 "P1380" to "Electrical fault in the camshaft timing control (bank 1)",
                 "P1381" to "Camshaft timing over-advanced (bank 1)",
@@ -612,8 +609,8 @@ object DtcDescriptions {
                 "P1682" to "Ignition voltage supplies don't agree",
                 "P16F3" to "Engine computer internal processor check failed")
             from(GM_2012_G04,
-                "P1174" to "Air/fuel mixture uneven between cylinders (bank 1)",
-                "P1175" to "Air/fuel mixture uneven between cylinders (bank 2)")
+                "P1174" to "Some cylinders running richer or leaner than others (bank 1)",
+                "P1175" to "Some cylinders running richer or leaner than others (bank 2)")
         },
         Make.CHRYSLER to buildMap {
             from(bulletin("FCA", "18-103-16 Rev. B", "17 Nov 2016", "10121873", "${NHTSA_PDF}2016/MC-10121873-9999.pdf"),
@@ -623,7 +620,7 @@ object DtcDescriptions {
                 "P1068" to "Cylinder 2 MultiAir valve-lift solenoid shuts off at the wrong time",
                 "P106A" to "Cylinder 3 MultiAir valve-lift solenoid shuts off at the wrong time",
                 "P106C" to "Cylinder 4 MultiAir valve-lift solenoid shuts off at the wrong time",
-                "P1185" to "Pressure sensors don't agree", validFrom = 2016)
+                "P1185" to "Engine computer finds its pressure sensors disagree (a software update fixes it on some models)", validFrom = 2016)
             from(bulletin("FCA", "18-009-15 Rev. E", "1 Sep 2015", "10148653", "${NHTSA_PDF}2015/MC-10148653-9999.pdf"),
                 "P1128" to "Closed-loop fuel control not reached (bank 1)", validFrom = 2014)
             from(bulletin("FCA", "18-039-24", "2 May 2024", "11001126", "${NHTSA_PDF}2024/MC-11001126-0001.pdf"),
@@ -655,8 +652,8 @@ object DtcDescriptions {
             from(bulletin("DaimlerChrysler", "2100804", "16 Oct 2004", "10008383", "${NHTSA_FILE}2000-2004.zip"),
                 "P1776" to "Transmission solenoid switch valve stuck in the low/reverse position", validFrom = 2003)
             from(bulletin("FCA", "18-045-16", "16 Apr 2016", "10076306", "${NHTSA_PDF}2016/SB-10076306-3639.pdf"),
-                "P1217" to "Active exhaust valve 1 not moving as commanded",
-                "P121B" to "Active exhaust valve 2 not moving as commanded", validFrom = 2015)
+                "P1217" to "Switchable exhaust valve 1 not moving as commanded",
+                "P121B" to "Switchable exhaust valve 2 not moving as commanded", validFrom = 2015)
             from(bulletin("FCA", "18-093-16", "30 Jul 2016", "10084060", "${NHTSA_PDF}2016/SB-10084060-0699.pdf"),
                 "P1239" to "Engine oil not warming up enough", validFrom = 2014)
             from(bulletin("FCA", "18-084-16", "15 Jul 2016", "10121676", "${NHTSA_PDF}2016/MC-10121676-9999.pdf"),
@@ -667,12 +664,12 @@ object DtcDescriptions {
             from(bulletin("FCA", "18-066-14", "26 Nov 2014", "10139867", "${NHTSA_PDF}2014/MC-10139867-9999.pdf"),
                 "P113D" to "Front O2 sensor (bank 1) reacting slowly", validFrom = 2014)
             from(bulletin("FCA", "18-098-16", "2 Sep 2016", "10121721", "${NHTSA_PDF}2016/MC-10121721-9999.pdf"),
-                "P1115" to "Temperature sensors don't agree", validFrom = 2015)
+                "P1115" to "Engine computer finds its temperature sensors disagree (a software update fixes it on some models)", validFrom = 2015)
             from(bulletin("Stellantis", "1804222REVC", "19 Oct 2022", "10227750", "${NHTSA_PDF}2022/MC-10227750-9999.pdf"),
                 "P152F" to "Bonnet (hood) switches 1 and 2 don't agree", validFrom = 2021)
             from(bulletin("FCA", "18-035-19 Rev. A", "16 May 2019", "10162559", "${NHTSA_PDF}2019/MC-10162559-9999.pdf"),
-                "P141B" to "Starter control circuit 1 not working as expected",
-                "P141C" to "Starter control circuit 2 not working as expected", validFrom = 2019)
+                "P141B" to "Starter's first control circuit not working as expected",
+                "P141C" to "Starter's second control circuit not working as expected", validFrom = 2019)
         },
         Make.HYUNDAI_KIA to buildMap {
             from(bulletin("Kia", "PI1802 (Rev 1)", "Jul 2018", "10144240", "${NHTSA_PDF}2018/MC-10144240-9999.pdf"),
@@ -682,7 +679,7 @@ object DtcDescriptions {
         },
         Make.VOLKSWAGEN to buildMap {
             from(bulletin("Volkswagen", "TT 20-13-01", "10 Oct 2014", "10121536", "${NHTSA_PDF}2014/MC-10121536-9999.pdf"),
-                "P1250" to "Fuel level too low (clears after refuelling and a drive of at least 10 miles)")
+                "P1250" to "Fuel tank nearly empty (clears after refuelling and a drive of at least 10 miles)")
             from(bulletin("Volkswagen", "TT 24-13-03", "23 May 2014", "10124417", "${NHTSA_PDF}2014/MC-10124417-9999.pdf"),
                 "P130A" to "Cylinder switched off after heavy misfiring")
         },

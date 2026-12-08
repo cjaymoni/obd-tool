@@ -348,7 +348,7 @@ quieter or offer a web search) and whether it's `manufacturerSpecific`, with the
 A known maker code also has a `source` (`DtcSource`: `title`, `documentId`, `url`, `read`), the maker
 document or service bulletin its description was written from, e.g. for a "Source" line or link on the
 fault screen (`read` is the date its link and code meanings were last checked); null for generic codes
-and fallbacks. Maker codes (127): Toyota/Lexus 18, Honda/Acura 17, Ford/Lincoln 39 (not European-built
+and fallbacks. Maker codes (125): Toyota/Lexus 16, Honda/Acura 17, Ford/Lincoln 39 (not European-built
 Fords, VIN WF0…), GM's US brands 16 (Korean-built KL… cars from model year 2012 only),
 Chrysler/Dodge/Jeep/Ram 32 (each only from the model year its bulletin covers; a VIN whose year can't
 be read gets the fallback), Hyundai/Kia 2, Volkswagen 2, Audi 1. Other makes, and Opel/Vauxhall,
@@ -484,7 +484,8 @@ hand. `CarDetails(name, make?, model?, year?, tankLitres?)`: `addCar` and `updat
 year outside 1900–2100, tank outside `Cars.TANK_LITRES`, 2–250 L). `Car.tankLitres` is the fuel tank
 size in litres (null = not given; it's what makes a range possible); turn a size typed in gallons into
 litres with `Units.litres(volume)`. `connectedCarMake()` suggests a make from the VIN ("Toyota/Lexus", null =
-unknown). `deleteCar(id, deleteChecks)`: say what happens to its checks (deleted, or kept without a
+unknown); it now also gives "Volkswagen" and "Audi" for their VINs, and a saved car's typed make "Volkswagen"
+or "Audi" is now recognised (for the codes from every computer). `deleteCar(id, deleteChecks)`: say what happens to its checks (deleted, or kept without a
 car). `assignCheck(checkId, carId)` moves one check by hand (e.g. old checks from before cars, which
 are only matched by VIN; a check with a saved car's VIN goes back under that car when it's next found,
 so moving one of those to "none" doesn't last). Changes arrive via `onCarsChanged()` (also sent after connecting, once the VIN
