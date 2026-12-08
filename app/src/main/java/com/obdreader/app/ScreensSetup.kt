@@ -12,7 +12,11 @@ import android.text.InputFilter
 import android.text.InputType
 import android.text.TextWatcher
 import android.view.Gravity
+import android.view.MotionEvent
+import android.view.VelocityTracker
 import android.view.View
+import android.view.ViewConfiguration
+import android.view.animation.DecelerateInterpolator
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
@@ -25,6 +29,7 @@ import android.widget.ProgressBar
 import android.widget.TextView
 import com.obdreader.app.CarStatus.Level
 import com.obdreader.app.ObdController.State
+import kotlin.math.abs
 import kotlin.math.min
 
 // Onboarding (Welcome → What do you drive → Your car → Connect → First check) and saved cars
@@ -82,8 +87,9 @@ fun Ui.textButton(s: String, colorRes: Int = R.color.text, onClick: () -> Unit):
     }
 
 /** A vehicle picture at a fixed size. */
-fun Ui.vehicleImage(type: VehicleType, w: Int, h: Int): ImageView = ImageView(c).apply {
-    setImageResource(type.picture)
+/** A body type's picture; painted when [colour] is given (a saved car's colour, or the one being picked). */
+fun Ui.vehicleImage(type: VehicleType, w: Int, h: Int, colour: Int? = null): ImageView = ImageView(c).apply {
+    if (colour != null) setImageDrawable(CarPaint.drawable(c, type.picture, type.paint, colour)) else setImageResource(type.picture)
     scaleType = ImageView.ScaleType.FIT_CENTER
     adjustViewBounds = false
     layoutParams = LinearLayout.LayoutParams(dp(w), dp(h))
@@ -158,8 +164,8 @@ fun Ui.statusLine(s: String, level: Level, medium: Boolean = true): View = hbox(
 
 /** Starts "add a car": pick its type, then its details; afterwards the app comes back to [returnTo]. */
 fun startAddCar(a: MainActivity, returnTo: Screen?, connectedCar: Boolean = false) =
-    a.push(VehicleTypeScreen(a, VehicleType.DEFAULT, step = null, cta = "Continue") { t ->
-        a.push(AddCarScreen(a, AddCarScreen.Mode.ADD, t, connectedCar = connectedCar, returnTo = returnTo))
+    a.push(VehicleTypeScreen(a, VehicleType.DEFAULT, null, step = null, cta = "Continue") { t, colour ->
+        a.push(AddCarScreen(a, AddCarScreen.Mode.ADD, t, colour, connectedCar = connectedCar, returnTo = returnTo))
     })
 
 // Unsaved car prompt -----------------------------------------------------------------------------
@@ -172,7 +178,7 @@ fun Ui.unsavedCarPrompt(a: MainActivity, skipLikely: Boolean, returnTo: Screen?,
     val likely = a.ctl.likelyCar?.takeUnless { skipLikely }
     if (likely != null) {
         add(hbox(14) {
-            add(vehicleImage(Vehicles.of(a, likely.id), 72, 48))
+            add(vehicleImage(Vehicles.of(a, likely.id), 72, 48, Vehicles.colour(a, likely.id)))
             add(vbox(4) {
                 add(text("Is this ${likely.name}?", 20f, weight = Ui.Weight.MEDIUM))
                 add(note("This adapter was last used with it."))
@@ -228,8 +234,8 @@ class WelcomeScreen(a: MainActivity) : Screen(a) {
             })
         }, actions = {
             add(button("Get started") {
-                a.push(VehicleTypeScreen(a, VehicleType.DEFAULT, step = 1, cta = "Continue") { t ->
-                    a.push(AddCarScreen(a, AddCarScreen.Mode.ONBOARDING, t))
+                a.push(VehicleTypeScreen(a, VehicleType.DEFAULT, null, step = 1, cta = "Continue") { t, colour ->
+                    a.push(AddCarScreen(a, AddCarScreen.Mode.ONBOARDING, t, colour))
                 })
             })
         })
@@ -255,33 +261,92 @@ class WelcomeScreen(a: MainActivity) : Screen(a) {
 // What do you drive? -----------------------------------------------------------------------------
 
 /**
- * Pick a body type: a big picture of the choice over a row of all ten. [step] shows onboarding dots
- * (null = not onboarding); [onContinue] gets the choice.
+ * Pick a body type and its paint colour: a big picture of the choice over a row of all ten, then a row of colours
+ * (every picture follows the colour). [step] shows onboarding dots (null = not onboarding); [onContinue] gets the
+ * choice.
  */
 class VehicleTypeScreen(
     a: MainActivity,
     initial: VehicleType,
+    initialColour: Int?,
     private val step: Int?,
     private val cta: String,
-    private val onContinue: (VehicleType) -> Unit,
+    private val onContinue: (VehicleType, Int) -> Unit,
 ) : Screen(a) {
     private var picked = initial
+    private var colour = initialColour ?: CarPaint.WHITE
     override fun refreshesOn(e: Ev) = false
 
     override fun build(): View = with(ui) {
-        val stagePicture = vehicleImage(picked, 300, 200)
+        val stagePicture = vehicleImage(picked, 300, 200, colour)
         val stageLabel = text(picked.label, 20f, weight = Ui.Weight.MEDIUM, center = true)
         val bikeNote = note("Most motorbikes need a special cable to connect.", R.color.amber_text).apply {
             gravity = Gravity.CENTER_HORIZONTAL
             visibility = if (picked == VehicleType.MOTORBIKE) View.VISIBLE else View.GONE
         }
         val tiles = mutableMapOf<VehicleType, LinearLayout>()
-        fun paint() {
-            stagePicture.setImageResource(picked.picture)
+        val swatches = mutableMapOf<Int, View>()
+        fun paintStage() {
+            stagePicture.setImageDrawable(CarPaint.drawable(c, picked.picture, picked.paint, colour))
             stageLabel.text = picked.label
-            bikeNote.visibility = if (picked == VehicleType.MOTORBIKE) View.VISIBLE else View.GONE
-            tiles.forEach { (t, v) -> paintTile(v, t == picked) }
         }
+        fun paintTiles() {
+            bikeNote.visibility = if (picked == VehicleType.MOTORBIKE) View.VISIBLE else View.GONE
+            tiles.forEach { (t, v) ->
+                paintTile(v, t == picked)
+                (v.getChildAt(0) as ImageView).setImageDrawable(CarPaint.drawable(c, t.picture, t.paint, colour))
+            }
+            swatches.forEach { (col, v) -> paintSwatch(v, col, col == colour) }
+        }
+        fun paint() { paintStage(); paintTiles() }
+        // a new type: the tiles follow at once, the big picture drives in from that side
+        fun choose(t: VehicleType) {
+            if (t == picked) return
+            val dir = if (t.ordinal > picked.ordinal) 1 else -1
+            picked = t
+            paintTiles()
+            tiles[t]?.let { tile -> (tile.parent?.parent as? HorizontalScrollView)?.smoothScrollTo(tile.left - dp(16), 0) }
+            Motion.slideSwap(stagePicture, dir) { paintStage() }
+        }
+        // drag the big picture sideways for the next or previous type
+        stagePicture.setOnTouchListener(object : View.OnTouchListener {
+            private val slop = ViewConfiguration.get(c).scaledTouchSlop
+            private var x0 = 0f
+            private var dragging = false
+            private var velocity: VelocityTracker? = null
+            private fun neighbour(dx: Float) = VehicleType.values().getOrNull(picked.ordinal + if (dx < 0) 1 else -1)
+            override fun onTouch(v: View, e: MotionEvent): Boolean {
+                when (e.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> {
+                        x0 = e.rawX; dragging = false
+                        velocity?.recycle(); velocity = VelocityTracker.obtain().apply { addMovement(e) }
+                    }
+                    MotionEvent.ACTION_MOVE -> {
+                        velocity?.addMovement(e)
+                        val dx = e.rawX - x0
+                        if (!dragging && abs(dx) > slop) {
+                            dragging = true
+                            v.animate().cancel()
+                            v.parent.requestDisallowInterceptTouchEvent(true)
+                            Motion.unclip(v)
+                        }
+                        // at either end of the list the picture only gives a little
+                        if (dragging) v.translationX = if (neighbour(dx) != null) dx else dx * 0.25f
+                    }
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                        val vx = velocity?.run { computeCurrentVelocity(1000); xVelocity } ?: 0f
+                        velocity?.recycle(); velocity = null
+                        val dx = v.translationX
+                        val flung = abs(vx) > 800 && vx * dx > 0
+                        val next = neighbour(dx)
+                        if (dragging && next != null && e.actionMasked == MotionEvent.ACTION_UP && (abs(dx) > v.width * 0.25f || flung)) choose(next)
+                        else v.animate().translationX(0f).setDuration(220).setInterpolator(DecelerateInterpolator()).start()
+                        dragging = false
+                    }
+                }
+                return true
+            }
+        })
         val strip = HorizontalScrollView(c).apply {
             isHorizontalScrollBarEnabled = false
             clipToPadding = false
@@ -291,14 +356,31 @@ class VehicleTypeScreen(
                     val tile = vbox(4) {
                         gravity = Gravity.CENTER
                         setPadding(dp(4), dp(8), dp(4), dp(8))
-                        add(vehicleImage(t, 84, 56))
+                        add(vehicleImage(t, 84, 56, colour))
                         add(text(t.label, 12f, weight = Ui.Weight.MEDIUM, center = true, maxLines = 1))
                         isClickable = true; isFocusable = true
-                        setOnClickListener { picked = t; paint() }
+                        setOnClickListener { choose(t) }
                         Motion.pressable(this)
                     }
                     tiles[t] = tile
                     add(tile, width = 104, height = 104)
+                }
+            })
+        }
+        val colours = HorizontalScrollView(c).apply {
+            isHorizontalScrollBarEnabled = false
+            clipToPadding = false
+            setPadding(dp(16), dp(4), dp(16), dp(4))
+            addView(hbox(12) {
+                CarPaint.SWATCHES.forEach { (name, col) ->
+                    val v = View(c).apply {
+                        contentDescription = "$name paint"
+                        isClickable = true; isFocusable = true
+                        setOnClickListener { colour = col; paint() }
+                        Motion.pressable(this)
+                    }
+                    swatches[col] = v
+                    add(v, width = 36, height = 36)
                 }
             })
         }
@@ -319,9 +401,20 @@ class VehicleTypeScreen(
             add(bikeNote)
             // the strip runs edge to edge
             add(strip).also { (it.layoutParams as LinearLayout.LayoutParams).apply { leftMargin = -dp(16); rightMargin = -dp(16) } }
+            add(text("Colour", 15f, weight = Ui.Weight.MEDIUM).apply { setPadding(dp(8), dp(16), dp(8), 0) })
+            add(colours).also { (it.layoutParams as LinearLayout.LayoutParams).apply { leftMargin = -dp(16); rightMargin = -dp(16) } }
         }, actions = {
-            add(button(cta) { onContinue(picked) })
+            add(button(cta) { onContinue(picked, colour) })
         })
+    }
+
+    private fun Ui.paintSwatch(v: View, colour: Int, on: Boolean) {
+        v.background = android.graphics.drawable.GradientDrawable().apply {
+            shape = android.graphics.drawable.GradientDrawable.OVAL
+            setColor(colour)
+            setStroke(dp(if (on) 3 else 1), color(if (on) R.color.ink else R.color.stroke))
+        }
+        v.contentDescription = v.contentDescription.toString().removeSuffix(", chosen") + if (on) ", chosen" else ""
     }
 
     private fun Ui.paintTile(v: LinearLayout, on: Boolean) {
@@ -343,6 +436,8 @@ class AddCarScreen(
     a: MainActivity,
     private val mode: Mode,
     private var type: VehicleType,
+    /** The paint colour picked with the type (null = not picked). */
+    private var colour: Int?,
     private val carId: String? = null,
     private val connectedCar: Boolean = false,
     private val returnTo: Screen? = null,
@@ -392,12 +487,12 @@ class AddCarScreen(
                     gravity = Gravity.CENTER_HORIZONTAL
                     setPadding(0, dp(4), 0, dp(8))
                     background = pressable(shape(color(R.color.surface), 20f))
-                    add(vehicleImage(type, 105, 70))
+                    add(vehicleImage(type, 105, 70, colour))
                     add(text(type.label, 12f, R.color.muted, Ui.Weight.MEDIUM, center = true, maxLines = 1))
                     contentDescription = "Vehicle type: ${type.label}. Change"
                     isClickable = true
                     setOnClickListener {
-                        a.push(VehicleTypeScreen(a, type, step = null, cta = "Use this") { t -> type = t; a.back() })
+                        a.push(VehicleTypeScreen(a, type, colour, step = null, cta = "Use this") { t, c -> type = t; colour = c; a.back() })
                     }
                     Motion.pressable(this)
                 }, width = 120)
@@ -499,12 +594,14 @@ class AddCarScreen(
                 val id = carId ?: return
                 a.ctl.updateCar(id, details)
                 Vehicles.set(a, id, type)
+                Vehicles.setColour(a, id, colour)
                 a.back()
                 return
             }
             // null = not saved; the controller has already said why (onMessage)
             val saved = a.ctl.addCar(details, connectedCar) ?: return
             Vehicles.set(a, saved.id, type)
+            Vehicles.setColour(a, saved.id, colour)
             if (mode == Mode.ONBOARDING) {
                 a.onboardingCarId = saved.id
                 a.push(ConnectScreen(a, onboarding = true))
@@ -837,7 +934,7 @@ class ChooseCarScreen(a: MainActivity) : Screen(a) {
         gravity = Gravity.CENTER_HORIZONTAL
         add(FrameLayout(c).apply {
             background = shape(color(R.color.surface), 28f, if (isCurrent) color(R.color.ink) else null, 2f)
-            addView(vehicleImage(Vehicles.of(a, car.id), 141, 94), FrameLayout.LayoutParams(dp(141), dp(94), Gravity.CENTER))
+            addView(vehicleImage(Vehicles.of(a, car.id), 141, 94, Vehicles.colour(a, car.id)), FrameLayout.LayoutParams(dp(141), dp(94), Gravity.CENTER))
             addView(dot(color(CarStatus.fill(health.second))), FrameLayout.LayoutParams(dp(8), dp(8)).apply { leftMargin = dp(12); topMargin = dp(12) })
             if (editing) addView(FrameLayout(c).apply {
                 background = shape(alpha(color(R.color.hero_bg), 0.45f), 28f)
@@ -854,7 +951,7 @@ class ChooseCarScreen(a: MainActivity) : Screen(a) {
         contentDescription = if (editing) "Edit ${car.name}" else "${car.name}. ${health.first}" + if (isCurrent) ". Showing now" else ""
         isClickable = true
         setOnClickListener {
-            if (editing) a.push(AddCarScreen(a, AddCarScreen.Mode.EDIT, Vehicles.of(a, car.id), carId = car.id))
+            if (editing) a.push(AddCarScreen(a, AddCarScreen.Mode.EDIT, Vehicles.of(a, car.id), Vehicles.colour(a, car.id), carId = car.id))
             else pick(car)
         }
         Motion.pressable(this)
@@ -947,7 +1044,7 @@ class MyCarsScreen(a: MainActivity) : Screen(a) {
         setPadding(dp(8), dp(8), dp(16), dp(8))
         add(FrameLayout(c).apply {
             background = shape(color(R.color.surface2), 18f)
-            addView(vehicleImage(Vehicles.of(a, car.id), 84, 56), FrameLayout.LayoutParams(dp(84), dp(56), Gravity.CENTER))
+            addView(vehicleImage(Vehicles.of(a, car.id), 84, 56, Vehicles.colour(a, car.id)), FrameLayout.LayoutParams(dp(84), dp(56), Gravity.CENTER))
         }, width = 96, height = 72)
         add(vbox(4) {
             add(hbox(8) {
@@ -962,7 +1059,7 @@ class MyCarsScreen(a: MainActivity) : Screen(a) {
         add(icon(R.drawable.ic_chevron, R.color.muted, 14))
         contentDescription = "${car.name}. ${carDetail(car) ?: ""}. ${health.first}" + if (isDefault) ". Default" else ""
         isClickable = true
-        setOnClickListener { a.push(AddCarScreen(a, AddCarScreen.Mode.EDIT, Vehicles.of(a, car.id), carId = car.id)) }
+        setOnClickListener { a.push(AddCarScreen(a, AddCarScreen.Mode.EDIT, Vehicles.of(a, car.id), Vehicles.colour(a, car.id), carId = car.id)) }
         Motion.pressable(this)
     }
 
