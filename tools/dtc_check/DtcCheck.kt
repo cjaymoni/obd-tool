@@ -117,6 +117,9 @@ fun main() {
     modelYears(d)
     ownWording(d)
 
+    // codes from every computer (UDS service 19)
+    allComputersChecks(::check)
+
     println(if (failures == 0) "ALL PASSED" else "$failures FAILED")
     if (failures > 0) kotlin.system.exitProcess(1)
 }
