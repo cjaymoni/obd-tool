@@ -83,14 +83,16 @@ fun reportText(a: MainActivity): String {
     val lines = mutableListOf("Car health report", a.carName.ifEmpty { "My car" }, df.format(Date()))
     currentVin()?.let { lines += "Chassis number (VIN): $it" }
     lines += ""
-    lines += when (CarStatus.overall()) {
+    // the same status and count as Home's card, the other computers' codes included, so it agrees with the list below
+    val others = CarStatus.otherWarnings()
+    lines += when (CarStatus.overallWithOthers(others)) {
         Level.GOOD -> "Status: no issues found"
-        Level.ATTENTION -> "Status: needs attention (${CarStatus.plural(CarStatus.issueCount, "issue")})"
+        Level.ATTENTION -> "Status: needs attention (${CarStatus.plural(CarStatus.totalIssueCount(others), "issue")})"
         Level.CRITICAL -> "Status: serious issue found"
         Level.UNKNOWN -> "Status: not checked"
     }
     val car = CodeCar.current()
-    val warnings = allWarnings()
+    val warnings = CarStatus.allWarnings()
     if (warnings.isNotEmpty()) {
         lines += ""; lines += "What we found:"
         warnings.forEach { d ->
@@ -131,6 +133,11 @@ fun MainActivity.confirmClear() = sheet { dismiss ->
             add(hbox(12, center = false) {
                 add(icon(R.drawable.ic_cloud, R.color.red_text, 18))
                 add(text("Resets the emissions checks. Your car may fail an emissions test until you've driven a few days.", 14f, spacing = Ui.PARAGRAPH), weight = 1f)
+            })
+            // a code clear (Mode 04) doesn't reach the other computers: never let it look as if it removes their codes
+            if (CarStatus.otherWarnings().isNotEmpty()) add(hbox(12, center = false) {
+                add(icon(R.drawable.ic_wrench, R.color.text, 18))
+                add(text(CLEAR_REACH, 14f, spacing = Ui.PARAGRAPH), weight = 1f)
             })
             add(hbox(12, center = false) {
                 add(icon(R.drawable.ic_info, R.color.text, 18))
@@ -187,25 +194,6 @@ fun kindColors(k: Dtc.Kind) = when (k) {
 
 // Warnings: shared by Home, Health, Codes and Warning detail -------------------------------------
 
-/**
- * Every warning code from the last check, once each, stored first. A car often reports a code as
- * both confirmed and seen once (and two computers can report the same one): it keeps the most
- * serious kind, so lists match the issue count.
- */
-fun warningList(): List<Dtc> = Session.dtcList.ifEmpty {
-    CarStatus.stored.map { Dtc(it, Dtc.Kind.STORED, "") } + CarStatus.pending.map { Dtc(it, Dtc.Kind.PENDING, "") } +
-        Session.permanent.map { Dtc(it, Dtc.Kind.PERMANENT, "") }
-}.sortedBy { it.kind.ordinal }.distinctBy { it.code }
-
-/**
- * Every warning code: the emissions scan's ([warningList]) and those read from each computer with "Check other
- * computers" ([Session.computerScan]), most serious kind first. See [CarStatus.mergeWarnings].
- */
-fun allWarnings(): List<Dtc> = CarStatus.mergeWarnings(warningList(), Session.computerScan?.codes.orEmpty())
-
-/** The codes from the computers a normal check doesn't reach (ABS, airbags, body, instruments). */
-fun otherWarnings(): List<Dtc> = allWarnings().filter { CarStatus.isOtherComputer(it.address) }
-
 /** Codes grouped by the part of the car their computer looks after, in [Dtc.System] order. */
 fun bySystem(codes: List<Dtc>): List<Pair<Dtc.System, List<Dtc>>> =
     codes.groupBy { it.system }.entries.sortedBy { it.key.ordinal }.map { it.key to it.value }
@@ -231,6 +219,12 @@ fun urgencyOf(code: String, kind: Dtc.Kind): Urgency = when {
 
 /** A code clear (Mode 04) reaches only the emissions computers: said wherever the others' codes are shown with it. */
 const val CLEAR_REACH = "Clearing reaches the engine and gearbox only. The brakes, airbags and body keep their codes."
+
+/** Said offline under codes from the last "Check other computers", which are kept after disconnecting. */
+const val FROM_LAST_CONNECTION = "The brakes, airbags and body codes are from the last connection."
+
+/** Share of the screen width an area row's state may take, so the area's name keeps room. */
+private const val AREA_DETAIL_MAX_WIDTH = 0.45
 
 /** Said under a code whose computer has its warning light on for it. */
 const val WARNING_LIGHT_ON = "Its warning light is on"
@@ -443,14 +437,14 @@ class HomeScreen(a: MainActivity) : Screen(a) {
     private var battery: Pair<ReadingTile, TickBar>? = null
 
     override fun build(): View = with(ui) {
-        val others = otherWarnings()
-        // the other computers' codes count too, but never make the card "serious": its serious words are about the engine
-        val level = CarStatus.overall().let { if (it == Level.GOOD && others.isNotEmpty()) Level.ATTENTION else it }
-        val count = CarStatus.issueCount + others.size
+        val others = CarStatus.otherWarnings()
+        // the other computers' codes count too, at the same level as their Health card
+        val level = CarStatus.overallWithOthers(others)
+        val count = CarStatus.totalIssueCount(others)
         val connected = a.ctl.state == State.CONNECTED
         val checks = currentCarChecks()
         page(gap = 0) {
-            add(topBar(others.isNotEmpty()))
+            add(topBar(level, count))
             alertBanners(a)?.let { add(it).gapAbove(dp(16)) } // driving alerts first: they can need action now
             autoConnectNotice()?.let { add(it).gapAbove(dp(12)) }
             add(carTitle()).gapAbove(dp(24))
@@ -513,7 +507,7 @@ class HomeScreen(a: MainActivity) : Screen(a) {
 
             // warnings
             if (CarStatus.scanned || Session.computerScan != null) {
-                val list = allWarnings()
+                val list = CarStatus.allWarnings()
                 val car = CodeCar.current()
                 add(sectionTitle("Warnings", list.size, "View all") { a.push(CodesScreen(a)) }).gapAbove(dp(20))
                 if (list.isEmpty()) add(noWarningsCard("No warnings. Nice."))
@@ -525,7 +519,7 @@ class HomeScreen(a: MainActivity) : Screen(a) {
     }
 
     /** Profile on the left; share (after a check) and warnings on the right. */
-    private fun Ui.topBar(otherCodes: Boolean): View = hbox(8) {
+    private fun Ui.topBar(level: Level, count: Int): View = hbox(8) {
         add(FrameLayout(c).apply {
             background = pressable(shape(color(R.color.stroke), 22f))
             addView(icon(R.drawable.ic_user, R.color.text, 18), FrameLayout.LayoutParams(dp(18), dp(18), Gravity.CENTER))
@@ -538,8 +532,8 @@ class HomeScreen(a: MainActivity) : Screen(a) {
         if (CarStatus.scanned) add(roundButton(R.drawable.ic_share, "Share report") { a.share(reportText(a), "Share report") })
         add(FrameLayout(c).apply {
             addView(roundButton(R.drawable.ic_bell, "Warnings") { a.push(CodesScreen(a)) })
-            if (Session.alerts.isNotEmpty() || CarStatus.issueCount > 0 || otherCodes) {
-                val alertColor = if (Session.alerts.any { it.critical } || CarStatus.overall() == Level.CRITICAL) R.color.red else R.color.amber
+            if (Session.alerts.isNotEmpty() || count > 0) {
+                val alertColor = if (Session.alerts.any { it.critical } || level == Level.CRITICAL) R.color.red else R.color.amber
                 addView(dot(color(alertColor), 7), FrameLayout.LayoutParams(dp(7), dp(7), Gravity.TOP or Gravity.END).apply {
                     topMargin = dp(11); rightMargin = dp(12)
                 })
@@ -615,7 +609,7 @@ class HomeScreen(a: MainActivity) : Screen(a) {
     }
 
     private fun openWarning(code: String) {
-        val kind = warningList().firstOrNull { it.code == code }?.kind ?: Dtc.Kind.STORED
+        val kind = CarStatus.warningList().firstOrNull { it.code == code }?.kind ?: Dtc.Kind.STORED
         a.push(FaultScreen(a, code, kind))
     }
 
@@ -712,21 +706,22 @@ class HomeScreen(a: MainActivity) : Screen(a) {
         }
     }
 
-    /** [others]: the other computers' codes (ABS, airbags…); one with its warning light on is named. */
+    /** [others]: the other computers' codes (ABS, airbags…); when they alone make it serious, their systems are named. */
     private fun bodyText(l: Level, connected: Boolean, others: List<Dtc>): String = when (l) {
         // once the other computers answered with no codes, the brakes' electronics are covered too
-        Level.GOOD -> if (CarStatus.otherComputers()?.level == Level.GOOD) "Nothing wrong. This doesn't cover tyres or brake wear."
+        Level.GOOD -> if (CarStatus.otherComputers(others)?.level == Level.GOOD) "Nothing wrong. This doesn't cover tyres or brake wear."
             else "Nothing wrong. This doesn't cover brakes or tyres."
-        Level.ATTENTION -> {
-            val lit = others.firstOrNull { it.warningLightOn == true }
-            when {
-                CarStatus.lightOnUnread -> "Check-engine light is on. Tap Check my car to see why."
-                lit != null -> "A warning light is on for the ${CarStatus.systemWords(listOf(lit.system))}. Get it checked soon."
-                else -> "Nothing urgent. See a mechanic in the next few weeks."
+        Level.ATTENTION -> if (CarStatus.lightOnUnread) "Check-engine light is on. Tap Check my car to see why."
+            else "Nothing urgent. See a mechanic in the next few weeks."
+        Level.CRITICAL -> when {
+            CarStatus.coolantLevel() == Level.CRITICAL -> "Your engine is running hot. Stop when it's safe and let it cool."
+            // serious because of the brakes, airbags or body: name them, since the engine itself is fine
+            CarStatus.seriousOnlyElsewhere(others) -> {
+                val serious = others.filter { it.kind == Dtc.Kind.STORED || it.warningLightOn == true }
+                "The ${CarStatus.systemWords(serious.map { it.system })} reported a fault. Get it checked soon."
             }
+            else -> "Your engine isn't running smoothly. See a mechanic today."
         }
-        Level.CRITICAL -> if (CarStatus.coolantLevel() == Level.CRITICAL) "Your engine is running hot. Stop when it's safe and let it cool."
-            else "Your engine isn't running smoothly. See a mechanic today."
         Level.UNKNOWN -> if (connected) "Tap Check my car to start." else "Plug in your adapter and tap Check my car."
     }
 
@@ -799,10 +794,14 @@ class HealthScreen(a: MainActivity) : Screen(a) {
 
             add(areaRow("Engine performance", R.drawable.ic_gauge, perf) { a.push(LiveScreen(a)) }).gapAbove(dp(12))
             // ABS, airbags, body: "Not checked yet" until they're read, so no codes elsewhere never reads as all fine
-            val other = CarStatus.otherComputers()
+            val others = CarStatus.otherWarnings()
+            val other = CarStatus.otherComputers(others)
             if (other != null) add(areaRow(other.name, other.iconRes, other) { a.push(CodesScreen(a)) }).gapAbove(dp(12))
+            // no warnings: say what that covers, so it doesn't read as the whole car being fine
+            if (CarStatus.scanned && CarStatus.allWarnings().isEmpty())
+                add(note(CarStatus.checkedLine()).apply { setPadding(dp(8), 0, dp(8), 0) }).gapAbove(dp(8))
 
-            val todos = todos(areas, other)
+            val todos = todos(areas, other, others)
             val nothingKnown = areas.all { it.level == Level.UNKNOWN }
             // "What to do" only when there is something to do; nothing at all otherwise
             if (todos.isNotEmpty()) {
@@ -870,7 +869,10 @@ class HealthScreen(a: MainActivity) : Screen(a) {
         background = pressable(shape(color(R.color.surface), 24f))
         add(icon(iconRes, R.color.text, 18))
         add(text(title, 15f), weight = 1f)
-        add(text(area.detail, 12f, CarStatus.textColor(area.level), Ui.Weight.MEDIUM, maxLines = 2).apply { gravity = Gravity.END })
+        // capped, so a long state ("Not reachable on this make") wraps instead of squeezing the title on a small phone
+        add(text(area.detail, 12f, CarStatus.textColor(area.level), Ui.Weight.MEDIUM, maxLines = 2).apply {
+            gravity = Gravity.END; maxWidth = (resources.displayMetrics.widthPixels * AREA_DETAIL_MAX_WIDTH).toInt()
+        })
         add(icon(R.drawable.ic_chevron, R.color.muted, 16))
         contentDescription = "$title: ${area.detail}"
         isClickable = true; setOnClickListener { onClick() }
@@ -888,7 +890,7 @@ class HealthScreen(a: MainActivity) : Screen(a) {
         Motion.pressable(this)
     }
 
-    private fun todos(areas: List<CarStatus.Area>, other: CarStatus.Area?): List<Todo> {
+    private fun todos(areas: List<CarStatus.Area>, other: CarStatus.Area?, others: List<Dtc>): List<Todo> {
         val out = mutableListOf<Todo>()
         val red = Triple(R.color.red_text, R.color.red_bg, R.color.red)
         val amber = Triple(R.color.amber_text, R.color.amber_bg, R.color.amber)
@@ -903,8 +905,8 @@ class HealthScreen(a: MainActivity) : Screen(a) {
         else if (engineCodes.isNotEmpty()) todo("Get the engine checked", "In the next few weeks", R.drawable.ic_tt_engine, amber) { a.push(CodesScreen(a)) }
         if (codes.any { it.startsWith("P04") }) todo("Get the exhaust checked", "In the next few weeks", R.drawable.ic_cloud, amber) { a.push(CodesScreen(a)) }
         if (other != null && (other.level == Level.CRITICAL || other.level == Level.ATTENTION)) {
-            val lit = otherWarnings().any { it.warningLightOn == true }
-            todo("Get the ${CarStatus.systemWords(otherWarnings().map { it.system })} checked", if (lit) "A warning light is on" else "Codes from their own computers",
+            val lit = others.any { it.warningLightOn == true }
+            todo("Get the ${CarStatus.systemWords(others.map { it.system })} checked", if (lit) "A warning light is on" else "Codes from their own computers",
                 other.iconRes, if (other.level == Level.CRITICAL) red else amber) { a.push(CodesScreen(a)) }
         }
         val battery = areas[1]
@@ -1157,8 +1159,8 @@ class CodesScreen(a: MainActivity) : Screen(a) {
 
     override fun build(): View = with(ui) {
         val connected = a.ctl.state == State.CONNECTED
-        val emissions = warningList()
-        val list = allWarnings()
+        val emissions = CarStatus.warningList()
+        val list = CarStatus.allWarnings()
         val scan = Session.computerScan
         val checks = currentCarChecks()
         val car = CodeCar.current()
@@ -1180,6 +1182,9 @@ class CodesScreen(a: MainActivity) : Screen(a) {
                         }
                         val kinds = list.map { it.kind }.toSet()
                         add(note(KIND_NOTES.filterKeys { it in kinds }.values.joinToString(" ")).apply { setPadding(dp(8), 0, dp(8), 0) })
+                        // offline, the other computers' codes are the last connection's read (kept like the VIN)
+                        if (scan != null && !connected && list.any { CarStatus.isOtherComputer(it.address) })
+                            add(note(FROM_LAST_CONNECTION).apply { setPadding(dp(8), 0, dp(8), 0) })
                     }
                 }
                 add(checkedCard(connected, scan, emissions))
@@ -1241,7 +1246,6 @@ class CodesScreen(a: MainActivity) : Screen(a) {
             if (silentEngine.isNotEmpty())
                 notes += "${silentEngine.size} more ${if (silentEngine.size == 1) "address" else "addresses"} in the engine range " +
                     "didn't answer: most cars have only one or two computers there."
-            if (lastConnection) notes += "From the last connection."
         }
         notes.forEach { add(note(it).apply { setPadding(0, dp(8), 0, 0) }) }
 
@@ -1263,7 +1267,7 @@ class CodesScreen(a: MainActivity) : Screen(a) {
     }
 
     // VEHICLE: the VIN arrives a moment after connecting, and gives maker-specific codes their meaning
-    override fun refreshesOn(e: Ev) = e in setOf(Ev.STATE, Ev.CODES, Ev.SCAN, Ev.CLEARED, Ev.MODULES, Ev.VEHICLE, Ev.HISTORY)
+    override fun refreshesOn(e: Ev) = e in setOf(Ev.STATE, Ev.CODES, Ev.SCAN, Ev.CLEARED, Ev.MODULES, Ev.VEHICLE, Ev.HISTORY, Ev.CARS)
 }
 
 // Warning detail ---------------------------------------------------------------------------------
@@ -1278,7 +1282,7 @@ class FaultScreen(a: MainActivity, private val code: String, private val kind: D
 
     override fun build(): View = with(ui) {
         val u = urgencyOf(code, kind)
-        val list = allWarnings()
+        val list = CarStatus.allWarnings()
         val index = list.indexOfFirst { it.code == code && it.kind == kind && it.address == address }
         val dtc = list.getOrNull(index)
         val fromComputer = address != null
@@ -1337,9 +1341,13 @@ class FaultScreen(a: MainActivity, private val code: String, private val kind: D
                     })
                     add(vbox {
                         // the other computers' codes aren't in the saved checks: say which computer, and its light
-                        if (dtc != null && fromComputer) {
-                            fact("Read from", dtc.module)
-                            fact("Warning light", if (dtc.warningLightOn == true) "On" else "Off")
+                        if (fromComputer) {
+                            // gone after a later read (an engine-range code a code scan has newer word on): no stale facts
+                            if (dtc == null) fact("Now", "No longer reported")
+                            else {
+                                fact("Read from", dtc.module)
+                                fact("Warning light", if (dtc.warningLightOn == true) "On" else "Off")
+                            }
                         } else {
                             val seen = firstSeen(code, currentCarChecks())
                             fact("Found", seen?.let { dayTimeLabel(it) } ?: "Today")
@@ -1411,5 +1419,5 @@ class FaultScreen(a: MainActivity, private val code: String, private val kind: D
         })
     }
 
-    override fun refreshesOn(e: Ev) = e in setOf(Ev.FREEZE, Ev.STATE, Ev.VEHICLE, Ev.CODES, Ev.HISTORY)
+    override fun refreshesOn(e: Ev) = e in setOf(Ev.FREEZE, Ev.STATE, Ev.VEHICLE, Ev.CODES, Ev.HISTORY, Ev.CARS)
 }

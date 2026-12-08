@@ -142,6 +142,48 @@ object CarStatus {
         return (emissions + extra).sortedBy { it.kind.ordinal }.distinctBy { it.code to it.address }
     }
 
+    /**
+     * Every warning code from the last emissions scan, once each, stored first. A car often reports a code as
+     * both confirmed and seen once (and two computers can report the same one): it keeps the most
+     * serious kind, so lists match the issue count.
+     */
+    fun warningList(): List<Dtc> = Session.dtcList.ifEmpty {
+        stored.map { Dtc(it, Dtc.Kind.STORED, "") } + pending.map { Dtc(it, Dtc.Kind.PENDING, "") } +
+            Session.permanent.map { Dtc(it, Dtc.Kind.PERMANENT, "") }
+    }.sortedBy { it.kind.ordinal }.distinctBy { it.code }
+
+    /**
+     * Every warning code: the emissions scan's ([warningList]) and those read from each computer with "Check other
+     * computers" ([Session.computerScan]), most serious kind first. See [mergeWarnings].
+     */
+    fun allWarnings(): List<Dtc> = mergeWarnings(warningList(), Session.computerScan?.codes.orEmpty())
+
+    /** The codes from the computers a normal check doesn't reach (ABS, airbags, body, instruments). */
+    fun otherWarnings(): List<Dtc> = allWarnings().filter { isOtherComputer(it.address) }
+
+    /**
+     * The car's overall level with the other computers' codes counted: [overall] for the engine, raised to
+     * [otherComputersLevel] when that is more serious (and used alone when only the other computers were read).
+     * Everything that states one overall status (Home, the bell, the shared report) uses this, so they agree
+     * with the Health card.
+     */
+    fun overallWithOthers(others: List<Dtc> = otherWarnings()): Level {
+        val engine = overall()
+        if (others.isEmpty()) return engine
+        val fromOthers = otherComputersLevel(others)
+        return when {
+            engine == Level.CRITICAL || fromOthers == Level.CRITICAL -> Level.CRITICAL
+            else -> Level.ATTENTION // the other computers' codes are at least worth a look, whatever the engine says
+        }
+    }
+
+    /** True when the overall level is serious only because of the other computers (the engine itself isn't). */
+    fun seriousOnlyElsewhere(others: List<Dtc> = otherWarnings()): Boolean =
+        overall() != Level.CRITICAL && overallWithOthers(others) == Level.CRITICAL
+
+    /** [issueCount] plus the other computers' codes: the number beside [overallWithOthers]. */
+    fun totalIssueCount(others: List<Dtc> = otherWarnings()): Int = issueCount + others.size
+
     /** Red when a code is confirmed or has its computer's warning light on, amber for pending only, green for none. */
     fun otherComputersLevel(codes: List<Dtc>): Level = when {
         codes.any { it.kind == Dtc.Kind.STORED || it.warningLightOn == true } -> Level.CRITICAL
@@ -157,7 +199,7 @@ object CarStatus {
      * The other computers as a health area, or null when there's nothing to say yet (no code scan and no
      * computer read). "Not checked yet" until they're read, so no codes there never reads as all fine.
      */
-    fun otherComputers(): Area? {
+    fun otherComputers(codes: List<Dtc> = otherWarnings()): Area? {
         val scan = Session.computerScan
         fun area(level: Level, detail: String) = Area(OTHER_COMPUTERS, level, detail, R.drawable.ic_wrench, Target.CODES)
         if (scan == null) return when {
@@ -165,7 +207,6 @@ object CarStatus {
             scanned -> area(Level.UNKNOWN, "Not checked yet")
             else -> null
         }
-        val codes = otherWarnings()
         val asked = otherReports()
         return when {
             codes.isNotEmpty() -> area(otherComputersLevel(codes), plural(codes.size, "warning"))

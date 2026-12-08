@@ -87,7 +87,6 @@ private fun groupTitle(ms: Long, now: Long = System.currentTimeMillis()): String
     return SimpleDateFormat(if (sameYear) "LLLL" else "LLLL yyyy", Locale.getDefault()).format(Date(ms))
 }
 
-
 private fun kindLabel(k: Dtc.Kind) = when (k) {
     Dtc.Kind.STORED -> "Confirmed"
     Dtc.Kind.PENDING -> "Seen once"
@@ -413,10 +412,10 @@ class CheckDetailScreen(a: MainActivity, private val opened: CheckRecord) : Scre
                     add(text("Warnings found", 15f, weight = Ui.Weight.MEDIUM))
                     add(text(r.dtcs.map { it.code }.distinct().size.toString(), 15f, R.color.muted))
                 })
-                add(codesList(r, diff, cameBack, CodeCar.of(r, a.ctl.cars().associateBy { it.id })))
+                val cars = a.ctl.cars()
+                add(codesList(r, diff, cameBack, CodeCar.of(r, cars.associateBy { it.id })))
                 readingsCard(r)?.let { add(it) }
                 if (prev != null) add(linkRow(R.drawable.ic_clock, "Check before", checkTime(prev.timeMs)) { a.push(CheckDetailScreen(a, prev)) })
-                val cars = a.ctl.cars()
                 if (!r.demo && cars.isNotEmpty()) {
                     val under = cars.firstOrNull { it.id == r.carId }?.name ?: "None"
                     add(linkRow(R.drawable.ic_pin, "Car", under) { moveSheet(r, cars) })
