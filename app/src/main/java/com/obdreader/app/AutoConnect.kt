@@ -90,8 +90,40 @@ object AutoConnect {
     /**
      * What auto-connect on launch does: try [tries] in order, stopping at the first that connects; [skipped]
      * are the adapters left out and why (logged). [tries] empty = connect to nothing, because of [wait].
+     * [beyondCap] = candidates not looked at because [MAX_TRIES] were already planned (logged).
      */
-    data class Plan(val tries: List<Adapter>, val skipped: List<Pair<Adapter, Skip>>, val wait: Skip?)
+    data class Plan(
+        val tries: List<Adapter>,
+        val skipped: List<Pair<Adapter, Skip>>,
+        val wait: Skip?,
+        val beyondCap: List<Adapter> = emptyList(),
+    )
+
+    /**
+     * One auto-connect, going from adapter to adapter: [next] gives the first, [failed] says what to do
+     * when one fails. Not thread-safe: the controller uses it on the main thread only. Pure.
+     * @param startedMs when it began, on a clock that doesn't jump (the controller uses elapsed real time).
+     */
+    class Run(tries: List<Adapter>, private val startedMs: Long) {
+        private val remaining = ArrayDeque(tries)
+        private val tried = mutableListOf<String>()
+
+        /** What to do after a failed try. */
+        sealed class Step {
+            data class TryNext(val adapter: Adapter) : Step()
+            /** Stop: go offline with [detail]; [untried] were left because time ran out (logged). */
+            data class GiveUp(val detail: String, val untried: List<Adapter>) : Step()
+        }
+
+        /** The next adapter to try, or null when none is left. */
+        fun next(): Adapter? = remaining.removeFirstOrNull()?.also { tried += it.name }
+
+        /** The try in progress failed for [reason] at [nowMs]: the next adapter, while [mayTryAnother], else give up. */
+        fun failed(reason: String, nowMs: Long): Step {
+            if (remaining.isNotEmpty() && mayTryAnother(startedMs, nowMs)) return Step.TryNext(next()!!)
+            return Step.GiveUp(failureDetail(reason, tried), remaining.toList())
+        }
+    }
 
     /**
      * Whether to connect on launch. Pure, so the rules are easy to check:
@@ -171,8 +203,9 @@ object AutoConnect {
         }
         val tries = mutableListOf<Adapter>()
         val skipped = mutableListOf<Pair<Adapter, Skip>>()
+        val beyondCap = mutableListOf<Adapter>()
         for (adapter in candidates) {
-            if (tries.size >= maxTries) break
+            if (tries.size >= maxTries) { beyondCap += adapter; continue }
             val onWifi = adapter.wifi?.let(onAdapterWifi) == true
             when (val d = decide(true, adapter, hasPermission, bluetoothOn, pairedAddresses, true, onWifi, usbPlugged)) {
                 is Decision.Connect -> tries += adapter
@@ -180,7 +213,7 @@ object AutoConnect {
             }
         }
         // nothing to try: the best candidate's reason, as with a single remembered adapter
-        return Plan(tries, skipped, if (tries.isEmpty()) skipped.first().second else null)
+        return Plan(tries, skipped, if (tries.isEmpty()) skipped.first().second else null, beyondCap)
     }
 
     /** Whether another adapter may still be tried, auto-connect having begun at [startedMs]. Pure. */
@@ -188,10 +221,11 @@ object AutoConnect {
 
     /**
      * The state detail when auto-connect gave up: [reason] is why the last adapter failed; with more than
-     * one [tried], their names follow. Always starts "Couldn't connect automatically:". Pure.
+     * one [tried], their names follow (a name shared by two adapters once). Always starts
+     * "Couldn't connect automatically:". Pure.
      */
     fun failureDetail(reason: String, tried: List<String>): String =
-        "Couldn't connect automatically: $reason" + if (tried.size > 1) " (tried ${tried.joinToString()})" else ""
+        "Couldn't connect automatically: $reason" + if (tried.size > 1) " (tried ${tried.distinct().joinToString()})" else ""
 
     /**
      * A name for an adapter known only by its [key] (e.g. a car's adapter restored from a backup, or last

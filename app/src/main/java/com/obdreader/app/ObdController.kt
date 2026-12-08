@@ -15,6 +15,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.content.Intent
 import android.bluetooth.le.ScanCallback
 import android.bluetooth.le.ScanResult
@@ -372,7 +373,12 @@ object ObdController {
      * for it; a refusal ends in [ObdView.onConnectFailed]. No Bluetooth permission needed. While connected,
      * unplugging it disconnects ("USB adapter unplugged"). Throws if used before [attach].
      */
-    fun connectUsb(device: UsbDevice) = connectUsb(device, quiet = false)
+    fun connectUsb(device: UsbDevice) {
+        // the user's choice ends auto-connect now: it may first wait for Android's permission answer, and
+        // auto-connect's next try would otherwise drop that wait (the other connects reach runConnect at once)
+        autoRun = null
+        connectUsb(device, quiet = false)
+    }
 
     private fun connectUsb(device: UsbDevice, quiet: Boolean, keepIds: Boolean = false) {
         val ctx = requireContext("connectUsb")
@@ -403,7 +409,9 @@ object ObdController {
      * try while still CONNECTING: its failure goes through [runConnect] so auto-connect moves on.
      */
     private fun failConnect(reason: String, quiet: Boolean, keepIds: Boolean) {
-        if (!keepIds && !quiet && state != State.OFFLINE) { // connected, or another connection is being made
+        // connected, or another connection is being made; a quiet attempt still CONNECTING is auto-connect's own
+        // try, whose failure must reach runConnect to move on, but never tears down a live connection
+        if (!keepIds && state != State.OFFLINE && (!quiet || state == State.CONNECTED)) {
             Session.log("Couldn't connect to the USB adapter: $reason")
             if (!quiet) emit { it.onConnectFailed(reason) }
             return
@@ -615,6 +623,7 @@ object ObdController {
     fun forgetAdapter() {
         val ctx = requireContext("forgetAdapter")
         AutoConnect.forget(ctx, CheckHistory.cars(ctx).map { it.adapterKey })
+        autoRun = null // an auto-connect going now tries no more of them (the attempt under way may finish)
     }
 
     /**
@@ -649,13 +658,11 @@ object ObdController {
 
     /**
      * Auto-connect on launch, or when a known USB cable is plugged in, while it goes from one adapter to the
-     * next: those still to try, when it began, and the names tried so far. Main thread; null when none is
-     * running. A user's connect or disconnect ends it ([runConnect], [disconnect]).
+     * next. Main thread; null when none is running. The user's own connect, a disconnect, Forget and closing
+     * the app end it (the public connect calls, [runConnect], [disconnect], [forgetAdapter], [shutdown]).
+     * A USB cable that needs the user's permission waits for the answer, however long, unless cancelled.
      */
-    private class AutoConnectRun(val remaining: ArrayDeque<AutoConnect.Adapter>, val startedMs: Long) {
-        val tried = mutableListOf<String>()
-    }
-    private var autoRun: AutoConnectRun? = null
+    private var autoRun: AutoConnect.Run? = null
 
     /**
      * Try [candidates] quietly, one after the other, by [AutoConnect.plan]: at most [AutoConnect.MAX_TRIES]
@@ -674,17 +681,18 @@ object ObdController {
             onAdapterWifi = { WifiNetworks.onAdapterLikeWifi(networks, it) },
             usbPlugged = usb.map { it.key }.toSet())
         plan.skipped.forEach { (a, skip) -> Session.log("Auto-connect: not trying ${a.name}: ${skip.reason}") }
+        if (plan.beyondCap.isNotEmpty()) {
+            Session.log("Auto-connect: not trying ${plan.beyondCap.joinToString { it.name }}: at most ${AutoConnect.MAX_TRIES} are tried")
+        }
         plan.wait?.let { Session.log("Auto-connect skipped: ${it.reason}"); return }
-        autoRun = AutoConnectRun(ArrayDeque(plan.tries), System.currentTimeMillis())
-        tryNextAdapter(ctx)
+        val run = AutoConnect.Run(plan.tries, SystemClock.elapsedRealtime()) // a clock that doesn't jump
+        autoRun = run
+        run.next()?.let { tryAdapter(ctx, it) }
     }
 
-    /** Start [autoRun]'s next attempt; an adapter gone since the plan counts as a failed try. Main thread. */
+    /** Start an auto-connect attempt on [next]; an adapter gone since the plan counts as a failed try. Main thread. */
     @SuppressLint("MissingPermission") // only adapters the plan found reachable, which needs the permission
-    private fun tryNextAdapter(ctx: Context) {
-        val run = autoRun ?: return
-        val next = run.remaining.removeFirstOrNull() ?: return
-        run.tried += next.name
+    private fun tryAdapter(ctx: Context, next: AutoConnect.Adapter) {
         Session.log("Auto-connecting to ${next.name}…")
         val bluetooth = ctx.getSystemService(BluetoothManager::class.java)?.adapter
         val wifi = next.wifi
@@ -706,13 +714,19 @@ object ObdController {
      */
     private fun autoTryFailed(ctx: Context, reason: String) {
         Session.log("Auto-connect failed: $reason")
-        val run = autoRun
-        if (run != null && run.remaining.isNotEmpty()) {
-            if (AutoConnect.mayTryAnother(run.startedMs, System.currentTimeMillis())) { tryNextAdapter(ctx); return }
-            Session.log("Auto-connect: out of time, not trying ${run.remaining.joinToString { it.name }}")
+        val run = autoRun ?: run {
+            // ended meanwhile (e.g. Forget) while its last attempt was still going
+            setState(State.OFFLINE, AutoConnect.failureDetail(reason, emptyList()))
+            return
         }
-        autoRun = null
-        setState(State.OFFLINE, AutoConnect.failureDetail(reason, run?.tried.orEmpty()))
+        when (val step = run.failed(reason, SystemClock.elapsedRealtime())) {
+            is AutoConnect.Run.Step.TryNext -> tryAdapter(ctx, step.adapter)
+            is AutoConnect.Run.Step.GiveUp -> {
+                if (step.untried.isNotEmpty()) Session.log("Auto-connect: out of time, not trying ${step.untried.joinToString { it.name }}")
+                autoRun = null
+                setState(State.OFFLINE, step.detail)
+            }
+        }
     }
 
     /** After a successful real connection: this is the adapter to auto-connect to next time. */

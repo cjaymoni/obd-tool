@@ -358,7 +358,44 @@ private fun multiCarChecks() {
     check("plan: a cap below 1 is refused",
         try { plan(all, maxTries = 0); false } catch (e: IllegalArgumentException) { true })
 
+    check("plan: candidates past the cap are listed as not tried",
+        keys(plan(all).beyondCap) == listOf(usbKey, c) && plan(all.take(2)).beyondCap.isEmpty())
+
+    // one run, from adapter to adapter
+    val three = all.take(3)
+    val cutoff = AutoConnect.NEW_TRY_CUTOFF_MS
+    AutoConnect.Run(three, 0).let { run ->
+        check("run: starts with the first adapter", run.next() == three[0])
+        check("run: a failure moves to the next", run.failed("timeout", 1_000) == AutoConnect.Run.Step.TryNext(three[1]))
+        check("run: then the third", run.failed("timeout", 2_000) == AutoConnect.Run.Step.TryNext(three[2]))
+        check("run: all three failed: one detail naming them, the last reason",
+            run.failed("socket closed", 3_000) == AutoConnect.Run.Step.GiveUp(
+                "Couldn't connect automatically: socket closed (tried OBDII, Vgate, Wi-Fi)", emptyList()))
+    }
+    AutoConnect.Run(three, 0).let { run ->
+        run.next()
+        check("run: out of time with tries left: gives up, the rest not tried",
+            run.failed("timeout", cutoff) == AutoConnect.Run.Step.GiveUp("Couldn't connect automatically: timeout", three.drop(1)))
+    }
+    AutoConnect.Run(three, 0).let { run ->
+        run.next()
+        check("run: just inside the time: the next one", run.failed("timeout", cutoff - 1) == AutoConnect.Run.Step.TryNext(three[1]))
+        check("run: an adapter gone since the plan counts as a try",
+            run.failed("Vgate isn't paired or Bluetooth is off", cutoff - 1) == AutoConnect.Run.Step.TryNext(three[2]))
+    }
+    AutoConnect.Run(emptyList(), 0).let { run ->
+        check("run: nothing to try: no first adapter, and a failure gives up plainly",
+            run.next() == null && run.failed("x", 0) == AutoConnect.Run.Step.GiveUp("Couldn't connect automatically: x", emptyList()))
+    }
+    AutoConnect.Run(listOf(Adapter(a, "OBDII")), 0).let { run ->
+        run.next()
+        check("run: a single adapter says what it always said",
+            run.failed("read failed", 10) == AutoConnect.Run.Step.GiveUp("Couldn't connect automatically: read failed", emptyList()))
+    }
+
     // time, failure text and names
+    check("failure: two adapters with the same name are named once",
+        AutoConnect.failureDetail("timeout", listOf("OBDII", "OBDII")) == "Couldn't connect automatically: timeout (tried OBDII)")
     check("time: another try within the cut-off, none after",
         AutoConnect.mayTryAnother(1_000, 1_000 + AutoConnect.NEW_TRY_CUTOFF_MS - 1) &&
             !AutoConnect.mayTryAnother(1_000, 1_000 + AutoConnect.NEW_TRY_CUTOFF_MS))
