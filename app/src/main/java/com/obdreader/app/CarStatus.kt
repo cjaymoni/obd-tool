@@ -39,6 +39,9 @@ object CarStatus {
     fun batteryVolts(): Double? =
         History.latest(MODULE_VOLTAGE, 120_000) ?: Session.battery.filter { it.isDigit() || it == '.' }.toDoubleOrNull()
 
+    /** True while [batteryVolts] comes from a live reading (false = the adapter's reading at connect, or none). */
+    fun batteryIsLive(): Boolean = History.latest(MODULE_VOLTAGE, 120_000) != null
+
     private val engineRunning: Boolean get() = (rpm() ?: 0.0) > 400
 
     fun batteryLevel(v: Double? = batteryVolts()): Level = when {
