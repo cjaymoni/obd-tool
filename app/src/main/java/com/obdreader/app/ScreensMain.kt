@@ -210,6 +210,17 @@ fun isSeriousCode(code: String) = code.startsWith("P030") || code.startsWith("P0
  */
 data class Urgency(val step: Int, val label: String, val fg: Int, val bg: Int, val dot: Int)
 
+/**
+ * A code's urgency. One from the other computers (ABS, airbags…) follows [CarStatus.otherComputersLevel], the
+ * rule their Health card and Home's level use, so the code's own card and detail agree with them.
+ */
+fun urgencyOf(d: Dtc): Urgency {
+    if (!CarStatus.isOtherComputer(d.address)) return urgencyOf(d.code, d.kind)
+    return if (CarStatus.otherComputersLevel(listOf(d)) == Level.CRITICAL)
+        Urgency(2, "Get it checked soon", R.color.red_text, R.color.red_bg, R.color.red)
+    else Urgency(0, "Seen once", R.color.amber_text, R.color.amber_bg, R.color.amber)
+}
+
 fun urgencyOf(code: String, kind: Dtc.Kind): Urgency = when {
     isSeriousCode(code) && kind != Dtc.Kind.PERMANENT -> Urgency(2, "See a mechanic today", R.color.red_text, R.color.red_bg, R.color.red)
     kind == Dtc.Kind.STORED -> Urgency(1, "Check soon", R.color.amber_text, R.color.amber_bg, R.color.amber)
@@ -290,7 +301,7 @@ fun isQuietMeaning(info: DtcDescriptions.Info): Boolean = !info.known || info.fr
  * always names its system, so it never reads as an engine warning.
  */
 fun Ui.warningCard(a: MainActivity, d: Dtc, whenText: String?, showModule: Boolean = false, car: CodeCar = CodeCar.current()): View {
-    val u = urgencyOf(d.code, d.kind)
+    val u = urgencyOf(d)
     val info = car.info(d.code)
     val meaning = info.description.replaceFirstChar { it.uppercase() }
     val where = when {
@@ -514,6 +525,8 @@ class HomeScreen(a: MainActivity) : Screen(a) {
                 else add(vbox(8) {
                     list.take(3).forEach { d -> add(warningCard(a, d, whenSeen(d, checks), car = car)) }
                 })
+                // offline, the other computers' codes are the last connection's read (as on Codes)
+                if (!connected && others.isNotEmpty()) add(note(FROM_LAST_CONNECTION).apply { setPadding(dp(8), 0, dp(8), 0) }).gapAbove(dp(8))
             }
         }
     }
@@ -701,7 +714,7 @@ class HomeScreen(a: MainActivity) : Screen(a) {
         else -> when (l) {
             Level.GOOD -> "warnings"
             Level.ATTENTION -> if (n == 1) "warning to look at" else "warnings to look at"
-            Level.CRITICAL -> if (n <= 1) "serious warning" else "warnings, one serious"
+            Level.CRITICAL -> if (n <= 1) "serious warning" else "warnings, at least one serious"
             Level.UNKNOWN -> "" // not shown: the card uses a headline instead
         }
     }
@@ -1281,10 +1294,10 @@ class FaultScreen(a: MainActivity, private val code: String, private val kind: D
     private var showAllFreeze = false
 
     override fun build(): View = with(ui) {
-        val u = urgencyOf(code, kind)
         val list = CarStatus.allWarnings()
         val index = list.indexOfFirst { it.code == code && it.kind == kind && it.address == address }
         val dtc = list.getOrNull(index)
+        val u = dtc?.let { urgencyOf(it) } ?: urgencyOf(code, kind)
         val fromComputer = address != null
         // the freeze frame is the engine's, from the emissions scan: never shown for a code read from one computer
         val freeze = Session.freezeFrame?.takeIf {
