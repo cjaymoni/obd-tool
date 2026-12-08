@@ -610,12 +610,12 @@ class MainActivity : Activity(), ObdView {
 
     // ================================================================ helpers
 
-    /** Opens a web page in the phone's browser. */
-    fun openLink(url: String) {
+    /** Opens a web page in the phone's browser; with no browser, says so with [noBrowser]. */
+    fun openLink(url: String, noBrowser: String = "No browser found to open $url") {
         try {
             startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)))
         } catch (e: ActivityNotFoundException) {
-            toast("No browser found to open $url")
+            toast(noBrowser)
         }
     }
 

@@ -120,6 +120,134 @@ object CarStatus {
         return listOf(engine, battery, temp, perf, emissions)
     }
 
+    // ------------------------------------------------------------------ other computers (ABS, airbags, body…)
+
+    /** The Health row for the computers a normal check doesn't reach. */
+    const val OTHER_COMPUTERS = "Brakes, airbags and body"
+
+    /** Reply addresses of the standard diagnostic range (7E8–7EF): the computers the emissions scan reaches too. */
+    private val ENGINE_RANGE: Set<String> = AllComputers.STANDARD.map { it.reply }.toSet()
+
+    /** True for a computer outside the engine range (ABS, airbags, body, instruments), by its reply address. */
+    fun isOtherComputer(replyAddress: String?): Boolean = replyAddress != null && replyAddress !in ENGINE_RANGE
+
+    /**
+     * The emissions scan's codes plus those read from each computer, once each, most serious kind first. A code
+     * an engine-range computer also gave in the computer read shows once, as the emissions scan's (that one has
+     * the freeze frame and the history); the same code from two other computers shows under each.
+     */
+    fun mergeWarnings(emissions: List<Dtc>, fromComputers: List<Dtc>): List<Dtc> {
+        val emissionCodes = emissions.map { it.code }.toSet()
+        val extra = fromComputers.filter { isOtherComputer(it.address) || it.code !in emissionCodes }
+        return (emissions + extra).sortedBy { it.kind.ordinal }.distinctBy { it.code to it.address }
+    }
+
+    /**
+     * Every warning code from the last emissions scan, once each, stored first. A car often reports a code as
+     * both confirmed and seen once (and two computers can report the same one): it keeps the most
+     * serious kind, so lists match the issue count.
+     */
+    fun warningList(): List<Dtc> = Session.dtcList.ifEmpty {
+        stored.map { Dtc(it, Dtc.Kind.STORED, "") } + pending.map { Dtc(it, Dtc.Kind.PENDING, "") } +
+            Session.permanent.map { Dtc(it, Dtc.Kind.PERMANENT, "") }
+    }.sortedBy { it.kind.ordinal }.distinctBy { it.code }
+
+    /**
+     * Every warning code: the emissions scan's ([warningList]) and those read from each computer with "Check other
+     * computers" ([Session.computerScan]), most serious kind first. See [mergeWarnings].
+     */
+    fun allWarnings(): List<Dtc> = mergeWarnings(warningList(), Session.computerScan?.codes.orEmpty())
+
+    /** The codes from the computers a normal check doesn't reach (ABS, airbags, body, instruments). */
+    fun otherWarnings(): List<Dtc> = allWarnings().filter { isOtherComputer(it.address) }
+
+    /**
+     * The car's overall level with the other computers' codes counted: [overall] for the engine, raised to
+     * [otherComputersLevel] when that is more serious (and used alone when only the other computers were read).
+     * Everything that states one overall status (Home, the bell, the shared report) uses this, so they agree
+     * with the Health card.
+     */
+    fun overallWithOthers(others: List<Dtc> = otherWarnings()): Level {
+        val engine = overall()
+        if (others.isEmpty()) return engine
+        val fromOthers = otherComputersLevel(others)
+        return when {
+            engine == Level.CRITICAL || fromOthers == Level.CRITICAL -> Level.CRITICAL
+            else -> Level.ATTENTION // the other computers' codes are at least worth a look, whatever the engine says
+        }
+    }
+
+    /** True when the overall level is serious only because of the other computers (the engine itself isn't). */
+    fun seriousOnlyElsewhere(others: List<Dtc> = otherWarnings()): Boolean =
+        overall() != Level.CRITICAL && overallWithOthers(others) == Level.CRITICAL
+
+    /** [issueCount] plus the other computers' codes: the number beside [overallWithOthers]. */
+    fun totalIssueCount(others: List<Dtc> = otherWarnings()): Int = issueCount + others.size
+
+    /**
+     * How serious one code from the other computers (ABS, airbags, body, instruments) is: red only when that
+     * computer has its warning light on for it; confirmed with the light off, or pending, is amber. The one rule
+     * for these codes: the Health row, Home, the code's card and detail, the to-do and the report all go by it.
+     */
+    fun otherCodeLevel(d: Dtc): Level = if (d.warningLightOn == true) Level.CRITICAL else Level.ATTENTION
+
+    /** The other computers' codes together: the most serious of [otherCodeLevel], green for none. */
+    fun otherComputersLevel(codes: List<Dtc>): Level = when {
+        codes.any { otherCodeLevel(it) == Level.CRITICAL } -> Level.CRITICAL
+        codes.isNotEmpty() -> Level.ATTENTION
+        else -> Level.GOOD
+    }
+
+    /** The other computers asked in the last read of every computer (none before a read). */
+    private fun otherReports(): List<AllComputers.Report> =
+        Session.computerScan?.reports.orEmpty().filter { isOtherComputer(it.computer.reply) }
+
+    /**
+     * The other computers as a health area, or null when there's nothing to say yet (no code scan and no
+     * computer read). "Not checked yet" until they're read, so no codes there never reads as all fine.
+     */
+    fun otherComputers(codes: List<Dtc> = otherWarnings()): Area? {
+        val scan = Session.computerScan
+        fun area(level: Level, detail: String) = Area(OTHER_COMPUTERS, level, detail, R.drawable.ic_wrench, Target.CODES)
+        if (scan == null) return when {
+            ObdController.otherComputersUnavailable != null -> area(Level.UNKNOWN, "Can't be read on this car")
+            scanned -> area(Level.UNKNOWN, "Not checked yet")
+            else -> null
+        }
+        val asked = otherReports()
+        return when {
+            codes.isNotEmpty() -> area(otherComputersLevel(codes), plural(codes.size, "warning"))
+            asked.isEmpty() -> area(Level.UNKNOWN, "Not reachable on this make")
+            asked.none { it.outcome == AllComputers.Outcome.ANSWERED } -> area(Level.UNKNOWN, "Didn't answer")
+            else -> area(Level.GOOD, "No warnings")
+        }
+    }
+
+    /**
+     * One short line saying which computers a check covered, for a "no warnings" state: without it, no codes
+     * would read as all fine when the brakes and airbags were never asked.
+     */
+    fun checkedLine(): String {
+        val scan = Session.computerScan
+            ?: return if (ObdController.otherComputersUnavailable != null) "Only the engine's codes can be read on this car."
+                else "Only the engine and gearbox were checked, not the brakes, airbags or body."
+        val asked = otherReports()
+        if (!scan.knowsMake || asked.isEmpty()) return "The engine and gearbox were checked. The brakes and airbags can't be reached on this make yet."
+        val (answered, silent) = asked.partition { it.outcome == AllComputers.Outcome.ANSWERED }
+        return buildString {
+            append("Checked the engine and gearbox")
+            if (answered.isNotEmpty()) append(", and the ${systemWords(answered.map { it.computer.system })}")
+            append(".")
+            if (silent.isNotEmpty()) append(" The ${systemWords(silent.map { it.computer.system })} couldn't be read.")
+        }
+    }
+
+    /** "brakes (ABS), airbags and instruments": each system once, as words in a sentence. Empty for none. */
+    fun systemWords(systems: List<Dtc.System>): String {
+        val names = systems.distinct().map { it.label.replaceFirstChar { c -> c.lowercase() } }
+        return if (names.size <= 1) names.firstOrNull().orEmpty() else names.dropLast(1).joinToString(", ") + " and " + names.last()
+    }
+
     fun plural(n: Int, word: String) = "$n $word${if (n == 1) "" else "s"}"
 
     // colour tokens for a level
