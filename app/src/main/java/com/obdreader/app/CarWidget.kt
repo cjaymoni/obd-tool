@@ -138,8 +138,8 @@ class CarWidget : AppWidgetProvider() {
 
         private fun fill(ctx: Context, v: RemoteViews, s: Summary, large: Boolean): RemoteViews {
             // a quarter-size copy is plenty at 60 × 40 dp; until it's downloaded the spot stays empty
-            val picture = CarPictures.load(ctx, s.picture, 4)
-            if (picture == null) CarPictureDownloads.fetch(ctx, listOf(s.picture))
+            val picture = Pictures.load(ctx, s.picture, 4)
+            if (picture == null) PictureDownloads.fetch(ctx, listOf(s.picture))
             v.setImageViewBitmap(R.id.w_picture, picture)
             v.setTextViewText(R.id.w_headline, s.headline)
             v.setTextViewText(R.id.w_when, if (large) s.whenLong else s.whenShort)

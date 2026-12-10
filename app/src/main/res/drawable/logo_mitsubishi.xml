@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- mitsubishi: Simple Icons (CC0 icon data); the logo is its maker's trademark, shown only to name the car's make -->
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
-    <path android:fillColor="#FFFFFFFF" android:pathData="M 8 22.38 H 0 l 4 -6.92 h 8 z m 8 0 h 8 l -4 -6.92 h -8 z m 0 -13.84 l -4 -6.92 -4 6.92 4 6.92 Z" />
-</vector>
