@@ -657,7 +657,6 @@ class AddCarScreen(
                     dismiss()
                     a.ctl.deleteCar(c.id, deleteChecks)
                     Vehicles.forget(a, c.id)
-                    if (a.openCarChoice == c.id) a.openCarChoice = null
                     a.back()
                 }
                 if (checks == 0) {
@@ -872,7 +871,9 @@ class RingView(c: Context, private val track: Int, private val fill: Int, privat
 // Which car today? -------------------------------------------------------------------------------
 
 /** All saved cars as picture tiles: tap one to switch to it; Edit to change or remove them. */
-class ChooseCarScreen(a: MainActivity) : Screen(a) {
+/** Choose the car; [atLaunch] = the app opened on it, so there's no way back without picking one. */
+class ChooseCarScreen(a: MainActivity, private val atLaunch: Boolean = false) : Screen(a) {
+    override val canGoBack get() = !atLaunch
     private var editing = false
     private var skipLikely = false
 
@@ -887,7 +888,7 @@ class ChooseCarScreen(a: MainActivity) : Screen(a) {
             minHeight = dp(44); setPadding(dp(16), 0, dp(16), 0)
             isClickable = true; setOnClickListener { editing = !editing; a.rerender() }
         }
-        setupPage(setupHeader(a::back, null, if (cars.isEmpty()) null else editPill), content = {
+        setupPage(setupHeader(if (atLaunch) null else a::back, null, if (cars.isEmpty()) null else editPill), content = {
             add(intro(
                 when { cars.isEmpty() -> "No cars yet"; editing -> "Edit your cars"; else -> "Which car today?" },
                 when { cars.isEmpty() -> "Add your car to keep its checks together."; editing -> "Tap a car to change or remove it."; else -> "Pick the car you're in." },
@@ -900,14 +901,6 @@ class ChooseCarScreen(a: MainActivity) : Screen(a) {
             if (Session.isDemo && a.ctl.state != State.OFFLINE) add(notice("The demo car is connected. Disconnect it to choose one of your cars.", R.color.blue_text, R.color.blue_bg, R.drawable.ic_info))
             val tiles = cars.map { car -> carTile(car, carHealth(car.id, history), car.id == current) } + addTile()
             add(grid2(tiles, gap = 24).apply { setPadding(dp(8), dp(16), dp(8), 0) })
-        }, actions = {
-            if (cars.size >= 2) add(hbox(8) {
-                gravity = Gravity.CENTER
-                minimumHeight = dp(48)
-                add(icon(R.drawable.ic_pin, R.color.muted, 14))
-                add(text("Always open with one car? Set a default", 12f, R.color.muted))
-                isClickable = true; setOnClickListener { a.push(MyCarsScreen(a)) }
-            })
         })
     }
 
@@ -924,14 +917,10 @@ class ChooseCarScreen(a: MainActivity) : Screen(a) {
                 }, FrameLayout.LayoutParams(dp(56), dp(44), Gravity.CENTER))
             }, FrameLayout.LayoutParams(-1, -1))
         }, height = 132)
-        add(vbox(2) {
-            gravity = Gravity.CENTER_HORIZONTAL
-            add(hbox(6) {
-                gravity = Gravity.CENTER
-                makerLogo(car.make, 16)?.let { add(it) }
-                add(text(car.name, 15f, weight = Ui.Weight.MEDIUM, center = true, maxLines = 1))
-            })
-            add(text(if (isCurrent && !editing) "Showing now" else health.first, 12f, if (isCurrent && !editing) R.color.text else CarStatus.textColor(health.second), center = true, maxLines = 1))
+        add(hbox(6) {
+            gravity = Gravity.CENTER
+            makerLogo(car.make, 16)?.let { add(it) }
+            add(text(car.name, 15f, weight = Ui.Weight.MEDIUM, center = true, maxLines = 1))
         })
         contentDescription = if (editing) "Edit ${car.name}" else "${car.name}. ${health.first}" + if (isCurrent) ". Showing now" else ""
         isClickable = true
@@ -951,10 +940,7 @@ class ChooseCarScreen(a: MainActivity) : Screen(a) {
             }
             addView(iconTile(R.drawable.ic_plus, R.color.text, color(R.color.surface), 48, 20, 24f), FrameLayout.LayoutParams(dp(48), dp(48), Gravity.CENTER))
         }, height = 132)
-        add(vbox(2) {
-            add(text("Add a car", 15f, weight = Ui.Weight.MEDIUM, center = true))
-            add(text(" ", 12f, center = true))
-        })
+        add(text("Add a car", 15f, weight = Ui.Weight.MEDIUM, center = true))
         contentDescription = "Add a car"
         isClickable = true
         setOnClickListener { startAddCar(a, this@ChooseCarScreen) }
@@ -971,7 +957,7 @@ class ChooseCarScreen(a: MainActivity) : Screen(a) {
 
 // My cars ----------------------------------------------------------------------------------------
 
-/** Saved cars as a list, plus which car the app opens with. */
+/** Saved cars as a list. */
 class MyCarsScreen(a: MainActivity) : Screen(a) {
     private var skipLikely = false
 
@@ -980,7 +966,6 @@ class MyCarsScreen(a: MainActivity) : Screen(a) {
     override fun build(): View = with(ui) {
         val cars = a.ctl.cars()
         val history = a.ctl.checkHistory()
-        val choice = a.openCarChoice
         val current = a.ctl.currentCar?.id
         val addButton = FrameLayout(c).apply {
             background = pressable(shape(color(R.color.ink), 24f), onDark = true)
@@ -1006,23 +991,9 @@ class MyCarsScreen(a: MainActivity) : Screen(a) {
                     return@page
                 }
                 add(listCard(cars.map { car -> carRow(car, history.firstOrNull { !it.demo && it.carId == car.id }, car.id == current) }))
-
-                if (cars.size >= 2) {
-                    add(text("When the app opens", 15f, weight = Ui.Weight.MEDIUM).apply { setPadding(dp(8), dp(24), 0, dp(4)) })
-                    add(listCard(listOf(
-                        radio("Open the last car I used", "Or the one you plug into", choice == null) { setChoice(null) },
-                        radio("Ask me which car", "Shows all your cars to pick from", choice == MainActivity.OPEN_ASK) { setChoice(MainActivity.OPEN_ASK) },
-                    ) + cars.map { car ->
-                        radio("Always open ${car.name}", "Change cars from Home any time", choice == car.id) { setChoice(car.id) }
-                    }))
-                }
-                add(note("When you plug in, the app spots which car it's in by its chassis number (VIN) and switches to it.")
-                    .apply { setPadding(dp(8), dp(8), dp(8), 0) })
             })
         }
     }
-
-    private fun setChoice(v: String?) { a.openCarChoice = v; a.rerender() }
 
     /** The car's picture (ticked when it's the one showing), name, year and last check; tap to switch to it, Edit to change it. */
     private fun Ui.carRow(car: Car, last: CheckRecord?, isCurrent: Boolean): View = hbox(8) {
@@ -1066,20 +1037,5 @@ class MyCarsScreen(a: MainActivity) : Screen(a) {
     private fun show(car: Car) {
         a.ctl.selectCar(car.id)
         if (a.ctl.currentCar?.id == car.id && a.isShowing(this)) a.openTab(0)
-    }
-
-    private fun Ui.radio(title: String, sub: String, on: Boolean, onClick: () -> Unit): View = hbox(12) {
-        minimumHeight = dp(56)
-        setPadding(0, dp(8), 0, dp(8))
-        add(vbox(2) {
-            add(text(title, 15f, maxLines = 2))
-            add(text(sub, 12f, R.color.muted))
-        }, weight = 1f)
-        add(FrameLayout(c).apply {
-            background = shape(Color.TRANSPARENT, 12f, color(if (on) R.color.ink else R.color.btn_outline_stroke), 2f)
-            if (on) addView(View(c).apply { background = shape(color(R.color.ink), 6f) }, FrameLayout.LayoutParams(dp(12), dp(12), Gravity.CENTER))
-        }, width = 24, height = 24)
-        contentDescription = title + if (on) ", selected" else ""
-        isClickable = true; setOnClickListener { onClick() }
     }
 }

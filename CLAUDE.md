@@ -28,7 +28,8 @@ share the adapter with a laptop over Wi-Fi (the "bridge").
   warning codes by computer, self-test results with the misfire verdict, trip computer and drive
   recordings, the laptop bridge, live view, the adapter log, vehicle info (VIN, computer IDs) and
   the developer tools.
-- **Saved cars:** choose car (from the Home title or History), My cars, and add / edit a car with
+- **Saved cars:** choose car (from the Home title or History; with two or more saved cars the app opens
+  on it every time, with no default car), My cars, and add / edit a car with
   its body type. A real car that isn't saved yet gets a one-time "save this car?" prompt.
 - **Connect your adapter:** paired Bluetooth adapters, a Bluetooth LE scan, a Wi-Fi adapter
   sheet, and the demo car (its only entry point: not in first-time setup or Profile).

@@ -358,12 +358,6 @@ class ProfileScreen(a: MainActivity) : Screen(a) {
         }
     }
 
-    private fun openText(cars: List<Car>): String = when (val choice = a.openCarChoice) {
-        null -> "opens the last one used"
-        MainActivity.OPEN_ASK -> "asks which one on open"
-        else -> cars.firstOrNull { it.id == choice }?.let { "always opens ${it.name}" } ?: "opens the last one used"
-    }
-
     /** The adapter, its connection, auto-connect and forgetting it. */
     private fun Ui.adapterCard(): View {
         val state = a.ctl.state
