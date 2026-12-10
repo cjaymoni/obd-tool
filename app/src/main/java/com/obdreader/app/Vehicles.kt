@@ -1,56 +1,101 @@
 package com.obdreader.app
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.drawable.BitmapDrawable
+import android.graphics.drawable.Drawable
+import android.util.LruCache
 
 /** A point on a vehicle picture, as fractions of its width and height (0..1 from the top left). */
 data class PicturePoint(val x: Float, val y: Float)
 
 /**
- * The vehicle from above (Health, Dashboard): its picture, and where the engine and the exhaust are on it.
- * Every top picture is 1:2, nose up, centred and framed the same (with room for its soft shadow), so only how far
- * down the engine (halfway along the bonnet) and the exhaust (the rear bumper) are differs. [paint] is its paint
- * mask (see [CarPaint]).
+ * The paint colours a car can be shown in. Every body type has a photo in each, from the side and from above, so a
+ * colour is a choice of picture, not something painted on. [swatch] is the paint as a flat colour, for the picker.
  */
-class TopView(val picture: Int, val paint: Int, engineY: Float, exhaustY: Float) {
+enum class CarColour(val label: String, val swatch: Int) {
+    WHITE("White", 0xFFF1F2F3.toInt()),
+    BLACK("Black", 0xFF1C1E21.toInt()),
+    GREY("Grey", 0xFF85878C.toInt()),
+    BLUE("Blue", 0xFF1F4E8F.toInt()),
+    RED("Red", 0xFFA7212A.toInt());
+
+    companion object {
+        val DEFAULT = WHITE
+
+        /** Colours saved before there were only these five, by their old swatch, mapped to the closest one. */
+        private val LEGACY = mapOf(
+            0xFFF4F4F2.toInt() to WHITE, 0xFF111214.toInt() to BLACK, 0xFFB9BCC0.toInt() to GREY,
+            0xFF5A5D62.toInt() to GREY, 0xFFB3141B.toInt() to RED, 0xFF1D4FA8.toInt() to BLUE,
+            0xFF14213F.toInt() to BLUE, 0xFF2E5A38.toInt() to GREY, 0xFFB8A27E.toInt() to WHITE,
+            0xFF5B3A26.toInt() to BLACK, 0xFFE0701A.toInt() to RED, 0xFFE8C21C.toInt() to WHITE,
+        )
+
+        /** The colour saved as [argb]: one of these by its swatch, else an old one by [LEGACY]. */
+        fun of(argb: Int): CarColour = values().firstOrNull { it.swatch == argb } ?: LEGACY[argb] ?: DEFAULT
+    }
+}
+
+/** One picture of a body type per [CarColour], in the enum's order. */
+class Pictures(private vararg val ids: Int) {
+    init { require(ids.size == CarColour.values().size) }
+    operator fun get(colour: CarColour): Int = ids[colour.ordinal]
+}
+
+/**
+ * The vehicle from above (Health, Dashboard): its pictures, and where the engine and the exhaust are on them.
+ * Every top picture is 1:2, nose up, centred and framed the same (with room for its soft shadow), so only how far
+ * down the engine (halfway along the bonnet) and the exhaust (the rear bumper) are differs.
+ */
+class TopView(val pictures: Pictures, engineY: Float, exhaustY: Float) {
     val engine = PicturePoint(0.5f, engineY)
     val exhaust = PicturePoint(0.5f, exhaustY)
 }
 
 /**
- * The body type the user picked for a car (UI only): which pictures the app shows for it (from the side on Home,
- * the setup and the widget; from above on Health and the Dashboard), and where the engine and the exhaust are on
- * the side picture (for the warning spots on Home).
+ * The body type the user picked for a car (UI only): which pictures the app shows for it, from the side ([side]: Home,
+ * the setup and the widget; 3:2, facing left) and from above ([top]: Health and the Dashboard).
  * The saved car itself ([Car]) has no body type, so the choice is kept on the phone, per car id.
  */
-enum class VehicleType(
-    val label: String,
-    val picture: Int,
-    /** [picture]'s paint mask (see [CarPaint]). */
-    val paint: Int,
-    val top: TopView,
-    // every car picture faces left with the bonnet's front edge and the back corner in about the same place
-    val engine: PicturePoint = PicturePoint(0.23f, 0.49f),
-    val exhaust: PicturePoint = PicturePoint(0.96f, 0.48f),
-) {
-    SEDAN("Sedan", R.drawable.vehicle_sedan, R.drawable.vehicle_sedan_paint, TopView(R.drawable.vehicle_top_sedan, R.drawable.vehicle_top_sedan_paint, 0.17f, 0.90f)),
-    HATCHBACK("Hatchback", R.drawable.vehicle_hatchback, R.drawable.vehicle_hatchback_paint, TopView(R.drawable.vehicle_top_hatchback, R.drawable.vehicle_top_hatchback_paint, 0.17f, 0.90f)),
-    SUV("SUV", R.drawable.vehicle_suv, R.drawable.vehicle_suv_paint, TopView(R.drawable.vehicle_top_suv, R.drawable.vehicle_top_suv_paint, 0.17f, 0.90f)),
-    WAGON("Wagon", R.drawable.vehicle_wagon, R.drawable.vehicle_wagon_paint, TopView(R.drawable.vehicle_top_wagon, R.drawable.vehicle_top_wagon_paint, 0.14f, 0.92f)),
-    COUPE("Coupe", R.drawable.vehicle_coupe, R.drawable.vehicle_coupe_paint, TopView(R.drawable.vehicle_top_coupe, R.drawable.vehicle_top_coupe_paint, 0.19f, 0.90f)),
-    CONVERTIBLE("Convertible", R.drawable.vehicle_convertible, R.drawable.vehicle_convertible_paint, TopView(R.drawable.vehicle_top_convertible, R.drawable.vehicle_top_convertible_paint, 0.18f, 0.90f)),
-    MINIVAN("Minivan", R.drawable.vehicle_minivan, R.drawable.vehicle_minivan_paint, TopView(R.drawable.vehicle_top_minivan, R.drawable.vehicle_top_minivan_paint, 0.14f, 0.91f)),
-    PICKUP("Pickup", R.drawable.vehicle_pickup, R.drawable.vehicle_pickup_paint, TopView(R.drawable.vehicle_top_pickup, R.drawable.vehicle_top_pickup_paint, 0.13f, 0.91f)),
-    CARGO_VAN("Cargo van", R.drawable.vehicle_cargo_van, R.drawable.vehicle_cargo_van_paint, TopView(R.drawable.vehicle_top_cargo_van, R.drawable.vehicle_top_cargo_van_paint, 0.12f, 0.91f)),
-    // from above, a motorbike's engine is under the tank and its exhaust by the rear mudguard
-    MOTORBIKE("Motorbike", R.drawable.vehicle_motorbike, R.drawable.vehicle_motorbike_paint, TopView(R.drawable.vehicle_top_motorbike, R.drawable.vehicle_top_motorbike_paint, 0.47f, 0.81f),
-        engine = PicturePoint(0.56f, 0.60f), exhaust = PicturePoint(0.80f, 0.62f));
+enum class VehicleType(val label: String, val side: Pictures, val top: TopView) {
+    SEDAN("Sedan",
+        Pictures(R.drawable.vehicle_sedan_white, R.drawable.vehicle_sedan_black, R.drawable.vehicle_sedan_grey, R.drawable.vehicle_sedan_blue, R.drawable.vehicle_sedan_red),
+        TopView(Pictures(R.drawable.vehicle_top_sedan_white, R.drawable.vehicle_top_sedan_black, R.drawable.vehicle_top_sedan_grey, R.drawable.vehicle_top_sedan_blue, R.drawable.vehicle_top_sedan_red), 0.17f, 0.92f)),
+    HATCHBACK("Hatchback",
+        Pictures(R.drawable.vehicle_hatchback_white, R.drawable.vehicle_hatchback_black, R.drawable.vehicle_hatchback_grey, R.drawable.vehicle_hatchback_blue, R.drawable.vehicle_hatchback_red),
+        TopView(Pictures(R.drawable.vehicle_top_hatchback_white, R.drawable.vehicle_top_hatchback_black, R.drawable.vehicle_top_hatchback_grey, R.drawable.vehicle_top_hatchback_blue, R.drawable.vehicle_top_hatchback_red), 0.18f, 0.90f)),
+    SUV("SUV",
+        Pictures(R.drawable.vehicle_suv_white, R.drawable.vehicle_suv_black, R.drawable.vehicle_suv_grey, R.drawable.vehicle_suv_blue, R.drawable.vehicle_suv_red),
+        TopView(Pictures(R.drawable.vehicle_top_suv_white, R.drawable.vehicle_top_suv_black, R.drawable.vehicle_top_suv_grey, R.drawable.vehicle_top_suv_blue, R.drawable.vehicle_top_suv_red), 0.17f, 0.92f)),
+    WAGON("Wagon",
+        Pictures(R.drawable.vehicle_wagon_white, R.drawable.vehicle_wagon_black, R.drawable.vehicle_wagon_grey, R.drawable.vehicle_wagon_blue, R.drawable.vehicle_wagon_red),
+        TopView(Pictures(R.drawable.vehicle_top_wagon_white, R.drawable.vehicle_top_wagon_black, R.drawable.vehicle_top_wagon_grey, R.drawable.vehicle_top_wagon_blue, R.drawable.vehicle_top_wagon_red), 0.16f, 0.92f)),
+    COUPE("Coupe",
+        Pictures(R.drawable.vehicle_coupe_white, R.drawable.vehicle_coupe_black, R.drawable.vehicle_coupe_grey, R.drawable.vehicle_coupe_blue, R.drawable.vehicle_coupe_red),
+        TopView(Pictures(R.drawable.vehicle_top_coupe_white, R.drawable.vehicle_top_coupe_black, R.drawable.vehicle_top_coupe_grey, R.drawable.vehicle_top_coupe_blue, R.drawable.vehicle_top_coupe_red), 0.18f, 0.92f)),
+    CONVERTIBLE("Convertible",
+        Pictures(R.drawable.vehicle_convertible_white, R.drawable.vehicle_convertible_black, R.drawable.vehicle_convertible_grey, R.drawable.vehicle_convertible_blue, R.drawable.vehicle_convertible_red),
+        TopView(Pictures(R.drawable.vehicle_top_convertible_white, R.drawable.vehicle_top_convertible_black, R.drawable.vehicle_top_convertible_grey, R.drawable.vehicle_top_convertible_blue, R.drawable.vehicle_top_convertible_red), 0.23f, 0.89f)),
+    MINIVAN("Minivan",
+        Pictures(R.drawable.vehicle_minivan_white, R.drawable.vehicle_minivan_black, R.drawable.vehicle_minivan_grey, R.drawable.vehicle_minivan_blue, R.drawable.vehicle_minivan_red),
+        TopView(Pictures(R.drawable.vehicle_top_minivan_white, R.drawable.vehicle_top_minivan_black, R.drawable.vehicle_top_minivan_grey, R.drawable.vehicle_top_minivan_blue, R.drawable.vehicle_top_minivan_red), 0.14f, 0.91f)),
+    PICKUP("Pickup",
+        Pictures(R.drawable.vehicle_pickup_white, R.drawable.vehicle_pickup_black, R.drawable.vehicle_pickup_grey, R.drawable.vehicle_pickup_blue, R.drawable.vehicle_pickup_red),
+        TopView(Pictures(R.drawable.vehicle_top_pickup_white, R.drawable.vehicle_top_pickup_black, R.drawable.vehicle_top_pickup_grey, R.drawable.vehicle_top_pickup_blue, R.drawable.vehicle_top_pickup_red), 0.16f, 0.92f)),
+    CARGO_VAN("Cargo van",
+        Pictures(R.drawable.vehicle_cargo_van_white, R.drawable.vehicle_cargo_van_black, R.drawable.vehicle_cargo_van_grey, R.drawable.vehicle_cargo_van_blue, R.drawable.vehicle_cargo_van_red),
+        TopView(Pictures(R.drawable.vehicle_top_cargo_van_white, R.drawable.vehicle_top_cargo_van_black, R.drawable.vehicle_top_cargo_van_grey, R.drawable.vehicle_top_cargo_van_blue, R.drawable.vehicle_top_cargo_van_red), 0.13f, 0.92f));
 
     companion object {
         val DEFAULT = SEDAN
     }
 }
 
-/** Where the body type of each saved car is kept. The demo car and unsaved cars show [VehicleType.DEFAULT]. */
+/**
+ * Where the body type and colour of each saved car are kept. The demo car and unsaved cars show [VehicleType.DEFAULT],
+ * and so does a car saved as a type the app no longer offers (the motorbike, taken out while the app is for cars only).
+ */
 object Vehicles {
     private const val PREFS = "vehicles"
 
@@ -66,87 +111,50 @@ object Vehicles {
     fun forget(ctx: Context, carId: String) =
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(carId).apply()
 
-    /** The paint colour the user picked for a car (null = the picture's own white). The demo car keeps one too. */
-    fun colour(ctx: Context, carId: String?): Int? =
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt(colourKey(carId), 0).takeIf { it != 0 }
+    /** The colour the user picked for a car ([CarColour.DEFAULT] when none). The demo car keeps one too. */
+    fun colour(ctx: Context, carId: String?): CarColour =
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt(colourKey(carId), 0)
+            .let { if (it == 0) CarColour.DEFAULT else CarColour.of(it) }
 
-    fun setColour(ctx: Context, carId: String?, colour: Int?) =
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().apply {
-            if (colour == null) remove(colourKey(carId)) else putInt(colourKey(carId), colour)
-        }.apply()
+    fun setColour(ctx: Context, carId: String?, colour: CarColour) =
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putInt(colourKey(carId), colour.swatch).apply()
 
     private fun colourKey(carId: String?) = "colour:" + (carId ?: "demo")
 
     /** The car the app is showing now, for its colour (the demo car has no id). */
     fun currentId(): String? = if (Session.isDemo) null else ObdController.currentCar?.id
 
-    /** The picture for the car the app is showing now. */
+    /** The body type of the car the app is showing now. */
     fun current(ctx: Context): VehicleType =
         if (Session.isDemo) VehicleType.DEFAULT else of(ctx, ObdController.currentCar?.id)
+
+    /** The colour of the car the app is showing now. */
+    fun currentColour(ctx: Context): CarColour = colour(ctx, currentId())
 }
 
 /**
- * Paints a vehicle picture in the car's colour, through the picture's mask (same size: red = body paint, green = glass).
- * The colour is multiplied over the white body so its shading stays, with the brightest spots kept as a sheen (more on
- * dark colours, so black still looks like paint); glass becomes near-black tinted windows with a faint reflection.
- * Results are kept, so redrawing a screen doesn't paint again.
+ * Car pictures as drawables. A picture shown small (a tile, a list row) is decoded at the largest halving that still
+ * covers [drawable]'s widthPx, so a row of tiles doesn't hold full-size bitmaps; those are kept for the next redraw.
  */
-object CarPaint {
-    /** Common car colours, for swatches. The first, white, is what a car without a chosen colour shows. */
-    val SWATCHES = listOf(
-        "White" to 0xFFF4F4F2.toInt(), "Black" to 0xFF111214.toInt(), "Silver" to 0xFFB9BCC0.toInt(),
-        "Grey" to 0xFF5A5D62.toInt(), "Red" to 0xFFB3141B.toInt(), "Blue" to 0xFF1D4FA8.toInt(),
-        "Dark blue" to 0xFF14213F.toInt(), "Green" to 0xFF2E5A38.toInt(), "Beige" to 0xFFB8A27E.toInt(),
-        "Brown" to 0xFF5B3A26.toInt(), "Orange" to 0xFFE0701A.toInt(), "Yellow" to 0xFFE8C21C.toInt(),
-    )
-    val WHITE = SWATCHES[0].second
+object CarPictures {
+    private val bitmaps = object : LruCache<Long, Bitmap>(16 * 1024 * 1024) {
+        override fun sizeOf(key: Long, value: Bitmap) = value.byteCount
+    }
+    private val widths = HashMap<Int, Int>()
 
-    // enough for the ten small tiles of one colour plus the big pictures
-    private val cache = android.util.LruCache<String, android.graphics.Bitmap>(24)
+    fun drawable(ctx: Context, picture: Int, widthPx: Int? = null): Drawable {
+        var sample = 1
+        if (widthPx != null) while (widthOf(ctx, picture) / (sample * 2) >= widthPx) sample *= 2
+        if (sample == 1) return ctx.getDrawable(picture)!!
+        val key = picture.toLong() shl 8 or sample.toLong()
+        val bitmap = bitmaps[key] ?: BitmapFactory.decodeResource(ctx.resources, picture,
+            BitmapFactory.Options().apply { inScaled = false; inSampleSize = sample }).also { bitmaps.put(key, it) }
+        return BitmapDrawable(ctx.resources, bitmap)
+    }
 
-    fun drawable(ctx: Context, picture: Int, paint: Int, colour: Int?) =
-        android.graphics.drawable.BitmapDrawable(ctx.resources, painted(ctx, picture, paint, colour ?: WHITE))
-
-    fun painted(ctx: Context, picture: Int, paint: Int, colour: Int): android.graphics.Bitmap {
-        val key = "$picture:$colour"
-        cache.get(key)?.let { return it }
-        val opts = android.graphics.BitmapFactory.Options().apply { inScaled = false }
-        val pic = android.graphics.BitmapFactory.decodeResource(ctx.resources, picture, opts)
-            .copy(android.graphics.Bitmap.Config.ARGB_8888, true)
-        val mask = android.graphics.BitmapFactory.decodeResource(ctx.resources, paint, opts)
-        val w = pic.width; val h = pic.height
-        val px = IntArray(w * h).also { pic.getPixels(it, 0, w, 0, 0, w, h) }
-        val mk = IntArray(w * h).also { mask.getPixels(it, 0, w, 0, 0, w, h) }
-        mask.recycle()
-        val cr = android.graphics.Color.red(colour) / 255f
-        val cg = android.graphics.Color.green(colour) / 255f
-        val cb = android.graphics.Color.blue(colour) / 255f
-        val sheen = 0.5f * (1 - (0.3f * cr + 0.59f * cg + 0.11f * cb))
-        fun mix(orig: Int, target: Float, m: Float): Int =
-            ((orig / 255f + (target - orig / 255f) * m) * 255f).toInt().coerceIn(0, 255)
-        for (i in px.indices) {
-            val m = ((mk[i] shr 16) and 0xFF) / 255f
-            val glass = ((mk[i] shr 8) and 0xFF) / 255f
-            if (m == 0f && glass == 0f) continue
-            val p = px[i]
-            val r = (p shr 16) and 0xFF; val g = (p shr 8) and 0xFF; val b = p and 0xFF
-            var a = (p ushr 24) / 255f
-            if (glass > 0f) {
-                val v = maxOf(r, g, b) / 255f
-                val tint = (24 + 70 * ((v - 0.7f) / 0.3f).coerceIn(0f, 1f)) / 255f
-                a += (0.95f - a) * glass
-                px[i] = ((a * 255).toInt() shl 24) or (mix(r, tint, glass) shl 16) or (mix(g, tint, glass) shl 8) or mix(b, tint, glass)
-                continue
-            }
-            val l = (r + g + b) / 765f
-            val shade = (l / 0.94f).coerceAtMost(1f)
-            val s = ((l - 0.86f) / 0.14f).coerceIn(0f, 1f)
-            val spec = s * s * sheen
-            fun paintOf(c: Float) = c * shade + (1 - c * shade) * spec
-            px[i] = (p and 0xFF000000.toInt()) or (mix(r, paintOf(cr), m) shl 16) or (mix(g, paintOf(cg), m) shl 8) or mix(b, paintOf(cb), m)
-        }
-        pic.setPixels(px, 0, w, 0, 0, w, h)
-        cache.put(key, pic)
-        return pic
+    /** A picture's width in pixels, read from its header only. */
+    private fun widthOf(ctx: Context, picture: Int): Int = widths.getOrPut(picture) {
+        BitmapFactory.Options().apply { inScaled = false; inJustDecodeBounds = true }
+            .also { BitmapFactory.decodeResource(ctx.resources, picture, it) }.outWidth
     }
 }

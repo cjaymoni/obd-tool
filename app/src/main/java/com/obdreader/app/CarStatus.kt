@@ -105,9 +105,9 @@ object CarStatus {
     fun areas(): List<Area> {
         val engine = when {
             !scanned -> Area("Engine", Level.UNKNOWN, "Not checked yet", R.drawable.ic_engine_line, Target.CODES)
-            hasSeriousCode() -> Area("Engine", Level.CRITICAL, plural(issueCount, "warning"), R.drawable.ic_engine_line, Target.CODES)
-            issueCount > 0 -> Area("Engine", Level.ATTENTION, plural(issueCount, "warning"), R.drawable.ic_engine_line, Target.CODES)
-            else -> Area("Engine", Level.GOOD, "No warnings", R.drawable.ic_engine_line, Target.CODES)
+            hasSeriousCode() -> Area("Engine", Level.CRITICAL, plural(issueCount, "issue"), R.drawable.ic_engine_line, Target.CODES)
+            issueCount > 0 -> Area("Engine", Level.ATTENTION, plural(issueCount, "issue"), R.drawable.ic_engine_line, Target.CODES)
+            else -> Area("Engine", Level.GOOD, "No issues", R.drawable.ic_engine_line, Target.CODES)
         }
         val v = batteryVolts()
         val battery = Area("Battery and charging", batteryLevel(v), v?.let { "%.1f V".format(it) } ?: "Not checked",
@@ -122,11 +122,91 @@ object CarStatus {
         }
         val inc = readinessIncomplete()
         val emissions = when (inc) {
-            null -> Area("Emissions test", Level.UNKNOWN, "Not checked", R.drawable.ic_cloud, Target.READINESS)
-            0 -> Area("Emissions test", Level.GOOD, "Ready", R.drawable.ic_cloud, Target.READINESS)
-            else -> Area("Emissions test", Level.ATTENTION, "Not ready yet", R.drawable.ic_cloud, Target.READINESS)
+            null -> Area("Emissions self-checks", Level.UNKNOWN, "Not checked", R.drawable.ic_cloud, Target.READINESS)
+            0 -> Area("Emissions self-checks", Level.GOOD, "Ready", R.drawable.ic_cloud, Target.READINESS)
+            else -> Area("Emissions self-checks", Level.ATTENTION, "Not ready yet", R.drawable.ic_cloud, Target.READINESS)
         }
         return listOf(engine, battery, temp, perf, emissions)
+    }
+
+    // ------------------------------------------------------------------ oil and fuel (Home's reading cards)
+
+    private const val OIL = 0x5C
+    private const val FUEL = 0x2F
+
+    fun oil(): Double? = History.latest(OIL, 120_000)
+    fun fuel(): Double? = History.latest(FUEL, 120_000)
+
+    /** Oil runs hotter than coolant; the driving alert goes off at 130 °C. */
+    fun oilLevel(v: Double? = oil()): Level = when {
+        v == null -> Level.UNKNOWN
+        v >= 130 -> Level.CRITICAL
+        v >= 120 -> Level.ATTENTION
+        else -> Level.GOOD
+    }
+
+    fun oilNote(v: Double? = oil()): String = when (oilLevel(v)) {
+        Level.UNKNOWN -> "Not checked"
+        Level.GOOD -> if ((v ?: 0.0) < 70) "Warming up" else "Normal"
+        Level.ATTENTION -> "Running warm"
+        Level.CRITICAL -> "Too hot"
+    }
+
+    fun fuelLevel(v: Double? = fuel()): Level = when {
+        v == null -> Level.UNKNOWN
+        v <= 10 -> Level.ATTENTION
+        else -> Level.GOOD
+    }
+
+    // ------------------------------------------------------------------ parts of the car (Home's map, Issues)
+
+    /** The parts of the car issues are grouped under, in the order Home and Issues list them. */
+    enum class Part(val label: String, val iconRes: Int) {
+        ENGINE("Engine", R.drawable.ic_tt_engine),
+        EXHAUST("Exhaust", R.drawable.ic_exhaust),
+        GEARBOX("Gearbox", R.drawable.ic_gearbox),
+        OTHERS(OTHER_COMPUTERS, R.drawable.ic_wrench),
+    }
+
+    /** One part's state: how serious, a short note ("2 issues", "No issues") and its codes, most serious first. */
+    data class PartStatus(val part: Part, val level: Level, val note: String, val codes: List<Dtc>)
+
+    /**
+     * The part a code is about: the other computers' codes (ABS, airbags, body) together; the gearbox's own
+     * computer and the gearbox range (P07–P09); the exhaust and emissions range (P04); the engine for the rest.
+     */
+    fun partOf(d: Dtc): Part = when {
+        isOtherComputer(d.address) -> Part.OTHERS
+        d.system == Dtc.System.TRANSMISSION || d.code.startsWith("P07") || d.code.startsWith("P08") || d.code.startsWith("P09") -> Part.GEARBOX
+        d.code.startsWith("P04") -> Part.EXHAUST
+        else -> Part.ENGINE
+    }
+
+    /** How serious one code is, from its urgency: "see a mechanic today" is red, the rest amber. */
+    fun codeLevel(d: Dtc): Level = if (urgencyOf(d).step == 2) Level.CRITICAL else Level.ATTENTION
+
+    /** Every part with its codes ([allWarnings] split by [partOf]). */
+    fun parts(all: List<Dtc> = allWarnings()): List<PartStatus> {
+        val byPart = all.groupBy(::partOf)
+        return Part.values().map { part ->
+            val codes = byPart[part].orEmpty()
+            val other = if (part == Part.OTHERS) otherComputers(codes) else null
+            when {
+                codes.isNotEmpty() -> PartStatus(part, if (codes.any { codeLevel(it) == Level.CRITICAL }) Level.CRITICAL else Level.ATTENTION,
+                    plural(codes.size, "issue"), codes)
+                part == Part.ENGINE && coolantLevel() == Level.CRITICAL -> PartStatus(part, Level.CRITICAL, "Too hot", codes)
+                part == Part.OTHERS -> PartStatus(part, other?.level ?: Level.UNKNOWN, other?.detail ?: "Not checked yet", codes)
+                !scanned -> PartStatus(part, Level.UNKNOWN, "Not checked yet", codes)
+                else -> PartStatus(part, Level.GOOD, "No issues", codes)
+            }
+        }
+    }
+
+    /** The emissions self-checks ("7 of 8 ready"), or null when they haven't been read. */
+    fun readinessNote(): Pair<Level, String>? {
+        val tested = Session.readiness?.second?.filter { it.state != Readiness.State.NOT_SUPPORTED } ?: return null
+        val ready = tested.count { it.state == Readiness.State.COMPLETE }
+        return (if (ready == tested.size) Level.GOOD else Level.ATTENTION) to "$ready of ${tested.size} ready"
     }
 
     // ------------------------------------------------------------------ other computers (ABS, airbags, body…)
@@ -225,10 +305,10 @@ object CarStatus {
         }
         val asked = otherReports()
         return when {
-            codes.isNotEmpty() -> area(otherComputersLevel(codes), plural(codes.size, "warning"))
+            codes.isNotEmpty() -> area(otherComputersLevel(codes), plural(codes.size, "issue"))
             asked.isEmpty() -> area(Level.UNKNOWN, "Not reachable on this make")
             asked.none { it.outcome == AllComputers.Outcome.ANSWERED } -> area(Level.UNKNOWN, "Didn't answer")
-            else -> area(Level.GOOD, "No warnings")
+            else -> area(Level.GOOD, "No issues")
         }
     }
 

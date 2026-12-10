@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Run diagnostics: a scan frame around a pulse line. Stroke drawing from the design boards; tint it from code. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path android:pathData="M3.5,8 V5.5 A2,2 0 0 1 5.5,3.5 H8 M16,3.5 h2.5 A2,2 0 0 1 20.5,5.5 V8 M20.5,16 v2.5 A2,2 0 0 1 18.5,20.5 H16 M8,20.5 H5.5 A2,2 0 0 1 3.5,18.5 V16" android:strokeColor="#FFFFFFFF" android:strokeWidth="1.9" android:fillColor="#00000000" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M7,12 h2.5 l1.5,-3.5 l2,7 l1.5,-3.5 H17" android:strokeColor="#FFFFFFFF" android:strokeWidth="1.9" android:fillColor="#00000000" android:strokeLineCap="round" android:strokeLineJoin="round" />
+</vector>

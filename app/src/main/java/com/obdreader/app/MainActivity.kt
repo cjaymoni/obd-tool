@@ -186,6 +186,8 @@ class MainActivity : Activity(), ObdView {
             openTab(Session.tab)
             if (savedInstanceState == null) applyOpenCarChoice()
         }
+        // after an app update the widget still shows the old version's words until something redraws it
+        if (savedInstanceState == null) CarWidget.update(this)
         keepScreenOn(ctl.state == State.CONNECTED)
     }
 
@@ -248,9 +250,8 @@ class MainActivity : Activity(), ObdView {
         Session.tab = index
         stack.clear()
         stack.addLast(when (index) {
-            1 -> HealthScreen(this)
-            2 -> HistoryScreen(this)
-            3 -> ProfileScreen(this)
+            TAB_HISTORY -> HistoryScreen(this)
+            TAB_PROFILE -> ProfileScreen(this)
             else -> HomeScreen(this)
         })
         render(enter = Motion.Enter.TAB)
@@ -378,8 +379,7 @@ class MainActivity : Activity(), ObdView {
         navHost.removeAllViews()
         if (active < 0) { navHost.visibility = View.GONE; return }
         navHost.visibility = View.VISIBLE
-        val items = listOf(R.drawable.ic_home to "Home", R.drawable.ic_pulse to "Health",
-            R.drawable.ic_clock to "History", R.drawable.ic_user to "Profile")
+        val items = listOf(R.drawable.ic_home to "Home", R.drawable.ic_clock to "History", R.drawable.ic_user to "Profile")
         val bar = with(ui) {
             hbox(4) {
                 background = shape(color(R.color.nav_bg), 32f)
@@ -414,13 +414,30 @@ class MainActivity : Activity(), ObdView {
 
     // ================================================================ actions the screens call
 
-    /** "Check my car": scan codes and refresh vehicle info, or go connect first. */
-    fun checkCar() {
+    /**
+     * "Run diagnostics": scan codes, refresh vehicle info and read the other computers, then [show] the check screen;
+     * or go connect first. While a check runs it only reopens that screen.
+     */
+    fun checkCar(show: Boolean = true) {
         if (ctl.state != State.CONNECTED) { push(ConnectScreen(this)); return }
-        if (Session.bridgeBusy) { toast("A laptop is using the adapter right now"); return }
-        ctl.scanCodes()
-        ctl.refreshVehicleInfo()
+        if (!CheckRun.running) {
+            if (scanning) return   // a driving alert's own code scan: its result comes in a moment
+            if (Session.bridgeBusy) { toast("A laptop is using the adapter right now"); return }
+            // the check covers the brakes, airbags and body too, where the car's make lets the app reach them
+            val computers = ctl.otherComputersUnavailable == null
+            CheckRun.start(computers, Session.isDemo, Session.link?.isCan != false)
+            ctl.scanCodes()
+            ctl.refreshVehicleInfo()
+            if (computers) { quietComputerScan = true; ctl.scanAllComputers() }
+        }
+        if (show && stack.lastOrNull() !is CheckScreen) push(CheckScreen(this))
     }
+
+    /** A check, or another code read, is under way: buttons that start one say "Checking…". */
+    val checking: Boolean get() = scanning || CheckRun.running
+
+    /** True while a check's own read of the other computers runs: its one-line summary isn't shown as a toast. */
+    private var quietComputerScan = false
 
     fun connectDemo() { awaitingConnect = true; ctl.connectDemo() }
 
@@ -429,6 +446,8 @@ class MainActivity : Activity(), ObdView {
     fun connectWifi(address: WifiAddress) { awaitingConnect = true; ctl.connectWifi(address) }
 
     fun connectBle(found: ObdController.BleFound) { awaitingConnect = true; ctl.connectBle(found.device, found.name) }
+
+    fun connectUsb(found: ObdController.UsbFound) { awaitingConnect = true; ctl.connectUsb(found.device) }
 
     private var afterBleScanPermission: (() -> Unit)? = null
 
@@ -464,12 +483,11 @@ class MainActivity : Activity(), ObdView {
      * Coming back redraws the screen ([onResume]), so whatever shows the state updates by itself.
      */
     fun turnOnNotifications() {
-        val missing = ctl.notificationPermissions().filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
+        val missing = missingNotificationPermissions()
         val canAsk = missing.isNotEmpty() &&
             (!prefs.getBoolean(KEY_ASKED_NOTIF, false) || missing.any { shouldShowRequestPermissionRationale(it) })
         if (canAsk) {
-            prefs.edit().putBoolean(KEY_ASKED_NOTIF, true).apply()
-            requestPermissions(missing.toTypedArray(), REQ_NOTIF)
+            askNotifications(missing)
             return
         }
         try {
@@ -477,6 +495,23 @@ class MainActivity : Activity(), ObdView {
         } catch (e: ActivityNotFoundException) {
             toast("Open your phone's Settings, then Apps, ${getString(R.string.app_name)}, Notifications")
         }
+    }
+
+    /**
+     * First-time setup: ask Android's notification question straight away (Android 13+), so driving alerts are on
+     * from the start. Asked once; after that the Notifications row in Profile turns them on.
+     */
+    fun askNotificationsInSetup() {
+        val missing = missingNotificationPermissions()
+        if (missing.isNotEmpty() && !prefs.getBoolean(KEY_ASKED_NOTIF, false)) askNotifications(missing)
+    }
+
+    private fun missingNotificationPermissions(): List<String> =
+        ctl.notificationPermissions().filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
+
+    private fun askNotifications(perms: List<String>) {
+        prefs.edit().putBoolean(KEY_ASKED_NOTIF, true).apply()
+        requestPermissions(perms.toTypedArray(), REQ_NOTIF)
     }
 
     /** Back up the check history: a .json to import on another phone plus a .csv to read. */
@@ -500,8 +535,13 @@ class MainActivity : Activity(), ObdView {
         val dismiss = { d.dismiss() }
         val content = with(ui) {
             vbox(16) {
-                background = shape(color(R.color.surface), 28f)
-                setPadding(dp(20), dp(12), dp(20), dp(28) + insetBottom)
+                // flush with the bottom edge: only the top corners are rounded
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    setColor(color(R.color.surface))
+                    val r = dp(28).toFloat()
+                    cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
+                }
+                setPadding(dp(20), dp(12), dp(20), dp(32) + insetBottom)
                 add(View(this@MainActivity).apply { background = shape(color(R.color.stroke), 3f) }, width = 40, height = 5)
                     .also { (it.layoutParams as LinearLayout.LayoutParams).gravity = Gravity.CENTER_HORIZONTAL }
                 add(build(dismiss))
@@ -512,6 +552,10 @@ class MainActivity : Activity(), ObdView {
             setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
             setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             setGravity(Gravity.BOTTOM)
+            // draw under the system nav bar too, so the sheet reaches the bottom edge (its padding keeps clear of the bar)
+            if (Build.VERSION.SDK_INT >= 30) setDecorFitsSystemWindows(false)
+            if (Build.VERSION.SDK_INT >= 29) isNavigationBarContrastEnforced = false
+            @Suppress("DEPRECATION") navigationBarColor = Color.TRANSPARENT
             @Suppress("DEPRECATION")  // a sheet with a text box rises above the keyboard
             setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
             // slide up from the bottom edge, like a real sheet
@@ -548,11 +592,7 @@ class MainActivity : Activity(), ObdView {
                 add(body("A small notification keeps the app working in your pocket.", R.color.text_secondary))
                 add(hbox(12) {
                     add(button("Not now", Ui.Btn.QUIET) { dismiss() }, weight = 1f)
-                    add(button("Allow") {
-                        dismiss()
-                        prefs.edit().putBoolean(KEY_ASKED_NOTIF, true).apply()
-                        requestPermissions(perms, REQ_NOTIF)
-                    }, weight = 1f)
+                    add(button("Allow") { dismiss(); askNotifications(perms.toList()) }, weight = 1f)
                 })
             }
         }
@@ -566,6 +606,7 @@ class MainActivity : Activity(), ObdView {
 
     override fun onStateChanged(state: State, detail: String?) {
         keepScreenOn(state == State.CONNECTED)
+        CheckRun.onConnection(state)
         // the text after the colon is Android's own message, so Home shows its own words instead
         autoConnectFailed = state == State.OFFLINE && detail?.startsWith("Couldn't connect automatically") == true
         if (state == State.CONNECTED && awaitingConnect) {
@@ -606,18 +647,25 @@ class MainActivity : Activity(), ObdView {
     override fun onLiveRunningChanged(running: Boolean) = refresh(Ev.LIVE_RUNNING)
     override fun onMilChanged() = refresh(Ev.MIL)
     override fun onCodesChanged() = refresh(Ev.CODES)
-    override fun onScanRunning(running: Boolean) { scanning = running; refresh(Ev.SCAN) }
+    override fun onScanRunning(running: Boolean) {
+        if (!running) CheckRun.onScanEnded()
+        scanning = running; refresh(Ev.SCAN)
+    }
     override fun onCodesCleared(ok: Boolean, reply: String) {
         toast(if (ok) "Cleared. If the problem is still there, it'll come back."
             else "The car didn't clear it. Try with the key ON and the engine OFF.")
         refresh(Ev.CLEARED)
     }
     override fun onFreezeChanged() = refresh(Ev.FREEZE)
-    override fun onVehicleChanged() = refresh(Ev.VEHICLE)
+    override fun onVehicleChanged() { CheckRun.onReadings(); refresh(Ev.VEHICLE) }
     override fun onEcuReadRunning(running: Boolean) { ecuReading = running; refresh(Ev.ECU) }
     override fun onBridgeChanged() = refresh(Ev.BRIDGE)
     override fun onLogChanged() { stack.lastOrNull()?.onLogChanged(); refresh(Ev.LOG) }
-    override fun onMessage(text: String) = toast(text)
+    override fun onMessage(text: String) {
+        // a check reads the other computers too: its result shows on the screens, so its technical summary isn't toasted
+        if (quietComputerScan && text == Session.computerScan?.summary) { quietComputerScan = false; return }
+        toast(text)
+    }
     override fun onModulesChanged() = refresh(Ev.MODULES)
     override fun onTestsRunning(running: Boolean) { testsReading = running; refresh(Ev.TESTS) }
     override fun onTestsChanged() = refresh(Ev.TESTS)
@@ -718,6 +766,10 @@ class MainActivity : Activity(), ObdView {
     }
 
     companion object {
+        /** The nav bar's tabs, in order ([Session.tab]). */
+        const val TAB_HOME = 0
+        const val TAB_HISTORY = 1
+        const val TAB_PROFILE = 2
         private const val REQ_BT = 42
         private const val REQ_NOTIF = 43
         private const val REQ_BLE = 44

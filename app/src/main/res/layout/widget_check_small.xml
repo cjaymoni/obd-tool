@@ -22,7 +22,7 @@
             android:adjustViewBounds="true"
             android:importantForAccessibility="no"
             android:scaleType="fitStart"
-            android:src="@drawable/vehicle_sedan" />
+            android:src="@drawable/vehicle_sedan_white" />
 
         <ImageView
             android:id="@+id/w_dot"

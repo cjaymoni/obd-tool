@@ -15,7 +15,6 @@ import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import android.widget.TextClock
 import android.widget.TextView
 import com.obdreader.app.CarStatus.Level
 import com.obdreader.app.ObdController.State
@@ -46,10 +45,64 @@ private fun readingLevel(pid: Int, v: Double?): Level = when {
     else -> Level.GOOD
 }
 
+/** What a driver checks, in this order, ahead of the rest. */
+private val EVERYDAY = listOf(COOLANT, BATTERY, FUEL, OIL, 0x04)
+
+/** Shorter, plainer names than the PID table's for the values a driver knows. */
+private val PLAIN_NAMES = mapOf(COOLANT to "Engine temp", BATTERY to "Battery", FUEL to "Fuel", OIL to "Oil temp", 0x04 to "Engine load")
+
+/** A line under a mechanic's value saying what it is. Values not listed show none. */
+private val MEANINGS = mapOf(
+    0x11 to "How far the accelerator is pressed",
+    0x45 to "How far the throttle is open",
+    0x49 to "Accelerator pedal position",
+    0x0F to "Temperature of the air going in",
+    0x0B to "Air pressure going into the engine",
+    0x10 to "Air going into the engine",
+    0x0E to "When the spark fires",
+    0x43 to "How hard the engine is working",
+    0x46 to "Temperature outside",
+    0x33 to "Air pressure outside",
+    0x1F to "Time since the engine started",
+    0xA6 to "Total distance driven",
+    0x06 to "Fuel being added or taken away right now",
+    0x08 to "Fuel being added or taken away right now",
+    0x07 to "Fuel correction the engine has learned",
+    0x09 to "Fuel correction the engine has learned",
+    0x5E to "Fuel being used right now",
+    0x0A to "Pressure in the fuel line",
+    0x2C to "Exhaust fed back into the engine",
+    0x2E to "Fuel vapour drawn back into the engine",
+    0x3C to "Catalytic converter temperature",
+    0x3D to "Catalytic converter temperature",
+    0x78 to "Exhaust temperature",
+    0x79 to "Exhaust temperature",
+    0x7C to "Soot filter temperature",
+    0x61 to "Pulling power asked for",
+    0x62 to "Pulling power the engine gives",
+    0x21 to "Driven with the engine light on",
+    0x4D to "Time with the engine light on",
+    0x31 to "Driven since issues were last cleared",
+    0x4E to "Time since issues were last cleared",
+    0x30 to "Warm-ups since issues were last cleared",
+)
+
+private fun plainName(p: Pid) = PLAIN_NAMES[p.pid] ?: p.label
+
+/** One word for a reading out of its normal range (null when it's in range). */
+private fun readingWord(pid: Int, v: Double?, level: Level): String? = when {
+    v == null || level == Level.GOOD || level == Level.UNKNOWN -> null
+    pid == COOLANT || pid == OIL -> if (level == Level.CRITICAL) "Too hot" else "Running hot"
+    pid == BATTERY -> if (v > 15.0) "Too high" else "Low"
+    pid == FUEL -> "Low"
+    else -> "Unusual"
+}
+
 // Live view --------------------------------------------------------------------------------------
 
 class LiveScreen(a: MainActivity) : Screen(a) {
-    private class TileViews(val value: TextView, val dot: View, val ticks: TickBar, val extra: TextView)
+    private class TileViews(val root: View, val value: TextView, val flag: View, val flagDot: View, val flagWord: TextView,
+                            val ticks: TickBar, val extra: TextView)
     private val tiles = mutableMapOf<Int, TileViews>()
     private var speedNum: TextView? = null
     private var rpmNum: TextView? = null
@@ -58,7 +111,7 @@ class LiveScreen(a: MainActivity) : Screen(a) {
     private var selected: Int? = null
 
     /** What the graph can switch between, when the car reports it. */
-    private val choices = listOf(Pids.SPEED to "Speed", Pids.RPM to "RPM", COOLANT to "Temp", BATTERY to "Battery")
+    private val choices = listOf(Pids.SPEED to "Speed", Pids.RPM to "Engine speed", COOLANT to "Engine temp", BATTERY to "Battery")
 
     override fun build(): View = with(ui) {
         tiles.clear()
@@ -74,27 +127,35 @@ class LiveScreen(a: MainActivity) : Screen(a) {
                     add(button("Connect adapter", iconRes = R.drawable.ic_bluetooth) { a.push(ConnectScreen(a)) })
                     return@page
                 }
+                add(text("Live view", 20f, weight = Ui.Weight.MEDIUM).apply { letterSpacing = -0.01f; setPadding(dp(8), 0, dp(8), 0) })
                 alertBanners(a)?.let { add(it) }
                 if (Session.bridgeBusy) add(notice("A laptop is using the adapter. Readings come back when it's done.", R.color.blue_text, R.color.blue_bg, R.drawable.ic_laptop))
 
                 // speed and engine speed, side by side
                 add(hbox(12, center = false) {
-                    speedNum = bigNumber(R.color.hero_text)
-                    rpmNum = bigNumber(R.color.text)
-                    add(bigCard("Speed", speedNum!!, Units.speed(null).unit, dark = true), weight = 1f)
-                    add(bigCard("Engine speed", rpmNum!!, "rpm", dark = false), weight = 1f)
+                    speedNum = bigNumber()
+                    rpmNum = bigNumber()
+                    add(bigCard("Speed", speedNum!!, Units.speed(null).unit), weight = 1f)
+                    add(bigCard("Engine speed", rpmNum!!, "rpm"), weight = 1f)
                 })
                 showSpeed(History.latest(Pids.SPEED)); showRpm(History.latest(Pids.RPM))
 
                 pids.firstOrNull { it.pid == selected }?.let { add(graphCard(it, offered)) }
 
                 val others = pids.filter { it.pid != Pids.RPM && it.pid != Pids.SPEED }
+                val everyday = EVERYDAY.mapNotNull { pid -> others.firstOrNull { it.pid == pid } }
+                val rest = others - everyday.toSet()
                 add(hbox(6) {
                     setPadding(dp(8), dp(20), dp(8), 0)
                     add(text("Everything your car reports", 15f, weight = Ui.Weight.MEDIUM))
                     add(text("${pids.size}", 15f, R.color.muted))
                 })
-                add(grid2(others.map { liveTile(it) }, gap = 12))
+                if (everyday.isNotEmpty()) add(grid2(everyday.map { liveTile(it) }, gap = 12))
+                if (rest.isNotEmpty()) {
+                    // with no everyday values the heading above already covers these
+                    if (everyday.isNotEmpty()) add(text("For mechanics", 12f, R.color.muted, Ui.Weight.MEDIUM).apply { setPadding(dp(8), dp(20), dp(8), 0) })
+                    add(grid2(rest.map { liveTile(it, MEANINGS[it.pid]) }, gap = 12))
+                }
             })
         }
     }
@@ -107,9 +168,9 @@ class LiveScreen(a: MainActivity) : Screen(a) {
         add(FrameLayout(c).apply {
             if (connected) addView(hbox(8) {
                 gravity = Gravity.CENTER
-                minimumHeight = dp(44)
+                minimumHeight = dp(48)
                 setPadding(dp(14), 0, dp(14), 0)
-                background = pressable(shape(0, 22f))
+                background = pressable(shape(0, 24f))
                 add(dot(color(if (running) R.color.green else R.color.muted), 6))
                 add(text(if (running) "Live" else if (Session.bridgeBusy) "Paused" else "Paused · tap to resume", 15f, weight = Ui.Weight.MEDIUM, maxLines = 1))
                 isClickable = true
@@ -120,30 +181,27 @@ class LiveScreen(a: MainActivity) : Screen(a) {
         }, weight = 1f)
         if (connected) add(hbox(8) {
             gravity = Gravity.CENTER
-            minimumHeight = dp(44)
+            minimumHeight = dp(48)
             setPadding(dp(16), 0, dp(16), 0)
-            background = pressable(shape(color(R.color.surface), 22f))
+            background = pressable(shape(color(R.color.surface), 24f))
             add(icon(R.drawable.ic_gauge, R.color.text, 16))
             add(text("Dashboard", 12f, weight = Ui.Weight.MEDIUM))
             isClickable = true; contentDescription = "Open the driving dashboard"
             setOnClickListener { a.push(DashboardScreen(a)) }
             Motion.pressable(this)
-        }) else add(View(c), width = 44, height = 44)
+        }) else add(View(c), width = 48, height = 48)
     }
 
-    private fun Ui.bigNumber(colorRes: Int) = text(Units.NO_VALUE, 56f, colorRes, maxLines = 1).apply {
+    private fun Ui.bigNumber() = text(Units.NO_VALUE, 56f, maxLines = 1).apply {
         letterSpacing = -0.04f
         // "6500" is wider than half a small phone at 56: shrink to fit rather than cut it off
         setAutoSizeTextTypeUniformWithConfiguration(24, 56, 1, TypedValue.COMPLEX_UNIT_SP)
     }
 
-    private fun Ui.bigCard(label: String, number: TextView, unit: String, dark: Boolean): View = vbox(12) {
-        background = shape(color(if (dark) R.color.hero_bg else R.color.surface), 28f)
-        setPadding(dp(20), dp(20), dp(20), dp(20))
-        val sub = if (dark) R.color.hero_muted else R.color.muted
-        add(text(label, 12f, sub))
+    private fun Ui.bigCard(label: String, number: TextView, unit: String): View = card(gap = 12) {
+        add(text(label, 12f, R.color.muted))
         add(number, height = 76)   // Manrope lines are ~1.37× the size; less and autosize shrinks it
-        add(text(unit, 12f, sub))
+        add(text(unit, 12f, R.color.muted))
     }
 
     private fun showSpeed(kmh: Double?) { speedNum?.text = Units.speed(kmh).number }
@@ -153,66 +211,80 @@ class LiveScreen(a: MainActivity) : Screen(a) {
         val inTabs = offered.any { it.first == sel.pid }
         graphValue = text(Units.live(sel, History.latest(sel.pid)).text, 12f, weight = Ui.Weight.MEDIUM, maxLines = 1)
         add(hbox(12) {
-            add(text(if (inTabs) "Last 15 minutes" else "${sel.label} · last 15 minutes", 12f, R.color.muted, maxLines = 1), weight = 1f)
+            add(text(if (inTabs) "Last 15 minutes" else "${plainName(sel)} · last 15 minutes", 12f, R.color.muted, maxLines = 1), weight = 1f)
             add(graphValue!!)
         })
         graph = LiveGraphView(c)
         add(graph!!)
         updateGraph(sel)
         if (offered.size > 1) add(hbox(4) {
-            background = shape(color(R.color.surface2), 22f)
+            background = shape(color(R.color.surface2), 28f)
             setPadding(dp(4), dp(4), dp(4), dp(4))
             offered.forEach { (pid, label) ->
                 val on = pid == sel.pid
-                add(text(label, 12f, if (on) R.color.on_ink else R.color.muted, Ui.Weight.MEDIUM, maxLines = 1, center = true).apply {
-                    background = if (on) shape(color(R.color.ink), 18f) else pressable(shape(0, 18f))
+                // "Engine speed" and "Engine temp" take two lines on a phone: the chip grows rather than cut them
+                add(text(label, 12f, if (on) R.color.on_ink else R.color.muted, Ui.Weight.MEDIUM, maxLines = 2, center = true).apply {
+                    gravity = Gravity.CENTER
+                    minimumHeight = dp(48)
+                    setPadding(dp(4), dp(4), dp(4), dp(4))
+                    background = if (on) shape(color(R.color.ink), 24f) else pressable(shape(0, 24f))
                     isClickable = true
                     contentDescription = "Graph $label" + if (on) ", selected" else ""
                     setOnClickListener { selected = pid; a.rerender() }
-                }, weight = 1f, height = 40)
+                }, weight = 1f, height = ViewGroup.LayoutParams.MATCH_PARENT)
             }
         })
     }
 
-    private fun Ui.liveTile(p: Pid): View {
+    /** One value: name, reading, a word only when it's out of range, a 12-tick bar, and what it is (mechanics' values). */
+    private fun Ui.liveTile(p: Pid, meaning: String? = null): View {
         val v = History.latest(p.pid)
         val value = text(tileText(p, v), 32f, maxLines = 1).apply {
             letterSpacing = -0.03f
             // "-2.008 inH2O" is wider than a tile on a small phone: shrink rather than cut off
             setAutoSizeTextTypeUniformWithConfiguration(14, 32, 1, TypedValue.COMPLEX_UNIT_SP)
         }
-        val dot = dot(color(R.color.muted), 6)
+        val flagDot = View(c)
+        val flagWord = text("", 12f, weight = Ui.Weight.MEDIUM, maxLines = 1)
+        val flag = hbox(6) { add(flagDot, width = 8, height = 8); add(flagWord) }
         val ticks = TickBar(c, count = 12, heightDp = 16)
         val extra = text("", 12f, R.color.muted).apply { visibility = View.GONE }
-        tiles[p.pid] = TileViews(value, dot, ticks, extra)
-        showTile(p, v, null)
-        return vbox(12) {
-            background = pressable(shape(color(R.color.surface), 24f))
+        val root = vbox(12) {
+            background = pressable(shape(color(R.color.surface), Ui.CARD_RADIUS))
             setPadding(dp(20), dp(20), dp(20), dp(20))
-            add(hbox(8) {
-                add(text(p.label, 12f, R.color.muted, maxLines = 2), weight = 1f)
-                add(dot)
-            })
-            add(value, height = 44)
+            add(text(plainName(p), 12f, R.color.muted, maxLines = 2))
+            add(vbox(4) { add(value, height = 44); add(flag) })
             add(extra)
             add(ticks)
+            if (meaning != null) add(text(meaning, 12f, R.color.muted))
             isClickable = true
-            contentDescription = "${p.label}. Tap to graph it"
             setOnClickListener { selected = p.pid; a.rerender() }
         }
+        tiles[p.pid] = TileViews(root, value, flag, flagDot, flagWord, ticks, extra)
+        showTile(p, v, null)
+        return root
     }
 
     private fun showTile(p: Pid, v: Double?, extra: String?) {
         val t = tiles[p.pid] ?: return
         t.value.text = tileText(p, v)
         val level = readingLevel(p.pid, v)
-        t.dot.background = ui.shape(ui.color(CarStatus.fill(level)), 3f)
+        val word = readingWord(p.pid, v, level)
+        t.flag.visibility = if (word == null) View.GONE else View.VISIBLE
+        if (word != null) {
+            t.flagWord.text = word
+            t.flagWord.setTextColor(ui.color(CarStatus.textColor(level)))
+            t.flagDot.background = ui.shape(ui.color(CarStatus.fill(level)), 4f)
+        }
         t.ticks.set(frac(p, v), ui.color(when (level) {
             Level.CRITICAL -> R.color.red
-            Level.ATTENTION -> R.color.amber
+            Level.ATTENTION -> R.color.amber_bar
             else -> R.color.ink
         }))
         t.extra.text = extra.orEmpty(); t.extra.visibility = if (extra.isNullOrEmpty()) View.GONE else View.VISIBLE
+        val meaning = MEANINGS[p.pid]?.takeIf { p.pid !in EVERYDAY }
+        t.root.contentDescription = listOfNotNull(plainName(p), Units.live(p, v).text, word?.lowercase(), meaning).joinToString(", ") +
+            ". Double-tap to see its graph."
     }
 
     /** "88 °C" with the unit smaller and muted. */
@@ -319,7 +391,7 @@ class DashboardScreen(a: MainActivity) : Screen(a), FullBleed {
             ui.color(if (m.fuelLow) R.color.amber else R.color.dash_text), ui.color(if (m.fuelLow) R.color.dash_amber_text else R.color.dash_text))
         fuelLabel?.text = fuelLine(m)
         fuelCard?.contentDescription = fuelDescription(m)
-        listOf(m.battery, m.trip, m.average).zip(tripTiles).forEach { (s, tv) -> tv.text = valueWithUnit(s) }
+        tileValues(m).zip(tripTiles).forEach { (v, tv) -> tv.text = valueWithUnit(v.first, stacked = v.second) }
     }
 
     private fun numberOf(s: String) = s.substringBefore(' ')
@@ -367,7 +439,7 @@ class DashboardScreen(a: MainActivity) : Screen(a), FullBleed {
         isVerticalScrollBarEnabled = false
         addView(vbox {
             setPadding(dp(16), dp(16), dp(16), dp(32))
-            add(dashHeader(m))
+            add(dashHeader())
             ring = RevRingView(c)
             add(FrameLayout(c).apply {
                 addView(ring, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER_HORIZONTAL))
@@ -375,9 +447,14 @@ class DashboardScreen(a: MainActivity) : Screen(a), FullBleed {
             add(lightsRow(m.lights).also { it.setPadding(0, dp(16), 0, 0) })
             m.banner?.let { b ->
                 add(hbox(12) {
-                    background = shape(b.bg, 20f)
+                    background = shape(b.bg, Ui.CARD_RADIUS)
                     setPadding(dp(20), dp(16), dp(20), dp(16))
-                    add(icon(b.iconRes, sizeDp = 22, colorInt = b.dot))
+                    // the symbol on a circle of the alert's colour: dark on amber (white is too faint on it), white on red
+                    add(FrameLayout(c).apply {
+                        background = shape(b.dot, 14f)
+                        addView(icon(b.iconRes, if (b.dot == color(R.color.red)) R.color.on_status else R.color.on_amber, 18),
+                            FrameLayout.LayoutParams(dp(18), dp(18), Gravity.CENTER))
+                    }, width = 28, height = 28)
                     add(text(b.text, 15f, weight = Ui.Weight.MEDIUM, colorInt = b.fg, spacing = Ui.PARAGRAPH), weight = 1f)
                     accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
                 }.let { wrap(it, top = 24) })
@@ -391,23 +468,24 @@ class DashboardScreen(a: MainActivity) : Screen(a), FullBleed {
                     fuelDescription(m)) { fuelLabel = it }
                 add(fuelCard!!, weight = 1f)
             }, top = if (m.banner != null) 12 else 24))
-            val tiles = listOf(Triple(R.drawable.ic_tt_battery, "Battery", m.battery),
-                Triple(R.drawable.ic_tt_road, "Trip", m.trip), Triple(R.drawable.ic_tt_drop, "Average", m.average))
+            val tiles = listOf(R.drawable.ic_tt_battery to "Battery", R.drawable.ic_tt_road to "Trip", R.drawable.ic_tt_drop to "Fuel use")
             val values = mutableListOf<TextView>()
             add(wrap(hbox(12, center = false) {
-                tiles.forEach { (iconRes, label, value) ->
+                tiles.zip(tileValues(m)).forEach { (tile, value) ->
+                    val (shown, stacked) = value
                     add(vbox(8) {
-                        background = shape(color(R.color.dash_card), 20f)
+                        background = shape(color(R.color.dash_card), Ui.CARD_RADIUS)
                         setPadding(dp(16), dp(16), dp(16), dp(16))
                         add(hbox(6) {
-                            add(icon(iconRes, sizeDp = 16, colorInt = color(R.color.dash_muted)))
-                            add(text(label, 12f, R.color.dash_muted, maxLines = 1))
+                            add(icon(tile.first, sizeDp = 16, colorInt = color(R.color.dash_muted)))
+                            add(text(tile.second, 12f, R.color.dash_muted, maxLines = 1))
                         })
-                        add(text(valueWithUnit(value), 20f, R.color.dash_text, maxLines = 1).apply {
+                        val tv = text(valueWithUnit(shown, stacked), 20f, R.color.dash_text, maxLines = if (stacked) 2 else 1).apply {
                             letterSpacing = -0.02f
-                            setAutoSizeTextTypeUniformWithConfiguration(12, 20, 1, TypedValue.COMPLEX_UNIT_SP)
+                            if (!stacked) setAutoSizeTextTypeUniformWithConfiguration(12, 20, 1, TypedValue.COMPLEX_UNIT_SP)
                             values += this
-                        }, height = 30)
+                        }
+                        if (stacked) add(tv) else add(tv, height = 30)
                     }, weight = 1f, height = ViewGroup.LayoutParams.MATCH_PARENT)
                 }
             }, top = 12))
@@ -424,67 +502,58 @@ class DashboardScreen(a: MainActivity) : Screen(a), FullBleed {
         addView(v, FrameLayout.LayoutParams(-1, -2))
     }
 
-    /** Close on the left, connection and clock in the middle, warnings on the right. */
-    private fun Ui.dashHeader(m: DashModel): View = hbox {
+    /** Close on the left, the connection in the middle, the issues on the right. */
+    private fun Ui.dashHeader(): View = hbox(8) {
         add(dashButton(R.drawable.ic_close, "Leave dashboard") { a.back() })
         val state = a.ctl.state
-        val (dotRes, label) = when {
-            state == State.CONNECTING -> R.color.amber to "Reconnecting"
-            state != State.CONNECTED -> R.color.amber to "Not connected"
-            Session.bridgeBusy -> R.color.blue to "Laptop using adapter"
-            !a.ctl.isLive -> R.color.amber to "Readings paused"
-            else -> R.color.green to "Connected"
+        val (level, label) = when {
+            state == State.CONNECTING -> Level.ATTENTION to "Reconnecting"
+            state != State.CONNECTED -> Level.ATTENTION to "Not connected"
+            Session.bridgeBusy -> null to "Laptop using adapter"
+            !a.ctl.isLive -> Level.ATTENTION to "Readings paused"
+            else -> Level.GOOD to "Connected"
         }
-        add(hbox(8) {
+        add(hbox(6) {
             gravity = Gravity.CENTER
-            add(dot(color(dotRes), 6))
-            add(text("$label · ", 12f, R.color.dash_muted, maxLines = 1))
-            add(TextClock(c).apply {
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f); setTextColor(color(R.color.dash_muted))
-                typeface = regular; fontFeatureSettings = "tnum"; includeFontPadding = false
-                format12Hour = "h:mm"; format24Hour = "HH:mm"
-            })
+            add(dot(color(level?.let { CarStatus.fill(it) } ?: R.color.blue), 8))
+            add(text(label, 13f, level?.let { CarStatus.textColor(it) } ?: R.color.blue_text, Ui.Weight.MEDIUM, maxLines = 1))
         }, weight = 1f)
-        add(warningsPill(m))
+        add(issuesPill())
     }
 
     private fun Ui.dashButton(iconRes: Int, description: String, onClick: () -> Unit): View = FrameLayout(c).apply {
-        background = pressable(shape(color(R.color.dash_card), 22f))
+        background = pressable(shape(color(R.color.dash_card), 28f))
         addView(icon(iconRes, sizeDp = 18, colorInt = color(R.color.dash_text)), FrameLayout.LayoutParams(dp(18), dp(18), Gravity.CENTER))
         contentDescription = description
         isClickable = true; setOnClickListener { onClick() }
-        layoutParams = LinearLayout.LayoutParams(dp(44), dp(44))
+        layoutParams = LinearLayout.LayoutParams(dp(56), dp(56))
         Motion.pressable(this)
     }
 
-    /** "2 warnings" with the most serious light's symbol; opens the codes when codes are involved. */
-    private fun Ui.warningsPill(m: DashModel): View {
-        val on = m.lights.filter { it.color != null }
-        if (on.isEmpty()) return View(c).apply { layoutParams = LinearLayout.LayoutParams(dp(44), dp(44)) }
-        val top = on.firstOrNull { it.color == color(R.color.red) } ?: on.first()
-        val serious = top.color == color(R.color.red)
-        val label = if (on.size == 1) shortName(top) else "${on.size} warnings"
-        return hbox(8) {
-            gravity = Gravity.CENTER
-            minimumHeight = dp(44)
-            setPadding(dp(16), 0, dp(16), 0)
-            background = pressable(shape(color(R.color.dash_card), 22f))
-            add(icon(top.iconRes, sizeDp = 18, colorInt = top.color))
-            add(text(label, 12f, if (serious) R.color.dash_red_text else R.color.dash_amber_text, Ui.Weight.MEDIUM, maxLines = 1))
-            contentDescription = "Warning lights on: ${on.joinToString { it.name }}"
-            if (on.any { it.iconRes == R.drawable.ic_tt_engine }) {
-                isClickable = true; setOnClickListener { a.push(CodesScreen(a)) }
-                Motion.pressable(this)
-            }
-        }
+    /** How serious the issues are and how many (0 = the check-engine light is on but nothing's been read); null = none. */
+    private fun issues(): Pair<Level, Int>? {
+        val all = CarStatus.allWarnings()
+        val lightOn = Session.mil.first == true
+        if (all.isEmpty() && !lightOn) return null
+        return (if (lightOn || all.any { CarStatus.codeLevel(it) == Level.CRITICAL }) Level.CRITICAL else Level.ATTENTION) to all.size
     }
 
-    private fun shortName(l: DashLight) = when (l.iconRes) {
-        R.drawable.ic_tt_coolant -> "Too hot"
-        R.drawable.ic_tt_battery -> "Battery"
-        R.drawable.ic_tt_fuel -> "Fuel low"
-        R.drawable.ic_tt_plug -> "No adapter"
-        else -> "Check engine"
+    private fun issuesLabel(count: Int) = if (count == 0) "Check engine" else CarStatus.plural(count, "issue")
+
+    /** "3 issues ›" in the worst one's colour, opening Issues; "Check engine ›" when the light is on before a check. */
+    private fun Ui.issuesPill(): View {
+        val (level, count) = issues() ?: return View(c).apply { layoutParams = LinearLayout.LayoutParams(dp(56), dp(56)) }
+        val label = issuesLabel(count)
+        return hbox(4) {
+            minimumHeight = dp(56)
+            setPadding(dp(20), 0, dp(14), 0)
+            background = pressable(shape(color(R.color.dash_card), 28f))
+            add(text(label, 14f, CarStatus.textColor(level), Ui.Weight.MEDIUM, maxLines = 1))
+            add(icon(R.drawable.ic_chevron, CarStatus.textColor(level), 16))
+            contentDescription = "$label. See them"
+            isClickable = true; setOnClickListener { a.push(CodesScreen(a)) }
+            Motion.pressable(this)
+        }
     }
 
     private fun Ui.lightsRow(lights: List<DashLight>): View = hbox(8) {
@@ -523,7 +592,7 @@ class DashboardScreen(a: MainActivity) : Screen(a), FullBleed {
     private fun Ui.halfCard(dial: HalfDialView, iconRes: Int, label: String, iconColor: Int, description: String,
                             labelView: (TextView) -> Unit = {}): View = vbox(8) {
         gravity = Gravity.CENTER_HORIZONTAL
-        background = shape(color(R.color.dash_card), 24f)
+        background = shape(color(R.color.dash_card), Ui.CARD_RADIUS)
         setPadding(dp(16), dp(16), dp(16), dp(16))
         add(dial, width = -2)
         add(hbox(6) {
@@ -535,10 +604,14 @@ class DashboardScreen(a: MainActivity) : Screen(a), FullBleed {
     }
 
     /** "14.1 V" as a big number with a small muted unit. */
-    private fun valueWithUnit(s: String): CharSequence {
+    /** Battery, trip and fuel use, each saying whether its unit goes under the number ("L/100 km" is too wide beside it). */
+    private fun tileValues(m: DashModel) = listOf(m.battery to false, m.trip to false, m.average to true)
+
+    private fun valueWithUnit(s: String, stacked: Boolean = false): CharSequence {
         val number = s.substringBefore(' ')
         if (number.length == s.length) return s
-        return SpannableString(s).apply {
+        val shown = if (stacked) number + "\n" + s.substringAfter(' ').replace(' ', '\u00A0') else s
+        return SpannableString(shown).apply {
             setSpan(RelativeSizeSpan(12f / 20f), number.length, length, 0)
             setSpan(ForegroundColorSpan(ui.color(R.color.dash_muted)), number.length, length, 0)
         }
@@ -550,20 +623,20 @@ class DashboardScreen(a: MainActivity) : Screen(a), FullBleed {
         capsule = CapsuleView(c)
         addView(capsule, FrameLayout.LayoutParams(-1, -1))
         addView(dashButton(R.drawable.ic_close, "Leave dashboard") { a.back() },
-            FrameLayout.LayoutParams(dp(44), dp(44), Gravity.TOP or Gravity.START).apply { setMargins(dp(12), dp(12), 0, 0) })
-        val on = m.lights.filter { it.color != null }
-        if (on.isNotEmpty()) {
-            val top = on.firstOrNull { it.color == color(R.color.red) } ?: on.first()
+            FrameLayout.LayoutParams(dp(56), dp(56), Gravity.TOP or Gravity.START).apply { setMargins(dp(12), dp(10), 0, 0) })
+        // the engine symbol with the number of issues, opening Issues (the upright pill, made round)
+        issues()?.let { (level, count) ->
             addView(FrameLayout(c).apply {
-                background = pressable(shape(color(R.color.dash_card), 22f))
-                addView(icon(top.iconRes, sizeDp = 22, colorInt = top.color), FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER))
-                addView(text("${on.size}", 12f, R.color.dash_bg, Ui.Weight.MEDIUM, center = true).apply {
-                    background = shape(top.color!!, 9f)
-                    minWidth = dp(18); setPadding(dp(5), 0, dp(5), 0)
-                }, FrameLayout.LayoutParams(-2, dp(18), Gravity.TOP or Gravity.END).apply { setMargins(0, dp(2), dp(2), 0) })
-                contentDescription = "Warning lights on: ${on.joinToString { it.name }}"
-                if (on.any { it.iconRes == R.drawable.ic_tt_engine }) { isClickable = true; setOnClickListener { a.push(CodesScreen(a)) } }
-            }, FrameLayout.LayoutParams(dp(44), dp(44), Gravity.TOP or Gravity.END).apply { setMargins(0, dp(12), dp(12), 0) })
+                background = pressable(shape(color(R.color.dash_card), 28f))
+                addView(icon(R.drawable.ic_tt_engine, CarStatus.fill(level), 22), FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER))
+                if (count > 0) addView(text("$count", 12f, R.color.on_status, Ui.Weight.MEDIUM, center = true).apply {
+                    background = shape(color(CarStatus.fill(level)), 10f)
+                    minWidth = dp(20); setPadding(dp(6), 0, dp(6), 0); gravity = Gravity.CENTER
+                }, FrameLayout.LayoutParams(-2, dp(20), Gravity.TOP or Gravity.END).apply { setMargins(0, dp(4), dp(4), 0) })
+                contentDescription = issuesLabel(count) + ". See them"
+                isClickable = true; setOnClickListener { a.push(CodesScreen(a)) }
+                Motion.pressable(this)
+            }, FrameLayout.LayoutParams(dp(56), dp(56), Gravity.TOP or Gravity.END).apply { setMargins(0, dp(10), dp(12), 0) })
         }
         show(m)
     }
@@ -653,27 +726,30 @@ class DashboardScreen(a: MainActivity) : Screen(a), FullBleed {
         AlertKind.BATTERY_NOT_CHARGING -> "Battery isn't charging. Get it checked soon."
         AlertKind.BATTERY_OVERCHARGING -> "Battery is overcharging. Get it checked soon."
         AlertKind.CHECK_ENGINE -> "Check-engine light came on."
-        AlertKind.NEW_CODE -> "${alert.title}."
+        AlertKind.NEW_CODE -> "New issue found. Check it when you stop."
     }
 }
 
 /**
- * System bars in the dashboard's background while it's open (dark icons in the light theme, light in the dark),
- * hidden when sideways.
- * Remembers how they were and puts them back when the dashboard closes.
+ * The system bars of a full-screen page (the dashboard, Welcome): painted in its background, with icons that
+ * show on it, and hidden when [paint] is asked for immersive. Remembers how they were and puts them back.
  */
-private class SystemBars(private val a: MainActivity) {
+class SystemBars(private val a: MainActivity) {
     private val window = a.window
     @Suppress("DEPRECATION") private val statusColor = window.statusBarColor
     @Suppress("DEPRECATION") private val navColor = window.navigationBarColor
     @Suppress("DEPRECATION") private val uiFlags = window.decorView.systemUiVisibility
     private val appearance = if (Build.VERSION.SDK_INT >= 30) window.insetsController?.systemBarsAppearance ?: 0 else 0
 
+    /** The dashboard's: its background, dark icons in the light theme and light in the dark; hidden when sideways. */
+    fun dashboard(immersive: Boolean) = paint(a.getColor(R.color.dash_bg),
+        darkIcons = (a.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) != Configuration.UI_MODE_NIGHT_YES,
+        immersive = immersive)
+
     @Suppress("DEPRECATION")
-    fun dashboard(immersive: Boolean) {
-        val bg = a.getColor(R.color.dash_bg)
+    fun paint(bg: Int, darkIcons: Boolean, immersive: Boolean = false) {
         window.statusBarColor = bg; window.navigationBarColor = bg
-        val light = (a.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) != Configuration.UI_MODE_NIGHT_YES
+        val light = darkIcons
         if (Build.VERSION.SDK_INT >= 30) {
             val c = window.insetsController ?: return
             val mask = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or

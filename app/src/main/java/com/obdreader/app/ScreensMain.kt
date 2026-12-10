@@ -5,6 +5,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.obdreader.app.CarStatus.Level
@@ -13,6 +14,7 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import kotlin.math.roundToInt
 
 // Shared bits ------------------------------------------------------------------------------------
 
@@ -46,7 +48,16 @@ class CodeCar(val vin: String?, val model: String?, val year: Int?, savedMake: S
 
     fun info(code: String): DtcDescriptions.Info = DtcDescriptions.info(code, vin, model, year)
 
-    fun describe(code: String): String = info(code).description.replaceFirstChar { it.uppercase() }
+    /** The code in a driver's words ([PlainTitles]; the mechanic's description when there's none). */
+    fun describe(code: String): String = PlainTitles.of(info(code).description).replaceFirstChar { it.uppercase() }
+
+    /** For a shared report: the driver's words, then the mechanic's name for the garage when it's different. */
+    fun reportLine(code: String): String {
+        val mechanic = info(code).description
+        val plain = PlainTitles.of(mechanic)
+        return if (plain == mechanic) plain.replaceFirstChar { it.uppercase() }
+        else "${plain.replaceFirstChar { it.uppercase() }} (mechanic's name: $mechanic)"
+    }
 
     companion object {
         /** No car known: maker codes only say their meaning depends on the make. */
@@ -100,7 +111,7 @@ fun reportText(a: MainActivity): String {
             // codes from the other computers say which one, since they aren't about the engine
             val notes = listOfNotNull(kind, d.module.takeIf { CarStatus.isOtherComputer(d.address) },
                 "warning light on".takeIf { d.warningLightOn == true })
-            lines += "• ${displayCode(d)} (${notes.joinToString(", ")}): ${car.describe(d.code)}"
+            lines += "• ${displayCode(d)} (${notes.joinToString(", ")}): ${car.reportLine(d.code)}"
         }
     }
     if (CarStatus.scanned) lines += CarStatus.checkedLine()
@@ -109,7 +120,7 @@ fun reportText(a: MainActivity): String {
     CarStatus.coolant()?.let { lines += "• Engine temperature: ${Units.temperature(it).text}" }
     Session.readiness?.second?.let { m ->
         val tested = m.filter { it.state != Readiness.State.NOT_SUPPORTED }
-        lines += "• Emissions self-checks: ${tested.count { it.state == Readiness.State.COMPLETE }} of ${tested.size} done"
+        lines += "• Emissions self-checks: ${tested.count { it.state == Readiness.State.COMPLETE }} of ${tested.size} ready"
     }
     lines += ""
     lines += "This shows what the car's computer reported during the check. It isn't a full inspection, " +
@@ -117,36 +128,32 @@ fun reportText(a: MainActivity): String {
     return lines.joinToString("\n")
 }
 
-/** The "Clear this warning?" confirmation. Keeps the required safety points (see CLAUDE.md). */
+/** How many issues a clear removes: every engine and gearbox code at once (Mode 04 can't pick one). */
+fun clearableCount(): Int = Session.dtcList.filter { it.kind != Dtc.Kind.PERMANENT }.map { it.code }.distinct().size
+
+/** The "Clear issues?" confirmation. Keeps the required safety points (see CLAUDE.md). */
 fun MainActivity.confirmClear() = sheet { dismiss ->
+    // a code clear (Mode 04) reaches the engine and gearbox only
+    val n = clearableCount()
+    val all = CarStatus.allWarnings().size
     vbox(16) {
         add(iconTile(R.drawable.ic_eraser, R.color.red_text, color(R.color.red_bg), 48, 22, 24f))
-        add(title("Clear this warning?", 24f))
-        add(body("The light goes off, but the problem isn't fixed. If it's still there, the warning comes back.", R.color.text_secondary))
+        add(title(if (n == all) "Clear all ${CarStatus.plural(n, "issue")}?" else "Clear ${CarStatus.plural(n, "issue")}?", 24f))
+        add(body("This only turns off the engine light. It fixes nothing, and brake, airbag and body issues stay."))
         add(vbox(12) {
-            background = shape(color(R.color.surface2), 18f)
+            background = shape(color(R.color.surface2), 8f)
             setPadding(dp(16), dp(14), dp(16), dp(14))
-            add(hbox(12, center = false) {
-                add(icon(R.drawable.ic_camera, R.color.red_text, 18))
-                add(text("Deletes the snapshot from when the problem started (freeze frame). Your mechanic may want to see it.", 14f, spacing = Ui.PARAGRAPH), weight = 1f)
+            fun point(iconRes: Int, iconColor: Int, s: String, bold: Boolean = false) = add(hbox(12, center = false) {
+                add(icon(iconRes, iconColor, 18))
+                add(text(s, 14f, weight = if (bold) Ui.Weight.MEDIUM else Ui.Weight.REGULAR, spacing = Ui.PARAGRAPH), weight = 1f)
             })
-            add(hbox(12, center = false) {
-                add(icon(R.drawable.ic_cloud, R.color.red_text, 18))
-                add(text("Resets the emissions checks. Your car may fail an emissions test until you've driven a few days.", 14f, spacing = Ui.PARAGRAPH), weight = 1f)
-            })
-            // a code clear (Mode 04) doesn't reach the other computers: never let it look as if it removes their codes
-            if (CarStatus.otherWarnings().isNotEmpty()) add(hbox(12, center = false) {
-                add(icon(R.drawable.ic_wrench, R.color.text, 18))
-                add(text(CLEAR_REACH, 14f, spacing = Ui.PARAGRAPH), weight = 1f)
-            })
-            add(hbox(12, center = false) {
-                add(icon(R.drawable.ic_info, R.color.text, 18))
-                add(text("Key ON, engine OFF.", 14f, weight = Ui.Weight.MEDIUM, spacing = Ui.PARAGRAPH), weight = 1f)
-            })
+            point(R.drawable.ic_camera, R.color.red_text, "Deletes each issue’s snapshot, which a mechanic may want to see.")
+            point(R.drawable.ic_cloud, R.color.red_text, "Resets the emissions self-checks, so the car may fail an emissions test for a few days.")
+            point(R.drawable.ic_info, R.color.text, "Turn the key to ON, engine off.", bold = true)
         })
         add(hbox(12) {
-            add(button("Keep it", Ui.Btn.QUIET) { dismiss() }, weight = 1f)
-            add(button("Clear warning", Ui.Btn.DANGER) { dismiss(); ctl.clearCodes() }, weight = 1f)
+            add(button("Keep issues", Ui.Btn.SECONDARY) { dismiss() }, weight = 1f)
+            add(button("Clear ${CarStatus.plural(n, "issue")}", Ui.Btn.DANGER) { dismiss(); ctl.clearCodes() }, weight = 1f)
         })
     }
 }
@@ -165,23 +172,27 @@ fun Ui.alertBanners(a: MainActivity): View? {
 }
 
 private fun Ui.alertBanner(a: MainActivity, alert: Alert): View {
-    val (fg, bg) = if (alert.critical) R.color.red_text to R.color.red_bg else R.color.amber_text to R.color.amber_bg
+    // critical: solid red so it can't blend into the page; the rest on soft amber
+    val (fg, bg) = if (alert.critical) R.color.on_alert to R.color.alert else R.color.amber_text to R.color.amber_bg
+    val body = if (alert.critical) R.color.on_alert else R.color.text
     val aboutCodes = alert.kind == AlertKind.NEW_CODE || alert.kind == AlertKind.CHECK_ENGINE
     return hbox(12, center = false) {
-        setPadding(dp(16), dp(14), dp(4), dp(14))
-        add(icon(if (alert.critical) R.drawable.ic_octagon else R.drawable.ic_warning, fg, 20))
+        setPadding(dp(16), dp(16), dp(8), dp(16))
+        add(icon(R.drawable.ic_alert, fg, 20).apply { (layoutParams as LinearLayout.LayoutParams).topMargin = dp(2) })
         add(vbox(4) {
-            add(text(alert.title, 15f, fg, Ui.Weight.MEDIUM))
-            add(text(alert.message, 15f, R.color.text, spacing = Ui.PARAGRAPH))
+            // the controller's "New pending fault code" in the app's own word, as the Dashboard says it
+            val title = if (alert.kind == AlertKind.NEW_CODE) (if (alert.message.lines().size > 1) "New issues found" else "New issue found") else alert.title
+            add(text(title, 15f, fg, Ui.Weight.MEDIUM))
+            add(text(alert.message, 13f, body, spacing = 1.1f))
             if (aboutCodes) add(text("See what it means", 12f, fg, Ui.Weight.MEDIUM).apply { setPadding(0, dp(4), 0, 0) })
         }, weight = 1f)
         add(FrameLayout(c).apply {
-            addView(icon(R.drawable.ic_close, fg, 18), FrameLayout.LayoutParams(dp(18), dp(18), Gravity.CENTER))
-            background = pressable(shape(0, 22f))
+            addView(icon(R.drawable.ic_close, fg, 16), FrameLayout.LayoutParams(dp(16), dp(16), Gravity.CENTER))
+            background = pressable(shape(0, 24f), onDark = alert.critical)
             contentDescription = "Dismiss: ${alert.title}"
             isClickable = true; setOnClickListener { a.ctl.dismissAlert(alert.kind) }
-        }, width = 44, height = 44)
-        background = if (aboutCodes) pressable(shape(color(bg), 20f)) else shape(color(bg), 20f)
+        }, width = 48, height = 48).apply { (layoutParams as LinearLayout.LayoutParams).topMargin = -dp(12) }
+        background = if (aboutCodes) pressable(shape(color(bg), Ui.CARD_RADIUS), onDark = alert.critical) else shape(color(bg), Ui.CARD_RADIUS)
         if (aboutCodes) { isClickable = true; setOnClickListener { a.push(CodesScreen(a)) } }
     }
 }
@@ -213,6 +224,9 @@ data class Urgency(val step: Int, val label: String, val fg: Int, val bg: Int, v
 private val SEE_MECHANIC = Urgency(2, "See a mechanic today", R.color.red_text, R.color.red_bg, R.color.red)
 private val CHECK_SOON = Urgency(1, "Check soon", R.color.amber_text, R.color.amber_bg, R.color.amber)
 private val SEEN_ONCE = Urgency(0, "Seen once", R.color.amber_text, R.color.amber_bg, R.color.amber)
+
+/** A code's urgency as a list says it: "Seen once" adds when to look again. */
+fun urgencyLine(u: Urgency): String = if (u == SEEN_ONCE) "Seen once · check again in a few days" else u.label
 
 /**
  * A code's urgency. One from the other computers (ABS, airbags…) follows [CarStatus.otherCodeLevel], the rule
@@ -282,11 +296,11 @@ fun currentCarChecks(): List<CheckRecord> {
  */
 fun statusKey(a: MainActivity, vararg shown: Any?): List<Any?> = listOf(
     // the connection and what the app is doing
-    a.ctl.state, Session.isDemo, Session.bridgeBusy, a.ctl.isLive, a.scanning, a.autoConnectFailed, a.ctl.lastAdapterName(),
+    a.ctl.state, Session.isDemo, Session.bridgeBusy, a.ctl.isLive, a.checking, a.autoConnectFailed, a.ctl.lastAdapterName(),
     a.ctl.otherComputersUnavailable,
     // the car on screen
     a.ctl.currentCar, a.ctl.unsavedCarConnected, a.carName, Session.vin,
-    Vehicles.current(a), Vehicles.colour(a, Vehicles.currentId()), a.ctl.units,
+    Vehicles.current(a), Vehicles.currentColour(a), a.ctl.units,
     // codes, alerts and their history ("Today" becomes "Yesterday" at midnight)
     Session.mil, Session.codes, Session.permanent, Session.dtcList, Session.computerScan, Session.readiness,
     Session.alerts, Session.modules, Session.activePids, currentCarChecks(), java.time.LocalDate.now(),
@@ -331,7 +345,7 @@ fun isQuietMeaning(info: DtcDescriptions.Info): Boolean = !info.known || info.fr
 fun Ui.warningCard(a: MainActivity, d: Dtc, whenText: String?, showModule: Boolean = false, car: CodeCar = CodeCar.current()): View {
     val u = urgencyOf(d)
     val info = car.info(d.code)
-    val meaning = info.description.replaceFirstChar { it.uppercase() }
+    val meaning = PlainTitles.of(info.description).replaceFirstChar { it.uppercase() }
     val where = when {
         showModule -> d.module.takeIf { it.isNotEmpty() }
         CarStatus.isOtherComputer(d.address) -> d.system.label
@@ -342,7 +356,7 @@ fun Ui.warningCard(a: MainActivity, d: Dtc, whenText: String?, showModule: Boole
     return hbox(12) {
         minimumHeight = dp(72)
         setPadding(dp(12), dp(12), dp(16), dp(12))
-        background = pressable(shape(color(R.color.surface), 20f))
+        background = pressable(shape(color(R.color.surface), Ui.CARD_RADIUS))
         add(iconTile(codeIcon(d.code), R.color.text, color(R.color.surface2), 44, 18, 14f))
         add(vbox(2) {
             add(text(meaning, 15f, if (isQuietMeaning(info)) R.color.text_secondary else R.color.text,
@@ -369,7 +383,7 @@ fun whenSeen(d: Dtc, checks: List<CheckRecord>): String? =
 /** The green "nothing found" card, with a line saying which computers were checked, so it never overstates. */
 fun Ui.noWarningsCard(headline: String): View = hbox(12) {
     setPadding(dp(20), dp(20), dp(20), dp(20))
-    background = shape(color(R.color.surface), 20f)
+    background = shape(color(R.color.surface), Ui.CARD_RADIUS)
     add(iconTile(R.drawable.ic_check, R.color.green_text, color(R.color.green_bg), 44, 18, 14f))
     add(vbox(4) {
         add(body(headline))
@@ -419,7 +433,7 @@ fun Ui.readingTile(
     lateinit var dotV: View
     val view = vbox(12) {
         setPadding(dp(20), dp(20), dp(20), dp(20))
-        background = pressable(shape(color(R.color.surface), 24f))
+        background = pressable(shape(color(R.color.surface), Ui.CARD_RADIUS))
         // label on its own line and the status under the number, so neither is cut off on narrow tiles
         add(hbox(6) {
             add(icon(iconRes, R.color.muted, 14))
@@ -470,231 +484,310 @@ private fun Ui.segColor(l: Level) = color(if (l == Level.UNKNOWN) R.color.tick_o
 
 // Home -------------------------------------------------------------------------------------------
 
+/**
+ * Home: the car's name and connection, then either a first-time view (nothing checked yet) or the car from
+ * above with each part's state, the headline, Check again, Live view and Dashboard, the reading cards, the
+ * top issues and every area of the car. It's also where the Health tab's areas now live.
+ */
 class HomeScreen(a: MainActivity) : Screen(a) {
-    override val navTab = 0
-    private var coolant: Pair<ReadingTile, TickBar>? = null
-    private var battery: Pair<ReadingTile, TickBar>? = null
+    override val navTab = MainActivity.TAB_HOME
+
+    /** A reading card that live values update in place: its number and tick bar. */
+    private class LiveTile(val value: TextView, val unit: TextView, val bar: TickBar, val level: (Double) -> Level, val fraction: (Double) -> Float) {
+        /** The number and its unit turn red together when the reading is critical. */
+        fun tint(l: Level) {
+            val red = l == Level.CRITICAL
+            value.setTextColor(value.context.getColor(if (red) R.color.red_text else R.color.text))
+            unit.setTextColor(unit.context.getColor(if (red) R.color.red_text else R.color.muted))
+        }
+    }
+    private val liveTiles = mutableMapOf<Int, LiveTile>()
 
     override fun build(): View = with(ui) {
         // anything read here that can change must be in shownKey() (see statusKey), or the screen goes stale
-        val others = CarStatus.otherWarnings()
-        // the other computers' codes count too, at the same level as their Health card
-        val level = CarStatus.overallWithOthers(others)
-        val count = CarStatus.totalIssueCount(others)
-        val connected = a.ctl.state == State.CONNECTED
+        liveTiles.clear()
         val checks = currentCarChecks()
+        val all = CarStatus.allWarnings()
+        val checked = CarStatus.scanned || Session.computerScan != null
         page(gap = 0) {
-            add(topBar(level, count))
-            alertBanners(a)?.let { add(it).gapAbove(dp(16)) } // driving alerts first: they can need action now
+            add(carHeader(checked))
+            alertBanners(a)?.let { add(it).gapAbove(dp(12)) } // driving alerts first: they can need action now
             autoConnectNotice()?.let { add(it).gapAbove(dp(12)) }
-            add(carTitle()).gapAbove(dp(24))
-            add(carPicture()).gapAbove(dp(24), sides = dp(8))
-
-            // straight into the driving views, without going through Health
-            add(hbox(12) {
-                add(button("Live view", Ui.Btn.SECONDARY, R.drawable.ic_pulse, height = 52) { a.push(LiveScreen(a)) }, weight = 1f)
-                add(button("Dashboard", Ui.Btn.SECONDARY, R.drawable.ic_gauge, height = 52) { a.push(DashboardScreen(a)) }, weight = 1f)
-            }).gapAbove(dp(8)) // the picture already ends in clear space under the wheels
-
-            // car health
-            add(card(pad = 24, gap = 16) {
-                add(hbox {
-                    add(hbox(8) {
-                        add(icon(R.drawable.ic_pulse, R.color.muted, 16))
-                        add(text("Car health · ${whenLabel(level, checks)}", 12f, R.color.muted, maxLines = 1))
-                    }, weight = 1f)
-                    add(statusDot(levelChip(level), if (level == Level.UNKNOWN) R.color.muted else CarStatus.fill(level), CarStatus.textColor(level)))
-                })
-                // not checked: a plain headline, since a lone dash in the big-number slot floats above the caption
-                if (level == Level.UNKNOWN) add(title("No check yet"))
-                else add(hbox(8, center = false) {
-                    gravity = Gravity.BOTTOM
-                    add(text(bigNumber(level, count), 56f, spacing = 1f).apply {
-                        letterSpacing = -0.04f
-                        if (intro) Motion.countUp(this)
-                    })
-                    add(text(caption(level, count), 15f, R.color.muted).apply { setPadding(0, 0, 0, dp(7)) }, weight = 1f)
-                })
-                add(body(bodyText(level, connected, others), R.color.text_secondary))
-                val areas = CarStatus.areas()
-                add(segments(areas.map { segColor(it.level) }, intro).apply { contentDescription = areasLine(areas) })
-                add(button(if (a.scanning) "Checking…" else "Check my car", iconRes = R.drawable.ic_pulse, height = 52) {
-                    if (!a.scanning) a.checkCar()
-                }).gapAbove(dp(16)) // on top of the card gap: more room between the reading and the main action
-            }).gapAbove(dp(12))
-
-            // key readings
-            add(hbox(12, center = false) {
-                val v = CarStatus.batteryVolts()
-                val bLevel = CarStatus.batteryLevel(v)
-                val bBar = TickBar(c, 14, 28).apply { set(v?.let { ((it - 11) / 4.5).toFloat() } ?: 0f, color(CarStatus.fill(bLevel))) }
-                val b = readingTile("Battery", R.drawable.ic_tt_battery, v?.let { "%.1f".format(it) } ?: Units.NO_VALUE, "V",
-                    bLevel, CarStatus.batteryNote(v), bBar) { a.push(BatteryScreen(a)) }
-                battery = b to bBar
-                add(b.view, weight = 1f, height = ViewGroup.LayoutParams.MATCH_PARENT)
-
-                val t = CarStatus.coolant()
-                val tLevel = CarStatus.coolantLevel(t)
-                val tBar = TickBar(c, 14, 28).apply { set(t?.let { ((it - 40) / 80).toFloat() } ?: 0f, color(CarStatus.fill(tLevel))) }
-                val r = Units.temperature(t)
-                val tt = readingTile("Engine temp", R.drawable.ic_tt_coolant, r.number, r.unit, tLevel, CarStatus.coolantNote(t), tBar) {
-                    a.push(LiveScreen(a))
+            if (!checked) firstTime(this, checks)
+            else {
+                val parts = CarStatus.parts(all)
+                add(carMap(parts)).gapAbove(dp(38))
+                add(headline(all)).gapAbove(dp(30))
+                lastCheckLine(checks)?.let { add(text(it, 12f, R.color.muted, center = true)).gapAbove(dp(4)) }
+                add(checkButton(checks)).gapAbove(dp(20))
+                add(driveButtons()).gapAbove(dp(12))
+                add(readingCards()).gapAbove(dp(12))
+                if (all.isNotEmpty()) {
+                    add(sectionHead("Issues", "See all ${all.size}") { a.push(CodesScreen(a)) }).gapAbove(dp(16))
+                    val car = CodeCar.current()
+                    add(listCard(all.take(3).map { issueRow(a, it, car) }))
+                    // offline, the other computers' codes are the last connection's read (as on Issues)
+                    if (a.ctl.state != State.CONNECTED && all.any { CarStatus.isOtherComputer(it.address) })
+                        add(note(FROM_LAST_CONNECTION).apply { setPadding(dp(8), dp(8), dp(8), 0) })
                 }
-                coolant = tt to tBar
-                add(tt.view, weight = 1f, height = ViewGroup.LayoutParams.MATCH_PARENT)
-                if (intro) { bBar.fillIn(260); tBar.fillIn(300) }
-            }).gapAbove(dp(12))
-
-            // warnings
-            if (CarStatus.scanned || Session.computerScan != null) {
-                val list = CarStatus.allWarnings()
-                val car = CodeCar.current()
-                add(sectionTitle("Warnings", list.size, "View all") { a.push(CodesScreen(a)) }).gapAbove(dp(20))
-                if (list.isEmpty()) add(noWarningsCard("No warnings. Nice."))
-                else add(vbox(8) {
-                    list.take(3).forEach { d -> add(warningCard(a, d, whenSeen(d, checks), car = car)) }
-                })
-                // offline, the other computers' codes are the last connection's read (as on Codes)
-                if (!connected && others.isNotEmpty()) add(note(FROM_LAST_CONNECTION).apply { setPadding(dp(8), 0, dp(8), 0) }).gapAbove(dp(8))
+                add(sectionHead("Car areas")).gapAbove(dp(16))
+                add(listCard(areaRows(parts)))
             }
         }
     }
 
-    /** Profile on the left; share (after a check) and warnings on the right. */
-    private fun Ui.topBar(level: Level, count: Int): View = hbox(8) {
-        add(FrameLayout(c).apply {
-            background = pressable(shape(color(R.color.stroke), 22f))
-            addView(icon(R.drawable.ic_user, R.color.text, 18), FrameLayout.LayoutParams(dp(18), dp(18), Gravity.CENTER))
-            contentDescription = "Profile"
-            isClickable = true; setOnClickListener { a.openTab(3) }
-            setOnLongClickListener { a.openDevMenu(); true }
-            Motion.pressable(this)
-        }, width = 44, height = 44)
-        add(View(c), weight = 1f)
-        if (CarStatus.scanned) add(roundButton(R.drawable.ic_share, "Share report") { a.share(reportText(a), "Share report") })
-        add(FrameLayout(c).apply {
-            addView(roundButton(R.drawable.ic_bell, "Warnings") { a.push(CodesScreen(a)) })
-            if (Session.alerts.isNotEmpty() || count > 0) {
-                val alertColor = if (Session.alerts.any { it.critical } || level == Level.CRITICAL) R.color.red else R.color.amber
-                addView(dot(color(alertColor), 7), FrameLayout.LayoutParams(dp(7), dp(7), Gravity.TOP or Gravity.END).apply {
-                    topMargin = dp(11); rightMargin = dp(12)
-                })
-            }
-        })
-        setPadding(dp(8), 0, dp(8), 0)
-    }
-
-    /** The car's name (tap to switch car), its details, and the adapter's state. */
-    private fun Ui.carTitle(): View = hbox(12, center = false) {
-        setPadding(dp(8), 0, dp(8), 0)
+    /** One line: the car's name (tap to switch car) on the left, and the adapter's state in a pill on the right. */
+    private fun Ui.carHeader(checked: Boolean): View = hbox(12) {
+        gravity = Gravity.CENTER_VERTICAL
+        minimumHeight = dp(48)
         val car = ObdController.currentCar
         val name = car?.name ?: a.carName.ifEmpty { if (Session.isDemo) "Demo car" else "Your car" }
-        val sub = when {
-            Session.isDemo -> "A pretend car for trying the app"
-            a.ctl.unsavedCarConnected -> "Not saved yet. Tap to save it."
-            car != null -> carDetail(car)
-            else -> null
-        }
-        add(vbox(4) {
-            add(hbox(8) {
-                minimumHeight = dp(44)
-                add(text(name, 20f, weight = Ui.Weight.MEDIUM, maxLines = 1).apply { letterSpacing = -0.01f })
-                add(FrameLayout(c).apply {
-                    background = shape(color(R.color.surface), 12f)
-                    addView(icon(R.drawable.ic_chevron, R.color.text, 12).apply { rotation = 90f },
-                        FrameLayout.LayoutParams(dp(12), dp(12), Gravity.CENTER))
-                }, width = 24, height = 24)
-                isClickable = true
-                contentDescription = "$name. Switch car"
-                setOnClickListener { a.push(ChooseCarScreen(a)) }
-                setOnLongClickListener { a.openDevMenu(); true }
-            })
-            if (sub != null) add(text(sub, 12f, R.color.muted, maxLines = 2))
+        val conn = connection()
+        // the name shrinks with "…" before the arrow or the pill is pushed out: a row that only wraps its content
+        // gives the name what's left, and no more
+        add(FrameLayout(c).apply {
+            addView(hbox(6) {
+                gravity = Gravity.CENTER_VERTICAL
+                minimumHeight = dp(48)
+                setPadding(dp(8), 0, dp(8), 0)
+                makerLogo(car?.make, 22)?.let { add(it) }
+                add(text(name, 20f, weight = Ui.Weight.MEDIUM, maxLines = 1).apply { letterSpacing = -0.01f },
+                    weight = 1f, width = ViewGroup.LayoutParams.WRAP_CONTENT)
+                add(icon(R.drawable.ic_chevron, R.color.text, 16).apply { rotation = 90f })
+            }, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER_VERTICAL))
+            isClickable = true
+            contentDescription = "$name. Switch car"
+            setOnClickListener { a.push(ChooseCarScreen(a)) }
+            setOnLongClickListener { a.openDevMenu(); true }
         }, weight = 1f)
-        add(connectionStatus().apply { setPadding(0, dp(14), 0, 0) })
+        // first time, the page below says what to do, so the header keeps to the car's name
+        if (checked || a.ctl.state != State.OFFLINE) add(hbox(6) {
+            background = shape(color(conn.bg), 999f)
+            setPadding(dp(12), 0, dp(12), 0)
+            minimumHeight = dp(32)
+            add(dot(color(conn.dot), 8))
+            add(text(conn.label, 13f, conn.text, Ui.Weight.MEDIUM, maxLines = 1))
+        })
     }
 
-    /** The car picture with a tag and leader line for each problem area. */
-    private fun Ui.carPicture(): View {
+    /** What the car is doing or when it was last checked, for the line under the result; null when there's nothing to say. */
+    private fun lastCheckLine(checks: List<CheckRecord>): String? = when {
+        a.ctl.unsavedCarConnected -> "Not saved yet"
+        a.checking -> "Checking now"
+        else -> checks.firstOrNull()?.let { "Last check ${dayTimeLabel(it.timeMs).replaceFirstChar { c -> c.lowercase() }}" }
+    }
+
+    /** The adapter's state in a word or two, with its pill's dot, text and background colours. */
+    private class Connection(val label: String, val dot: Int, val text: Int, val bg: Int)
+
+    private fun connection(): Connection = when {
+        a.ctl.state == State.CONNECTING -> Connection("Connecting…", R.color.amber, R.color.amber_text, R.color.amber_bg)
+        a.ctl.state == State.OFFLINE -> Connection("Not connected", R.color.muted, R.color.muted, R.color.surface)
+        Session.bridgeBusy -> Connection("Laptop in use", R.color.blue, R.color.blue_text, R.color.blue_bg)
+        Session.isDemo -> Connection("Demo running", R.color.blue, R.color.blue_text, R.color.blue_bg)
+        else -> Connection("Connected", R.color.green, R.color.green_text, R.color.green_bg)
+    }
+
+    /** Nothing checked on this connection yet: the car faded, what to do, and the one button that does it. */
+    private fun Ui.firstTime(page: LinearLayout, checks: List<CheckRecord>) = with(page) {
+        val ready = a.ctl.state == State.CONNECTED
+        val before = checks.isNotEmpty()
+        val top = Vehicles.current(c).top
+        add(FrameLayout(c).apply {
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+            addView(ImageView(c).apply {
+                setImageDrawable(c.getDrawable(top.pictures[Vehicles.currentColour(c)]))
+                scaleType = ImageView.ScaleType.FIT_XY
+                alpha = 0.45f
+            }, FrameLayout.LayoutParams(dp(120), dp(240), Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(8) })
+        }, height = 256).gapAbove(dp(12))
+        add(text(when { !ready -> "Let’s check your car"; before -> "Ready to check again"; else -> "Ready for a first check" }, 22f, weight = Ui.Weight.MEDIUM, center = true)
+            .apply { letterSpacing = -0.01f }).gapAbove(dp(16))
+        val sub = when {
+            ready && CarStatus.lightOnUnread -> "Your check-engine light is on. Check your car to see why."
+            ready && before -> "Check again to see how your car is doing now."
+            ready -> "We’ll check the engine, gearbox, brakes, airbags, battery and exhaust, and tell you what we find."
+            else -> "Plug in the adapter to see how your car is doing."
+        }
+        add(text(sub, 14f, R.color.muted, center = true, spacing = 1.1f).apply { setPadding(dp(24), 0, dp(24), 0) }).gapAbove(dp(8))
+        lastCheckLine(checks)?.let { add(text(it, 12f, R.color.muted, center = true)).gapAbove(dp(8)) }
+        if (ready) {
+            add(checkButton(checks)).gapAbove(dp(24))
+            add(driveButtons()).gapAbove(dp(12))
+        } else {
+            add(listCard(CONNECT_STEPS.mapIndexed { i, s -> stepRow(i + 1, s) })).gapAbove(dp(20))
+            add(button("Connect adapter", iconRes = R.drawable.ic_bluetooth) { a.push(ConnectScreen(a)) }).gapAbove(dp(16))
+        }
+    }
+
+    private fun Ui.stepRow(n: Int, s: String): View = hbox(12) {
+        minimumHeight = dp(52)
+        setPadding(0, dp(12), 0, dp(12))
+        add(FrameLayout(c).apply {
+            background = shape(color(R.color.bg), 12f)
+            addView(text(n.toString(), 12f, weight = Ui.Weight.MEDIUM, center = true), FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
+        }, width = 24, height = 24)
+        add(text(s, 14f, spacing = 1.1f), weight = 1f)
+    }
+
+    /** "Run diagnostics" the first time, "Check again" after; it opens the check's progress. */
+    private fun Ui.checkButton(checks: List<CheckRecord>): View {
+        val first = checks.isEmpty() && !CarStatus.scanned
+        return button(if (a.checking) "Checking…" else if (first) "Run diagnostics" else "Check again", Ui.Btn.BRAND, iconRes = R.drawable.ic_diagnostics) {
+            a.checkCar()
+        }
+    }
+
+    private fun Ui.driveButtons(): View = hbox(12) {
+        add(button("Live view", Ui.Btn.SECONDARY, R.drawable.ic_pulse, height = 52) { a.push(LiveScreen(a)) }, weight = 1f)
+        add(button("Dashboard", Ui.Btn.SECONDARY, R.drawable.ic_gauge, height = 52) { a.push(DashboardScreen(a)) }, weight = 1f)
+    }
+
+    /** The car from above, a dot on each part and its card at the side. */
+    private fun Ui.carMap(parts: List<CarStatus.PartStatus>): View {
         val type = Vehicles.current(c)
-        val view = HotspotCarView(c, CarPaint.drawable(c, type.picture, type.paint, Vehicles.colour(c, Vehicles.currentId())))
-        val codes = (CarStatus.stored + CarStatus.pending).distinct()
-        val engineCodes = codes.filter { !it.startsWith("P04") }
-        val exhaustCodes = codes.filter { it.startsWith("P04") }
-        val hot = CarStatus.coolantLevel() == Level.CRITICAL
-        val spoken = mutableListOf<String>()
-        if (CarStatus.engineIssue()) {
-            val serious = engineCodes.any(::isSeriousCode) || hot
-            val note = when {
-                engineCodes.isEmpty() -> "Too hot"
-                engineCodes.any(::isSeriousCode) -> "Misfiring"
-                else -> CarStatus.plural(engineCodes.size, "warning")
+        val top = type.top
+        val picture = c.getDrawable(top.pictures[Vehicles.currentColour(c)])!!
+        val map = CarMapView(c, picture)
+        fun part(p: CarStatus.Part) = parts.first { it.part == p }
+        val engine = part(CarStatus.Part.ENGINE); val exhaust = part(CarStatus.Part.EXHAUST)
+        val gearbox = part(CarStatus.Part.GEARBOX); val others = part(CarStatus.Part.OTHERS)
+        val v = CarStatus.batteryVolts(); val t = CarStatus.coolant()
+        fun spot(fx: Float, fy: Float, right: Boolean, route: CarMapView.Route, name: String, level: Level, note: String, open: () -> Unit) {
+            val fill = if (level == Level.UNKNOWN) color(R.color.muted) else color(CarStatus.fill(level))
+            val halo = when (level) {
+                Level.CRITICAL -> alpha(fill, 0.20f); Level.ATTENTION -> alpha(fill, 0.24f)
+                Level.GOOD -> alpha(fill, 0.18f); Level.UNKNOWN -> Color.TRANSPARENT
             }
-            val (dotRes, fg) = if (serious) R.color.red to R.color.red_text else R.color.amber to R.color.amber_text
-            view.addSpot(type.engine, color(dotRes), spotTag("Engine", note, fg) {
-                when {
-                    engineCodes.isEmpty() -> a.push(LiveScreen(a))
-                    engineCodes.size == 1 -> openWarning(engineCodes[0])
-                    else -> a.push(CodesScreen(a))
-                }
-            }, left = true)
-            spoken += "engine"
+            map.add(CarMapView.Spot(fx, fy, right, route, fill, halo, mapCard(name, note, level, open)))
         }
-        if (CarStatus.exhaustIssue()) {
-            view.addSpot(type.exhaust, color(R.color.amber), spotTag("Exhaust", "Check soon", R.color.amber_text) {
-                if (exhaustCodes.size == 1) openWarning(exhaustCodes[0]) else a.push(CodesScreen(a))
-            }, left = false)
-            spoken += "exhaust"
+        spot(0.5f, top.engine.y, true, CarMapView.Route.UP, "Engine", engine.level, engine.note) { a.push(CodesScreen(a)) }
+        spot(0.30f, 0.14f, false, CarMapView.Route.ACROSS, "Battery", CarStatus.batteryLevel(v), CarStatus.batteryNote(v)) { a.push(BatteryScreen(a)) }
+        spot(0.70f, 0.30f, true, CarMapView.Route.ACROSS, "Engine temp", CarStatus.coolantLevel(t), CarStatus.coolantNote(t)) { a.push(LiveScreen(a)) }
+        spot(0.5f, 0.42f, false, CarMapView.Route.ACROSS, "Gearbox", gearbox.level, gearbox.note) { a.push(CodesScreen(a)) }
+        spot(0.22f, 0.55f, false, CarMapView.Route.DOWN, "Brakes and\nairbags", others.level, others.note) { a.push(CodesScreen(a)) }
+        spot(0.60f, top.exhaust.y, true, CarMapView.Route.ACROSS, "Exhaust", exhaust.level, exhaust.note) {
+            a.push(if (exhaust.codes.isEmpty()) ReadinessScreen(a) else CodesScreen(a))
         }
-        view.contentDescription = if (spoken.isEmpty()) "Your car" else "Your car. Warnings at: ${spoken.joinToString(" and ")}."
-        return view
+        map.contentDescription = "Your car seen from above"
+        return map
     }
 
-    private fun openWarning(code: String) {
-        val kind = CarStatus.warningList().firstOrNull { it.code == code }?.kind ?: Dtc.Kind.STORED
-        a.push(FaultScreen(a, code, kind))
-    }
-
-    private fun Ui.spotTag(area: String, note: String, fg: Int, onClick: () -> Unit): View = vbox(4) {
-        setPadding(dp(16), dp(12), dp(16), dp(12))
-        background = pressable(shape(color(R.color.surface), 16f))
+    /** A part's card: a tick then its name when it's fine, or its state underneath (with a cross when it's an issue). */
+    private fun Ui.mapCard(name: String, note: String, level: Level, onClick: () -> Unit): View = vbox(2) {
+        gravity = Gravity.CENTER_VERTICAL
+        minimumHeight = dp(48)
+        setPadding(dp(12), dp(8), dp(12), dp(8))
+        background = pressable(shape(color(R.color.surface), 8f))
         lift(4)
-        add(text(area, 12f, weight = Ui.Weight.MEDIUM))
-        add(text(note, 12f, fg))
-        contentDescription = "$area: $note"
+        add(hbox(6) {
+            if (level == Level.GOOD) add(statusMark(R.drawable.ic_mark_ok, level), width = 16, height = 16)
+            add(text(name, 12f, weight = Ui.Weight.MEDIUM))
+        })
+        when (level) {
+            Level.GOOD -> Unit
+            Level.ATTENTION, Level.CRITICAL -> add(hbox(6) {
+                add(statusMark(R.drawable.ic_mark_issue, level), width = 16, height = 16)
+                add(text(note, 12f, CarStatus.textColor(level)))
+            })
+            Level.UNKNOWN -> add(text(note, 12f, CarStatus.textColor(level)))
+        }
+        contentDescription = "${name.replace('\n', ' ')}: $note"
         isClickable = true; setOnClickListener { onClick() }
         Motion.pressable(this)
     }
 
+    /** A white tick or cross on a circle of the state's colour. */
+    private fun Ui.statusMark(iconRes: Int, level: Level): View = FrameLayout(c).apply {
+        background = shape(color(CarStatus.fill(level)), 8f)
+        addView(icon(iconRes, R.color.on_status, 10), FrameLayout.LayoutParams(dp(10), dp(10), Gravity.CENTER))
+    }
+
+    /** One line under the map: how many issues need a mechanic today, or that there are none. */
+    private fun Ui.headline(all: List<Dtc>): View {
+        val serious = all.count { CarStatus.codeLevel(it) == Level.CRITICAL }
+        val (s, level) = when {
+            serious > 0 -> "${CarStatus.plural(serious, "issue")} ${if (serious == 1) "needs" else "need"} a mechanic today" to Level.CRITICAL
+            all.isNotEmpty() -> "${CarStatus.plural(all.size, "issue")} to check soon" to Level.ATTENTION
+            CarStatus.coolantLevel() == Level.CRITICAL -> "Engine is too hot" to Level.CRITICAL
+            else -> "No issues" to Level.GOOD
+        }
+        return text(s, 15f, CarStatus.textColor(level), Ui.Weight.MEDIUM, center = true)
+    }
+
+    /** Battery, engine temperature, and fuel and oil temperature when the car reports them, as cards of two. */
+    private fun Ui.readingCards(): View {
+        val reports = Session.activePids.map { it.pid }.toSet()
+        val cards = mutableListOf<View>()
+        val v = CarStatus.batteryVolts()
+        cards += readingCard(0x42, "Battery", R.drawable.ic_tt_battery, v, { "%.1f".format(it) }, "V", null,
+            { CarStatus.batteryLevel(it) }, { ((it - 11) / 4.5).toFloat() }) { a.push(BatteryScreen(a)) }
+        cards += readingCard(0x05, "Engine temp", R.drawable.ic_tt_coolant, CarStatus.coolant(), { Units.temperature(it).number },
+            Units.temperature(CarStatus.coolant()).unit, null, { CarStatus.coolantLevel(it) }, { ((it - 40) / 80).toFloat() }) { a.push(LiveScreen(a)) }
+        val fuel = CarStatus.fuel()
+        if (0x2F in reports || fuel != null) cards += readingCard(0x2F, "Fuel", R.drawable.ic_tt_fuel, fuel, { Units.number(it) }, "%",
+            a.ctl.rangeKm?.let { "· ${Units.distance(it, decimals = 0).text} left" }, { CarStatus.fuelLevel(it) }, { (it / 100).toFloat() }) { a.push(DashboardScreen(a)) }
+        val oil = CarStatus.oil()
+        if (0x5C in reports || oil != null) cards += readingCard(0x5C, "Oil temp", R.drawable.ic_oil, oil, { Units.temperature(it).number },
+            Units.temperature(oil).unit, null, { CarStatus.oilLevel(it) }, { ((it - 40) / 100).toFloat() }) { a.push(LiveScreen(a)) }
+        return grid2(cards, gap = 12)
+    }
+
+    private fun Ui.readingCard(
+        pid: Int, label: String, iconRes: Int, value: Double?, format: (Double) -> String, unit: String, extra: String?,
+        level: (Double) -> Level, fraction: (Double) -> Float, onClick: () -> Unit,
+    ): View = vbox(12) {
+        setPadding(dp(20), dp(20), dp(20), dp(20))
+        background = pressable(shape(color(R.color.surface), Ui.CARD_RADIUS))
+        add(hbox(6) {
+            add(icon(iconRes, R.color.muted, 14))
+            add(text(label, 12f, R.color.muted, maxLines = 1), weight = 1f)
+        })
+        val l = value?.let(level) ?: Level.UNKNOWN
+        val number = text(value?.let(format) ?: Units.NO_VALUE, 27f).apply { letterSpacing = -0.03f }
+        val unitTv = text(unit, 13f, maxLines = 1).apply { setPadding(0, 0, 0, dp(3)) }
+        add(hbox(4, center = false) {
+            gravity = Gravity.BOTTOM
+            add(number)
+            add(unitTv)
+            if (extra != null) add(text(extra, 12f, R.color.muted, maxLines = 1).apply { setPadding(0, 0, 0, dp(3)) }, weight = 1f)
+        }).apply { (layoutParams as ViewGroup.MarginLayoutParams).topMargin = -dp(6) }
+        val bar = TickBar(c, 14, 15).apply { set(value?.let(fraction) ?: 0f, color(CarStatus.fill(l))) }
+        add(bar)
+        if (intro) bar.fillIn(260)
+        liveTiles[pid] = LiveTile(number, unitTv, bar, level, fraction).also { it.tint(l) }
+        contentDescription = "$label, ${value?.let(format) ?: "no reading"} $unit"
+        isClickable = true; setOnClickListener { onClick() }
+        Motion.pressable(this)
+    }
+
+    /** Engine, exhaust, gearbox, brakes and body, and the emissions self-checks, each with its state. */
+    private fun Ui.areaRows(parts: List<CarStatus.PartStatus>): List<View> =
+        parts.map { p -> areaRow(p.part.label, p.part.iconRes, p.note, p.level) { a.push(CodesScreen(a)) } } +
+            (CarStatus.readinessNote() ?: (Level.UNKNOWN to "Not checked yet")).let { (level, note) ->
+                areaRow("Emissions self-checks", R.drawable.ic_cloud, note, level) { a.push(ReadinessScreen(a)) }
+            }
+
     override fun onLiveValue(pid: Pid, value: Double?, extra: String?) {
-        // health areas depend on live readings (temperature, fuel mix): redraw now and then
+        // the map's states depend on live readings (temperature, battery): redraw now and then
         if (redrawNowAndThen()) return
         val v = value ?: return
-        when (pid.pid) {
-            0x05 -> coolant?.let { (tile, bar) ->
-                val level = CarStatus.coolantLevel(v)
-                tile.value.text = Units.temperature(v).number
-                bar.set(((v - 40) / 80).toFloat(), ui.color(CarStatus.fill(level)))
-                tile.status?.text = CarStatus.coolantNote(v)
-                tile.status?.setTextColor(ui.color(CarStatus.textColor(level)))
-                tile.dot.background = ui.shape(ui.color(CarStatus.fill(level)), 3f)
-            }
-            0x42 -> battery?.let { (tile, bar) ->
-                val level = CarStatus.batteryLevel(v)
-                tile.value.text = "%.1f".format(v)
-                bar.set(((v - 11) / 4.5).toFloat(), ui.color(CarStatus.fill(level)))
-                tile.status?.text = CarStatus.batteryNote(v)
-                tile.status?.setTextColor(ui.color(CarStatus.textColor(level)))
-                tile.dot.background = ui.shape(ui.color(CarStatus.fill(level)), 3f)
-            }
+        val tile = liveTiles[pid.pid] ?: return
+        val level = tile.level(v)
+        tile.value.text = when (pid.pid) {
+            0x42 -> "%.1f".format(v)
+            0x2F -> Units.number(v)
+            else -> Units.temperature(v).number
         }
+        tile.tint(level)
+        tile.bar.set(tile.fraction(v), ui.color(CarStatus.fill(level)))
     }
 
     override fun refreshesOn(e: Ev) =
         e in setOf(Ev.STATE, Ev.MIL, Ev.CODES, Ev.SCAN, Ev.CLEARED, Ev.VEHICLE, Ev.BRIDGE, Ev.LIVE_PIDS, Ev.ALERTS, Ev.CARS, Ev.HISTORY)
 
-    // the battery and temperature tiles' numbers are left out: onLiveValue updates them in place
-    override fun shownKey(): Any = statusKey(a)
+    // the reading cards' numbers are left out: onLiveValue updates them in place
+    override fun shownKey(): Any = statusKey(a, CarStatus.oilLevel(), CarStatus.fuelLevel(), a.ctl.rangeKm?.roundToInt())
 
     /**
      * The app connects to the last adapter by itself when it opens. Away from the car that can take
@@ -702,13 +795,13 @@ class HomeScreen(a: MainActivity) : Screen(a) {
      */
     private fun Ui.autoConnectNotice(): View? = when {
         a.ctl.state == State.CONNECTING && !Session.isDemo -> hbox(10) {
-            background = shape(color(R.color.blue_bg), 20f)
+            background = shape(color(R.color.blue_bg), Ui.CARD_RADIUS)
             setPadding(dp(16), dp(4), dp(8), dp(4))
             add(text("Connecting to ${a.ctl.lastAdapterName() ?: "your adapter"}…", 15f, R.color.blue_text, spacing = Ui.PARAGRAPH), weight = 1f)
             add(link("Cancel", R.color.blue_text) { a.ctl.disconnect() }.apply { setPadding(dp(8), 0, dp(8), 0) })
         }
         a.autoConnectFailed && a.ctl.state == State.OFFLINE -> hbox(10) {
-            background = shape(color(R.color.amber_bg), 20f)
+            background = shape(color(R.color.amber_bg), Ui.CARD_RADIUS)
             setPadding(dp(16), dp(4), dp(8), dp(4))
             add(text("Couldn't reach ${a.ctl.lastAdapterName() ?: "your adapter"}. Is it plugged in, with the key ON?", 15f, R.color.amber_text, spacing = Ui.PARAGRAPH), weight = 1f)
             add(link("Try again", R.color.amber_text) { a.push(ConnectScreen(a)) }.apply { setPadding(dp(8), 0, dp(8), 0) })
@@ -716,275 +809,63 @@ class HomeScreen(a: MainActivity) : Screen(a) {
         else -> null
     }
 
-    /** Coloured dot plus a word or two: the adapter's state. Tap it when offline to connect. */
-    private fun Ui.connectionStatus(): View {
-        val offline = a.ctl.state == State.OFFLINE
-        val (label, dotRes, textRes) = when {
-            a.ctl.state == State.CONNECTING -> Triple("Connecting…", R.color.amber, R.color.amber_text)
-            offline -> Triple("Not connected", R.color.muted, R.color.muted)
-            Session.bridgeBusy -> Triple("Laptop in use", R.color.blue, R.color.blue_text)
-            Session.isDemo -> Triple("Demo running", R.color.blue, R.color.blue_text)
-            else -> Triple("Connected", R.color.green, R.color.green_text)
-        }
-        return statusDot(label, dotRes, textRes).apply {
-            contentDescription = "Adapter: $label" + if (offline) ". Tap to connect" else ""
-            if (offline) { isClickable = true; setOnClickListener { a.push(ConnectScreen(a)) } }
-        }
-    }
 
-    /** When the numbers on the health card are from. */
-    private fun whenLabel(l: Level, checks: List<CheckRecord>): String = when {
-        CarStatus.scanned -> checks.firstOrNull()?.let { dayLabel(it.timeMs) } ?: "Today"
-        l != Level.UNKNOWN -> "Now"
-        else -> checks.firstOrNull()?.let { "last check ${dayLabel(it.timeMs).lowercase()}" } ?: "Never"
-    }
+}
 
-    private fun bigNumber(l: Level, n: Int) = if (l == Level.CRITICAL) maxOf(n, 1).toString() else n.toString()
+/** A section's title, with an optional link on the right ("See all 3 ›"). */
+fun Ui.sectionHead(t: String, link: String? = null, onLink: (() -> Unit)? = null): View = hbox {
+    minimumHeight = dp(48)
+    add(text(t, 15f, weight = Ui.Weight.MEDIUM).apply { setPadding(dp(8), 0, dp(8), 0) }, weight = 1f)
+    if (link != null && onLink != null) add(hbox(2) {
+        minimumHeight = dp(48)
+        setPadding(dp(8), 0, dp(8), 0)
+        add(text(link, 13f, R.color.muted, Ui.Weight.MEDIUM, maxLines = 1))
+        add(icon(R.drawable.ic_chevron, R.color.muted, 14))
+        contentDescription = link
+        isClickable = true; setOnClickListener { onLink() }
+    })
+}
 
-    private fun caption(l: Level, n: Int) = when {
-        l == Level.ATTENTION && CarStatus.lightOnUnread -> if (n == 1) "warning to read" else "warnings to read"
-        else -> when (l) {
-            Level.GOOD -> "warnings"
-            Level.ATTENTION -> if (n == 1) "warning to look at" else "warnings to look at"
-            Level.CRITICAL -> if (n <= 1) "serious warning" else "warnings, at least one serious"
-            Level.UNKNOWN -> "" // not shown: the card uses a headline instead
-        }
-    }
-
-    /** [others]: the other computers' codes (ABS, airbags…); when they alone make it serious, their systems are named. */
-    private fun bodyText(l: Level, connected: Boolean, others: List<Dtc>): String = when (l) {
-        // once the other computers answered with no codes, the brakes' electronics are covered too
-        Level.GOOD -> if (CarStatus.otherComputers(others)?.level == Level.GOOD) "Nothing wrong. This doesn't cover tyres or brake wear."
-            else "Nothing wrong. This doesn't cover brakes or tyres."
-        Level.ATTENTION -> if (CarStatus.lightOnUnread) "Check-engine light is on. Tap Check my car to see why."
-            else "Nothing urgent. See a mechanic in the next few weeks."
-        Level.CRITICAL -> when {
-            CarStatus.coolantLevel() == Level.CRITICAL -> "Your engine is running hot. Stop when it's safe and let it cool."
-            // serious because of the brakes, airbags or body: name them, since the engine itself is fine
-            CarStatus.seriousOnlyElsewhere(others) -> {
-                val lit = others.filter { CarStatus.otherCodeLevel(it) == Level.CRITICAL }
-                "A warning light is on for the ${CarStatus.systemWords(lit.map { it.system })}. See a mechanic today."
-            }
-            else -> "Your engine isn't running smoothly. See a mechanic today."
-        }
-        Level.UNKNOWN -> if (connected) "Tap Check my car to start." else "Plug in your adapter and tap Check my car."
-    }
-
-    private fun areasLine(areas: List<CarStatus.Area>): String {
-        val known = areas.filter { it.level != Level.UNKNOWN }
-        val bad = known.count { it.level != Level.GOOD }
-        return when {
-            known.isEmpty() -> "No areas checked yet"
-            bad == 0 -> "${known.size} of ${areas.size} areas look normal"
-            else -> "$bad of ${areas.size} areas need a look"
-        }
+/** One issue as a list row: what it means and how urgent (in its colour); it opens the issue. */
+fun Ui.issueRow(a: MainActivity, d: Dtc, car: CodeCar, detailed: Boolean = false): View {
+    val u = urgencyOf(d)
+    val info = car.info(d.code)
+    val meaning = PlainTitles.of(info.description).replaceFirstChar { it.uppercase() }
+    val line = urgencyLine(u)
+    val where = if (detailed && CarStatus.isOtherComputer(d.address)) d.system.label else null
+    return hbox(12) {
+        minimumHeight = dp(64)
+        setPadding(0, dp(12), 0, dp(12))
+        if (detailed) add(icon(codeIcon(d.code), R.color.text, 18))
+        add(vbox(4) {
+            add(text(meaning, 15f, if (isQuietMeaning(info)) R.color.text_secondary else R.color.text, spacing = 1.05f))
+            add(text(android.text.SpannableStringBuilder(line).apply {
+                setSpan(android.text.style.ForegroundColorSpan(color(u.fg)), 0, line.length, 0)
+                setSpan(FontSpan(medium), 0, line.length, 0)
+                if (detailed) append(listOfNotNull(displayCode(d), where).joinToString(" · ", prefix = " · "))
+            }, 12f, R.color.muted, spacing = 1.1f))
+        }, weight = 1f)
+        add(icon(R.drawable.ic_chevron, R.color.muted, 16))
+        contentDescription = "$meaning. $line" + if (detailed) ". ${displayCode(d)}" else ""
+        background = pressable(shape(Color.TRANSPARENT, 8f))
+        isClickable = true; setOnClickListener { a.push(FaultScreen(a, d.code, d.kind, d.address)) }
     }
 }
 
-// Health -----------------------------------------------------------------------------------------
-
-class HealthScreen(a: MainActivity) : Screen(a) {
-    override val navTab = 1
-
-    /** One thing for the driver to do, from the areas that need a look. */
-    private class Todo(val title: String, val sub: String, val iconRes: Int, val fg: Int, val bg: Int, val dot: Int, val open: () -> Unit)
-
-    override fun build(): View = with(ui) {
-        // anything read here that can change must be in shownKey() (see statusKey), or the screen goes stale
-        val connected = a.ctl.state == State.CONNECTED
-        val checks = currentCarChecks()
-        val areas = CarStatus.areas()
-        page(gap = 0) {
-            add(hbox(12) {
-                setPadding(dp(8), 0, dp(8), 0)
-                add(vbox(4) {
-                    add(text("Health", 20f, weight = Ui.Weight.MEDIUM).apply { letterSpacing = -0.01f })
-                    add(text(subtitle(connected, checks), 12f, R.color.muted))
-                }, weight = 1f)
-                add(hbox(8) {
-                    gravity = Gravity.CENTER
-                    minimumHeight = dp(44)
-                    setPadding(dp(16), 0, dp(16), 0)
-                    background = pressable(shape(color(R.color.surface), 22f))
-                    add(dot(color(if (a.ctl.isLive) R.color.green else R.color.muted), 6))
-                    add(text("Live view", 12f, weight = Ui.Weight.MEDIUM))
-                    contentDescription = "Live view"
-                    isClickable = true; setOnClickListener { a.push(LiveScreen(a)) }
-                    Motion.pressable(this)
-                })
-            })
-
-            // not connected: connecting is the first thing to do, so it sits at the top
-            if (!connected) add(button("Connect adapter", iconRes = R.drawable.ic_bluetooth) { a.push(ConnectScreen(a)) }).gapAbove(dp(16))
-
-            add(carFromAbove()).gapAbove(dp(8))
-
-            // the four main areas as tiles
-            val engine = areas[0]; val battery = areas[1]; val temp = areas[2]; val perf = areas[3]; val emissions = areas[4]
-            val v = CarStatus.batteryVolts()
-            val t = Units.temperature(CarStatus.coolant())
-            val tested = Session.readiness?.second?.filter { it.state != Readiness.State.NOT_SUPPORTED }
-            val tiles = listOf(
-                areaTile("Engine", R.drawable.ic_tt_engine, if (CarStatus.scanned) CarStatus.issueCount.toString() else Units.NO_VALUE,
-                    if (CarStatus.scanned) (if (CarStatus.issueCount == 1) "warning" else "warnings") else "", engine.level, engineState(engine.level)) {
-                    a.push(CodesScreen(a))
-                },
-                areaTile("Battery", R.drawable.ic_tt_battery, v?.let { "%.1f".format(it) } ?: Units.NO_VALUE, "V", battery.level, CarStatus.batteryNote(v)) {
-                    a.push(BatteryScreen(a))
-                },
-                areaTile("Engine temp", R.drawable.ic_tt_coolant, t.number, t.unit, temp.level, CarStatus.coolantNote()) { a.push(LiveScreen(a)) },
-                areaTile("Emissions test", R.drawable.ic_cloud, tested?.count { it.state == Readiness.State.COMPLETE }?.toString() ?: Units.NO_VALUE,
-                    tested?.let { "/${it.size}" } ?: "", emissions.level, emissions.detail) { a.push(ReadinessScreen(a)) },
-            )
-            add(grid2(tiles, gap = 12)).gapAbove(dp(24))
-
-            add(areaRow("Engine performance", R.drawable.ic_gauge, perf) { a.push(LiveScreen(a)) }).gapAbove(dp(12))
-            // ABS, airbags, body: "Not checked yet" until they're read, so no codes elsewhere never reads as all fine
-            val others = CarStatus.otherWarnings()
-            val other = CarStatus.otherComputers(others)
-            if (other != null) add(areaRow(other.name, other.iconRes, other) { a.push(CodesScreen(a)) }).gapAbove(dp(12))
-            // no warnings: say what that covers, so it doesn't read as the whole car being fine
-            if (CarStatus.scanned && CarStatus.allWarnings().isEmpty())
-                add(note(CarStatus.checkedLine()).apply { setPadding(dp(8), 0, dp(8), 0) }).gapAbove(dp(8))
-
-            val todos = todos(areas, other, others)
-            val nothingKnown = areas.all { it.level == Level.UNKNOWN }
-            // "What to do" only when there is something to do; nothing at all otherwise
-            if (todos.isNotEmpty()) {
-                add(sectionTitle("What to do", todos.size)).gapAbove(dp(24))
-                add(vbox(8) { todos.forEach { add(todoCard(it)) } }).gapAbove(dp(4))
-            } else if (nothingKnown && connected) add(
-                button(if (a.scanning) "Checking…" else "Check my car", iconRes = R.drawable.ic_pulse) { if (!a.scanning) a.checkCar() }
-            ).gapAbove(dp(24))
-        }
-    }
-
-    private fun subtitle(connected: Boolean, checks: List<CheckRecord>): String = when {
-        CarStatus.scanned -> checks.firstOrNull()?.let { "Checked ${dayTimeLabel(it.timeMs).replaceFirstChar { c -> c.lowercase() }}" } ?: "Checked today"
-        connected -> "Live from your car"
-        else -> "Connect your adapter to check"
-    }
-
-    private fun engineState(l: Level) = when (l) {
-        Level.GOOD -> "No warnings"; Level.ATTENTION -> "Check soon"; Level.CRITICAL -> "See a mechanic today"; Level.UNKNOWN -> "Not checked yet"
-    }
-
-    private fun Ui.areaTile(label: String, iconRes: Int, value: String, unit: String, level: Level, state: String, onClick: () -> Unit): View =
-        readingTile(label, iconRes, value, unit, level, null, text(state, 12f, CarStatus.textColor(level), Ui.Weight.MEDIUM, maxLines = 3), onClick).view
-
-    /** Top view of the car (its body type's picture) with a dot and a tag on each area that needs a look, a line between them. */
-    private fun Ui.carFromAbove(): View = LeaderFrame(c).apply {
-        val engine = CarStatus.engineIssue(); val exhaust = CarStatus.exhaustIssue()
-        val critical = CarStatus.overall() == Level.CRITICAL
-        val engineColor = color(if (critical) R.color.red else R.color.amber)
-        val top = Vehicles.current(c).top
-        val carTop = 16; val carW = 160; val carH = 320
-        // each tag sits level with its dot
-        fun tagTop(at: PicturePoint) = dp(carTop + (at.y * carH).toInt() - 24)
-        val picture = CarPaint.drawable(c, top.picture, top.paint, Vehicles.colour(c, Vehicles.currentId()))
-        val car = CarView(c, picture, carW, carH).apply {
-            if (engine) addDot(top.engine.x, top.engine.y, engineColor, 24)
-            if (exhaust) addDot(top.exhaust.x, top.exhaust.y, color(R.color.amber), 24)
-            contentDescription = "Your car from above" + when {
-                engine && exhaust -> ". Warnings at the engine and the exhaust."
-                engine -> ". Warning at the engine."
-                exhaust -> ". Warning at the exhaust."
-                else -> ""
-            }
-        }
-        addView(car, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(carTop) })
-        fun spot(at: PicturePoint) = { android.graphics.PointF(car.left + at.x * car.width, car.top + at.y * car.height) }
-        if (engine) {
-            val tag = calloutLabel("Engine", if (CarStatus.coolantLevel() == Level.CRITICAL && CarStatus.stored.isEmpty() && CarStatus.pending.isEmpty()) "Too hot"
-                else CarStatus.plural(CarStatus.issueCount, "warning"), if (critical) R.color.red_text else R.color.amber_text) { a.push(CodesScreen(a)) }
-            addView(tag, FrameLayout.LayoutParams(-2, -2, Gravity.END).apply { rightMargin = dp(8); topMargin = tagTop(top.engine) })
-            link(tag, engineColor, 12, spot(top.engine))
-        }
-        if (exhaust) {
-            val tag = calloutLabel("Exhaust", "Check soon", R.color.amber_text) { a.push(CodesScreen(a)) }
-            addView(tag, FrameLayout.LayoutParams(-2, -2).apply { leftMargin = dp(8); topMargin = tagTop(top.exhaust) })
-            link(tag, color(R.color.amber), 12, spot(top.exhaust))
-        }
-        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(carTop + carH + 4))
-    }
-
-    /** A one-line area card: icon, name, its state in the level's colour, chevron. */
-    private fun Ui.areaRow(title: String, iconRes: Int, area: CarStatus.Area, onClick: () -> Unit): View = hbox(12) {
-        minimumHeight = dp(64)
-        setPadding(dp(20), dp(12), dp(16), dp(12))
-        background = pressable(shape(color(R.color.surface), 24f))
-        add(icon(iconRes, R.color.text, 18))
-        add(text(title, 15f), weight = 1f)
-        // capped, so a long state ("Not reachable on this make") wraps instead of squeezing the title on a small phone
-        add(text(area.detail, 12f, CarStatus.textColor(area.level), Ui.Weight.MEDIUM, maxLines = 2).apply {
-            gravity = Gravity.END; maxWidth = (resources.displayMetrics.widthPixels * AREA_DETAIL_MAX_WIDTH).toInt()
-        })
+/** An area of the car as a list row: its icon, name and state in its colour. */
+/** One car area: icon, name, and its state beside the arrow. */
+fun Ui.areaRow(title: String, iconRes: Int, status: String, level: Level, onClick: (() -> Unit)?): View = hbox(12) {
+    minimumHeight = dp(54)
+    setPadding(0, dp(12), 0, dp(12))
+    add(icon(iconRes, R.color.text, 20))
+    add(text(title, 15f), weight = 1f)
+    add(text(status, 12f, CarStatus.textColor(level), Ui.Weight.MEDIUM, maxLines = 1))
+    if (onClick != null) {
         add(icon(R.drawable.ic_chevron, R.color.muted, 16))
-        contentDescription = "$title: ${area.detail}"
+        background = pressable(shape(Color.TRANSPARENT, 8f))
         isClickable = true; setOnClickListener { onClick() }
-        Motion.pressable(this)
     }
-
-    private fun Ui.calloutLabel(t: String, sub: String, fg: Int, onClick: () -> Unit): View = vbox(2) {
-        background = pressable(shape(color(R.color.surface), 14f))
-        lift()
-        setPadding(dp(12), dp(8), dp(12), dp(8))
-        add(text(t, 12f, weight = Ui.Weight.MEDIUM))
-        add(text(sub, 12f, fg))
-        contentDescription = "$t: $sub"
-        isClickable = true; setOnClickListener { onClick() }
-        Motion.pressable(this)
-    }
-
-    private fun todos(areas: List<CarStatus.Area>, other: CarStatus.Area?, others: List<Dtc>): List<Todo> {
-        val out = mutableListOf<Todo>()
-        val red = Triple(R.color.red_text, R.color.red_bg, R.color.red)
-        val amber = Triple(R.color.amber_text, R.color.amber_bg, R.color.amber)
-        val blue = Triple(R.color.blue_text, R.color.blue_bg, R.color.blue)
-        fun todo(t: String, s: String, icon: Int, c: Triple<Int, Int, Int>, open: () -> Unit) { out += Todo(t, s, icon, c.first, c.second, c.third, open) }
-
-        val codes = (CarStatus.stored + CarStatus.pending).distinct()
-        if (CarStatus.coolantLevel() == Level.CRITICAL) todo("Stop and let the engine cool", "It's running too hot", R.drawable.ic_tt_coolant, red) { a.push(LiveScreen(a)) }
-        else if (CarStatus.coolantLevel() == Level.ATTENTION) todo("Keep an eye on the temperature", "The engine is running warm", R.drawable.ic_tt_coolant, amber) { a.push(LiveScreen(a)) }
-        val engineCodes = codes.filter { !it.startsWith("P04") }
-        if (engineCodes.any(::isSeriousCode)) todo("See a mechanic today", "The engine isn't running smoothly", R.drawable.ic_tt_engine, red) { a.push(CodesScreen(a)) }
-        else if (engineCodes.isNotEmpty()) todo("Get the engine checked", "In the next few weeks", R.drawable.ic_tt_engine, amber) { a.push(CodesScreen(a)) }
-        if (codes.any { it.startsWith("P04") }) todo("Get the exhaust checked", "In the next few weeks", R.drawable.ic_cloud, amber) { a.push(CodesScreen(a)) }
-        if (other != null && (other.level == Level.CRITICAL || other.level == Level.ATTENTION)) {
-            val lit = others.any { CarStatus.otherCodeLevel(it) == Level.CRITICAL }
-            todo("Get the ${CarStatus.systemWords(others.map { it.system })} checked", if (lit) "A warning light is on" else "Codes from their own computers",
-                other.iconRes, if (other.level == Level.CRITICAL) red else amber) { a.push(CodesScreen(a)) }
-        }
-        val battery = areas[1]
-        if (battery.level == Level.CRITICAL || battery.level == Level.ATTENTION)
-            todo("Get the battery checked", CarStatus.batteryNote(), R.drawable.ic_tt_battery, if (battery.level == Level.CRITICAL) red else amber) { a.push(BatteryScreen(a)) }
-        if (areas[3].level == Level.ATTENTION) todo("Ask a mechanic about the fuel mix", "The engine gets too much or too little fuel", R.drawable.ic_tt_fuel, amber) { a.push(LiveScreen(a)) }
-        if (areas[4].level == Level.ATTENTION) todo("Drive normally for a few days", "Finishes the emissions test", R.drawable.ic_tt_road, blue) { a.push(ReadinessScreen(a)) }
-        return out
-    }
-
-    private fun Ui.todoCard(t: Todo): View = hbox(12) {
-        minimumHeight = dp(72)
-        setPadding(dp(12), dp(12), dp(16), dp(12))
-        background = pressable(shape(color(R.color.surface), 20f))
-        add(iconTile(t.iconRes, t.fg, color(t.bg), 44, 18, 14f))
-        add(vbox(2) {
-            add(text(t.title, 15f, weight = Ui.Weight.MEDIUM))
-            add(text(t.sub, 12f, R.color.muted))
-        }, weight = 1f)
-        add(dot(color(t.dot), 6))
-        contentDescription = "${t.title}. ${t.sub}"
-        isClickable = true; setOnClickListener { t.open() }
-        Motion.pressable(this)
-    }
-
-    override fun refreshesOn(e: Ev) = e in setOf(Ev.STATE, Ev.MIL, Ev.CODES, Ev.SCAN, Ev.CLEARED, Ev.VEHICLE, Ev.LIVE_PIDS, Ev.LIVE_RUNNING, Ev.CARS, Ev.HISTORY)
-
-    // battery, temperature and fuel mix come from live readings
-    override fun onLiveValue(pid: Pid, value: Double?, extra: String?) { redrawNowAndThen() }
-
-    // plus the areas' details (these carry the battery and temperature tiles' numbers, as shown)
-    override fun shownKey(): Any = statusKey(a, CarStatus.areas())
+    contentDescription = "$title. $status"
 }
 
 // Battery ----------------------------------------------------------------------------------------
@@ -1034,20 +915,17 @@ class BatteryScreen(a: MainActivity) : Screen(a) {
                         add(text("Good: %.1f–%.1f V".format(band.start, band.endInclusive), 12f, R.color.green_text, Ui.Weight.MEDIUM))
                         add(text("15.5 V", 12f, R.color.muted).apply { gravity = Gravity.END }, weight = 1f)
                     })
-                    add(body(message(v, level, running), R.color.text_secondary))
+                    if (level != Level.GOOD) add(body(message(v, level, running), R.color.text_secondary))
                 })
 
-                // the latest reading with the engine off and with it running (last 15 minutes)
+                // the latest reading with the engine running and with it off (last 15 minutes)
                 val (off, on) = splitByEngine(v, running)
-                add(grid2(listOf(stateTile("Engine off", off, false), stateTile("Engine running", on, true)), gap = 12))
+                add(listCard(listOf(engineRow("Engine running", on, true), engineRow("Engine off", off, false))))
 
                 lastChecks()?.let { add(it) }
 
                 val series = History.series(MODULE_VOLTAGE).map { it.value }
-                if (series.size > 1) add(card(pad = 24, gap = 12) {
-                    add(label("Last 15 minutes"))
-                    add(SparkView(c).apply { set(series, LO, HI, color(R.color.ink), band, color(R.color.green_bg)) })
-                })
+                if (series.size > 1) add(lastMinutes(series, v, band))
             })
         }
     }
@@ -1099,46 +977,104 @@ class BatteryScreen(a: MainActivity) : Screen(a) {
         return off to on
     }
 
-    private fun Ui.stateTile(label: String, v: Double?, running: Boolean): View {
+    /** "Engine running   14.2 V", or what to do to get the reading. */
+    private fun Ui.engineRow(label: String, v: Double?, running: Boolean): View {
+        if (v == null) return vbox(2) {
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = dp(64)
+            setPadding(0, dp(12), 0, dp(12))
+            add(text("$label: not read yet", 15f, weight = Ui.Weight.MEDIUM))
+            add(text(if (running) "Start the engine and we read it in a few seconds."
+                else "We read it when you connect before starting the engine.", 12f, R.color.muted, spacing = 1.2f))
+        }
         val (level, state) = judge(v, running)
-        return vbox(12) {
-            setPadding(dp(20), dp(20), dp(20), dp(20))
-            background = shape(color(R.color.surface), 24f)
-            add(text(label, 12f, R.color.muted))
-            add(bigValue(v?.let { "%.1f".format(it) } ?: Units.NO_VALUE, "V"))
-            add(text(if (v == null) (if (running) "Start the engine to see" else "Check with the engine off") else state,
-                12f, if (v == null) R.color.muted else CarStatus.textColor(level), Ui.Weight.MEDIUM))
+        return hbox(12) {
+            minimumHeight = dp(64)
+            setPadding(0, dp(12), 0, dp(12))
+            add(text(label, 15f, weight = Ui.Weight.MEDIUM), weight = 1f)
+            add(text("%.1f V".format(v), 20f, if (level == Level.GOOD) R.color.text else CarStatus.textColor(level), maxLines = 1)
+                .apply { letterSpacing = -0.02f })
+            contentDescription = "$label: %.1f volts, %s".format(v, state.lowercase())
         }
     }
 
-    /** The battery at each of the last six checks, as bars. Null when there are fewer than two. */
+    /** The battery at each of the last three checks, as bars on the same 11–15.5 V scale. Null when there are fewer than two. */
     private fun Ui.lastChecks(): View? {
-        val checks = currentCarChecks().filter { it.batteryV != null }.take(6).reversed()
+        val checks = currentCarChecks().filter { it.batteryV != null }.take(3).reversed()
         if (checks.size < 2) return null
-        val values = checks.map { it.batteryV!! }
-        val lo = 11.5
-        val hi = maxOf(13.0, values.max() + 0.2)
-        val steady = values.max() - values.min() < 0.4 && values.all { it >= 12.4 }
+        val low = checks.minOf { it.batteryV!! }
+        val (level, word) = when {
+            low < 12.0 -> Level.CRITICAL to "Very low at a check"
+            low < 12.4 -> Level.ATTENTION to "Low at a check"
+            low >= 13.7 -> Level.GOOD to "Charging well"
+            else -> Level.GOOD to "Healthy"
+        }
+        val today = SimpleDateFormat("yyyyMMdd", Locale.getDefault()).format(Date())
+        fun whenLabel(ms: Long): String {
+            val day = SimpleDateFormat("yyyyMMdd", Locale.getDefault()).format(Date(ms))
+            return SimpleDateFormat(if (day == today) "HH:mm" else "d MMM", Locale.getDefault()).format(Date(ms))
+        }
         return card(pad = 24, gap = 16) {
-            add(label("Your last checks"))
+            add(hbox(12) {
+                add(label("Your last checks"), weight = 1f)
+                add(statusDot(word, CarStatus.fill(level), CarStatus.textColor(level)))
+            })
             add(hbox(8, center = false) {
                 gravity = Gravity.BOTTOM
                 minimumHeight = dp(120)
                 checks.forEach { r ->
                     val x = r.batteryV!!
-                    val barColor = when { x < 12.0 -> R.color.red; x < 12.4 -> R.color.amber; else -> R.color.green }
+                    val barColor = when { x < 12.0 -> R.color.red; x < 12.4 -> R.color.amber_bar; else -> R.color.green }
                     add(vbox(8) {
                         gravity = Gravity.CENTER_HORIZONTAL or Gravity.BOTTOM
                         add(View(c).apply { background = shape(color(barColor), 8f) },
-                            height = (((x - lo) / (hi - lo)).coerceIn(0.06, 1.0) * 96).toInt())
-                        add(text(SimpleDateFormat("d", Locale.getDefault()).format(Date(r.timeMs)), 12f, R.color.muted, center = true, maxLines = 1))
+                            height = (((x - LO) / (HI - LO)).coerceIn(0.06, 1.0) * 110).toInt())
+                        add(text("${whenLabel(r.timeMs)}\u00A0· %.1f\u00A0V".format(x), 12f, R.color.muted, center = true, spacing = 1.2f))
                     }, weight = 1f, height = ViewGroup.LayoutParams.MATCH_PARENT)
                 }
-                contentDescription = "Battery at each check: " + checks.joinToString { "%s %.1f volts".format(dayLabel(it.timeMs), it.batteryV) }
+                contentDescription = "Battery at each check: " + checks.joinToString { "%s, %.1f volts".format(whenLabel(it.timeMs), it.batteryV) } + ". $word."
             })
-            add(if (steady) text("Steady. No sign of wear.", 12f, R.color.green_text, Ui.Weight.MEDIUM)
-                else note("Read at each check, with the engine on or off."))
         }
+    }
+
+    /** The last 15 minutes as a line over the good band, with its scale, its time span and a key. */
+    private fun Ui.lastMinutes(series: List<Double>, now: Double?, band: ClosedFloatingPointRange<Double>): View = card(pad = 24, gap = 12) {
+        add(hbox(12) {
+            add(label("Last 15 minutes"), weight = 1f)
+            if (now != null) add(text("Now %.1f V".format(now), 15f, weight = Ui.Weight.MEDIUM, maxLines = 1))
+        })
+        add(hbox(8, center = false) {
+            add(vbox {
+                minimumWidth = dp(40)
+                gravity = Gravity.END
+                val wrap = ViewGroup.LayoutParams.WRAP_CONTENT
+                add(text("15.5\u00A0V", 12f, R.color.muted, maxLines = 1), width = wrap)
+                add(View(c), weight = 1f, width = 1)
+                add(text("11\u00A0V", 12f, R.color.muted, maxLines = 1), width = wrap)
+            }, height = 96)
+            add(SparkView(c).apply {
+                set(series, LO, HI, color(R.color.ink), band, color(R.color.green_bg))
+                bandEdgeColor = color(R.color.green)
+            }, weight = 1f)
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
+            contentDescription = "Battery over the last 15 minutes, between %.1f and %.1f volts.".format(series.min(), series.max()) +
+                (now?.let { " Now %.1f volts.".format(it) } ?: "")
+        })
+        add(hbox {
+            setPadding(dp(48), 0, 0, 0)
+            add(text("15 min ago", 12f, R.color.muted), weight = 1f)
+            add(text("Now", 12f, R.color.muted))
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        })
+        add(hbox(8) {
+            add(View(c).apply {
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    setColor(color(R.color.green_bg)); cornerRadius = dp(2).toFloat()
+                    setStroke(dp(1), color(R.color.green), dp(3).toFloat(), dp(3).toFloat())
+                }
+            }, width = 16, height = 10)
+            add(text("Green band: good, %.1f–%.1f V".format(band.start, band.endInclusive), 12f, R.color.muted))
+        })
     }
 
     override fun refreshesOn(e: Ev) = e in setOf(Ev.STATE, Ev.VEHICLE, Ev.HISTORY, Ev.CARS)
@@ -1152,14 +1088,14 @@ class ReadinessScreen(a: MainActivity) : Screen(a) {
     override fun build(): View = with(ui) {
         val r = Session.readiness
         vbox(12) {
-            add(header("Emissions test", { a.back() }))
+            add(header("Ready for an emissions test?", { a.back() }))
             add(page {
                 if (r == null) {
                     add(card(pad = 24, gap = 16) {
                         add(iconTile(R.drawable.ic_cloud, R.color.blue_text, color(R.color.blue_bg), 44, 18, 14f))
                         add(text("Not checked yet", 20f, weight = Ui.Weight.MEDIUM))
                         add(body("Run a check to see if your car is ready for an emissions test.", R.color.text_secondary))
-                        add(button("Check my car", iconRes = R.drawable.ic_pulse) { a.checkCar() })
+                        add(button("Run diagnostics", Ui.Btn.BRAND, iconRes = R.drawable.ic_diagnostics) { a.checkCar() })
                     })
                     return@page
                 }
@@ -1168,27 +1104,40 @@ class ReadinessScreen(a: MainActivity) : Screen(a) {
                 val ready = done == tested.size
                 add(card(pad = 24, gap = 16) {
                     add(hbox(12, center = false) {
-                        add(bigValue("$done", "of ${tested.size} done", 56f), weight = 1f)
+                        add(bigValue("$done", "of ${tested.size} ready", 56f), weight = 1f)
                         add(statusDot(if (ready) "Ready" else "Not ready yet", if (ready) R.color.green else R.color.amber,
                             if (ready) R.color.green_text else R.color.amber_text).apply { setPadding(0, dp(8), 0, 0) })
                     })
-                    add(segments(tested.map { color(if (it.state == Readiness.State.COMPLETE) R.color.green else R.color.amber) }, intro))
-                    add(body(if (ready) "Ready for an emissions test."
-                        else "Your car tests itself as you drive. Drive normally for a few days, then check again.", R.color.text_secondary))
+                    add(segments(tested.map { color(if (it.state == Readiness.State.COMPLETE) R.color.green else R.color.amber_bar) }, intro))
+                    val left = tested.size - done
+                    add(body(when {
+                        ready -> "Ready for an emissions test."
+                        left == 1 -> "Almost. One self-check hasn’t finished yet. Drive normally for a few days, then check again."
+                        else -> "$left self-checks haven’t finished yet. Drive normally for a few days, then check again."
+                    }, R.color.text_secondary))
                 })
-                add(sectionTitle("Self-checks", tested.size).apply { setPadding(dp(8), dp(12), dp(8), 0) })
+                add(sectionTitle("Emissions self-checks", tested.size).apply { setPadding(dp(8), dp(12), dp(8), 0) })
                 add(listCard(tested.map { m ->
                     val ok = m.state == Readiness.State.COMPLETE
-                    row(m.name, trailing = if (ok) "Done" else "Still running", trailingColorRes = if (ok) R.color.green_text else R.color.amber_text,
+                    row(plainName(m.name), trailing = if (ok) "Ready" else "Not finished yet", trailingColorRes = if (ok) R.color.green_text else R.color.amber_text,
                         leading = iconTile(if (ok) R.drawable.ic_check else R.drawable.ic_clock, if (ok) R.color.green_text else R.color.amber_text,
                             color(if (ok) R.color.green_bg else R.color.amber_bg), 32, 14, 10f),
                         chevron = false, titleWeight = if (ok) Ui.Weight.REGULAR else Ui.Weight.MEDIUM)
                 }))
-                val unsupported = r.second.filter { it.state == Readiness.State.NOT_SUPPORTED }
-                add(note((if (unsupported.isEmpty()) "" else "Not on this car: " + unsupported.joinToString { it.name.lowercase() } + ". ") +
-                    "Clearing a warning restarts these checks.").apply { setPadding(dp(8), 0, dp(8), 0) })
             })
         }
+    }
+
+    private companion object {
+        /** The self-checks' names in a driver's words (the car side names them as a mechanic would). */
+        val PLAIN = mapOf(
+            "Misfire" to "Engine firing", "Components" to "Engine sensors", "Catalyst" to "Catalytic converter",
+            "Heated catalyst" to "Catalytic converter heater", "Evaporative system" to "Fuel vapour system",
+            "Secondary air" to "Exhaust air pump", "A/C refrigerant" to "Air conditioning gas", "O2 sensor heater" to "Oxygen sensor heater",
+            "EGR / VVT" to "Exhaust gas return and valve timing", "NMHC catalyst" to "Diesel catalytic converter",
+            "NOx / SCR" to "NOx exhaust cleaner", "Boost pressure" to "Turbo boost", "Particulate filter" to "Soot filter",
+        )
+        fun plainName(name: String) = PLAIN[name] ?: name
     }
 
     override fun refreshesOn(e: Ev) = e in setOf(Ev.STATE, Ev.VEHICLE, Ev.CLEARED)
@@ -1196,7 +1145,95 @@ class ReadinessScreen(a: MainActivity) : Screen(a) {
 
 // Codes (Engine area, and "All warning codes" for mechanics) -------------------------------------
 
+// Issues -----------------------------------------------------------------------------------------
+
+/**
+ * Issues: every issue the last check found, grouped by the part of the car, then the parts that couldn't be checked;
+ * Check again and Clear issues at the end. Issues only: parts with none aren't listed (Home's map shows them).
+ * Home's "See all", its map and History open it.
+ */
 class CodesScreen(a: MainActivity) : Screen(a) {
+    override fun build(): View = with(ui) {
+        // anything read here that can change must be in shownKey() (see statusKey), or the screen goes stale
+        val connected = a.ctl.state == State.CONNECTED
+        val all = CarStatus.allWarnings()
+        val checked = CarStatus.scanned || Session.computerScan != null
+        val checks = currentCarChecks()
+        val car = CodeCar.current()
+        val sub = when {
+            a.checking -> "Checking now"
+            checked -> checks.firstOrNull()?.let { "Checked ${dayTimeLabel(it.timeMs).replaceFirstChar { c -> c.lowercase() }}" }
+            else -> null
+        }
+        vbox(12) {
+            add(header("Issues", { a.back() }, sub = sub,
+                right = if (checked) roundButton(R.drawable.ic_share, "Share check") { a.share(reportText(a), "Share check") } else null))
+            add(page {
+                if (!checked) add(card(pad = 24, gap = 8) {
+                    add(text("Not checked yet", 20f, weight = Ui.Weight.MEDIUM))
+                    add(body(if (connected) "Run a check to see your car’s issues." else "Connect your adapter, then run a check.", R.color.text_secondary))
+                }) else {
+                    val parts = CarStatus.parts(all)
+                    parts.filter { it.codes.isNotEmpty() }.forEach { p ->
+                        add(groupTitle(p.part.label, p.codes.size))
+                        add(listCard(p.codes.map { issueRow(a, it, car, detailed = true) }))
+                    }
+                    if (all.isEmpty()) add(card(pad = 24, gap = 8) {
+                        add(text("No issues found", 20f, weight = Ui.Weight.MEDIUM))
+                        add(body("Your last check found nothing to fix.", R.color.text_secondary))
+                    })
+                    // a part never asked isn't "no issues": say so, and why
+                    val unknown = parts.filter { it.codes.isEmpty() && it.level == Level.UNKNOWN }
+                    if (unknown.isNotEmpty()) {
+                        add(groupTitle("Not checked"))
+                        add(listCard(unknown.map { partRow(it.part, it.note) }))
+                    }
+                    if (!connected && all.any { CarStatus.isOtherComputer(it.address) })
+                        add(note(FROM_LAST_CONNECTION).apply { setPadding(dp(8), 0, dp(8), 0) })
+                }
+                add(vbox(8) {
+                    setPadding(0, dp(12), 0, 0)
+                    if (connected) {
+                        add(button(if (a.checking) "Checking…" else "Check again", iconRes = R.drawable.ic_refresh) { a.checkCar() })
+                        if (CarStatus.warningList().any { it.kind != Dtc.Kind.PERMANENT }) {
+                            add(plainButton("Clear issues", R.color.red_text) { a.confirmClear() })
+                            // a code clear (Mode 04) reaches only the engine and gearbox
+                            if (all.any { CarStatus.isOtherComputer(it.address) }) add(note(CLEAR_REACH).apply {
+                                gravity = Gravity.CENTER; setPadding(dp(8), 0, dp(8), 0)
+                            })
+                        }
+                    } else add(button("Connect adapter", iconRes = R.drawable.ic_bluetooth) { a.push(ConnectScreen(a)) })
+                })
+            })
+        }
+    }
+
+    private fun Ui.groupTitle(t: String, count: Int? = null): View = hbox(6) {
+        setPadding(dp(8), dp(8), dp(8), 0)
+        add(text(t, 15f, weight = Ui.Weight.MEDIUM))
+        if (count != null) add(text(count.toString(), 15f, R.color.muted))
+        contentDescription = if (count != null) "$t, ${CarStatus.plural(count, "issue")}" else t
+    }
+
+    /** A part with no issues, or one that couldn't be checked ([why]). */
+    private fun Ui.partRow(part: CarStatus.Part, why: String?): View = hbox(12) {
+        minimumHeight = dp(64)
+        setPadding(0, dp(12), 0, dp(12))
+        add(icon(part.iconRes, R.color.text, 18))
+        add(vbox(4) {
+            add(text(part.label, 15f))
+            if (why != null) add(text(why, 12f, R.color.muted))
+        }, weight = 1f)
+    }
+
+    // VEHICLE: the VIN arrives a moment after connecting, and gives maker-specific codes their meaning
+    override fun refreshesOn(e: Ev) = e in setOf(Ev.STATE, Ev.CODES, Ev.SCAN, Ev.CLEARED, Ev.MODULES, Ev.VEHICLE, Ev.HISTORY, Ev.CARS)
+
+    override fun shownKey(): Any = statusKey(a)
+}
+
+/** Every code by computer, with which computers answered (For mechanics and enthusiasts). */
+class AllCodesScreen(a: MainActivity) : Screen(a) {
     private companion object {
         /** What each kind means, for the note under the list (urgency label, then the explanation). */
         val KIND_NOTES = linkedMapOf(
@@ -1215,7 +1252,7 @@ class CodesScreen(a: MainActivity) : Screen(a) {
         val checks = currentCarChecks()
         val car = CodeCar.current()
         vbox(12) {
-            add(header("Warning codes", { a.back() }))
+            add(header("All warning codes", { a.back() }))
             add(page {
                 when {
                     !CarStatus.scanned && scan == null -> add(card(pad = 24, gap = 16) {
@@ -1244,9 +1281,9 @@ class CodesScreen(a: MainActivity) : Screen(a) {
                 })
                 if (connected) add(vbox(8) {
                     setPadding(0, dp(12), 0, 0)
-                    add(button(if (a.scanning) "Checking…" else "Check again", iconRes = R.drawable.ic_refresh) { if (!a.scanning) a.checkCar() })
+                    add(button(if (a.checking) "Checking…" else "Check again", iconRes = R.drawable.ic_refresh) { a.checkCar() })
                     if (emissions.any { it.kind != Dtc.Kind.PERMANENT }) {
-                        add(plainButton("Clear warnings", R.color.red_text) { a.confirmClear() })
+                        add(plainButton("Clear issues", R.color.red_text) { a.confirmClear() })
                         // a code clear (Mode 04) reaches only the engine and gearbox
                         if (list.any { CarStatus.isOtherComputer(it.address) }) add(note(CLEAR_REACH, R.color.muted).apply {
                             gravity = Gravity.CENTER; setPadding(dp(8), 0, dp(8), 0)
@@ -1269,7 +1306,7 @@ class CodesScreen(a: MainActivity) : Screen(a) {
         // only the other computers read: the engine's own computer may be listed below with its codes, so this row
         // names the check that hasn't run rather than saying the engine wasn't checked
         val onlyOthersRead = !CarStatus.scanned && scan != null
-        add(kv(if (onlyOthersRead) "Check my car (emissions codes)" else "Engine and gearbox", when {
+        add(kv(if (onlyOthersRead) "Run diagnostics (emissions codes)" else "Engine and gearbox", when {
             onlyOthersRead -> "Not run yet"
             !CarStatus.scanned -> "Not checked yet"
             emissions.isEmpty() -> "No codes"
@@ -1305,7 +1342,7 @@ class CodesScreen(a: MainActivity) : Screen(a) {
 
         // reading the other computers pauses live values for a few seconds, so it's never automatic
         if (connected && a.ctl.otherComputersUnavailable == null) {
-            add(button(if (a.scanning) "Checking…" else if (scan == null) "Check other computers" else "Check them again", Ui.Btn.QUIET,
+            add(button(if (a.checking) "Checking…" else if (scan == null) "Check other computers" else "Check them again", Ui.Btn.QUIET,
                 iconRes = R.drawable.ic_wrench, height = 52) { if (!a.scanning) a.ctl.scanAllComputers() }).gapAbove(dp(16))
             add(note("ABS, airbags, body and instruments. Takes a few seconds; live readings pause meanwhile.").apply {
                 gravity = Gravity.CENTER; setPadding(0, dp(8), 0, 0)
@@ -1350,7 +1387,7 @@ class FaultScreen(a: MainActivity, private val code: String, private val kind: D
         val info = car.info(code)
         val connected = a.ctl.state == State.CONNECTED
         vbox(12) {
-            add(header(if (index >= 0 && list.size > 1) "Warning ${index + 1} of ${list.size}" else "Warning", { a.back() },
+            add(header(if (index >= 0 && list.size > 1) "Issue ${index + 1} of ${list.size}" else "Issue", { a.back() },
                 right = roundButton(R.drawable.ic_share, "Share report") { a.share(reportText(a), "Share report") }))
             add(page(gap = 0) {
                 // the warning in words
@@ -1363,38 +1400,53 @@ class FaultScreen(a: MainActivity, private val code: String, private val kind: D
                             setPadding(dp(12), 0, dp(12), 0); letterSpacing = 0.02f
                             setTextIsSelectable(true)
                         })
+                        // how often the car has seen it, in one tag (the urgency is the scale below)
                         add(hbox(6) {
                             background = shape(color(u.bg), 14f)
                             minimumHeight = dp(28)
                             setPadding(dp(12), 0, dp(12), 0)
                             add(dot(color(u.dot), 6))
-                            add(text(u.label, 12f, u.fg, Ui.Weight.MEDIUM, maxLines = 1))
+                            add(text(seenTag(), 12f, u.fg, Ui.Weight.MEDIUM, maxLines = 1))
                         })
                     })
                     makerLabel(info)?.let { add(text(it, 12f, R.color.muted, Ui.Weight.MEDIUM)) }
-                    // a fallback ("… this code isn't in the app's list") is long and less certain: show it smaller
-                    add(text(info.description.replaceFirstChar { it.uppercase() }, if (isQuietMeaning(info)) 20f else 32f,
-                        if (isQuietMeaning(info)) R.color.text_secondary else R.color.text, Ui.Weight.MEDIUM, spacing = 1f).apply { letterSpacing = -0.02f })
+                    // the driver's words; a fallback ("… this code isn't in the app's list") is long and less certain: smaller
+                    val plain = PlainTitles.of(info.description)
+                    add(text(plain.replaceFirstChar { it.uppercase() }, if (isQuietMeaning(info)) 18f else 21f,
+                        if (isQuietMeaning(info)) R.color.text_secondary else R.color.text, Ui.Weight.MEDIUM, spacing = 1.1f).apply { letterSpacing = -0.02f })
+                    // the mechanic's name, for the garage or a web search
+                    if (plain != info.description) add(text("Mechanic’s term: " + info.description.replaceFirstChar { it.uppercase() },
+                        12f, R.color.muted, spacing = 1.2f).apply { setTextIsSelectable(true) })
                     if (info.fromList) add(note("From a code list, not the maker's own papers, so less certain. A mechanic can confirm it."))
                     if (!info.known) add(hbox {
                         add(link("Search the web for $code", R.color.blue_text) { a.searchWeb(code, car.make) })
                     })
-                    add(body(explanation(fromComputer), R.color.text_secondary))
                 })
 
-                // how urgent
+                // how urgent: the three steps, this one marked
                 add(card(pad = 24, gap = 16) {
-                    val accent = if (u.step == 2) R.color.red else R.color.amber
-                    add(segments((0..2).map { color(if (it == u.step) accent else R.color.tick_off) }))
-                    add(hbox {
-                        listOf("Can wait", "Check soon", "See a mechanic now").forEachIndexed { i, s ->
-                            val on = i == u.step
-                            add(text(s, 12f, if (on) (if (u.step == 2) R.color.red_text else R.color.amber_text) else R.color.muted,
-                                if (on) Ui.Weight.MEDIUM else Ui.Weight.REGULAR).apply {
-                                gravity = when (i) { 0 -> Gravity.START; 1 -> Gravity.CENTER; else -> Gravity.END }
-                            }, weight = 1f)
-                        }
-                    })
+                    val bar = when { u.step == 2 -> R.color.red; u.dot == R.color.amber -> R.color.amber_bar; else -> u.dot }
+                    val scale = vbox(8) {
+                        add(segments((0..2).map { color(if (it == u.step) bar else R.color.fill) }))
+                        add(hbox(8, center = false) {
+                            URGENCY_STEPS.forEachIndexed { i, s ->
+                                val on = i == u.step
+                                // the tick sits in the text, so a label that wraps keeps it beside its first word
+                                val label = if (on) android.text.SpannableStringBuilder("  $s").apply {
+                                    val tick = c.getDrawable(R.drawable.ic_check)!!.mutate().apply {
+                                        setTint(color(u.fg)); setBounds(0, 0, dp(14), dp(14))
+                                    }
+                                    setSpan(android.text.style.ImageSpan(tick, android.text.style.ImageSpan.ALIGN_BASELINE), 0, 1, 0)
+                                } else s
+                                add(text(label, 12f, if (on) u.fg else R.color.muted, if (on) Ui.Weight.MEDIUM else Ui.Weight.REGULAR, spacing = 1.1f).apply {
+                                    gravity = when (i) { 0 -> Gravity.START; 1 -> Gravity.CENTER_HORIZONTAL; else -> Gravity.END }
+                                }, weight = 1f)
+                            }
+                        })
+                        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
+                        contentDescription = "Urgency: ${URGENCY_STEPS[u.step]}"
+                    }
+                    add(scale)
                     add(vbox {
                         // the other computers' codes aren't in the saved checks: say which computer, and its light
                         if (fromComputer) {
@@ -1408,27 +1460,27 @@ class FaultScreen(a: MainActivity, private val code: String, private val kind: D
                             val seen = firstSeen(code, currentCarChecks())
                             fact("Found", seen?.let { dayTimeLabel(it) } ?: "Today")
                         }
-                        fact("Safe to drive", when (u.step) { 2 -> "Drive gently"; 1 -> "Yes, for now"; else -> "Yes" })
+                        fact("Safe to drive", when {
+                            u.step == 2 && code.startsWith("P030") -> "Yes, gently. If the engine light flashes, pull over."
+                            u.step == 2 -> "Yes, gently."
+                            else -> "Yes."
+                        })
                         fact("What to do", when {
-                            u.step == 2 -> "See a mechanic today"
-                            u.step == 1 -> "See a mechanic"
-                            kind == Dtc.Kind.PENDING -> "Check again in a few days"
-                            else -> "Nothing for now"
+                            u.step == 2 -> "Book a mechanic for today. Until then, drive gently and avoid long trips."
+                            u.step == 1 -> "Book a check in the next week or two."
+                            kind == Dtc.Kind.PENDING -> "Nothing to do yet. If it comes back, book a check."
+                            else -> "Nothing to do for now."
                         })
                     })
                 }).gapAbove(dp(24))
 
                 // the snapshot the car saved when the warning came on
                 if (freeze != null) add(card(pad = 24, gap = 16) {
-                    add(hbox(6) {
-                        add(icon(R.drawable.ic_camera, R.color.muted, 14))
-                        add(text("When the warning came on", 12f, R.color.muted), weight = 1f)
-                        add(text("For your mechanic", 12f, R.color.muted))
-                    })
+                    add(text("When the issue came on", 15f, weight = Ui.Weight.MEDIUM))
                     val cells = freeze.values.map { (p, v) ->
                         val r = Units.live(p, v)
                         vbox(4) {
-                            background = shape(color(R.color.surface2), 16f)
+                            background = shape(color(R.color.surface2), 8f)
                             setPadding(dp(16), dp(12), dp(16), dp(12))
                             add(text(p.label, 12f, R.color.muted, maxLines = 1))
                             add(hbox(4, center = false) {
@@ -1441,39 +1493,53 @@ class FaultScreen(a: MainActivity, private val code: String, private val kind: D
                     }
                     // four values are enough for most drivers; the rest stay one tap away for the mechanic
                     add(grid2(if (showAllFreeze) cells else cells.take(4), gap = 8))
-                    if (cells.size > 4) add(button(if (showAllFreeze) "Show less" else "Show all ${cells.size}", Ui.Btn.QUIET, height = 44) {
+                    if (cells.size > 4) add(button(if (showAllFreeze) "Show less" else "Show all ${cells.size}", Ui.Btn.SECONDARY, height = 48) {
                         showAllFreeze = !showAllFreeze; a.rerender()
-                    })
+                    }.also { b -> (b as LinearLayout).addView(icon(R.drawable.ic_chevron, R.color.text, 16).apply { rotation = if (showAllFreeze) -90f else 90f }) })
                 }).gapAbove(dp(12))
 
                 add(vbox(8) {
                     add(button("Share with a mechanic", iconRes = R.drawable.ic_share) { a.share(reportText(a), "Share report") })
                     // a code clear (Mode 04) doesn't reach the ABS, airbag or body computers: no button that would promise it
                     if (CarStatus.isOtherComputer(address)) add(note(CLEAR_REACH).apply { gravity = Gravity.CENTER; setPadding(dp(8), dp(8), dp(8), 0) })
-                    else if (kind != Dtc.Kind.PERMANENT && connected) add(plainButton("Clear this warning", R.color.red_text) { a.confirmClear() })
+                    else if (kind != Dtc.Kind.PERMANENT && connected) add(plainButton("Clear issues", R.color.red_text) { a.confirmClear() })
                 }).gapAbove(dp(24))
             })
         }
     }
 
-    /** What this kind of warning means and what to do, in a sentence or two ([fromComputer]: read from one computer). */
-    private fun explanation(fromComputer: Boolean): String = when (kind) {
-        Dtc.Kind.STORED -> (if (fromComputer) "This computer has seen this more than once." else "Your car has seen this more than once.") +
-            " Ask a mechanic to check it before replacing parts."
-        Dtc.Kind.PENDING -> if (fromComputer) "Seen once, not confirmed yet. If it comes back, the computer will confirm it."
-            else "Seen once, not confirmed yet. If it comes back, your car will confirm it."
-        Dtc.Kind.PERMANENT -> "This stays until your car confirms the fix. It can't be cleared."
+    /**
+     * How often the car has seen it: "Seen once" (pending), "Repeat issue" (confirmed, so seen again, or back after a
+     * clear) or "Stays until fixed" (permanent). One tag in place of a sentence saying the same.
+     */
+    private fun seenTag(): String = when {
+        kind == Dtc.Kind.PERMANENT -> "Stays until fixed"
+        kind == Dtc.Kind.STORED -> "Repeat issue"
+        a.ctl.comebacks(carId = a.ctl.currentCar?.id).any { it.code == code } -> "Repeat issue"
+        else -> "Seen once"
     }
 
-    /** One line of the urgency card: label on the left, answer on the right, a hairline above. */
+    /** One line of the urgency card: the question small, the answer under it, a hairline above. */
     private fun LinearLayout.fact(label: String, value: String) = with(ui) {
         add(divider(R.color.stroke))
-        add(hbox(12) {
-            minimumHeight = dp(44)
-            add(text(label, 12f, R.color.muted), weight = 1f)
-            add(text(value, 15f, weight = Ui.Weight.MEDIUM).apply { gravity = Gravity.END })
+        add(vbox(4) {
+            setPadding(0, dp(12), 0, dp(12))
+            add(text(label, 12f, R.color.muted))
+            add(text(value, 15f, weight = Ui.Weight.MEDIUM, spacing = 1.1f))
         })
     }
 
     override fun refreshesOn(e: Ev) = e in setOf(Ev.FREEZE, Ev.STATE, Ev.VEHICLE, Ev.CODES, Ev.HISTORY, Ev.CARS)
+
+    private companion object {
+        /** The urgency scale, mildest first (an issue's step picks one). */
+        val URGENCY_STEPS = listOf("Keep an eye on it", "Check soon", "See a mechanic today")
+    }
 }
+
+/** How to plug the adapter in: the same words on Home before the first check and on the Connect screen. */
+val CONNECT_STEPS = listOf(
+    "The socket is under the dashboard, near your knees.",
+    "Turn the key to ON, or press Start once without your foot on the brake. Don’t start the engine.",
+    "Plug the adapter in. Its light comes on.",
+)

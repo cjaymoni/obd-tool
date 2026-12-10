@@ -7,6 +7,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.drawable.GradientDrawable
+import android.os.Build
 import android.text.Editable
 import android.text.InputFilter
 import android.text.InputType
@@ -15,6 +16,7 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.VelocityTracker
 import android.view.View
+import android.view.WindowInsets
 import android.view.ViewConfiguration
 import android.view.animation.DecelerateInterpolator
 import android.view.accessibility.AccessibilityNodeInfo
@@ -27,6 +29,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
+import android.util.TypedValue
 import com.obdreader.app.CarStatus.Level
 import com.obdreader.app.ObdController.State
 import kotlin.math.abs
@@ -64,10 +67,17 @@ fun Ui.intro(title: String, lede: String?, center: Boolean = false): View = vbox
 
 /**
  * A setup page: header, then content, then the actions at the bottom of the screen when the content is
- * short (the host's scroll view fills the window), or after the content when it's long.
+ * short (the host's scroll view fills the window), or after the content when it's long. [centred] puts short
+ * content in the middle of the space above the actions instead of at the top.
  */
-fun Ui.setupPage(header: View?, content: LinearLayout.() -> Unit, actions: LinearLayout.() -> Unit = {}): View = vbox {
+fun Ui.setupPage(
+    header: View?,
+    content: LinearLayout.() -> Unit,
+    actions: LinearLayout.() -> Unit = {},
+    centred: Boolean = false,
+): View = vbox {
     if (header != null) add(header)
+    if (centred) add(View(c), weight = 1f)
     add(vbox(12) {
         setPadding(dp(16), dp(24), dp(16), 0)
         tag = PAGE_TAG
@@ -86,10 +96,9 @@ fun Ui.textButton(s: String, colorRes: Int = R.color.text, onClick: () -> Unit):
         setOnClickListener { onClick() }
     }
 
-/** A vehicle picture at a fixed size. */
-/** A body type's picture; painted when [colour] is given (a saved car's colour, or the one being picked). */
-fun Ui.vehicleImage(type: VehicleType, w: Int, h: Int, colour: Int? = null): ImageView = ImageView(c).apply {
-    if (colour != null) setImageDrawable(CarPaint.drawable(c, type.picture, type.paint, colour)) else setImageResource(type.picture)
+/** A body type's picture from the side, in [colour] (a saved car's colour, or the one being picked). */
+fun Ui.vehicleImage(type: VehicleType, w: Int, h: Int, colour: CarColour = CarColour.DEFAULT): ImageView = ImageView(c).apply {
+    setImageDrawable(CarPictures.drawable(c, type.side[colour], widthPx = dp(w)))
     scaleType = ImageView.ScaleType.FIT_CENTER
     adjustViewBounds = false
     layoutParams = LinearLayout.LayoutParams(dp(w), dp(h))
@@ -137,10 +146,10 @@ fun Ui.spinner(sizeDp: Int = 20): View = ProgressBar(c).apply {
     importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
 }
 
-/** "Toyota Corolla · 2014", or null when nothing was filled in. */
-fun carDetail(car: Car): String? = listOfNotNull(
+/** "Toyota Corolla · 2014" (without the year when [withYear] is false), or null when there's nothing to add to the name. */
+fun carDetail(car: Car, withYear: Boolean = true): String? = listOfNotNull(
     listOfNotNull(car.make, car.model).filter { !car.name.contains(it, ignoreCase = true) }.joinToString(" ").ifEmpty { null },
-    car.year?.toString()?.takeIf { it !in car.name },
+    car.year?.toString()?.takeIf { withYear && it !in car.name },
 ).joinToString(" · ").ifEmpty { null }
 
 /** How a saved car looked at its last check: a short status and its level (for the dot and text colour). */
@@ -151,8 +160,8 @@ fun carHealth(carId: String, history: List<CheckRecord>): Pair<String, Level> {
     return when {
         n == 0 && last.milOn == true -> "Warning light on" to Level.CRITICAL
         n == 0 -> "All good" to Level.GOOD
-        stored -> CarStatus.plural(n, "warning") to Level.CRITICAL
-        else -> CarStatus.plural(n, "warning") to Level.ATTENTION
+        stored -> CarStatus.plural(n, "issue") to Level.CRITICAL
+        else -> CarStatus.plural(n, "issue") to Level.ATTENTION
     }
 }
 
@@ -164,7 +173,7 @@ fun Ui.statusLine(s: String, level: Level, medium: Boolean = true): View = hbox(
 
 /** Starts "add a car": pick its type, then its details; afterwards the app comes back to [returnTo]. */
 fun startAddCar(a: MainActivity, returnTo: Screen?, connectedCar: Boolean = false) =
-    a.push(VehicleTypeScreen(a, VehicleType.DEFAULT, null, step = null, cta = "Continue") { t, colour ->
+    a.push(VehicleTypeScreen(a, VehicleType.DEFAULT, CarColour.DEFAULT, step = null, cta = "Continue") { t, colour ->
         a.push(AddCarScreen(a, AddCarScreen.Mode.ADD, t, colour, connectedCar = connectedCar, returnTo = returnTo))
     })
 
@@ -208,53 +217,65 @@ fun showUnsavedCarPrompt(a: MainActivity, skipLikely: Boolean = false) {
 
 // Welcome ----------------------------------------------------------------------------------------
 
-class WelcomeScreen(a: MainActivity) : Screen(a) {
+/** The first page: a full-screen photo, the app's name, one title, one line and Get started. Dark in both themes. */
+class WelcomeScreen(a: MainActivity) : Screen(a), FullBleed {
+    override val scrolls = false
+    private var bars: SystemBars? = null
+
     override fun refreshesOn(e: Ev) = false
 
     override fun build(): View = with(ui) {
-        setupPage(null, content = {
-            setPadding(0, dp(24), 0, 0)
-            // the car with two sample readings floating around it
-            add(FrameLayout(c).apply {
-                addView(View(c).apply { background = glow() }, FrameLayout.LayoutParams(-1, dp(300), Gravity.CENTER))
-                addView(vehicleImage(VehicleType.SUV, 252, 168), FrameLayout.LayoutParams(dp(252), dp(168), Gravity.CENTER))
-                addView(sampleChip("Battery 12.6 V", Level.GOOD), FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START).apply { leftMargin = dp(24) })
-                addView(sampleChip("1 warning to look at", Level.ATTENTION), FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.END).apply { rightMargin = dp(24) })
-                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
-            }, height = 260)
-            add(vbox(24) {
-                setPadding(dp(24), dp(16), dp(24), 0)
-                add(intro("Know what your car is telling you",
-                    "Plug a small adapter into your car. We turn its warnings into plain words and tell you what to do."))
-                add(vbox(12) {
-                    add(point(R.drawable.ic_warning, "Warning lights explained"))
-                    add(point(R.drawable.ic_bell, "Alerts while you drive"))
-                    add(point(R.drawable.ic_clock, "A history to show your mechanic"))
-                })
-            })
-        }, actions = {
-            add(button("Get started") {
-                a.push(VehicleTypeScreen(a, VehicleType.DEFAULT, null, step = 1, cta = "Continue") { t, colour ->
+        (bars ?: SystemBars(a).also { bars = it }).paint(color(R.color.photo_ground), darkIcons = false)
+        val brand = hbox(10) {
+            gravity = Gravity.CENTER
+            add(iconTile(R.drawable.ic_pulse, R.color.on_brand, color(R.color.brand), size = 32, iconSize = 20, radius = 10f))
+            add(text(c.getString(R.string.app_name), 18f, R.color.on_photo, Ui.Weight.MEDIUM, maxLines = 1))
+        }
+        val words = vbox(16) {
+            gravity = Gravity.CENTER_HORIZONTAL
+            add(text("Know what your car is telling you", 34f, R.color.on_photo, Ui.Weight.MEDIUM, center = true, spacing = 1.02f)
+                .apply { letterSpacing = -0.02f })
+            add(text("Plug a small adapter into your car. We explain any issues in plain words.", 16f, R.color.on_photo_muted,
+                center = true, spacing = 1.2f))
+            add(View(c), height = 8)
+            add(button("Get started", Ui.Btn.BRAND) {
+                // Android's question about alerts comes up over step 1
+                a.askNotificationsInSetup()
+                a.push(VehicleTypeScreen(a, VehicleType.DEFAULT, CarColour.DEFAULT, step = 1, cta = "Continue") { t, colour ->
                     a.push(AddCarScreen(a, AddCarScreen.Mode.ONBOARDING, t, colour))
                 })
             })
-        })
+        }
+        val scrim = color(R.color.photo_scrim)
+        fun fade(vararg alphas: Float) = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+            alphas.map { alpha(scrim, it) }.toIntArray())
+        FrameLayout(c).apply {
+            setBackgroundColor(color(R.color.photo_ground))
+            addView(ImageView(c).apply {
+                setImageResource(R.drawable.welcome_bg)
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            }, FrameLayout.LayoutParams(-1, -1))
+            // fades that keep the white words readable on any photo
+            addView(View(c).apply { background = fade(0.55f, 0f) }, FrameLayout.LayoutParams(-1, dp(200), Gravity.TOP))
+            addView(View(c).apply { background = fade(0f, 0.72f, 0.92f) }, FrameLayout.LayoutParams(-1, dp(480), Gravity.BOTTOM))
+            addView(FrameLayout(c).apply {
+                addView(brand, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(24) })
+                addView(words, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply {
+                    leftMargin = dp(24); rightMargin = dp(24); bottomMargin = dp(32)
+                })
+                // from Android 15 the page is under the system bars: keep the words clear of them
+                if (Build.VERSION.SDK_INT >= 35) setOnApplyWindowInsetsListener { v, insets ->
+                    val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+                    v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+                    insets
+                }
+            }, FrameLayout.LayoutParams(-1, -1))
+        }
     }
 
-    private fun Ui.sampleChip(s: String, level: Level): View = hbox(6) {
-        background = shape(color(R.color.surface), 16f)
-        minimumHeight = dp(32)
-        setPadding(dp(12), 0, dp(12), 0)
-        add(dot(color(CarStatus.fill(level)), 6))
-        add(text(s, 12f, CarStatus.textColor(level), Ui.Weight.MEDIUM))
-    }
-
-    private fun Ui.point(iconRes: Int, s: String): View = hbox(12) {
-        add(FrameLayout(c).apply {
-            background = shape(color(R.color.surface), 16f)
-            addView(icon(iconRes, R.color.text, 16), FrameLayout.LayoutParams(dp(16), dp(16), Gravity.CENTER))
-        }, width = 32, height = 32)
-        add(text(s, 15f), weight = 1f)
+    override fun onLeave() {
+        bars?.restore(); bars = null
     }
 }
 
@@ -268,35 +289,32 @@ class WelcomeScreen(a: MainActivity) : Screen(a) {
 class VehicleTypeScreen(
     a: MainActivity,
     initial: VehicleType,
-    initialColour: Int?,
+    initialColour: CarColour,
     private val step: Int?,
     private val cta: String,
-    private val onContinue: (VehicleType, Int) -> Unit,
+    private val onContinue: (VehicleType, CarColour) -> Unit,
 ) : Screen(a) {
     private var picked = initial
-    private var colour = initialColour ?: CarPaint.WHITE
+    private var colour = initialColour
     override fun refreshesOn(e: Ev) = false
 
     override fun build(): View = with(ui) {
-        val stagePicture = vehicleImage(picked, 300, 200, colour)
+        // sized by the stage below; the screen's width only sets how sharp the photo is loaded
+        val stageDp = (c.resources.displayMetrics.run { widthPixels / density } * STAGE_WIDTH).toInt()
+        val stagePicture = vehicleImage(picked, stageDp, stageDp * 2 / 3, colour)
         val stageLabel = text(picked.label, 20f, weight = Ui.Weight.MEDIUM, center = true)
-        val bikeNote = note("Most motorbikes need a special cable to connect.", R.color.amber_text).apply {
-            gravity = Gravity.CENTER_HORIZONTAL
-            visibility = if (picked == VehicleType.MOTORBIKE) View.VISIBLE else View.GONE
-        }
         val tiles = mutableMapOf<VehicleType, LinearLayout>()
-        val swatches = mutableMapOf<Int, View>()
+        val swatches = mutableMapOf<CarColour, View>()
         fun paintStage() {
-            stagePicture.setImageDrawable(CarPaint.drawable(c, picked.picture, picked.paint, colour))
+            stagePicture.setImageDrawable(CarPictures.drawable(c, picked.side[colour]))
             stageLabel.text = picked.label
         }
         fun paintTiles() {
-            bikeNote.visibility = if (picked == VehicleType.MOTORBIKE) View.VISIBLE else View.GONE
             tiles.forEach { (t, v) ->
                 paintTile(v, t == picked)
-                (v.getChildAt(0) as ImageView).setImageDrawable(CarPaint.drawable(c, t.picture, t.paint, colour))
+                (v.getChildAt(0) as ImageView).setImageDrawable(CarPictures.drawable(c, t.side[colour], widthPx = dp(84)))
             }
-            swatches.forEach { (col, v) -> paintSwatch(v, col, col == colour) }
+            swatches.forEach { (col, v) -> paintSwatch(v, col.swatch, col == colour) }
         }
         fun paint() { paintStage(); paintTiles() }
         // a new type: the tiles follow at once, the big picture drives in from that side
@@ -372,9 +390,9 @@ class VehicleTypeScreen(
             clipToPadding = false
             setPadding(dp(16), dp(4), dp(16), dp(4))
             addView(hbox(12) {
-                CarPaint.SWATCHES.forEach { (name, col) ->
+                CarColour.values().forEach { col ->
                     val v = View(c).apply {
-                        contentDescription = "$name paint"
+                        contentDescription = "${col.label} paint"
                         isClickable = true; isFocusable = true
                         setOnClickListener { colour = col; paint() }
                         Motion.pressable(this)
@@ -390,15 +408,24 @@ class VehicleTypeScreen(
         setupPage(setupHeader(a::back, step?.let { stepDots(it) }), content = {
             add(vbox(8) {
                 setPadding(dp(8), 0, dp(8), 0)
-                add(title("What do you drive?"))
-                add(body("It shows on your home screen.", R.color.text_secondary))
+                add(title("What do you drive?").apply { gravity = Gravity.CENTER_HORIZONTAL })
             })
-            add(FrameLayout(c).apply {
-                addView(View(c).apply { background = glow() }, FrameLayout.LayoutParams(-1, dp(240), Gravity.TOP))
-                addView(stagePicture, FrameLayout.LayoutParams(dp(300), dp(200), Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(8) })
+            // the stage runs edge to edge; the picture is a share of its width (3:2), so it keeps the same room
+            // either side on every phone
+            val glowView = View(c).apply { background = glow() }
+            add(object : FrameLayout(c) {
+                override fun onMeasure(widthSpec: Int, heightSpec: Int) {
+                    val picW = (MeasureSpec.getSize(widthSpec) * STAGE_WIDTH).toInt()
+                    val picH = picW * 2 / 3
+                    stagePicture.layoutParams.apply { width = picW; height = picH }
+                    glowView.layoutParams.height = picH + dp(48)
+                    super.onMeasure(widthSpec, MeasureSpec.makeMeasureSpec(picH + dp(56), MeasureSpec.EXACTLY))
+                }
+            }.apply {
+                addView(glowView, FrameLayout.LayoutParams(-1, 0, Gravity.TOP))
+                addView(stagePicture, FrameLayout.LayoutParams(0, 0, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(8) })
                 addView(stageLabel, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
-            }, height = 256)
-            add(bikeNote)
+            }).also { (it.layoutParams as LinearLayout.LayoutParams).apply { leftMargin = -dp(16); rightMargin = -dp(16) } }
             // the strip runs edge to edge
             add(strip).also { (it.layoutParams as LinearLayout.LayoutParams).apply { leftMargin = -dp(16); rightMargin = -dp(16) } }
             add(text("Colour", 15f, weight = Ui.Weight.MEDIUM).apply { setPadding(dp(8), dp(16), dp(8), 0) })
@@ -423,6 +450,11 @@ class VehicleTypeScreen(
         (v.getChildAt(1) as TextView).setTextColor(color(if (on) R.color.text else R.color.muted))
         v.contentDescription = v.let { (it.getChildAt(1) as TextView).text.toString() + if (on) ", selected" else "" }
     }
+
+    private companion object {
+        /** The big picture of the choice: this share of the screen's width (3:2, like the photos). */
+        const val STAGE_WIDTH = 0.88f
+    }
 }
 
 // Your car (add / edit) --------------------------------------------------------------------------
@@ -436,8 +468,8 @@ class AddCarScreen(
     a: MainActivity,
     private val mode: Mode,
     private var type: VehicleType,
-    /** The paint colour picked with the type (null = not picked). */
-    private var colour: Int?,
+    /** The paint colour picked with the type. */
+    private var colour: CarColour,
     private val carId: String? = null,
     private val connectedCar: Boolean = false,
     private val returnTo: Screen? = null,
@@ -481,12 +513,12 @@ class AddCarScreen(
                 setPadding(dp(8), 0, 0, 0)
                 add(intro(
                     when { editing -> car?.name ?: "Your car"; mode == Mode.ADD -> if (connectedCar) "Save this car" else "Add a car"; else -> "Your car" },
-                    when { editing -> "Change how your car shows in the app."; connectedCar -> "The car you're connected to now."; else -> "So the app knows which car it's looking at." },
+                    when { editing -> "Change how your car shows in the app."; connectedCar -> "The car you're connected to now."; else -> "So we can explain issues for your exact car." },
                 ), weight = 1f)
                 add(vbox(2) {
                     gravity = Gravity.CENTER_HORIZONTAL
                     setPadding(0, dp(4), 0, dp(8))
-                    background = pressable(shape(color(R.color.surface), 20f))
+                    background = pressable(shape(color(R.color.surface), Ui.CARD_RADIUS))
                     add(vehicleImage(type, 105, 70, colour))
                     add(text(type.label, 12f, R.color.muted, Ui.Weight.MEDIUM, center = true, maxLines = 1))
                     contentDescription = "Vehicle type: ${type.label}. Change"
@@ -498,10 +530,10 @@ class AddCarScreen(
                 }, width = 120)
             })
             add(vbox {
-                background = shape(color(R.color.surface), 28f)
+                background = shape(color(R.color.surface), Ui.CARD_RADIUS)
                 setPadding(dp(20), dp(8), dp(20), dp(8))
-                add(pickerField("Make", make, "Choose") {
-                    a.push(PickScreen(a, "Make", CarModels.makes, make, suggested = vinMakes,
+                add(pickerField("Make", make, "Choose", leading = make.takeIf { it.isNotBlank() }?.let { makerTile(it) }) {
+                    a.push(PickScreen(a, "Make", CarModels.makes, make, suggested = vinMakes, leading = { makerTile(it) },
                         suggestedLabel = "From your car's chassis number") { picked ->
                         if (CarModels.fold(picked) != CarModels.fold(make)) model = ""
                         make = picked
@@ -534,9 +566,10 @@ class AddCarScreen(
     }
 
     /** Looks like [field], but opens a picker instead of the keyboard. */
-    private fun Ui.pickerField(label: String, value: String, hint: String, onClick: () -> Unit): View = hbox(12) {
+    private fun Ui.pickerField(label: String, value: String, hint: String, leading: View? = null, onClick: () -> Unit): View = hbox(12) {
         minimumHeight = dp(72)
         setPadding(0, dp(12), 0, dp(12))
+        if (leading != null) add(leading)
         add(vbox(4) {
             add(text(label, 12f, R.color.muted))
             add(text(value.ifBlank { hint }, 20f, if (value.isBlank()) R.color.muted else R.color.text, maxLines = 1))
@@ -655,6 +688,8 @@ class PickScreen(
     private val current: String,
     private val suggested: List<String> = emptyList(),
     private val suggestedLabel: String? = null,
+    /** A view before each option, e.g. the make's logo; null for none. */
+    private val leading: (Ui.(String) -> View)? = null,
     private val onPick: (String) -> Unit,
 ) : Screen(a) {
     private var query = ""
@@ -689,7 +724,7 @@ class PickScreen(
             setTextColor(color(R.color.text))
             textSize = 17f
             typeface = regular
-            background = shape(color(R.color.surface), 20f)
+            background = shape(color(R.color.surface), Ui.CARD_RADIUS)
             setPadding(dp(20), dp(16), dp(20), dp(16))   // single-line ignores a minimum height
             setSingleLine()
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
@@ -726,7 +761,7 @@ class PickScreen(
 
     private fun Ui.optionRow(option: String): View {
         val on = CarModels.fold(option) == CarModels.fold(current)
-        return row(option, trailing = if (on) "Chosen" else null, chevron = false, titleWeight = if (on) Ui.Weight.MEDIUM else Ui.Weight.REGULAR) { pick(option) }
+        return row(option, trailing = if (on) "Chosen" else null, leading = leading?.invoke(this, option), chevron = false, titleWeight = if (on) Ui.Weight.MEDIUM else Ui.Weight.REGULAR) { pick(option) }
     }
 
     private fun pick(value: String) {
@@ -736,133 +771,79 @@ class PickScreen(
 }
 
 class FirstCheckScreen(a: MainActivity) : Screen(a) {
-    private var startedAt = 0L
-    private var lastProgress = 0f
+    /** Whether this screen has started the check (it waits for the adapter to connect). */
+    private var started = false
+    /** Laid out like the check from Home, so the two look the same. */
+    private val body = CheckBody(title = "Your first check is done")
+    private val ticker = CheckTicker(a, this, body::showProgress)
 
     override fun refreshesOn(e: Ev) = e in setOf(Ev.STATE, Ev.SCAN, Ev.CODES, Ev.MIL, Ev.VEHICLE, Ev.ALERTS)
-    override fun onLiveValue(pid: Pid, value: Double?, extra: String?) { if (!done()) redrawNowAndThen(1_500) }
-
-    private fun warningsDone() = CarStatus.scanned && !a.scanning
-    private fun readingsDone() = CarStatus.batteryVolts() != null && CarStatus.coolant() != null
-    private fun emissionsDone() = Session.readiness != null
-    /** Waits for every reading, but never longer than [WAIT_MS] once the codes are in. */
-    private fun done() = warningsDone() && ((readingsDone() && emissionsDone()) || since() > WAIT_MS)
-    private fun since() = android.os.SystemClock.uptimeMillis() - startedAt
+    override fun shownKey(): Any = listOf(a.ctl.state, started, CheckRun.phases.map(CheckRun::isDone), CheckRun.stopped,
+        CarStatus.allWarnings().size, readinessText())
+    override fun onLeave() { ticker.stop() }
 
     override fun build(): View = with(ui) {
         val state = a.ctl.state
-        if (startedAt == 0L && state == State.CONNECTED) {
-            startedAt = android.os.SystemClock.uptimeMillis()
-            a.checkCar()
-            // make sure the summary shows even if a reading never arrives
-            a.window.decorView.postDelayed({ if (a.isShowing(this@FirstCheckScreen)) a.rerender() }, WAIT_MS + 200)
-        }
-        val finished = done()
-        val steps = listOf(state == State.CONNECTED, warningsDone(), readingsDone() || finished, emissionsDone() || finished)
-        val progress = if (finished) 1f else steps.count { it } / steps.size.toFloat()
-        val level = CarStatus.overall()
+        if (!started && state == State.CONNECTED) { started = true; a.checkCar(show = false) }
+        body.started = started
+        val finished = started && CheckRun.finished
+        val stopped = state == State.OFFLINE || (started && CheckRun.stopped)
 
         val header = setupHeader(null, stepDots(4),
-            if (finished) null else text("Cancel", 12f, weight = Ui.Weight.MEDIUM).apply {
+            if (finished) null else text("Stop check", 15f, weight = Ui.Weight.MEDIUM).apply {
                 gravity = Gravity.CENTER_VERTICAL or Gravity.END
-                minHeight = dp(44); minWidth = dp(44)
+                minHeight = dp(48); minWidth = dp(48)
+                background = pressable(shape(Color.TRANSPARENT, 24f))
                 isClickable = true
                 setOnClickListener { a.ctl.disconnect(); a.back() }
             })
         setupPage(header, content = {
-            add(FrameLayout(c).apply {
-                val ring = RingView(c, color(R.color.gauge_track), color(if (finished) CarStatus.fill(level) else R.color.ink), dp(10).toFloat())
-                addView(ring, FrameLayout.LayoutParams(dp(200), dp(200), Gravity.CENTER))
-                ring.animateTo(lastProgress, progress); lastProgress = progress
-                addView(vbox(4) {
-                    gravity = Gravity.CENTER
-                    add(text(if (finished) CarStatus.issueCount.toString() else "${(progress * 100).toInt()}%", 56f, center = true).apply { letterSpacing = -0.04f })
-                    add(text(if (finished) (if (CarStatus.issueCount == 1) "warning found" else "warnings found") else "About 30 seconds", 12f, R.color.muted, center = true))
-                }, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
-            }, height = 200)
-            add(vbox(8) {
-                setPadding(dp(8), dp(12), dp(8), 0)
-                add(text(if (finished) "Your first check is done" else "Checking your car", 20f, weight = Ui.Weight.MEDIUM, center = true))
-                add(body(lede(finished, state, level), R.color.text_secondary).apply { gravity = Gravity.CENTER_HORIZONTAL })
-            })
-            if (!finished) {
-                add(listCard(listOf(
-                    stepRow("Connected to adapter", if (state == State.CONNECTED) "Done" else if (state == State.CONNECTING) "Connecting…" else "Not connected", steps[0], state == State.CONNECTING),
-                    stepRow("Looking for warnings", if (warningsDone()) (if (CarStatus.issueCount == 0) "None" else "${CarStatus.issueCount} found") else "Reading…", steps[1], a.scanning || (steps[0] && !steps[1])),
-                    stepRow("Battery and temperature", if (steps[2]) "Done" else "Reading…", steps[2], steps[0] && !steps[2]),
-                    stepRow("Emissions test", readinessText() ?: if (warningsDone()) "Reading…" else "Next", steps[3], warningsDone() && !steps[3]),
-                )))
-                add(note("We only read from your car. Nothing gets changed.").apply { gravity = Gravity.CENTER_HORIZONTAL })
-                if (state == State.OFFLINE) add(button("Try again", Ui.Btn.QUIET) { a.back() })
-            } else {
-                add(hbox(8, center = false) {
-                    add(summaryTile("Warnings", CarStatus.issueCount.toString(), if (CarStatus.issueCount == 0) Level.GOOD else level), weight = 1f, height = -1)
-                    val v = CarStatus.batteryVolts()
-                    add(summaryTile("Battery", v?.let { "%.1f V".format(it) } ?: "—", CarStatus.batteryLevel(v)), weight = 1f, height = -1)
-                    val t = CarStatus.coolant()
-                    add(summaryTile("Temp", Units.temperature(t).text, CarStatus.coolantLevel(t)), weight = 1f, height = -1)
-                })
-                add(alertsRow())
-            }
+            body.addTo(this, ui, state)
+            if (stopped) add(button("Try again", Ui.Btn.QUIET) { a.back() })
+            // the notification question was asked at Get started; if it was turned down, one more chance here
+            if (finished && !a.ctl.alertNotificationsOn()) add(alertsRow())
         }, actions = {
-            if (finished) add(button("See my car") { a.finishOnboarding() })
-        })
-    }
-
-    private fun lede(finished: Boolean, state: State, level: Level): String = when {
-        !finished && state == State.OFFLINE -> "Lost the adapter. Check it's plugged in, then try again."
-        !finished -> "Keep the adapter plugged in."
-        level == Level.GOOD -> "Nothing to worry about right now."
-        level == Level.ATTENTION -> "Nothing urgent. ${CarStatus.plural(CarStatus.issueCount, "thing")} to look at soon."
-        level == Level.CRITICAL -> "Something needs attention soon. Home shows what to do."
-        else -> "Your car didn't answer everything. You can check again from Home."
-    }
-
-    private fun readinessText(): String? = Session.readiness?.second?.let { list ->
-        val supported = list.filter { it.state != Readiness.State.NOT_SUPPORTED }
-        "${supported.count { it.state == Readiness.State.COMPLETE }} of ${supported.size} ready"
-    }
-
-    private fun Ui.stepRow(label: String, status: String, ok: Boolean, busy: Boolean): View = hbox(12) {
-        minimumHeight = dp(52)
-        add(when {
-            ok -> FrameLayout(c).apply {
-                background = shape(color(R.color.green), 10f)
-                addView(icon(R.drawable.ic_check, R.color.surface, 12), FrameLayout.LayoutParams(dp(12), dp(12), Gravity.CENTER))
-                layoutParams = LinearLayout.LayoutParams(dp(20), dp(20))
-            }
-            busy -> spinner()
-            else -> View(c).apply { background = shape(Color.TRANSPARENT, 10f, color(R.color.gauge_track), 2f); layoutParams = LinearLayout.LayoutParams(dp(20), dp(20)) }
-        })
-        add(text(label, 15f), weight = 1f)
-        add(text(status, 12f, R.color.muted, maxLines = 1))
-        contentDescription = "$label: $status"
-    }
-
-    private fun Ui.summaryTile(label: String, value: String, level: Level): View = vbox(4) {
-        background = shape(color(R.color.surface), 20f)
-        setPadding(dp(12), dp(16), dp(12), dp(16))
-        add(hbox(6) { add(dot(color(CarStatus.fill(level)), 6)); add(text(label, 12f, R.color.muted, maxLines = 1)) })
-        add(text(value, 20f, maxLines = 1).apply { letterSpacing = -0.02f })
+            if (finished) add(button(if (CarStatus.allWarnings().isEmpty()) "See my car" else "See what to do") { a.finishOnboarding() })
+        }).also { body.showProgress(); ticker.restart() }
     }
 
     private fun Ui.alertsRow(): View = hbox(12) {
-        background = shape(color(R.color.surface), 24f)
+        background = shape(color(R.color.surface), Ui.CARD_RADIUS)
         setPadding(dp(20), dp(16), dp(20), dp(16))
         add(iconTile(R.drawable.ic_bell, R.color.text, color(R.color.surface2), 40, 18, 14f))
         add(vbox(2) {
             add(text("Warn me while I drive", 15f, weight = Ui.Weight.MEDIUM))
             add(text("Works with the screen off", 12f, R.color.muted))
         }, weight = 1f)
-        if (a.ctl.alertNotificationsOn()) add(chip("On", R.color.green_text, R.color.green_bg))
-        else add(button("Allow", height = 40) { a.turnOnNotifications() })
+        add(button("Allow", height = 40) { a.turnOnNotifications() })
     }
-
-    private companion object { const val WAIT_MS = 20_000L }
 }
 
 /** Progress ring for the first check. */
-private class RingView(c: Context, private val track: Int, private val fill: Int, private val stroke: Float) : View(c) {
+/** "7 of 8 ready": the emissions self-checks done, of those the car has (null = not read yet). */
+fun readinessText(): String? = Session.readiness?.second?.let { list ->
+    val supported = list.filter { it.state != Readiness.State.NOT_SUPPORTED }
+    "${supported.count { it.state == Readiness.State.COMPLETE }} of ${supported.size} ready"
+}
+
+/** One step of a check: a tick when done, a spinner while it runs, an empty circle while it waits. */
+fun Ui.checkStep(label: String, status: String, ok: Boolean, busy: Boolean, statusColor: Int = R.color.muted): View = hbox(12) {
+    minimumHeight = dp(52)
+    add(when {
+        ok -> FrameLayout(c).apply {
+            background = shape(color(R.color.green), 10f)
+            addView(icon(R.drawable.ic_check, R.color.surface, 12), FrameLayout.LayoutParams(dp(12), dp(12), Gravity.CENTER))
+            layoutParams = LinearLayout.LayoutParams(dp(20), dp(20))
+        }
+        busy -> spinner()
+        else -> View(c).apply { background = shape(Color.TRANSPARENT, 10f, color(R.color.gauge_track), 2f); layoutParams = LinearLayout.LayoutParams(dp(20), dp(20)) }
+    })
+    add(text(label, 15f), weight = 1f)
+    add(text(status, 12f, statusColor, Ui.Weight.MEDIUM, maxLines = 1))
+    contentDescription = "$label: $status"
+}
+
+class RingView(c: Context, private val track: Int, private val fill: Int, private val stroke: Float) : View(c) {
     var progress = 0f
         set(v) { field = v; invalidate() }
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = stroke; strokeCap = Paint.Cap.ROUND }
@@ -933,11 +914,11 @@ class ChooseCarScreen(a: MainActivity) : Screen(a) {
     private fun Ui.carTile(car: Car, health: Pair<String, Level>, isCurrent: Boolean): View = vbox(12) {
         gravity = Gravity.CENTER_HORIZONTAL
         add(FrameLayout(c).apply {
-            background = shape(color(R.color.surface), 28f, if (isCurrent) color(R.color.ink) else null, 2f)
+            background = shape(color(R.color.surface), Ui.CARD_RADIUS, if (isCurrent) color(R.color.ink) else null, 2f)
             addView(vehicleImage(Vehicles.of(a, car.id), 141, 94, Vehicles.colour(a, car.id)), FrameLayout.LayoutParams(dp(141), dp(94), Gravity.CENTER))
             addView(dot(color(CarStatus.fill(health.second))), FrameLayout.LayoutParams(dp(8), dp(8)).apply { leftMargin = dp(12); topMargin = dp(12) })
             if (editing) addView(FrameLayout(c).apply {
-                background = shape(alpha(color(R.color.hero_bg), 0.45f), 28f)
+                background = shape(alpha(color(R.color.hero_bg), 0.45f), Ui.CARD_RADIUS)
                 addView(text("Edit", 12f, weight = Ui.Weight.MEDIUM, center = true).apply {
                     background = shape(color(R.color.surface), 22f)
                 }, FrameLayout.LayoutParams(dp(56), dp(44), Gravity.CENTER))
@@ -945,7 +926,11 @@ class ChooseCarScreen(a: MainActivity) : Screen(a) {
         }, height = 132)
         add(vbox(2) {
             gravity = Gravity.CENTER_HORIZONTAL
-            add(text(car.name, 15f, weight = Ui.Weight.MEDIUM, center = true, maxLines = 1))
+            add(hbox(6) {
+                gravity = Gravity.CENTER
+                makerLogo(car.make, 16)?.let { add(it) }
+                add(text(car.name, 15f, weight = Ui.Weight.MEDIUM, center = true, maxLines = 1))
+            })
             add(text(if (isCurrent && !editing) "Showing now" else health.first, 12f, if (isCurrent && !editing) R.color.text else CarStatus.textColor(health.second), center = true, maxLines = 1))
         })
         contentDescription = if (editing) "Edit ${car.name}" else "${car.name}. ${health.first}" + if (isCurrent) ". Showing now" else ""
@@ -961,7 +946,7 @@ class ChooseCarScreen(a: MainActivity) : Screen(a) {
         gravity = Gravity.CENTER_HORIZONTAL
         add(FrameLayout(c).apply {
             background = GradientDrawable().apply {
-                cornerRadius = dp(28).toFloat()
+                cornerRadius = dp(Ui.CARD_RADIUS).toFloat()
                 setStroke(dp(2), color(R.color.btn_outline_stroke), dp(6).toFloat(), dp(5).toFloat())
             }
             addView(iconTile(R.drawable.ic_plus, R.color.text, color(R.color.surface), 48, 20, 24f), FrameLayout.LayoutParams(dp(48), dp(48), Gravity.CENTER))
@@ -996,12 +981,13 @@ class MyCarsScreen(a: MainActivity) : Screen(a) {
         val cars = a.ctl.cars()
         val history = a.ctl.checkHistory()
         val choice = a.openCarChoice
+        val current = a.ctl.currentCar?.id
         val addButton = FrameLayout(c).apply {
-            background = pressable(shape(color(R.color.ink), 22f), onDark = true)
+            background = pressable(shape(color(R.color.ink), 24f), onDark = true)
             addView(icon(R.drawable.ic_plus, R.color.on_ink, 18), FrameLayout.LayoutParams(dp(18), dp(18), Gravity.CENTER))
             contentDescription = "Add a car"
             isClickable = true; setOnClickListener { startAddCar(a, this@MyCarsScreen) }
-            layoutParams = LinearLayout.LayoutParams(dp(44), dp(44))
+            layoutParams = LinearLayout.LayoutParams(dp(48), dp(48))
             Motion.pressable(this)
         }
         vbox {
@@ -1019,7 +1005,7 @@ class MyCarsScreen(a: MainActivity) : Screen(a) {
                     })
                     return@page
                 }
-                cars.forEach { car -> add(carRow(car, carHealth(car.id, history), isDefault = choice == car.id)) }
+                add(listCard(cars.map { car -> carRow(car, history.firstOrNull { !it.demo && it.carId == car.id }, car.id == current) }))
 
                 if (cars.size >= 2) {
                     add(text("When the app opens", 15f, weight = Ui.Weight.MEDIUM).apply { setPadding(dp(8), dp(24), 0, dp(4)) })
@@ -1038,29 +1024,48 @@ class MyCarsScreen(a: MainActivity) : Screen(a) {
 
     private fun setChoice(v: String?) { a.openCarChoice = v; a.rerender() }
 
-    private fun Ui.carRow(car: Car, health: Pair<String, Level>, isDefault: Boolean): View = hbox(12) {
-        background = pressable(shape(color(R.color.surface), 24f))
-        minimumHeight = dp(88)
-        setPadding(dp(8), dp(8), dp(16), dp(8))
-        add(FrameLayout(c).apply {
-            background = shape(color(R.color.surface2), 18f)
-            addView(vehicleImage(Vehicles.of(a, car.id), 84, 56, Vehicles.colour(a, car.id)), FrameLayout.LayoutParams(dp(84), dp(56), Gravity.CENTER))
-        }, width = 96, height = 72)
-        add(vbox(4) {
-            add(hbox(8) {
-                add(text(car.name, 15f, weight = Ui.Weight.MEDIUM, maxLines = 1), weight = if (isDefault) 0f else 1f)
-                if (isDefault) add(text("Default", 12f, R.color.on_ink, Ui.Weight.MEDIUM).apply {
-                    background = shape(color(R.color.ink), 10f); setPadding(dp(8), dp(2), dp(8), dp(2))
+    /** The car's picture (ticked when it's the one showing), name, year and last check; tap to switch to it, Edit to change it. */
+    private fun Ui.carRow(car: Car, last: CheckRecord?, isCurrent: Boolean): View = hbox(8) {
+        val sub = listOfNotNull(car.year?.toString(), last?.let {
+            "last check " + (if (dayLabel(it.timeMs) == "Today") dayTimeLabel(it.timeMs) else dayLabel(it.timeMs)).replaceFirstChar { c -> c.lowercase() }
+        } ?: "not checked yet").joinToString(" · ").replaceFirstChar { it.uppercase() }
+        add(hbox(12) {
+            minimumHeight = dp(80)
+            setPadding(0, dp(12), 0, dp(12))
+            add(FrameLayout(c).apply {
+                addView(vehicleImage(Vehicles.of(a, car.id), 72, 48, Vehicles.colour(a, car.id)), FrameLayout.LayoutParams(dp(72), dp(48)))
+                if (isCurrent) addView(FrameLayout(c).apply {
+                    background = shape(color(R.color.ink), 11f, color(R.color.surface), 2f)
+                    addView(icon(R.drawable.ic_check, R.color.on_ink, 12), FrameLayout.LayoutParams(dp(12), dp(12), Gravity.CENTER))
+                }, FrameLayout.LayoutParams(dp(22), dp(22), Gravity.END or Gravity.BOTTOM))
+            }, width = 76, height = 52)
+            add(vbox(2) {
+                add(hbox(6) {
+                    gravity = Gravity.CENTER_VERTICAL
+                    makerLogo(car.make, 16)?.let { add(it) }
+                    add(text(car.name, 15f, weight = if (isCurrent) Ui.Weight.MEDIUM else Ui.Weight.REGULAR, maxLines = 1), weight = 1f)
                 })
-            })
-            add(text(carDetail(car) ?: "No details yet", 12f, R.color.muted, maxLines = 1))
-            add(statusLine(health.first, health.second))
+                add(text(sub, 12f, R.color.muted, maxLines = 2))
+            }, weight = 1f)
+            contentDescription = "${car.name}. $sub. " + if (isCurrent) "Showing now" else "Switch to this car"
+            background = pressable(shape(Color.TRANSPARENT, Ui.CARD_RADIUS))
+            isClickable = true; setOnClickListener { show(car) }
         }, weight = 1f)
-        add(icon(R.drawable.ic_chevron, R.color.muted, 14))
-        contentDescription = "${car.name}. ${carDetail(car) ?: ""}. ${health.first}" + if (isDefault) ". Default" else ""
-        isClickable = true
-        setOnClickListener { a.push(AddCarScreen(a, AddCarScreen.Mode.EDIT, Vehicles.of(a, car.id), Vehicles.colour(a, car.id), carId = car.id)) }
-        Motion.pressable(this)
+        add(text("Edit", 12f, weight = Ui.Weight.MEDIUM, center = true).apply {
+            background = pressable(shape(color(R.color.fill), 16f))
+            gravity = Gravity.CENTER
+            minHeight = dp(32); setPadding(dp(12), 0, dp(12), 0)
+            contentDescription = "Edit ${car.name}"
+            isClickable = true
+            setOnClickListener { a.push(AddCarScreen(a, AddCarScreen.Mode.EDIT, Vehicles.of(a, car.id), Vehicles.colour(a, car.id), carId = car.id)) }
+            Motion.pressable(this)
+        }, height = 32)
+    }
+
+    /** Switch to [car] and show it on Home; while a real car is connected the controller may refuse (and says why). */
+    private fun show(car: Car) {
+        a.ctl.selectCar(car.id)
+        if (a.ctl.currentCar?.id == car.id && a.isShowing(this)) a.openTab(0)
     }
 
     private fun Ui.radio(title: String, sub: String, on: Boolean, onClick: () -> Unit): View = hbox(12) {

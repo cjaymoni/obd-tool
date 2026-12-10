@@ -2,7 +2,7 @@
 <!-- Light theme colours. Dark versions live in values-night/colors.xml (same names). -->
 <resources>
     <!-- surfaces and text -->
-    <color name="bg">#F2F2F2</color>
+    <color name="bg">#F7F7F7</color>
     <color name="surface">#FFFFFF</color>
     <color name="surface2">#F6F6F6</color>
     <color name="stroke">#EAEAEA</color>
@@ -10,26 +10,46 @@
     <color name="muted">#6B6B6B</color>
     <color name="text_secondary">#3A3A3A</color>
 
+    <!-- secondary buttons and chips (grey fill); the solid banner for a driving alert -->
+    <color name="fill">#E4E4E4</color>
+    <color name="alert">#D7141A</color>
+    <color name="on_alert">#FFFFFF</color>
+    <!-- icons on a status colour circle (map card tick and cross): white in both themes -->
+    <color name="on_status">#FFFFFF</color>
+    <!-- symbols on an amber circle (dashboard alert): dark in both themes, white is too faint on amber -->
+    <color name="on_amber">#121212</color>
+
+    <!-- amber as a bar on a card: the plain amber is too light on white -->
+    <color name="amber_bar">#C07A00</color>
     <!-- primary button (ink) -->
     <color name="ink">#121212</color>
     <color name="on_ink">#FFFFFF</color>
+    <!-- brand: the main action (Run diagnostics). A clear lemon yellow for energy, kept
+         greener and lighter than the amber warning colour so the two never read alike -->
+    <color name="brand">#FFD60A</color>
+    <color name="on_brand">#121212</color>
+    <!-- full-screen photo pages (Welcome): the same in both themes -->
+    <color name="photo_ground">#1E211D</color>
+    <color name="photo_scrim">#080808</color>
+    <color name="on_photo">#FFFFFF</color>
+    <color name="on_photo_muted">#CCFFFFFF</color>
 
     <!-- status: fills (bars, dots), text, and soft backgrounds.
          red = fault / overheat, amber = warning / pending / not ready,
          green = OK / complete, blue = informational -->
-    <color name="green">#43A047</color>
+    <color name="green">#14B84B</color>
     <color name="amber">#F5A524</color>
-    <color name="red">#E5484D</color>
-    <color name="blue">#3B82F6</color>
-    <color name="green_text">#2F7D3B</color>
+    <color name="red">#F5222D</color>
+    <color name="blue">#2F7BF6</color>
+    <color name="green_text">#007A33</color>
     <color name="amber_text">#9A5B00</color>
-    <color name="red_text">#B4232A</color>
-    <color name="blue_text">#1F5BC4</color>
-    <color name="green_bg">#E8F5E9</color>
+    <color name="red_text">#D7141A</color>
+    <color name="blue_text">#1D5FD1</color>
+    <color name="green_bg">#E3F8EA</color>
     <color name="amber_bg">#FFF4E0</color>
-    <color name="red_bg">#FDECEC</color>
-    <color name="blue_bg">#EAF1FE</color>
-    <color name="danger">#C62828</color>
+    <color name="red_bg">#FFE9E9</color>
+    <color name="blue_bg">#E7F0FF</color>
+    <color name="danger">#D7141A</color>
 
     <!-- dark hero cards -->
     <color name="hero_bg">#121212</color>
@@ -45,7 +65,7 @@
     <color name="nav_bg">#121212</color>
     <color name="nav_active_bg">#FFFFFF</color>
     <color name="nav_active_text">#121212</color>
-    <color name="nav_icon">#A3A3A3</color>
+    <color name="nav_icon">#C9C9CD</color>
 
     <!-- bars and grids -->
     <color name="tick_off">#E6E6E6</color>
@@ -56,24 +76,24 @@
     <color name="tabs_bg">#EAEAEA</color>
     <color name="tab_selected">#FFFFFF</color>
     <color name="gauge_track">#E6E6E6</color>
-    <color name="gauge_red">#FDECEC</color>
+    <color name="gauge_red">#FFE9E9</color>
     <color name="gauge_tick">#BDBDBD</color>
     <color name="btn_outline_stroke">#DADADA</color>
-    <color name="danger_bg">#FDECEC</color>
+    <color name="danger_bg">#FFE9E9</color>
     <color name="danger_stroke">#F5B5B7</color>
     <color name="terminal_bg">#121212</color>
     <color name="terminal_text">#D9D9DC</color>
 
     <!-- dashboard mode: instrument colours (tracks, warning zones, dim lights) that read on its background -->
-    <color name="dash_bg">#F2F2F2</color>
+    <color name="dash_bg">#F7F7F7</color>
     <color name="dash_card">#FFFFFF</color>
     <color name="dash_track">#E2E2E4</color>
     <color name="dash_text">#121212</color>
     <color name="dash_muted">#6B6B6B</color>
     <color name="dash_faint">#9A9A9E</color>
     <color name="dash_off">#C9C9CD</color>
-    <color name="dash_red_zone">#F5C4C6</color>
-    <color name="dash_amber_zone">#F8DDA8</color>
+    <color name="dash_red_zone">#F5222D</color>
+    <color name="dash_amber_zone">#B07000</color>
     <color name="dash_red_text">#B4232A</color>
     <color name="dash_amber_text">#9A5B00</color>
     <color name="dash_red_bg">#FDECEC</color>

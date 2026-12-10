@@ -27,7 +27,7 @@
                 android:layout_gravity="center"
                 android:importantForAccessibility="no"
                 android:scaleType="fitCenter"
-                android:src="@drawable/vehicle_sedan" />
+                android:src="@drawable/vehicle_sedan_white" />
         </FrameLayout>
 
         <LinearLayout

@@ -196,6 +196,12 @@ class SparkView(context: Context) : View(context) {
     }
     private val area = Paint(Paint.ANTI_ALIAS_FLAG)
     private val bandPaint = Paint()
+    private val edgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE; strokeWidth = d; pathEffect = android.graphics.DashPathEffect(floatArrayOf(3 * d, 3 * d), 0f)
+    }
+    /** Dashed lines along the band's top and bottom; 0 = none. */
+    var bandEdgeColor: Int = 0
+        set(v) { field = v; edgePaint.color = v; invalidate() }
     private val empty = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = context.getColor(R.color.muted); textAlign = Paint.Align.CENTER; textSize = 13 * resources.displayMetrics.scaledDensity
     }
@@ -217,7 +223,10 @@ class SparkView(context: Context) : View(context) {
     private fun y(v: Double) = (height - 4 * d - ((v - lo) / (hi - lo)).coerceIn(0.0, 1.0) * (height - 8 * d)).toFloat()
 
     override fun onDraw(canvas: Canvas) {
-        band?.let { canvas.drawRect(0f, y(it.endInclusive), width.toFloat(), y(it.start), bandPaint) }
+        band?.let {
+            canvas.drawRect(0f, y(it.endInclusive), width.toFloat(), y(it.start), bandPaint)
+            if (bandEdgeColor != 0) for (edge in listOf(it.start, it.endInclusive)) canvas.drawLine(0f, y(edge), width.toFloat(), y(edge), edgePaint)
+        }
         if (values.size < 2) {
             canvas.drawText("Collecting readings…", width / 2f, height / 2f, empty)
             return
@@ -456,5 +465,97 @@ class HotspotCarView(
             }
             canvas.drawPath(path, s.paint)
         }
+    }
+}
+
+/**
+ * Home's car map: the car from above with a dot on each part and that part's card at the side, joined by a line
+ * that bends at right angles. Laid out in the design's frame: the car 179 × 358 dp, centred, 8 dp from the top, in
+ * a map [MAP_H] tall; cards 12 dp in from the edges. On a narrower phone the car stays centred and the cards keep
+ * to the edges, so they overlap the car's sides a little more.
+ */
+class CarMapView(context: Context, private val picture: Drawable) : FrameLayout(context) {
+    /** How a part's line runs to its card: straight across, up to a card at the top, or down to a card at the bottom. */
+    enum class Route { ACROSS, UP, DOWN }
+
+    /** One part: its spot as fractions of the picture, which side its card is on, and the line's route and colour. */
+    class Spot(val fx: Float, val fy: Float, val right: Boolean, val route: Route, val color: Int, val halo: Int, val card: View)
+
+    private val d = resources.displayMetrics.density
+    private val spots = mutableListOf<Spot>()
+    private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE; strokeWidth = 1.5f * d; strokeCap = Paint.Cap.ROUND
+        pathEffect = android.graphics.CornerPathEffect(8 * d)
+    }
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val ring = context.getColor(R.color.surface)
+    private val path = android.graphics.Path()
+
+    init { setWillNotDraw(false) }
+
+    fun add(spot: Spot) { spots += spot; addView(spot.card, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT)) }
+
+    private val carW get() = CAR_W * d
+    private val carLeft get() = (width - carW) / 2f
+    private fun spotX(s: Spot) = carLeft + s.fx * carW
+    private fun spotY(s: Spot) = (CAR_TOP + s.fy * CAR_H) * d
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val w = MeasureSpec.getSize(widthMeasureSpec)
+        val cardSpec = MeasureSpec.makeMeasureSpec((w * 0.42f).toInt(), MeasureSpec.AT_MOST)
+        spots.forEach { it.card.measure(cardSpec, MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)) }
+        setMeasuredDimension(w, (MAP_H * d).toInt())
+    }
+
+    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+        val edge = (EDGE * d).toInt()
+        spots.forEach { s ->
+            val c = s.card
+            val top = when (s.route) {
+                Route.ACROSS -> (spotY(s) - c.measuredHeight / 2f).toInt()
+                Route.UP -> 0
+                Route.DOWN -> height - c.measuredHeight - (6 * d).toInt()
+            }.coerceIn(0, (height - c.measuredHeight).coerceAtLeast(0))
+            val left = if (s.right) width - edge - c.measuredWidth else edge
+            c.layout(left, top, left + c.measuredWidth, top + c.measuredHeight)
+        }
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        val top = CAR_TOP * d
+        picture.setBounds(carLeft.toInt(), top.toInt(), (carLeft + carW).toInt(), (top + CAR_H * d).toInt())
+        picture.draw(canvas)
+        val halo = HALO / 2f * d
+        spots.forEach { s ->
+            val x = spotX(s); val y = spotY(s)
+            val c = s.card
+            // each line starts under its card (hidden by it) and stops at the halo's edge
+            val under = if (s.right) c.left + 46 * d else c.right - 46 * d
+            path.reset()
+            when (s.route) {
+                Route.ACROSS -> { path.moveTo(under, y); path.lineTo(if (s.right) x + halo else x - halo, y) }
+                Route.UP -> { val cy = (c.top + c.bottom) / 2f; path.moveTo(under, cy); path.lineTo(x, cy); path.lineTo(x, y - halo) }
+                Route.DOWN -> { val bend = if (s.right) c.left + 40 * d else c.left + 40 * d
+                    path.moveTo(if (s.right) x + halo else x - halo, y); path.lineTo(bend, y); path.lineTo(bend, c.top + 8 * d) }
+            }
+            line.color = s.color
+            canvas.drawPath(path, line)
+        }
+        // dots last, over the lines: the halo, then the dot with a ring in the card colour
+        spots.forEach { s ->
+            val x = spotX(s); val y = spotY(s)
+            fill.color = s.halo; canvas.drawCircle(x, y, halo, fill)
+            fill.color = ring; canvas.drawCircle(x, y, 7 * d, fill)
+            fill.color = s.color; canvas.drawCircle(x, y, 5 * d, fill)
+        }
+    }
+
+    companion object {
+        const val CAR_W = 179f
+        const val CAR_H = 358f
+        const val CAR_TOP = 8f
+        const val MAP_H = 384f
+        const val EDGE = 12f
+        const val HALO = 24f
     }
 }

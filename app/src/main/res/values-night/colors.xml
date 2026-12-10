@@ -3,36 +3,56 @@
 <resources>
     <!-- surfaces and text -->
     <color name="bg">#0B0B0C</color>
-    <color name="surface">#19191B</color>
-    <color name="surface2">#232326</color>
-    <color name="stroke">#2A2A2E</color>
-    <color name="text">#F5F5F5</color>
-    <color name="muted">#8A8A8E</color>
+    <color name="surface">#1C1C1E</color>
+    <color name="surface2">#2A2A2D</color>
+    <color name="stroke">#2E2E32</color>
+    <color name="text">#F2F2F2</color>
+    <color name="muted">#A0A0A5</color>
     <color name="text_secondary">#C8C8CC</color>
 
+    <!-- secondary buttons and chips (grey fill); the solid banner for a driving alert -->
+    <color name="fill">#3A3A3E</color>
+    <color name="alert">#D7141A</color>
+    <color name="on_alert">#FFFFFF</color>
+    <!-- icons on a status colour circle (map card tick and cross): white in both themes -->
+    <color name="on_status">#FFFFFF</color>
+    <!-- symbols on an amber circle (dashboard alert): dark in both themes, white is too faint on amber -->
+    <color name="on_amber">#121212</color>
+
+    <!-- amber as a bar on a card: the plain amber is too light on white -->
+    <color name="amber_bar">#FFB020</color>
     <!-- primary button (ink) -->
-    <color name="ink">#F5F5F5</color>
+    <color name="ink">#F2F2F2</color>
     <color name="on_ink">#121212</color>
+    <!-- brand: the main action (Run diagnostics). A clear lemon yellow for energy, kept
+         greener and lighter than the amber warning colour so the two never read alike -->
+    <color name="brand">#FFD60A</color>
+    <color name="on_brand">#121212</color>
+    <!-- full-screen photo pages (Welcome): the same in both themes -->
+    <color name="photo_ground">#1E211D</color>
+    <color name="photo_scrim">#080808</color>
+    <color name="on_photo">#FFFFFF</color>
+    <color name="on_photo_muted">#CCFFFFFF</color>
 
     <!-- status: fills (bars, dots), text, and soft backgrounds.
          red = fault / overheat, amber = warning / pending / not ready,
          green = OK / complete, blue = informational -->
-    <color name="green">#4CAF50</color>
-    <color name="amber">#F5A524</color>
-    <color name="red">#E5484D</color>
-    <color name="blue">#5B9BFF</color>
-    <color name="green_text">#7BD67F</color>
-    <color name="amber_text">#F5C26B</color>
-    <color name="red_text">#FF7A7A</color>
-    <color name="blue_text">#8AB8FF</color>
-    <color name="green_bg">#14291A</color>
-    <color name="amber_bg">#33260E</color>
-    <color name="red_bg">#3A1517</color>
-    <color name="blue_bg">#142440</color>
-    <color name="danger">#E5484D</color>
+    <color name="green">#30D158</color>
+    <color name="amber">#FFB020</color>
+    <color name="red">#FF453A</color>
+    <color name="blue">#4C8DFF</color>
+    <color name="green_text">#4ADE80</color>
+    <color name="amber_text">#FFC24D</color>
+    <color name="red_text">#FF6B63</color>
+    <color name="blue_text">#7EB0FF</color>
+    <color name="green_bg">#0E2F1A</color>
+    <color name="amber_bg">#3A2A0A</color>
+    <color name="red_bg">#3D1517</color>
+    <color name="blue_bg">#10233F</color>
+    <color name="danger">#FF453A</color>
 
     <!-- dark hero cards -->
-    <color name="hero_bg">#19191B</color>
+    <color name="hero_bg">#1C1C1E</color>
     <color name="hero_text">#F5F5F5</color>
     <color name="hero_muted">#8A8A8E</color>
     <color name="hero_soft">#232326</color>
@@ -42,10 +62,10 @@
     <color name="hero_track">#2E2E32</color>
 
     <!-- floating nav bar -->
-    <color name="nav_bg">#232326</color>
-    <color name="nav_active_bg">#F5F5F5</color>
+    <color name="nav_bg">#2A2A2D</color>
+    <color name="nav_active_bg">#F2F2F2</color>
     <color name="nav_active_text">#121212</color>
-    <color name="nav_icon">#8A8A8E</color>
+    <color name="nav_icon">#C9C9CD</color>
 
     <!-- bars and grids -->
     <color name="tick_off">#2E2E32</color>
@@ -59,7 +79,7 @@
     <color name="gauge_red">#3A1517</color>
     <color name="gauge_tick">#5E5E62</color>
     <color name="btn_outline_stroke">#3A3A3E</color>
-    <color name="danger_bg">#3A1517</color>
+    <color name="danger_bg">#3D1517</color>
     <color name="danger_stroke">#6B2A2C</color>
     <color name="terminal_bg">#0B0B0C</color>
     <color name="terminal_text">#D9D9DC</color>
@@ -72,8 +92,8 @@
     <color name="dash_muted">#8A8A8E</color>
     <color name="dash_faint">#5E5E62</color>
     <color name="dash_off">#3A3A3E</color>
-    <color name="dash_red_zone">#5A2224</color>
-    <color name="dash_amber_zone">#4A3A16</color>
+    <color name="dash_red_zone">#FF453A</color>
+    <color name="dash_amber_zone">#FFB020</color>
     <color name="dash_red_text">#FF7A7A</color>
     <color name="dash_amber_text">#F5C26B</color>
     <color name="dash_red_bg">#3A1517</color>

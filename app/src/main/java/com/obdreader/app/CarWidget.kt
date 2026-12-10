@@ -75,7 +75,8 @@ class CarWidget : AppWidgetProvider() {
                     // the current car's last check; with no saved car, the last check of any car, then the demo's
                     val r = if (car != null) real.firstOrNull { it.carId == car.id } else real.firstOrNull() ?: checks.firstOrNull()
                     val name = car?.name ?: if (r?.demo == true) "Demo car" else "Your car"
-                    val picture = if (r?.demo == true) VehicleType.DEFAULT.picture else Vehicles.of(ctx, car?.id).picture
+                    val picture = if (r?.demo == true) VehicleType.DEFAULT.side[Vehicles.colour(ctx, null)]
+                        else Vehicles.of(ctx, car?.id).side[if (car == null) CarColour.DEFAULT else Vehicles.colour(ctx, car.id)]
                     if (r == null) return Summary(name, picture, null, "No checks yet", "Not checked yet", "Not checked yet",
                         false, emptyList(), "No checks saved yet.", "Plug in the adapter and check your car.")
 
