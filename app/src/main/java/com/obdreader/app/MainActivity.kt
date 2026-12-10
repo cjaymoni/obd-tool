@@ -37,6 +37,8 @@ abstract class Screen(protected val a: MainActivity) {
     open fun onLiveValue(pid: Pid, value: Double?, extra: String?) {}
     /** New adapter log lines (arrives several times a second while live data runs). */
     open fun onLogChanged() {}
+    /** False = the phone's Back closes the app here instead of going to the screen under it (a choice to make). */
+    open val canGoBack: Boolean = true
     /** False = the screen fills the window and handles its own scrolling (e.g. the log). */
     open val scrolls: Boolean = true
     /** Called when the screen stops being the one on top (another opened over it, or it was closed). */
@@ -157,11 +159,6 @@ class MainActivity : Activity(), ObdView {
             ?: prefs.getString(KEY_CAR, null).orEmpty()
         set(v) { prefs.edit().putString(KEY_CAR, v.trim()).apply() }
 
-    /** Which car the app opens with: null = the last one used, [OPEN_ASK] = ask, else a saved car's id. */
-    var openCarChoice: String?
-        get() = prefs.getString(KEY_OPEN_CAR, null)
-        set(v) { prefs.edit().putString(KEY_OPEN_CAR, v).apply() }
-
     // ================================================================ lifecycle
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -178,7 +175,7 @@ class MainActivity : Activity(), ObdView {
         handleEdgeToEdge()
         // Android 16+ (target 36) no longer calls onBackPressed(); 13–15 keep calling it instead
         if (Build.VERSION.SDK_INT >= 33) onBackInvokedDispatcher.registerOnBackInvokedCallback(
-            android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT) { back() }
+            android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT) { systemBack() }
         ctl.attach(this)
         // the car pictures aren't in the app: fetch the ones not on the phone yet, this car's first
         PictureDownloads.fetch(this, Vehicles.firstPictures(this))
@@ -186,7 +183,7 @@ class MainActivity : Activity(), ObdView {
         if (needsOnboarding()) startOnboarding()
         else {
             openTab(Session.tab)
-            if (savedInstanceState == null) applyOpenCarChoice()
+            if (savedInstanceState == null) askWhichCar()
         }
         // after an app update the widget still shows the old version's words until something redraws it
         if (savedInstanceState == null) CarWidget.update(this)
@@ -224,12 +221,9 @@ class MainActivity : Activity(), ObdView {
         openTab(0)
     }
 
-    /** Fresh launch: open the car the user chose in My cars, or ask which one. */
-    private fun applyOpenCarChoice() {
-        val choice = openCarChoice ?: return
-        val cars = ctl.cars()
-        if (choice == OPEN_ASK) { if (cars.size >= 2 && Session.tab == 0) push(ChooseCarScreen(this)); return }
-        if (cars.any { it.id == choice } && ctl.currentCar?.id != choice && !Session.isDemo) ctl.selectCar(choice)
+    /** Fresh launch with two or more saved cars: the user picks the car each time, there's no default. */
+    private fun askWhichCar() {
+        if (ctl.cars().size >= 2) push(ChooseCarScreen(this, atLaunch = true))
     }
 
     override fun onResume() {
@@ -282,8 +276,11 @@ class MainActivity : Activity(), ObdView {
         }
     }
 
+    /** The phone's Back gesture or button. */
+    private fun systemBack() = if (stack.lastOrNull()?.canGoBack == false) finish() else back()
+
     @Deprecated("Deprecated in Java")
-    override fun onBackPressed() = back()
+    override fun onBackPressed() = systemBack()
 
     private var shown: Screen? = null
     /** The screen [contentHost] was made for: only that screen's redraws reuse it. */
@@ -780,9 +777,6 @@ class MainActivity : Activity(), ObdView {
         private const val KEY_THEME = "theme"
         private const val KEY_CAR = "car_name"
         private const val KEY_ONBOARDED = "onboarded"
-        private const val KEY_OPEN_CAR = "open_car"
-        /** [openCarChoice]: ask which car each time the app opens. */
-        const val OPEN_ASK = "ask"
         /** Android's notification question was shown (Allow on the sheet, or the Notifications row). */
         private const val KEY_ASKED_NOTIF = "asked_notifications"
         /** The one-time "Stay connected with the screen off?" sheet was shown. */
