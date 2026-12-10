@@ -5,9 +5,10 @@ import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.InsetDrawable
 import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.Switch
-import android.widget.TextView
 import com.obdreader.app.CarStatus.Level
 import com.obdreader.app.CarStatus.plural
 import java.text.SimpleDateFormat
@@ -15,7 +16,7 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
-// History: saved checks, what changed, and warnings that came back after clearing -----------------
+// History: saved checks, what changed, and issues that came back after clearing -------------------
 
 /** How a saved check turned out. Colours keep their fixed meanings (see CLAUDE.md). */
 enum class CheckTone(val fg: Int, val bg: Int, val iconRes: Int, val fill: Int, val status: String) {
@@ -32,20 +33,31 @@ fun checkTone(r: CheckRecord): CheckTone = when {
     else -> CheckTone.OK
 }
 
-/** One line on what the check found, e.g. "2 warnings". */
+/** One line on what the check found, e.g. "2 issues". */
 fun checkHeadline(r: CheckRecord): String {
     val permanent = r.dtcs.filter { it.kind == Dtc.Kind.PERMANENT }.map { it.code }.distinct()
     return when {
-        r.codes.isNotEmpty() -> plural(r.codes.size, "warning")
+        r.codes.isNotEmpty() -> plural(r.codes.size, "issue")
         permanent.isNotEmpty() -> plural(permanent.size, "permanent code")
         r.milOn == true -> "Warning light on"
         r.misfire == MisfireSummary.Verdict.PROBLEM -> "Misfire problem"
         r.misfire == MisfireSummary.Verdict.WATCH -> "Misfires worth watching"
-        else -> "No warnings"
+        else -> "No issues"
     }
 }
 
-/** Headline plus what changed since the check before, e.g. "2 warnings · 1 new". */
+/** What changed since the check before: "First check", "1 new · 2 still there", "No change". */
+fun checkChange(diff: CheckDiff?): String {
+    if (diff == null) return "First check"
+    val parts = listOfNotNull(
+        diff.newCodes.size.takeIf { it > 0 }?.let { "$it new" },
+        diff.goneCodes.size.takeIf { it > 0 }?.let { "$it gone" },
+        diff.stillThere.size.takeIf { it > 0 }?.let { "$it still there" },
+    )
+    return parts.joinToString(" · ").ifEmpty { "No change" }
+}
+
+/** Headline plus what changed since the check before, e.g. "2 issues · 1 new". */
 fun checkSummary(r: CheckRecord, diff: CheckDiff?): String {
     val parts = mutableListOf(checkHeadline(r))
     if (diff == null) parts += "first check"
@@ -99,9 +111,6 @@ private fun kindTone(k: Dtc.Kind) = when (k) {
     Dtc.Kind.PERMANENT -> R.color.blue_text to R.color.blue_bg
 }
 
-/** "JTDBR3•••••4821": enough to recognise the car without giving the whole number away on screen. */
-private fun maskVin(vin: String) = if (vin.length < 11) vin else vin.take(6) + "•".repeat(vin.length - 10) + vin.takeLast(4)
-
 /** Which car a check belongs to, for the screen and the report: "Mum's Corolla · 2014", "Demo car", or null. */
 private fun carLine(a: MainActivity, r: CheckRecord): String? {
     if (r.demo) return "Demo car"
@@ -122,16 +131,9 @@ private fun previousCheck(a: MainActivity, r: CheckRecord): CheckRecord? = a.ctl
 /** Code in a small coloured box. */
 private fun Ui.codeChip(code: String, fg: Int, bg: Int, width: Int = 64, height: Int = 44): View =
     text(code, 12f, fg, Ui.Weight.MEDIUM, maxLines = 1, center = true).apply {
-        background = shape(color(bg), 14f)
+        background = shape(color(bg), 8f)
         layoutParams = LinearLayout.LayoutParams(dp(width), dp(height))
     }
-
-/** Small rounded tag, e.g. "1 new". */
-private fun Ui.tag(s: String, fg: Int, bg: Int): View = text(s, 12f, fg, Ui.Weight.MEDIUM, maxLines = 1).apply {
-    background = shape(color(bg), 12f)
-    minHeight = dp(24); gravity = Gravity.CENTER_VERTICAL
-    setPadding(dp(8), 0, dp(8), 0)
-}
 
 /** Status with a dot in front, e.g. "● Worth watching". */
 private fun Ui.statusLabel(tone: CheckTone): View = hbox(6) {
@@ -141,7 +143,7 @@ private fun Ui.statusLabel(tone: CheckTone): View = hbox(6) {
 
 /** White rounded row: icon and title on the left, a value and chevron on the right. */
 private fun Ui.linkRow(iconRes: Int, title: String, value: String?, onClick: () -> Unit): View = hbox(8) {
-    background = pressable(shape(color(R.color.surface), 24f))
+    background = pressable(shape(color(R.color.surface), Ui.CARD_RADIUS))
     minimumHeight = dp(56)
     setPadding(dp(20), dp(8), dp(16), dp(8))
     add(icon(iconRes, R.color.muted, 16))
@@ -153,180 +155,148 @@ private fun Ui.linkRow(iconRes: Int, title: String, value: String?, onClick: () 
     Motion.pressable(this)
 }
 
-/** Choice between a few options in a grey track (the design's segmented control). */
-private fun Ui.segmented(options: List<String>, selected: Int, onPick: (Int) -> Unit): View = hbox(4) {
-    background = shape(color(R.color.tabs_bg), 22f)
-    setPadding(dp(4), dp(4), dp(4), dp(4))
-    options.forEachIndexed { i, label ->
-        val on = i == selected
-        add(text(label, 12f, if (on) R.color.text else R.color.muted, Ui.Weight.MEDIUM, maxLines = 1, center = true).apply {
-            minHeight = dp(40)
-            if (on) background = shape(color(R.color.tab_selected), 18f)
-            isSelected = on; isClickable = true
-            setOnClickListener { if (!on) onPick(i) }
-        }, weight = 1f)
-    }
-}
-
 class HistoryScreen(a: MainActivity) : Screen(a) {
-    override val navTab = 2
+    override val navTab = MainActivity.TAB_HISTORY
 
     /** How many checks are listed; "Show older checks" adds another page. */
     private var shown = PAGE
     private var filter = Filter.ALL
-    /** The car whose checks are shown: null = the app's current car, [NO_CAR] = checks not under a car. Only this screen. */
-    private var viewCar: String? = null
 
-    private enum class Filter(val label: String) { ALL("All"), WARNINGS("Warnings"), GOOD("All good") }
+    private enum class Filter(val label: String) { ALL("All"), ISSUES("Issues"), GOOD("All good") }
 
     override fun build(): View = with(ui) {
         // Session.isDemo stays set after a demo disconnect, so only count it while connected
         val demo = Session.isDemo && a.ctl.state != ObdController.State.OFFLINE
         val cars = a.ctl.cars()
         val all = a.ctl.checkHistory()
-        val carId = when {
-            demo || viewCar == NO_CAR -> null
-            viewCar != null && cars.any { it.id == viewCar } -> viewCar
-            else -> a.ctl.currentCar?.id
-        }
-        val car = cars.firstOrNull { it.id == carId }
+        // the current car's checks: switching car (Home's car name) shows another car's
+        val carId = if (demo) null else a.ctl.currentCar?.id
         // demo checks only while demo mode is on, so the simulated car never mixes with a real one
         val checks = all.filter { it.demo == demo && (demo || it.carId == carId) }
         val times = checks.map { it.timeMs }.toSet()
         val comebacks = a.ctl.comebacks(demo, carId).filter { it.backAtMs in times }
-        val canSwitch = !demo && cars.isNotEmpty()
 
         vbox {
-            add(historyHeader(subtitle(demo, car, cars.isEmpty(), checks.size), canSwitch) { chooseCar(cars, carId, all) })
+            add(hbox(8) {
+                setPadding(dp(24), dp(16), dp(16), 0)
+                minimumHeight = dp(64)
+                add(title("History", 20f).apply { letterSpacing = -0.01f }, weight = 1f)
+                // with nothing saved at all, Restore sits on the page itself, so the menu would hold nothing more
+                if (all.isNotEmpty()) {
+                    lateinit var more: View
+                    more = roundButton(R.drawable.ic_more, "More options") { menu(more, hasChecks = true, canDelete = checks.isNotEmpty()) }
+                    add(more)
+                }
+            })
             add(page(gap = 24) {
-                if (checks.isEmpty()) add(emptyState(car, hiddenDemoChecks = !demo && all.any { it.demo }))
+                if (checks.isEmpty()) add(emptyState(hiddenDemoChecks = !demo && all.any { it.demo }, restore = all.isEmpty()))
                 else {
                     if (comebacks.isNotEmpty()) add(comebackCard(comebacks, checks, cars.associateBy { it.id }))
-                    if (checks.size > 1) add(segmented(Filter.values().map { it.label }, filter.ordinal) {
-                        filter = Filter.values()[it]; shown = PAGE; a.rerender()
-                    })
+                    if (checks.size > 1) add(filters())
                     val listed = checks.filter { r ->
                         when (filter) {
                             Filter.ALL -> true
-                            Filter.WARNINGS -> checkTone(r) != CheckTone.OK
+                            Filter.ISSUES -> checkTone(r) != CheckTone.OK
                             Filter.GOOD -> checkTone(r) == CheckTone.OK
                         }
                     }
-                    if (listed.isEmpty()) add(note(if (filter == Filter.WARNINGS) "No checks with warnings." else "No checks without warnings.")
+                    if (listed.isEmpty()) add(note(if (filter == Filter.ISSUES) "No checks with issues." else "No checks without issues.")
                         .apply { gravity = Gravity.CENTER; setPadding(0, dp(8), 0, dp(8)) })
                     val cameBack = comebacks.map { it.backAtMs }.toSet()
                     listed.take(shown).groupBy { groupTitle(it.timeMs) }.forEach { (title, items) ->
-                        add(timelineGroup(title, items, cameBack))
+                        add(vbox(12) {
+                            add(text(title, 12f, R.color.muted, Ui.Weight.MEDIUM).apply { setPadding(dp(8), 0, dp(8), 0) })
+                            add(listCard(items.map { checkRow(it, it.timeMs in cameBack) }))
+                        })
                     }
                     if (listed.size > shown) add(link("Show older checks (${listed.size - shown} more)") { shown += PAGE; a.rerender() }
                         .apply { gravity = Gravity.CENTER })
                 }
-                add(vbox(8) {
-                    add(hbox(8) {
-                        if (all.isNotEmpty()) add(button("Back up history", Ui.Btn.SECONDARY, R.drawable.ic_upload, height = 48) { confirmBackup() }, weight = 1f)
-                        add(button("Restore", Ui.Btn.SECONDARY, R.drawable.ic_download, height = 48) { a.importHistory() }, weight = 1f)
-                    })
-                    // only beside checks the user can see: on an empty screen it would wipe checks they can't (other cars, demo)
-                    if (checks.isNotEmpty()) add(button("Delete all history", Ui.Btn.DANGER_TEXT, R.drawable.ic_trash, height = 48) { confirmDeleteAll() })
-                })
             })
         }
     }
 
-    private fun subtitle(demo: Boolean, car: Car?, noCars: Boolean, count: Int): String {
-        val checks = plural(count, "check")
-        return when {
-            demo -> "Demo car · $checks"
-            car != null || noCars -> checks
-            else -> "No saved car · $checks"
+    /** All, Issues, All good: pills, the chosen one in ink. */
+    private fun Ui.filters(): View = hbox(8) {
+        Filter.values().forEach { f ->
+            val on = f == filter
+            add(FrameLayout(c).apply {
+                minimumHeight = dp(48)
+                addView(text(f.label, 13f, if (on) R.color.on_ink else R.color.text, Ui.Weight.MEDIUM, maxLines = 1).apply {
+                    background = pressable(shape(color(if (on) R.color.ink else R.color.surface), 18f), onDark = on)
+                    minHeight = dp(36); gravity = Gravity.CENTER_VERTICAL
+                    setPadding(dp(16), 0, dp(16), 0)
+                }, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER_VERTICAL))
+                isSelected = on; isClickable = true
+                contentDescription = f.label
+                setOnClickListener { if (!on) { filter = f; shown = PAGE; a.rerender() } }
+            })
         }
     }
 
-    /** "History" with the car and number of checks under it; tapping the car shows another car's checks. */
-    private fun Ui.historyHeader(sub: String, canSwitch: Boolean, onSwitch: () -> Unit): View = vbox(4) {
-        setPadding(dp(24), dp(16), dp(24), 0)
-        add(title("History", 20f).apply { letterSpacing = -0.01f })
-        add(hbox(4) {
-            add(text(sub, 12f, R.color.muted, maxLines = 2), weight = if (canSwitch) 0f else 1f)
-            if (canSwitch) {
-                add(icon(R.drawable.ic_chevron, R.color.muted, 12).apply { rotation = 90f })
-                minimumHeight = dp(32)
-                background = pressable(shape(android.graphics.Color.TRANSPARENT, 8f))
-                isClickable = true; contentDescription = "$sub. Show another car's checks"
-                setOnClickListener { onSwitch() }
-            }
-        })
-    }
-
-    /** Pick whose checks to show. Only changes this screen: the car the app is connected to stays the same. */
-    private fun chooseCar(cars: List<Car>, selected: String?, all: List<CheckRecord>) = a.sheet { dismiss ->
-        vbox(12) {
-            add(title("Show checks for", 20f))
-            val real = all.filter { !it.demo }
-            val options = cars.map { Triple(it.id, it.name, real.count { r -> r.carId == it.id }) } +
-                listOfNotNull(real.count { it.carId == null }.takeIf { it > 0 }?.let { Triple(NO_CAR, "No saved car", it) })
-            add(listCard(options.map { (id, name, n) ->
-                val on = (id == NO_CAR && selected == null) || id == selected
-                row(name, plural(n, "check"), leading = icon(R.drawable.ic_check, if (on) R.color.text else R.color.surface, 18),
-                    chevron = false) { dismiss(); viewCar = id; shown = PAGE; a.rerender() }
-            }))
-        }
-    }
-
-    /** One section of the timeline ("This week", "November"…): a dot per check, joined by a line. */
-    private fun Ui.timelineGroup(title: String, items: List<CheckRecord>, cameBack: Set<Long>): View = vbox(12) {
-        add(text(title, 12f, R.color.muted, Ui.Weight.MEDIUM).apply { setPadding(dp(8), 0, dp(8), 0) })
-        add(vbox(8) {
-            items.forEachIndexed { i, r ->
-                add(hbox(12, center = false) {
-                    add(vbox {
-                        gravity = Gravity.CENTER_HORIZONTAL
-                        val line = { show: Boolean -> View(c).apply { if (show) setBackgroundColor(color(R.color.btn_outline_stroke)) } }
-                        add(line(i > 0), weight = 1f, width = 2)
-                        add(View(c).apply { background = shape(color(checkTone(r).fill), 7f, color(R.color.bg), 2f) }, width = 14, height = 14)
-                        add(line(i < items.size - 1), weight = 1f, width = 2)
-                    }, width = 20, height = LinearLayout.LayoutParams.MATCH_PARENT)
-                    add(checkCard(r, r.timeMs in cameBack), weight = 1f)
-                })
-            }
-        })
-    }
-
-    private fun Ui.checkCard(r: CheckRecord, cameBack: Boolean): View = vbox(8) {
+    /** One saved check: when, how many issues (in its colour) and what changed; it opens the check. */
+    private fun Ui.checkRow(r: CheckRecord, cameBack: Boolean): View = hbox(12) {
         val tone = checkTone(r)
-        background = pressable(shape(color(R.color.surface), 20f))
-        setPadding(dp(20), dp(16), dp(20), dp(16))
-        add(hbox(8) {
-            add(text(checkTime(r.timeMs), 12f, R.color.muted, maxLines = 1), weight = 1f)
-            add(statusLabel(tone))
-        })
-        add(text(checkHeadline(r), 15f, weight = Ui.Weight.MEDIUM))
         val diff = a.ctl.checkDiff(r)
-        val tags = buildList {
-            if (diff == null) add(tag("First check", R.color.text_secondary, R.color.surface2))
-            else {
-                if (diff.newCodes.isNotEmpty()) add(tag("${diff.newCodes.size} new", R.color.amber_text, R.color.amber_bg))
-                if (diff.stillThere.isNotEmpty()) add(tag("${diff.stillThere.size} still there", R.color.text_secondary, R.color.surface2))
-                if (diff.goneCodes.isNotEmpty()) add(tag("${diff.goneCodes.size} gone", R.color.green_text, R.color.green_bg))
-            }
-            if (r.demo) add(tag("Demo car", R.color.blue_text, R.color.blue_bg))
-        }
-        // "Came back after clearing" is long: it gets its own line so the tags never run off the card
-        if (cameBack) add(hbox { add(tag("Came back after clearing", R.color.red_text, R.color.red_bg)) })
-        if (tags.isNotEmpty()) add(hbox(4) { tags.forEach { add(it) } })
+        minimumHeight = dp(64)
+        setPadding(0, dp(12), 0, dp(12))
+        add(vbox(4) {
+            add(text(checkTime(r.timeMs), 15f))
+            val head = checkHeadline(r)
+            val rest = listOfNotNull(checkChange(diff), "came back after clearing".takeIf { cameBack })
+            add(text(android.text.SpannableStringBuilder(head).apply {
+                setSpan(android.text.style.ForegroundColorSpan(color(tone.fg)), 0, head.length, 0)
+                setSpan(FontSpan(medium), 0, head.length, 0)
+                append(rest.joinToString(" · ", prefix = " · "))
+            }, 12f, R.color.muted, spacing = 1.1f))
+        }, weight = 1f)
+        add(icon(R.drawable.ic_chevron, R.color.muted, 16))
+        background = pressable(shape(android.graphics.Color.TRANSPARENT, 8f))
         isClickable = true
-        contentDescription = "${checkTime(r.timeMs)}, ${tone.status}, ${checkSummary(r, diff)}"
+        contentDescription = "${checkTime(r.timeMs)}, ${checkSummary(r, diff)}"
         setOnClickListener { a.push(CheckDetailScreen(a, r)) }
-        Motion.pressable(this)
     }
 
-    /** Warnings that were cleared and came back: the headline of the tab when there are any. */
+    /** Back up, restore and delete all, under the "More options" button. */
+    private fun menu(anchor: View, hasChecks: Boolean, canDelete: Boolean) = with(ui) {
+        lateinit var popup: android.widget.PopupWindow
+        fun item(iconRes: Int, label: String, sub: String?, danger: Boolean = false, onClick: () -> Unit) = hbox(12) {
+            minimumHeight = dp(if (sub != null) 64 else 56)
+            setPadding(0, dp(12), 0, dp(12))
+            add(icon(iconRes, if (danger) R.color.red_text else R.color.text, 18))
+            add(vbox(2) {
+                add(text(label, 15f, if (danger) R.color.red_text else R.color.text, if (danger) Ui.Weight.MEDIUM else Ui.Weight.REGULAR))
+                if (sub != null) add(text(sub, 12f, R.color.muted))
+            }, weight = 1f)
+            background = pressable(shape(android.graphics.Color.TRANSPARENT, 8f))
+            isClickable = true; setOnClickListener { popup.dismiss(); onClick() }
+        }
+        val content = vbox {
+            background = shape(color(R.color.surface), Ui.CARD_RADIUS)
+            elevation = dp(8).toFloat()
+            setPadding(dp(16), dp(4), dp(16), dp(4))
+            if (hasChecks) add(item(R.drawable.ic_upload, "Back up history", "Saves a file you can move to a new phone") { confirmBackup() })
+            add(item(R.drawable.ic_download, "Restore history", null) { a.importHistory() })
+            // only beside checks the user can see: on an empty list it would wipe checks they can't (other cars, demo)
+            if (canDelete) {
+                add(View(c).apply { setBackgroundColor(color(R.color.stroke)) }, height = 1)
+                add(item(R.drawable.ic_trash, "Delete all history", null, danger = true) { confirmDeleteAll() })
+            }
+        }
+        popup = android.widget.PopupWindow(content, dp(288), ViewGroup.LayoutParams.WRAP_CONTENT, true).apply {
+            elevation = dp(8).toFloat()
+            setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
+            showAsDropDown(anchor, anchor.width - dp(288), dp(8))
+        }
+    }
+
+    /** Issues that were cleared and came back: the headline of the tab when there are any. */
     private fun Ui.comebackCard(comebacks: List<Comeback>, checks: List<CheckRecord>, carsById: Map<String, Car>): View = card(gap = 0) {
         val byTime = checks.associateBy { it.timeMs }
         add(hbox(12, center = false) {
             add(iconTile(R.drawable.ic_refresh, R.color.red_text, color(R.color.red_bg), 44, 18, 14f))
             add(vbox(4) {
-                add(text(if (comebacks.size == 1) "A warning came back" else "${comebacks.size} warnings came back", 15f, weight = Ui.Weight.MEDIUM))
+                add(text(if (comebacks.size == 1) "An issue came back" else "${comebacks.size} issues came back", 15f, weight = Ui.Weight.MEDIUM))
                 comebacks.take(MAX_COMEBACKS).forEach { cb ->
                     // described for the car of the check it came back in, never the current car
                     val what = (byTime[cb.backAtMs]?.let { CodeCar.of(it, carsById) } ?: CodeCar.UNKNOWN).describe(cb.code)
@@ -344,49 +314,77 @@ class HistoryScreen(a: MainActivity) : Screen(a) {
         }
     }
 
-    private fun Ui.emptyState(car: Car?, hiddenDemoChecks: Boolean): View = vbox(12) {
-        gravity = Gravity.CENTER_HORIZONTAL
-        background = shape(color(R.color.surface), 28f)
-        setPadding(dp(24), dp(32), dp(24), dp(32))
-        add(iconTile(R.drawable.ic_clock, R.color.text, color(R.color.surface2), 64, 28, 32f), width = 64, height = 64)
-        add(text("No checks yet", 20f, weight = Ui.Weight.MEDIUM, center = true))
-        add(note("Every check is saved here, so you can see what changed and spot warnings that come back.")
-            .apply { gravity = Gravity.CENTER })
-        if (hiddenDemoChecks) add(note("Checks made with the demo car only show while demo mode is on.").apply { gravity = Gravity.CENTER })
+    /**
+     * No checks yet: a faded list showing what will collect here, what it's for, and the one next step (connect, or
+     * check). [restore]: nothing is saved on this phone at all, so a new phone's backup is offered too.
+     */
+    private fun Ui.emptyState(hiddenDemoChecks: Boolean, restore: Boolean): View = vbox(24) {
+        gravity = Gravity.CENTER_VERTICAL
+        minimumHeight = dp(560)
+        add(listCard(listOf(R.color.red to 112, R.color.amber to 96, R.color.green to 120).map { (dotRes, width) ->
+            hbox(12) {
+                minimumHeight = dp(56)
+                add(dot(color(dotRes), 10))
+                add(vbox(6) {
+                    add(View(c).apply { background = shape(color(R.color.fill), 5f) }, width = width, height = 10)
+                    add(View(c).apply { background = shape(color(R.color.stroke), 4f) }, width = width / 2, height = 8)
+                }, weight = 1f)
+                add(icon(R.drawable.ic_chevron, R.color.fill, 14))
+            }
+        }).apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS }).apply {
+            (layoutParams as LinearLayout.LayoutParams).apply { leftMargin = dp(24); rightMargin = dp(24) }
+        }
+        add(vbox(8) {
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(16), 0, dp(16), 0)
+            add(text("No checks yet", 22f, weight = Ui.Weight.MEDIUM, center = true).apply { letterSpacing = -0.01f })
+            add(text("Every check is saved here, so you can see what changed and spot issues that come back after they were cleared.",
+                15f, R.color.muted, center = true, spacing = Ui.PARAGRAPH))
+        })
+        if (hiddenDemoChecks) add(notice("Checks made with the demo car only show while the demo is running.", R.color.blue_text, R.color.blue_bg, R.drawable.ic_info))
+        add(vbox(8) {
+            if (a.ctl.state == ObdController.State.CONNECTED) add(button(if (a.checking) "Checking…" else "Run diagnostics", Ui.Btn.BRAND, iconRes = R.drawable.ic_diagnostics) {
+                a.checkCar()
+            }) else add(button("Connect adapter", iconRes = R.drawable.ic_bluetooth) { a.push(ConnectScreen(a)) })
+            if (restore) {
+                add(button("Restore from a backup", Ui.Btn.GHOST, R.drawable.ic_download) { a.importHistory() })
+                add(note("New phone? Restore brings your saved checks and cars across.").apply {
+                    gravity = Gravity.CENTER; setPadding(dp(16), dp(4), dp(16), 0)
+                })
+            }
+        })
     }
 
     /** The backup holds the VIN, car names and the time of every check, so say so before it's sent anywhere. */
     private fun confirmBackup() = a.sheet { dismiss ->
-        vbox(14) {
-            add(title("Back up your history", 20f))
-            add(body("You get two files: a backup for your new phone and a spreadsheet you can read.", R.color.text_secondary))
-            add(notice("Both include your car's chassis number (VIN), your car names and the time of every check. " +
-                "Only send them to people you trust.", R.color.amber_text, R.color.amber_bg, R.drawable.ic_info))
+        vbox(16) {
+            add(iconTile(R.drawable.ic_upload, R.color.blue_text, color(R.color.blue_bg), 48, 22, 24f))
+            add(title("Back up history", 24f))
+            add(body("The file includes your cars’ names, chassis numbers (VIN) and the time of every check. Only send it to people you trust."))
             add(hbox(12) {
-                add(button("Cancel", Ui.Btn.QUIET) { dismiss() }, weight = 1f)
+                add(button("Cancel", Ui.Btn.SECONDARY) { dismiss() }, weight = 1f)
                 add(button("Back up") { dismiss(); a.exportHistory() }, weight = 1f)
             })
         }
     }
 
     private fun confirmDeleteAll() = a.sheet { dismiss ->
-        vbox(14) {
-            add(title("Delete all history?", 20f))
-            add(body("Removes every saved check from this phone, for every car, demo ones too. " +
-                "The app also forgets which warnings were cleared, so it can't tell you if one comes back.", R.color.text_secondary))
+        vbox(16) {
+            add(iconTile(R.drawable.ic_trash, R.color.red_text, color(R.color.red_bg), 48, 22, 24f))
+            add(title("Delete all history?", 24f))
+            add(body("This removes every saved check from this phone, for every car. It can’t be undone. Back up first if you might need them."))
             add(hbox(12) {
-                add(button("Keep it", Ui.Btn.QUIET) { dismiss() }, weight = 1f)
+                add(button("Keep history", Ui.Btn.SECONDARY) { dismiss() }, weight = 1f)
                 add(button("Delete all", Ui.Btn.DANGER) { dismiss(); a.ctl.clearHistory() }, weight = 1f)
             })
         }
     }
 
-    override fun refreshesOn(e: Ev) = e in setOf(Ev.HISTORY, Ev.CARS, Ev.STATE)
+    override fun refreshesOn(e: Ev) = e in setOf(Ev.HISTORY, Ev.CARS, Ev.STATE, Ev.SCAN)
 
     private companion object {
         const val PAGE = 30
         const val MAX_COMEBACKS = 3
-        const val NO_CAR = ""
     }
 }
 
@@ -407,13 +405,8 @@ class CheckDetailScreen(a: MainActivity, private val opened: CheckRecord) : Scre
             add(header(checkTime(r.timeMs), { a.back() }, roundButton(R.drawable.ic_share, "Share this check") { shareSheet(r) }))
             add(page(gap = 12) {
                 add(resultCard(r, diff, prev))
-                add(hbox(6) {
-                    setPadding(dp(8), dp(20), dp(8), 0)
-                    add(text("Warnings found", 15f, weight = Ui.Weight.MEDIUM))
-                    add(text(r.dtcs.map { it.code }.distinct().size.toString(), 15f, R.color.muted))
-                })
                 val cars = a.ctl.cars()
-                add(codesList(r, diff, cameBack, CodeCar.of(r, cars.associateBy { it.id })))
+                codeCards(r, diff, cameBack, CodeCar.of(r, cars.associateBy { it.id })).forEach { add(it) }
                 readingsCard(r)?.let { add(it) }
                 if (prev != null) add(linkRow(R.drawable.ic_clock, "Check before", checkTime(prev.timeMs)) { a.push(CheckDetailScreen(a, prev)) })
                 if (!r.demo && cars.isNotEmpty()) {
@@ -439,7 +432,7 @@ class CheckDetailScreen(a: MainActivity, private val opened: CheckRecord) : Scre
         if (n > 0) add(hbox(6, center = false) {
             gravity = Gravity.BOTTOM
             add(text(n.toString(), 56f).apply { letterSpacing = -0.04f })
-            add(text(if (n == 1) "warning" else "warnings", 20f, R.color.muted).apply { setPadding(0, 0, 0, dp(6)) })
+            add(text(if (n == 1) "issue" else "issues", 20f, R.color.muted).apply { setPadding(0, 0, 0, dp(6)) })
         })
         else add(title(checkHeadline(r), 32f))
         add(text(when (r.milOn) {
@@ -466,10 +459,11 @@ class CheckDetailScreen(a: MainActivity, private val opened: CheckRecord) : Scre
         add(text(label, 12f, R.color.muted, maxLines = 2))
     }
 
-    /** [car]: the check's own car, which its codes are described for. */
-    private fun Ui.codesList(r: CheckRecord, diff: CheckDiff?, cameBack: Set<String>, car: CodeCar): View = vbox(8) {
-        if (r.dtcs.isEmpty()) add(card { add(note("Your car reported no warning codes.")) })
-        r.dtcs.forEach { d ->
+    /** What was found, and what's gone since the check before, each in one card. [car]: the check's own car, which its codes are described for. */
+    private fun Ui.codeCards(r: CheckRecord, diff: CheckDiff?, cameBack: Set<String>, car: CodeCar): List<View> {
+        val found = if (r.dtcs.isEmpty()) listOf(text("Your car reported no issues.", 15f, R.color.text_secondary).apply {
+            setPadding(0, dp(8), 0, dp(12))
+        }) else r.dtcs.map { d ->
             val back = d.code in cameBack
             val (fg, bg) = if (back) R.color.red_text to R.color.red_bg else kindTone(d.kind)
             val change = when {
@@ -479,18 +473,17 @@ class CheckDetailScreen(a: MainActivity, private val opened: CheckRecord) : Scre
                 else -> "still there"
             }
             val meta = listOfNotNull(kindLabel(d.kind), d.module.ifEmpty { null }, change).joinToString(" · ")
-            add(codeRow(d.code, car.describe(d.code), meta, fg, bg))
+            codeRow(d.code, car.describe(d.code), meta, fg, bg)
         }
-        if (diff != null && diff.goneCodes.isNotEmpty()) {
-            add(text("Gone since the check before", 12f, R.color.muted).apply { setPadding(dp(8), dp(8), dp(8), 0) })
-            diff.goneCodes.forEach { code -> add(codeRow(code, car.describe(code), "Not reported this time", R.color.green_text, R.color.green_bg)) }
+        val gone = diff?.goneCodes.orEmpty().map { code ->
+            codeRow(code, car.describe(code), "Not reported this time", R.color.green_text, R.color.green_bg)
         }
+        return listOfNotNull(labelledCard("Issues found", found), gone.takeIf { it.isNotEmpty() }?.let { labelledCard("Gone since the check before", it) })
     }
 
     private fun Ui.codeRow(code: String, title: String, meta: String, fg: Int, bg: Int): View = hbox(12) {
-        background = shape(color(R.color.surface), 20f)
-        minimumHeight = dp(72)
-        setPadding(dp(12), dp(12), dp(16), dp(12))
+        minimumHeight = dp(64)
+        setPadding(0, dp(12), 0, dp(12))
         add(codeChip(code, fg, bg))
         add(vbox(2) {
             add(text(title, 15f, weight = Ui.Weight.MEDIUM, spacing = 1.05f))
@@ -498,13 +491,21 @@ class CheckDetailScreen(a: MainActivity, private val opened: CheckRecord) : Scre
         }, weight = 1f)
     }
 
+    /** A card with a small grey label at the top and its rows split by lines: the saved check's cards all look like this. */
+    private fun Ui.labelledCard(label: String, rows: List<View>): View = vbox {
+        background = shape(color(R.color.surface), Ui.CARD_RADIUS)
+        setPadding(dp(20), dp(8), dp(20), dp(8))
+        add(text(label, 12f, R.color.muted).apply { setPadding(0, dp(12), 0, dp(4)) })
+        rows.forEachIndexed { i, row -> if (i > 0) add(divider()); add(row) }
+    }
+
     /** Only the readings this check actually saved: the card and the shared report both list these (not the VIN). */
     private fun readings(r: CheckRecord): List<Reading> = buildList {
         r.batteryV?.let { add(Reading("Battery", Units.of(it, "V", 1).text)) }
         r.coolantC?.let { c -> add(Reading("Engine temp", Units.temperature(c).text, levelText(CarStatus.coolantLevel(c)))) }
         if (r.readinessComplete != null && r.readinessTotal != null) {
-            if (r.readinessTotal == 0) add(Reading("Emissions test", "Not reported"))
-            else add(Reading("Emissions test", "${r.readinessComplete} of ${r.readinessTotal} done",
+            if (r.readinessTotal == 0) add(Reading("Emissions self-checks", "Not reported"))
+            else add(Reading("Emissions self-checks", "${r.readinessComplete} of ${r.readinessTotal} ready",
                 if (r.readinessComplete >= r.readinessTotal) R.color.green_text else R.color.amber_text))
         }
         r.misfire?.let { add(Reading("Misfires", misfireText(r, it), misfireColor(it))) }
@@ -513,36 +514,17 @@ class CheckDetailScreen(a: MainActivity, private val opened: CheckRecord) : Scre
         }
     }
 
-    /** Null when the check saved nothing to show. The VIN is masked until tapped. */
+    /** Null when the check saved nothing to show. The VIN isn't shown here (the driver doesn't need it); a share can add it. */
     private fun Ui.readingsCard(r: CheckRecord): View? {
         val rows = readings(r)
-        if (rows.isEmpty() && r.vin == null && r.adapter == null) return null
-        return vbox {
-            background = shape(color(R.color.surface), 24f)
-            setPadding(dp(20), dp(8), dp(20), dp(8))
-            add(text("Readings at the time", 12f, R.color.muted).apply { setPadding(0, dp(12), 0, dp(4)) })
-            var first = true
-            fun line(label: String, value: String, colorRes: Int = R.color.text): TextView {
-                if (!first) add(divider())
-                first = false
-                val v = text(value, 15f, colorRes, Ui.Weight.MEDIUM).apply { gravity = Gravity.END }
-                add(hbox(16) {
-                    minimumHeight = dp(48)
-                    add(text(label, 15f, R.color.text_secondary), weight = 1f)
-                    add(v, weight = 1f)
-                })
-                return v
-            }
-            rows.forEach { line(it.label, it.value, it.colorRes) }
-            r.vin?.let { vin ->
-                val v = line("Chassis number (VIN)", maskVin(vin))
-                (v.parent as View).apply {
-                    isClickable = true; contentDescription = "Chassis number, hidden. Tap to show it."
-                    setOnClickListener { v.text = vin; v.setTextIsSelectable(true); contentDescription = null; setOnClickListener(null) }
-                }
-            }
-            r.adapter?.let { line("Adapter", it) }
+        if (rows.isEmpty() && r.adapter == null) return null
+        fun line(label: String, value: String, colorRes: Int = R.color.text) = hbox(16) {
+            minimumHeight = dp(48)
+            add(text(label, 15f, R.color.text_secondary), weight = 1f)
+            add(text(value, 15f, colorRes, Ui.Weight.MEDIUM).apply { gravity = Gravity.END }, weight = 1f)
         }
+        return labelledCard("Readings at the time",
+            rows.map { line(it.label, it.value, it.colorRes) } + listOfNotNull(r.adapter?.let { line("Adapter", it) }))
     }
 
     private fun misfireText(r: CheckRecord, v: MisfireSummary.Verdict): String {
@@ -597,7 +579,7 @@ class CheckDetailScreen(a: MainActivity, private val opened: CheckRecord) : Scre
                 }, weight = 1f)
             })
             add(vbox {
-                if (hasReadings) add(switchRow("Readings at the time", "Battery, engine temp, emissions test", withReadings) { withReadings = it; refresh() })
+                if (hasReadings) add(switchRow("Readings at the time", "Battery, engine temp, emissions self-checks", withReadings) { withReadings = it; refresh() })
                 if (r.vin != null) add(switchRow("Chassis number (VIN)", "Identifies your car. Only add it for people you trust.", withVin) { withVin = it; refresh() })
             })
             add(button("Share", iconRes = R.drawable.ic_share) { dismiss(); a.share(reportText(r, withReadings, withVin), "Share this check") })
@@ -670,16 +652,16 @@ class CheckDetailScreen(a: MainActivity, private val opened: CheckRecord) : Scre
             null -> "Check-engine light: not read"
         }
         if (r.dtcs.isNotEmpty()) {
-            lines += ""; lines += "Warnings found:"
+            lines += ""; lines += "Issues found:"
             r.dtcs.forEach { d ->
                 val notes = listOfNotNull(kindLabel(d.kind).lowercase(), d.module.ifEmpty { null },
                     "came back after clearing".takeIf { d.code in cameBack })
-                lines += "• ${d.code} (${notes.joinToString(", ")}): ${car.describe(d.code)}"
+                lines += "• ${d.code} (${notes.joinToString(", ")}): ${car.reportLine(d.code)}"
             }
         }
         if (diff != null) {
             lines += ""; lines += "Since the check before:"
-            lines += if (diff.newCodes.isEmpty()) "• No new warnings" else "• New: ${diff.newCodes.joinToString(", ")}"
+            lines += if (diff.newCodes.isEmpty()) "• No new issues" else "• New: ${diff.newCodes.joinToString(", ")}"
             if (diff.stillThere.isNotEmpty()) lines += "• Still there: ${diff.stillThere.joinToString(", ")}"
             if (diff.goneCodes.isNotEmpty()) lines += "• Gone: ${diff.goneCodes.joinToString(", ")}"
         }

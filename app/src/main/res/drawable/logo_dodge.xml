@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- dodge: Wikimedia Commons, "Dodge 1962 logo.svg" (public domain); the logo is its maker's trademark, shown only to name the car's make -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#FFFFFFFF" android:pathData="m 14.5837 12.7545 c 0.1027 -0.1027 2.1868 -1.3062 2.1868 -1.3062 -1.8983 -3.0395 -3.0042 -6.3795 -3.7718 -9.8478 h -1.7612 c -0.8489 3.9306 -2.2112 7.0776 -3.8012 9.8772 l 2.2015 1.2768 c 0 0 1.2676 -2.5631 2.451 -2.5684 1.1936 -0.0053 2.495 2.5684 2.495 2.5684 z"/>
+    <path android:fillColor="#FFFFFFFF" android:pathData="m 12.6609 18.2202 c 0.038 0.1402 0.0439 2.5468 0.0439 2.5468 3.5811 -0.1328 7.0283 0.5713 10.4183 1.6326 l 0.8769 -1.5273 c -2.986 -2.6934 -5.0368 -5.4418 -6.6729 -8.2146 l -2.2035 1.2733 c 0 0 1.5916 2.3755 1.0069 3.4044 -0.5897 1.0377 -3.4697 0.8848 -3.4697 0.8848 z"/>
+    <path android:fillColor="#FFFFFFFF" android:pathData="m 11.3391 18.2202 c -0.038 0.1402 -0.0439 2.5468 -0.0439 2.5468 -3.5811 -0.1328 -7.0283 0.5713 -10.4183 1.6326 l -0.8769 -1.5273 c 2.986 -2.6934 5.0368 -5.4418 6.6729 -8.2146 l 2.2035 1.2733 c 0 0 -1.5916 2.3755 -1.0069 3.4044 0.5897 1.0377 3.4697 0.8848 3.4697 0.8848 z"/>
+</vector>

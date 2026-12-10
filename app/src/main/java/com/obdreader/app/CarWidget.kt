@@ -62,7 +62,7 @@ class CarWidget : AppWidgetProvider() {
 
         /** What the widget says, worked out once for both sizes. [look] null = no check yet. */
         private class Summary(
-            val name: String, val picture: Int, val look: Look?, val headline: String,
+            val name: String, val picture: String, val look: Look?, val headline: String,
             val whenLong: String, val whenShort: String, val stale: Boolean,
             val issues: List<Issue>, val calm: String?, val nudge: String,
         ) {
@@ -75,7 +75,8 @@ class CarWidget : AppWidgetProvider() {
                     // the current car's last check; with no saved car, the last check of any car, then the demo's
                     val r = if (car != null) real.firstOrNull { it.carId == car.id } else real.firstOrNull() ?: checks.firstOrNull()
                     val name = car?.name ?: if (r?.demo == true) "Demo car" else "Your car"
-                    val picture = if (r?.demo == true) VehicleType.DEFAULT.picture else Vehicles.of(ctx, car?.id).picture
+                    val picture = if (r?.demo == true) VehicleType.DEFAULT.side[Vehicles.colour(ctx, null)]
+                        else Vehicles.of(ctx, car?.id).side[if (car == null) CarColour.DEFAULT else Vehicles.colour(ctx, car.id)]
                     if (r == null) return Summary(name, picture, null, "No checks yet", "Not checked yet", "Not checked yet",
                         false, emptyList(), "No checks saved yet.", "Plug in the adapter and check your car.")
 
@@ -136,7 +137,10 @@ class CarWidget : AppWidgetProvider() {
         }
 
         private fun fill(ctx: Context, v: RemoteViews, s: Summary, large: Boolean): RemoteViews {
-            v.setImageViewResource(R.id.w_picture, s.picture)
+            // a quarter-size copy is plenty at 60 × 40 dp; until it's downloaded the spot stays empty
+            val picture = CarPictures.load(ctx, s.picture, 4)
+            if (picture == null) CarPictureDownloads.fetch(ctx, listOf(s.picture))
+            v.setImageViewBitmap(R.id.w_picture, picture)
             v.setTextViewText(R.id.w_headline, s.headline)
             v.setTextViewText(R.id.w_when, if (large) s.whenLong else s.whenShort)
             v.textColor(ctx, R.id.w_when, if (s.stale) R.color.amber_text else R.color.muted)

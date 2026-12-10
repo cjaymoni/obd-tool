@@ -7,10 +7,10 @@ share the adapter with a laptop over Wi-Fi (the "bridge").
 ## What the app does
 
 **On screen now (4 tabs: Home, Health, History, Profile)**
-- **First-time setup:** welcome, body type (sedan, SUV, motorbike…), the car's make, model and year,
+- **First-time setup:** welcome, body type (sedan, SUV, pickup…), the car's make, model and year,
   connecting the adapter, and a first check. The car details and the adapter can be skipped.
 - **Home:** the car's name (tap to switch car) and picture with tags on problem spots, Live view
-  and Dashboard buttons, overall status (issues count) with "Check my car" (scans codes), battery
+  and Dashboard buttons, overall status (issues count) with "Run diagnostics" (scans codes), battery
   and engine-temperature tiles, the top warnings, driving alert banners, auto-connect notes.
 - **Health:** the car's areas (engine, battery and charging, engine temperature, engine
   performance, emissions readiness), each opening a detail screen; warning codes with
@@ -124,14 +124,18 @@ app/src/main/res/values-night/themes.xml        dark theme
 app/src/main/res/values/styles.xml              Btn.*, Tab, Card, Label text/button styles
 app/src/main/res/values/strings.xml
 app/src/main/res/drawable/*                     backgrounds, icons, launcher icon, widget_* (widget shapes)
-app/src/main/res/drawable-nodpi/vehicle_*.png   the body-type pictures (sedan, SUV, motorbike…): 504 × 336 (3:2),
-                                                car facing left, transparent, all framed the same; the Home
-                                                warning spots are fractions of that frame, so a new picture
-                                                must keep it
-app/src/main/res/drawable-nodpi/vehicle_top_*.webp  the same body types from above (Health, sideways Dashboard):
-                                                600 × 1200 (1:2), nose up, centred, transparent with a soft
-                                                shadow baked in, all framed the same; the engine and exhaust
-                                                spots are set per type in Vehicles.kt
+car pictures (not in the app)                   the body-type photos (sedan, SUV, pickup…) in each of the 5 colours
+                                                (white, black, grey, blue, red), downloaded when the app opens (see
+                                                CarPictures.kt) from the public repo langf00rd/obd-reader-assets,
+                                                https://langf00rd.github.io/obd-reader-assets/cars/v1/. Side views
+                                                vehicle_<type>_<colour>.webp: 1008 × 672 (3:2), three-quarter front
+                                                view facing left, transparent, no shadow, all framed the same (lowest
+                                                wheel on y 578). Top views vehicle_top_<type>_<colour>.webp (Home car
+                                                map, Health, sideways Dashboard): 600 × 1200 (1:2), nose up, centred,
+                                                soft shadow baked in, all framed the same; the engine and exhaust
+                                                spots are set per type in Vehicles.kt. Generic cars, no real make's
+                                                look or badges. A published folder never changes: new pictures go in
+                                                cars/v2/ with the app pointed there
 app/src/main/res/font/manrope_*.ttf             the app font (Manrope Regular and SemiBold)
 app/src/main/assets/licenses/Manrope-OFL.txt    Manrope's licence (SIL OFL); must ship with the font
 app/src/main/java/com/obdreader/app/MainActivity.kt   screen host: navigation stack, nav bar, sheets, theme, ObdView callbacks
@@ -140,14 +144,25 @@ app/src/main/java/com/obdreader/app/Widgets.kt        DialView, TickBar, SparkVi
 app/src/main/java/com/obdreader/app/GaugeView.kt      GaugeView (dial) and BarView (tile bar)
 app/src/main/java/com/obdreader/app/Motion.kt         animations (screen transitions, stagger, count-up, pulse, press)
 app/src/main/java/com/obdreader/app/CarStatus.kt      plain-language status from Session (levels, areas, notes)
+app/src/main/java/com/obdreader/app/PlainTitles.kt    fault-code meanings in a driver's words (maker-codes/plain-titles.tsv,
+                                                      checked by tools/plain_check)
+maker-codes/plain-titles.tsv                          the plain titles themselves (mechanic's description<TAB>plain title)
 app/src/main/java/com/obdreader/app/ScreensMain.kt    Home, Health, Battery, Readiness, Codes, Fault screens
+app/src/main/java/com/obdreader/app/ScreensCheck.kt   the check while it runs (ring, steps, result) and CheckRun, its progress from the callbacks
 app/src/main/java/com/obdreader/app/ScreensDrive.kt   Live view and Dashboard screens
 app/src/main/java/com/obdreader/app/DashboardViews.kt the Dashboard's custom views (rev ring, half dials, sideways cluster, graph)
 app/src/main/java/com/obdreader/app/ScreensSetup.kt   first-time setup, choose car, My cars, add / edit car, save-this-car prompt
 app/src/main/java/com/obdreader/app/ScreensMore.kt    Connect, Profile, Units, Advanced, Tests, Trip, Recordings, Bridge, Log
 app/src/main/java/com/obdreader/app/ScreensHistory.kt History and saved-check screens
-app/src/main/java/com/obdreader/app/Vehicles.kt       body types (sedan, SUV, motorbike…, with their pictures) and each saved car's body type,
-                                                      kept on the phone (the saved car itself has no body type)
+app/src/main/java/com/obdreader/app/Vehicles.kt       body types (sedan, SUV, pickup…, with their pictures' names), the 5 car colours (CarColour)
+                                                      and each saved car's body type and colour, kept on the phone (the saved car itself has
+                                                      neither)
+app/src/main/java/com/obdreader/app/CarPictures.kt    car pictures: CarPictureDownloads fetches the ones not on the phone yet when the app opens
+                                                      (this car's first) and keeps them outside backups; CarPictures loads one at the size it's
+                                                      shown, or a placeholder that fills itself in when it arrives
+app/src/main/java/com/obdreader/app/MakerLogos.kt     car makers' logos for the make picker and beside a car's name: res/drawable/logo_*.xml
+                                                      (Simple Icons, CC0) and drawable-nodpi/logo_*.webp (Wikimedia Commons, white + alpha);
+                                                      tinted to the theme; a make without one gets its first letter
 app/src/main/java/com/obdreader/app/CarWidget.kt      home screen widget; reads the check history only, so it works with the app closed
 ```
 
@@ -273,7 +288,7 @@ tools/                laptop-side scripts; tools/alerts_check, history_check, li
    `values-night/colors.xml`. Custom views read colours with `context.getColor(...)` (see
    `GaugeView`). Current tokens: `bg surface surface2 stroke text muted text_secondary ink on_ink`;
    status `green amber red blue`, each with `_text` and `_bg`; `danger`; dark cards
-   `hero_*`; the nav bar `nav_*`; `tick_off blueprint_grid accent tabs_bg tab_selected gauge_track
+   `hero_*`; the brand yellow `brand` / `on_brand` (only for the main action, Run diagnostics; never a status); full-screen photo pages (Welcome) `photo_ground photo_scrim on_photo on_photo_muted`, the same in both themes; the nav bar `nav_*`; `tick_off blueprint_grid accent tabs_bg tab_selected gauge_track
    gauge_red gauge_tick btn_outline_stroke danger_bg danger_stroke terminal_bg terminal_text`; and
    the Dashboard's own (light and dark like the rest), `dash_*`.
 3. **Status colour meanings are fixed:** red = fault / check-engine on / stored code / overheat;

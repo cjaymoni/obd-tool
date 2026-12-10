@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- opel: Simple Icons (CC0 icon data); the logo is its maker's trademark, shown only to name the car's make -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#FFFFFFFF" android:pathData="M 12.291 4.57 a 7.46 7.46 0 0 0 -7.338 5.006 h .568 a 6.926 6.926 0 0 1 6.483 -4.494 6.922 6.922 0 0 1 6.922 6.924 c 0 .116 0 .234 -.01 .351 l .533 .059 c 0 -.134 .01 -.273 .01 -.4 a 7.46 7.46 0 0 0 -7.168 -7.446 z M .869 10.113 0 10.566 l 13.25 1.44 3.63 -1.893 H .87 z m 3.682 1.483 v .41 a 7.46 7.46 0 0 0 14.498 2.441 h -.57 a 6.924 6.924 0 0 1 -6.475 4.487 6.928 6.928 0 0 1 -6.92 -6.928 v -.352 l -.533 -.058 z m 6.193 .414 -3.63 1.898 h 16.011 l .873 -.453 v -.006 l -13.254 -1.44 z m 13.254 1.44 H 24 l -.002 -.007 v .006 z" />
+</vector>

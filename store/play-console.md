@@ -107,7 +107,7 @@ No login is needed. To try every screen without a car or adapter: open the adapt
 
 **Data safety**:
 - Does your app collect or share any of the required user data types? **No.**
-  The app has no servers and sends nothing to the developer or anyone else. The history backup and recordings leave the phone only when the user shares them through Android's share menu, which Google doesn't count as collection.
+  The app sends nothing about the user to the developer or anyone else. Its only internet requests download its car pictures from GitHub Pages (langf00rd.github.io), and they carry no user data. The history backup and recordings leave the phone only when the user shares them through Android's share menu, which Google doesn't count as collection.
 - That ends the form. It will show "No data collected" and "No data shared".
 
 **Advertising ID**: No, the app doesn't use it.

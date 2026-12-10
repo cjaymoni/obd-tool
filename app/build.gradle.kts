@@ -20,8 +20,8 @@ android {
         applicationId = "com.obdreader.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 4
-        versionName = "1.3"
+        versionCode = 5
+        versionName = "1.4"
     }
 
     signingConfigs {
@@ -50,10 +50,11 @@ android {
 }
 
 // The maker fault-code lists (maker-codes/*.csv at the repo root) go into the app as Java resources under
-// maker-codes/, read by DtcDescriptions with getResourceAsStream. Only the CSVs: not the folder's README.
+// maker-codes/, read by DtcDescriptions with getResourceAsStream, and their plain titles (plain-titles.tsv, read by
+// PlainTitles). Not the folder's README.
 val makerCodesResources = layout.buildDirectory.dir("generated/makerCodes")
 val syncMakerCodes = tasks.register<Sync>("syncMakerCodes") {
-    from(rootProject.file("maker-codes")) { include("*.csv") }
+    from(rootProject.file("maker-codes")) { include("*.csv", "plain-titles.tsv") }
     into(makerCodesResources.map { it.dir("maker-codes") })
 }
 // The resource folder comes from the copy task itself, so any task reading the resources runs after the copy.

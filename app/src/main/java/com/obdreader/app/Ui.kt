@@ -30,7 +30,7 @@ class Ui(val c: Context) {
 
     // Manrope, bundled in res/font (licence: assets/licenses/Manrope-OFL.txt). Android caches loaded fonts.
     // The design uses two weights: Regular for numbers and body, SemiBold for titles and labels.
-    val regular: Typeface = c.resources.getFont(R.font.manrope_regular)
+    val regular: Typeface = c.resources.getFont(R.font.manrope_medium)
     val medium: Typeface = c.resources.getFont(R.font.manrope_semibold)
     val mono: Typeface = Typeface.create("monospace", Typeface.NORMAL)
 
@@ -42,8 +42,11 @@ class Ui(val c: Context) {
          * so 1.05 gives the design's 1.4–1.5× lines.
          */
         const val PARAGRAPH = 1.05f
+        /** Corner radius of every card and list (dp). */
+        const val CARD_RADIUS = 12f
     }
-    enum class Btn { PRIMARY, SECONDARY, ON_DARK, DANGER, DANGER_TEXT, QUIET }
+    /** GHOST: no background, for a lesser action under a main one. */
+    enum class Btn { PRIMARY, BRAND, SECONDARY, ON_DARK, DANGER, DANGER_TEXT, QUIET, GHOST }
 
     // ------------------------------------------------------------------ layout
 
@@ -87,7 +90,8 @@ class Ui(val c: Context) {
             add(hbox(gap, center = false) {
                 // same height side by side, even when one wraps to more lines (large text, an extra line)
                 pair.forEach { add(it, weight = 1f, height = ViewGroup.LayoutParams.MATCH_PARENT) }
-                if (pair.size == 1) add(View(c), weight = 1f)
+                // the filler fills the height too: a row with any child not filling it takes the others' height as zero
+                if (pair.size == 1) add(View(c), weight = 1f, height = ViewGroup.LayoutParams.MATCH_PARENT)
             })
         }
     }
@@ -201,25 +205,27 @@ class Ui(val c: Context) {
     /** Flat rounded card, no border or shadow (the grey page sets it apart). */
     fun card(pad: Int = 20, gap: Int = 12, dark: Boolean = false, block: LinearLayout.() -> Unit = {}): LinearLayout =
         vbox(gap, block).apply {
-            background = shape(color(if (dark) R.color.hero_bg else R.color.surface), 28f)
+            background = shape(color(if (dark) R.color.hero_bg else R.color.surface), CARD_RADIUS)
             setPadding(dp(pad), dp(pad), dp(pad), dp(pad))
         }
 
     fun button(s: String, kind: Btn = Btn.PRIMARY, iconRes: Int? = null, height: Int = 56, onClick: () -> Unit): View {
         val (bg, fg) = when (kind) {
             Btn.PRIMARY -> R.color.ink to R.color.on_ink
-            Btn.SECONDARY -> R.color.surface to R.color.text
+            Btn.BRAND -> R.color.brand to R.color.on_brand
+            Btn.SECONDARY -> R.color.fill to R.color.text
             Btn.ON_DARK -> R.color.hero_text to R.color.hero_bg
             Btn.DANGER -> R.color.danger to R.color.surface
             Btn.DANGER_TEXT -> R.color.surface to R.color.red_text
             Btn.QUIET -> R.color.surface2 to R.color.text
+            Btn.GHOST -> null to R.color.text
         }
         return hbox(8) {
             gravity = Gravity.CENTER
             minimumHeight = dp(height)
             setPadding(dp(16), 0, dp(16), 0)
             val fgRes = if (kind == Btn.DANGER) R.color.hero_text else fg
-            background = pressable(shape(color(bg), height / 2f), onDark = kind == Btn.PRIMARY || kind == Btn.DANGER)
+            background = pressable(shape(bg?.let(::color) ?: Color.TRANSPARENT, height / 2f), onDark = kind == Btn.PRIMARY || kind == Btn.DANGER)
             if (iconRes != null) add(icon(iconRes, fgRes, 18))
             add(text(s, 15f, fgRes, Weight.MEDIUM, maxLines = 1))
             isClickable = true; isFocusable = true
@@ -250,11 +256,11 @@ class Ui(val c: Context) {
 
     /** Round icon button (back, refresh…). */
     fun roundButton(res: Int, description: String, onDark: Boolean = false, onClick: () -> Unit): View = FrameLayout(c).apply {
-        background = pressable(shape(color(if (onDark) R.color.hero_soft else R.color.surface), 22f), onDark)
+        background = pressable(shape(color(if (onDark) R.color.hero_soft else R.color.surface), 24f), onDark)
         addView(icon(res, if (onDark) R.color.hero_text else R.color.text, 18), FrameLayout.LayoutParams(dp(18), dp(18), Gravity.CENTER))
         contentDescription = description
         isClickable = true; setOnClickListener { onClick() }
-        layoutParams = LinearLayout.LayoutParams(dp(44), dp(44))
+        layoutParams = LinearLayout.LayoutParams(dp(48), dp(48))
         Motion.pressable(this)
     }
 
@@ -285,7 +291,7 @@ class Ui(val c: Context) {
 
     /** White card holding rows separated by thin dividers. */
     fun listCard(rows: List<View>): LinearLayout = vbox {
-        background = shape(color(R.color.surface), 24f)
+        background = shape(color(R.color.surface), CARD_RADIUS)
         setPadding(dp(20), dp(4), dp(20), dp(4))
         rows.forEachIndexed { i, r ->
             if (i > 0) add(divider(R.color.stroke))
@@ -301,18 +307,28 @@ class Ui(val c: Context) {
     }
 
     /** Back button + centred title header used by detail screens. */
-    fun header(titleText: String, onBack: () -> Unit, right: View? = null): View = hbox {
+    fun header(titleText: String, onBack: () -> Unit, right: View? = null, sub: String? = null): View = hbox(8) {
         setPadding(dp(24), dp(16), dp(24), 0)
         add(roundButton(R.drawable.ic_back, "Back", onClick = onBack))
-        add(text(titleText, 15f, weight = Weight.MEDIUM, center = true, maxLines = 1), weight = 1f)
-        add(right ?: View(c), width = if (right == null) 44 else null, height = if (right == null) 44 else null)
+        add(vbox(2) {
+            gravity = Gravity.CENTER_HORIZONTAL
+            add(text(titleText, 15f, weight = Weight.MEDIUM, center = true, maxLines = 1))
+            if (sub != null) add(text(sub, 12f, R.color.muted, center = true, maxLines = 1))
+        }, weight = 1f)
+        add(right ?: View(c), width = if (right == null) 48 else null, height = if (right == null) 48 else null)
     }
 
     /** Soft coloured notice box. */
     fun notice(s: CharSequence, fgRes: Int, bgRes: Int, iconRes: Int? = null): View = hbox(10, center = false) {
-        background = shape(color(bgRes), 20f)
+        background = shape(color(bgRes), CARD_RADIUS)
         setPadding(dp(16), dp(14), dp(16), dp(14))
         if (iconRes != null) add(icon(iconRes, fgRes, 18))
         add(text(s, 15f, fgRes, spacing = PARAGRAPH), weight = 1f)
     }
+}
+
+/** Sets a span of text in another of the app's fonts (TypefaceSpan takes a font only from Android 9). */
+class FontSpan(private val font: Typeface) : android.text.style.MetricAffectingSpan() {
+    override fun updateDrawState(tp: android.text.TextPaint) { tp.typeface = font }
+    override fun updateMeasureState(tp: android.text.TextPaint) { tp.typeface = font }
 }

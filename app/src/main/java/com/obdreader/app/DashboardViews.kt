@@ -74,7 +74,7 @@ private class RevInk(context: Context) {
 
 /** Shared drawing bits: fonts, a text paint, and "sweep a fraction of the time" for needles. */
 private class Ink(context: Context) {
-    val regular: Typeface = context.resources.getFont(R.font.manrope_regular)
+    val regular: Typeface = context.resources.getFont(R.font.manrope_medium)
     val semibold: Typeface = context.resources.getFont(R.font.manrope_semibold)
     fun text(color: Int, size: Float, bold: Boolean = false, align: Paint.Align = Paint.Align.CENTER) =
         TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -167,6 +167,7 @@ class RevRingView(context: Context) : View(context) {
     private val track = context.getColor(R.color.dash_track)
     private val rev = RevInk(context)
     private val ring = stroke(10f)
+    private val notch = stroke(12f).apply { strokeCap = Paint.Cap.BUTT; color = context.getColor(R.color.dash_bg) }
     private val big = ink.text(white, 96f).apply { letterSpacing = -0.05f }
     private val unitP = ink.text(muted, 15f)
     private val label = ink.text(faint, 12f)
@@ -205,6 +206,8 @@ class RevRingView(context: Context) : View(context) {
         if (m.rpm != null && glide.shown > 0.003f) {
             ring.color = rev.fill(zone, white)
             canvas.drawArc(oval, start, sweep * glide.shown, false, ring)
+            // in a zone the arc and the band share a colour: a notch past the arc's round end shows where it stops
+            if (glide.shown >= amberFrac && glide.shown < 0.98f) canvas.drawArc(oval, start + sweep * glide.shown + 2.4f, 2.4f, false, notch)
         }
         // 0 to 8 (×1000) inside the ring
         val steps = (m.rpmMax / 1000).toInt()
@@ -238,6 +241,7 @@ class HalfDialView(context: Context, private val lo: String, private val hi: Str
     private val ink = Ink(context)
     private val track = context.getColor(R.color.dash_track)
     private val arc = stroke(8f)
+    private val notch = stroke(10f).apply { strokeCap = Paint.Cap.BUTT; color = context.getColor(R.color.dash_card) }
     private val ends = ink.text(context.getColor(R.color.dash_muted), 12f)
     private val num = ink.text(context.getColor(R.color.dash_text), 20f).apply { letterSpacing = -0.02f }
     private val unitP = ink.text(context.getColor(R.color.dash_muted), 12f, align = Paint.Align.LEFT)
@@ -269,7 +273,12 @@ class HalfDialView(context: Context, private val lo: String, private val hi: Str
         canvas.scale(width / 140f, width / 140f)
         arc.color = track; canvas.drawArc(oval, 180f, 180f, false, arc)
         arc.color = zoneColor; canvas.drawArc(oval, 180f + 180f * zoneFrom, 180f * (zoneTo - zoneFrom), false, arc)
-        if (has && glide.shown > 0.005f) { arc.color = valueColor; canvas.drawArc(oval, 180f, 180f * glide.shown, false, arc) }
+        if (has && glide.shown > 0.005f) {
+            arc.color = valueColor; canvas.drawArc(oval, 180f, 180f * glide.shown, false, arc)
+            // as on the rev ring: in the zone, a notch past the arc's round end shows where it stops
+            if (glide.shown >= zoneFrom && glide.shown < zoneTo && glide.shown < 0.96f)
+                canvas.drawArc(oval, 180f + 180f * glide.shown + 4.3f, 3.6f, false, notch)
+        }
         canvas.drawText(lo, 27f, 74f, ends)    // just inside the arc's ends, clear of its round caps
         canvas.drawText(hi, 113f, 74f, ends)
         num.color = numColor
@@ -305,6 +314,8 @@ class CapsuleView(context: Context) : View(context) {
     private val amberText = c(R.color.dash_amber_text)
     private val rev = RevInk(context)
     private val bg = c(R.color.dash_bg)
+    private val onStatus = c(R.color.on_status)
+    private val onAmber = c(R.color.on_amber)
     private val card = c(R.color.dash_card)
     private val track = c(R.color.dash_track)
 
@@ -325,7 +336,9 @@ class CapsuleView(context: Context) : View(context) {
     private val tmp = Path()
 
     private val top = Vehicles.current(context).top
-    private val car: Drawable = context.getDrawable(top.picture)!!
+    private val car: Drawable = CarPictures.drawable(context, top.pictures[Vehicles.currentColour(context)])
+    init { car.callback = this }  // so a picture still downloading redraws the cluster when it arrives
+    override fun verifyDrawable(who: Drawable) = who === car || super.verifyDrawable(who)
     // the picture (1:2, with room for its shadow) centred on x 42 with the vehicle about 156 long from y 0
     private val carRect = android.graphics.Rect(-2, -12, 86, 164)
     private val beam = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -455,7 +468,7 @@ class CapsuleView(context: Context) : View(context) {
         val top = 64f; val mid = top + maxOf(28f, layout.height.toFloat()) / 2
         fill.color = b.dot
         canvas.drawCircle(gx + 14, mid, 14f, fill)
-        icon(b.iconRes).apply { setTint(bg); setBounds((gx + 5).toInt(), (mid - 9).toInt(), (gx + 23).toInt(), (mid + 9).toInt()); draw(canvas) }
+        icon(b.iconRes).apply { setTint(if (b.dot == red) onStatus else onAmber); setBounds((gx + 5).toInt(), (mid - 9).toInt(), (gx + 23).toInt(), (mid + 9).toInt()); draw(canvas) }
         canvas.save(); canvas.translate(gx + 36, mid - layout.height / 2f); layout.draw(canvas); canvas.restore()
     }
 
@@ -543,10 +556,10 @@ class CapsuleView(context: Context) : View(context) {
         tickLabel.textAlign = Paint.Align.RIGHT; canvas.drawText(hi, left + 170, baseline(tickLabel, 350f), tickLabel)
     }
 
-    /** Outside temperature and average fuel use, under the car. */
+    /** Outside temperature and fuel use, under the car. */
     private fun drawCells(canvas: Canvas, m: DashModel) {
         guide.strokeWidth = 1f; canvas.drawLine(422f, 314f, 422f, 350f, guide); guide.strokeWidth = 2f
-        listOf(381f to ("Outside" to m.outside), 463f to ("Average" to m.average)).forEach { (cx, lv) ->
+        listOf(381f to ("Outside" to m.outside), 463f to ("Fuel use" to m.average)).forEach { (cx, lv) ->
             canvas.drawText(lv.first, cx, baseline(cellLabel, 320f), cellLabel)
             cellValue.textSize = 15f
             val w = cellValue.measureText(lv.second)

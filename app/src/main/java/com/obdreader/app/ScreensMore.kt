@@ -43,129 +43,155 @@ class ConnectScreen(a: MainActivity, private val onboarding: Boolean = false) : 
         go()
     }
 
+    /** After an automatic connect failed, the user chose to pick an adapter instead of trying again. */
+    private var picking = false
+
     override fun build(): View = with(ui) {
         val state = a.ctl.state
         val connecting = state == State.CONNECTING
         val paired = if (a.ctl.hasBluetoothPermissions(a)) a.ctl.pairedAdapters(a) else null
         val devices = (paired as? ObdController.Paired.Devices)?.list.orEmpty()
         val best = devices.firstOrNull { looksLikeAdapter(a.ctl.deviceName(it)) }
+        val again = retry
+        val autoFailed = a.autoConnectFailed && state == State.OFFLINE && pickedName == null && !picking
+        // a message about the last attempt takes the place of the list until the user picks again (as on the board)
+        val showList = failed == null && !autoFailed
 
         setupPage(setupHeader(a::back, if (onboarding) stepDots(3) else null), content = {
-            add(intro("Connect your adapter", "The socket is under the dashboard, near your knees.").apply { setPadding(dp(8), 0, dp(8), 0) })
-            if (state == State.CONNECTED) add(notice(
-                "Connected to ${if (Session.isDemo) "the demo car" else a.ctl.lastAdapterName() ?: "your adapter"}. Pick another one to switch.",
-                R.color.green_text, R.color.green_bg, R.drawable.ic_check))
-            if (connecting && pickedName == null) add(notice("Connecting to ${a.ctl.lastAdapterName() ?: "your adapter"}… this can take 20 seconds.",
-                R.color.blue_text, R.color.blue_bg, R.drawable.ic_info))
-            add(vbox {
-                background = shape(color(R.color.surface), 28f)
-                setPadding(dp(20), dp(8), dp(20), dp(8))
-                add(step(1, "Turn the key to ON. No need to start."))
-                add(divider())
-                add(step(2, "Plug the adapter in. Its light comes on."))
-                add(divider())
-                add(step(3, "Pick it below."))
-            })
+            add(intro("Connect your adapter", null).apply { setPadding(dp(8), 0, dp(8), 0) })
+            when {
+                failed != null -> add(message(R.drawable.ic_warning, R.color.red_text, R.color.red_bg, "Couldn't reach ${pickedName ?: "the adapter"}",
+                    "Check it's plugged in and the key is at ON, then try again.", failed,
+                    primary = again?.let { retryIt -> "Try again" to { failed = null; retryIt() } },
+                    secondary = "Pick another adapter" to { failed = null; pickedName = null; a.rerender() }))
+                autoFailed -> add(message(R.drawable.ic_info, R.color.blue_text, R.color.blue_bg, "Couldn't connect by itself",
+                    "We tried ${a.ctl.lastAdapterName() ?: "your adapter"}. Is the adapter plugged in and the key at ON?", null,
+                    primary = best?.let { dev -> "Try again" to { attempt(a.ctl.deviceName(dev)) { a.connectDevice(dev) } } },
+                    secondary = "Pick an adapter" to { picking = true; a.rerender() }))
+                paired == null -> add(message(R.drawable.ic_bluetooth, R.color.text, R.color.surface, "Let us find your adapter",
+                    "Your phone will ask for \"Nearby devices\". We only use it to reach the adapter.", null,
+                    primary = "Continue" to { a.requestBluetoothPermission() }))
+                paired is ObdController.Paired.BluetoothOff -> add(message(R.drawable.ic_bluetooth, R.color.text, R.color.surface, "Bluetooth is off",
+                    "Turn it on to see your adapters.", null, primary = "Turn on Bluetooth" to { a.openBluetoothSettings() }))
+                paired is ObdController.Paired.NoBluetooth -> add(notice("This phone has no Bluetooth. Use a Wi-Fi or USB adapter.", R.color.amber_text, R.color.amber_bg, R.drawable.ic_warning))
+                state == State.CONNECTED -> add(notice(
+                    "Connected to ${if (Session.isDemo) "the demo car" else a.ctl.lastAdapterName() ?: "your adapter"}. Pick another one to switch.",
+                    R.color.green_text, R.color.green_bg, R.drawable.ic_check))
+            }
+            add(listCard(CONNECT_STEPS.mapIndexed { i, s -> step(i + 1, s) }))
+            if (!showList) return@setupPage
 
             add(text("Your adapters", 15f, weight = Ui.Weight.MEDIUM).apply { setPadding(dp(8), dp(12), 0, 0) })
-            when (paired) {
-                null -> add(card {
-                    add(text("Let us find your adapter", 15f, weight = Ui.Weight.MEDIUM))
-                    add(note("Your phone will ask for \"Nearby devices\". We only use it to reach the adapter."))
-                    add(button("Continue") { a.requestBluetoothPermission() })
-                })
-                is ObdController.Paired.NoBluetooth -> add(notice(if (onboarding) "This phone has no Bluetooth. Try a Wi-Fi adapter." else "This phone has no Bluetooth. Try a Wi-Fi adapter or the demo car.", R.color.amber_text, R.color.amber_bg, R.drawable.ic_warning))
-                is ObdController.Paired.BluetoothOff -> add(card {
-                    add(text("Bluetooth is off", 15f, weight = Ui.Weight.MEDIUM))
-                    add(note("Turn it on to reach your adapter."))
-                    add(button("Open Bluetooth settings") { a.openBluetoothSettings() })
-                })
-                is ObdController.Paired.Devices -> {}
-            }
-            val rows = mutableListOf<View>()
-            devices.forEach { dev ->
-                val name = a.ctl.deviceName(dev)
-                val likely = looksLikeAdapter(name)
-                rows += adapterRow(name, if (likely) "Paired · looks like a car adapter" else "Paired · probably not an adapter",
-                    if (likely) R.color.green_text else R.color.muted, R.drawable.ic_bluetooth) { attempt(name) { a.connectDevice(dev) } }
-            }
-            if (paired is ObdController.Paired.Devices && devices.isEmpty()) rows += adapterRow("No adapter paired yet",
-                "Pair it in Bluetooth settings (code 1234 or 0000)", R.color.muted, R.drawable.ic_bluetooth) { a.openBluetoothSettings() }
-            rows += adapterRow(WIFI, "Join its Wi-Fi first", R.color.muted, R.drawable.ic_wifi) { wifiSheet() }
-            if (paired is ObdController.Paired.Devices) {
-                rows += adapterRow(if (bleScanned) "Look again for Bluetooth LE adapters" else "Find a Bluetooth LE adapter", scanStatus(),
-                    if (bleProblem != null) R.color.amber_text else R.color.muted, R.drawable.ic_refresh,
-                    busyOverride = bleScanning, onClick = if (bleScanning) null else ({ startScan() }))
-                found.forEach { f ->
-                    rows += adapterRow(f.name, if (f.likelyAdapter) "Bluetooth LE · looks like a car adapter" else "Bluetooth LE · probably not an adapter",
-                        if (f.likelyAdapter) R.color.green_text else R.color.muted, R.drawable.ic_bluetooth) {
-                        a.ctl.stopBleScan(); bleScanning = false
-                        attempt(f.name) { a.connectBle(f) }
-                    }
-                }
-            }
-            add(vbox {
-                background = shape(color(R.color.surface), 24f)
-                setPadding(dp(20), 0, dp(20), 0)
-                rows.forEachIndexed { i, r -> if (i > 0) add(divider()); add(r) }
-            })
-            if (devices.isNotEmpty()) add(link("Can't see it? Open Bluetooth settings", R.color.text) { a.openBluetoothSettings() }.apply { setPadding(dp(8), 0, 0, 0) })
-
-            failed?.let { reason ->
-                add(vbox(8) {
-                    background = shape(color(R.color.red_bg), 20f)
-                    setPadding(dp(20), dp(16), dp(20), dp(16))
-                    add(text("Couldn't reach ${pickedName ?: "the adapter"}", 15f, R.color.red_text, Ui.Weight.MEDIUM))
-                    add(text(reason, 12f, R.color.text_secondary, spacing = 1.2f))
-                    add(text("Key turned to ON? · Adapter light on? · Another car app open?\nStill stuck? Unplug it for 10 seconds, then try again.", 12f, R.color.text_secondary, spacing = 1.2f))
-                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
-                    accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
-                })
-            }
+            add(listCard(adapterRows(paired, devices, connecting)))
             add(note("Works with most cars from 2001 (diesel: 2004, US cars: 1996).").apply { setPadding(dp(8), 0, dp(8), 0) })
         }, actions = {
-            val again = retry
-            when {
-                connecting -> add(button("Cancel", Ui.Btn.QUIET) { a.ctl.disconnect() })
-                failed != null && again != null -> add(button("Try again") { failed = null; again() })
-                best != null && state == State.OFFLINE -> a.ctl.deviceName(best).let { name ->
-                    add(button("Connect to $name") { attempt(name) { a.connectDevice(best) } })
-                }
+            if (best != null && state == State.OFFLINE && showList) a.ctl.deviceName(best).let { name ->
+                add(button("Connect to $name") { attempt(name) { a.connectDevice(best) } })
             }
             // the demo car lives here only (not in first-time setup or Profile); while it runs, a way out
             if (Session.isDemo && state != State.OFFLINE) add(textButton("Stop the demo car") { a.ctl.disconnect() })
-            else if (!onboarding) add(textButton("No adapter yet? Try the demo car") { attempt("the demo car") { a.connectDemo() } })
+            else if (!onboarding) { if (showList) add(textButton("No adapter yet? Try the demo car") { attempt("the demo car") { a.connectDemo() } }) }
             // no adapter at hand during setup: go on without one rather than be stuck here
             else if (!connecting) add(textButton("Skip for now") { a.finishOnboarding() })
         })
     }
 
+    /** Every way to reach an adapter, in one list: paired Bluetooth, Wi-Fi, a nearby search (Bluetooth on only) and USB. */
+    private fun Ui.adapterRows(paired: ObdController.Paired?, devices: List<android.bluetooth.BluetoothDevice>, connecting: Boolean): List<View> {
+        val rows = mutableListOf<View>()
+        devices.forEach { dev ->
+            val name = a.ctl.deviceName(dev)
+            val likely = looksLikeAdapter(name)
+            rows += adapterRow(name, if (likely) "Paired · looks like a car adapter" else "Paired · probably not an adapter",
+                if (likely) R.color.green_text else R.color.muted, R.drawable.ic_bluetooth) { attempt(name) { a.connectDevice(dev) } }
+        }
+        if (paired is ObdController.Paired.Devices && devices.isEmpty()) rows += adapterRow("No adapter paired yet",
+            "Pair it in Bluetooth settings (code 1234 or 0000)", R.color.muted, R.drawable.ic_bluetooth) { a.openBluetoothSettings() }
+        rows += adapterRow(WIFI, "Join its Wi-Fi first", R.color.muted, R.drawable.ic_wifi) { wifiSheet() }
+        if (paired is ObdController.Paired.Devices) {
+            rows += adapterRow(if (bleScanned) "Search again" else "Search for nearby adapters", scanStatus(),
+                if (bleProblem != null) R.color.amber_text else R.color.muted, R.drawable.ic_search,
+                busyOverride = bleScanning, onClick = if (bleScanning) null else ({ startScan() }))
+            found.forEach { f ->
+                rows += adapterRow(f.name, if (f.likelyAdapter) "Nearby · looks like a car adapter" else "Nearby · probably not an adapter",
+                    if (f.likelyAdapter) R.color.green_text else R.color.muted, R.drawable.ic_bluetooth) {
+                    a.ctl.stopBleScan(); bleScanning = false
+                    attempt(f.name) { a.connectBle(f) }
+                }
+            }
+        }
+        val cables = a.ctl.usbAdapters(a)
+        cables.forEach { cable ->
+            rows += adapterRow(cable.name, "USB cable · plugged in", R.color.green_text, R.drawable.ic_usb) { attempt(cable.name) { a.connectUsb(cable) } }
+        }
+        if (cables.isEmpty()) rows += adapterRow(USB, "Plug it in with a USB-OTG adapter", R.color.muted, R.drawable.ic_usb) {
+            // plugged in since this list was drawn: show it; otherwise say what's missing
+            if (a.ctl.usbAdapters(a).isEmpty()) a.toast("No USB adapter found. Plug it in, then tap here again.") else redraw()
+        }
+        // an automatic connect, or the demo car, has no row of its own: it goes first, with its Cancel
+        if (connecting && rows.none { it.tag == BUSY }) rows.add(0, busyRow(pickedName ?: a.ctl.lastAdapterName() ?: "your adapter"))
+        return rows
+    }
+
+    /** A message about the last attempt or what's needed first: icon, title, text, then its buttons. */
+    private fun Ui.message(iconRes: Int, fgRes: Int, bgRes: Int, title: String, text: String, detail: String?,
+                           primary: Pair<String, () -> Unit>?, secondary: Pair<String, () -> Unit>? = null): View = vbox(16) {
+        background = shape(color(bgRes), Ui.CARD_RADIUS)
+        setPadding(dp(20), dp(20), dp(20), dp(20))
+        add(hbox(12, center = false) {
+            add(iconTile(iconRes, fgRes, color(if (bgRes == R.color.surface) R.color.surface2 else R.color.surface), 40, 18, 14f))
+            add(vbox(4) {
+                add(text(title, 15f, weight = Ui.Weight.MEDIUM))
+                add(text(text, 15f, R.color.text_secondary, spacing = Ui.PARAGRAPH))
+                // the phone's own reason, when there is one: quieter, for whoever helps them
+                if (detail != null) add(text(detail, 12f, R.color.muted, spacing = 1.2f))
+            }, weight = 1f)
+        })
+        if (primary != null || secondary != null) add(vbox(8) {
+            primary?.let { (label, go) -> add(button(label, height = 48) { go() }) }
+            secondary?.let { (label, go) -> add(button(label, Ui.Btn.QUIET, height = 48) { go() }) }
+        })
+        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
+        accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+    }
+
     private fun looksLikeAdapter(name: String) = name.uppercase().let { "OBD" in it || "ELM" in it || "LINK" in it || "SCAN" in it }
 
-    /** One adapter: icon, name, a hint (or how the attempt went), then a spinner while connecting to it. */
+    /** One adapter: icon, name and a hint; the one being connected to shows [busyRow] instead. */
     private fun Ui.adapterRow(name: String, hint: String, hintColor: Int, iconRes: Int, busyOverride: Boolean = false, onClick: (() -> Unit)?): View {
-        val picked = pickedName == name
-        val busy = busyOverride || (picked && a.ctl.state == State.CONNECTING)
-        val (shownHint, shownColor) = when {
-            picked && busy -> "Connecting…" to R.color.muted
-            picked && failed != null -> "Didn't answer" to R.color.red_text
-            else -> hint to hintColor
-        }
+        if (pickedName == name && a.ctl.state == State.CONNECTING) return busyRow(name)
         return hbox(12) {
             minimumHeight = dp(64)
-            setPadding(0, dp(8), 0, dp(8))
+            setPadding(0, dp(12), 0, dp(12))
             add(iconTile(iconRes, R.color.text, color(R.color.surface2), 40, 18, 14f))
             add(vbox(2) {
                 add(text(name, 15f, weight = Ui.Weight.MEDIUM, maxLines = 2))
-                add(text(shownHint, 12f, shownColor, spacing = 1.1f))
+                add(text(hint, 12f, hintColor, spacing = 1.2f))
             }, weight = 1f)
-            add(if (busy) spinner() else icon(R.drawable.ic_chevron, R.color.muted, 14))
-            contentDescription = "$name. $shownHint"
-            if (onClick != null && !busy) {
+            add(if (busyOverride) spinner() else icon(R.drawable.ic_chevron, R.color.muted, 14))
+            contentDescription = "$name. $hint"
+            if (onClick != null && !busyOverride) {
                 background = pressable(shape(Color.TRANSPARENT, 12f))
                 isClickable = true; setOnClickListener { onClick() }
             }
         }
+    }
+
+    /** The adapter being connected to: a spinner, how long it can take, and Cancel. */
+    private fun Ui.busyRow(name: String): View = hbox(12) {
+        tag = BUSY
+        minimumHeight = dp(64)
+        setPadding(0, dp(8), 0, dp(8))
+        add(FrameLayout(c).apply {
+            background = shape(color(R.color.surface2), 14f)
+            addView(spinner(), FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER))
+        }, width = 40, height = 40)
+        add(vbox(2) {
+            add(text("Connecting to $name…", 15f, weight = Ui.Weight.MEDIUM, maxLines = 2))
+            add(text("This can take up to 30 seconds.", 12f, R.color.muted, spacing = 1.2f))
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        }, weight = 1f)
+        add(button("Cancel", Ui.Btn.SECONDARY, height = 48) { a.ctl.disconnect() })
     }
 
     private fun scanStatus() = when {
@@ -240,13 +266,13 @@ class ConnectScreen(a: MainActivity, private val onboarding: Boolean = false) : 
         add(text(s, 15f, spacing = Ui.PARAGRAPH), weight = 1f)
     }
 
-    private companion object { const val WIFI = "Wi-Fi adapter" }
+    private companion object { const val WIFI = "Wi-Fi adapter"; const val USB = "USB cable"; const val BUSY = "busy" }
 }
 
 // Profile ----------------------------------------------------------------------------------------
 
 class ProfileScreen(a: MainActivity) : Screen(a) {
-    override val navTab = 3
+    override val navTab = MainActivity.TAB_PROFILE
 
     override fun refreshesOn(e: Ev) = e in setOf(Ev.STATE, Ev.VEHICLE, Ev.CARS, Ev.HISTORY)
 
@@ -261,16 +287,16 @@ class ProfileScreen(a: MainActivity) : Screen(a) {
             add(adapterCard())
             add(listCard(listOf(
                 notificationsRow(),
-                settingRow("Units", "${a.ctl.units.distance.distanceUnit} · ${a.ctl.units.temperature.unit}", R.drawable.ic_gauge) { a.push(UnitsScreen(a)) },
-                settingRow("Appearance", a.themeLabel(), R.drawable.ic_sun) { a.chooseTheme() },
-                settingRow("Help", null, R.drawable.ic_question) { showHelp() },
+                settingRow("Units", "${a.ctl.units.distance.distanceUnit} · ${a.ctl.units.temperature.unit}") { a.push(UnitsScreen(a)) },
+                settingRow("Appearance", a.themeLabel()) { a.chooseTheme() },
+                settingRow("Help", null) { showHelp() },
             )))
             // one place for the in-depth stuff (codes, self-tests, logs, developer tools), like "stats for nerds"
-            add(listCard(listOf(row("For mechanics and enthusiasts", "Codes, self-tests, trips, laptop link, developer tools") { a.push(AdvancedScreen(a)) })))
+            add(listCard(listOf(row("For mechanics and enthusiasts", "Issues by computer, self-test results, trips, laptop link, developer tools") { a.push(AdvancedScreen(a)) })))
             add(listCard(listOf(
-                row("About", trailing = "Version " + versionName(), leading = icon(R.drawable.ic_info, R.color.muted, 18), titleWeight = Ui.Weight.REGULAR, chevron = false),
-                row("Privacy policy", leading = icon(R.drawable.ic_doc, R.color.muted, 18), titleWeight = Ui.Weight.REGULAR) { a.openLink(a.getString(R.string.privacy_url)) },
-                row("Terms of use", leading = icon(R.drawable.ic_doc, R.color.muted, 18), titleWeight = Ui.Weight.REGULAR) { a.openLink(a.getString(R.string.terms_url)) },
+                row("About", trailing = "Version " + versionName(), titleWeight = Ui.Weight.REGULAR, chevron = false),
+                settingRow("Privacy policy", null) { a.openLink(a.getString(R.string.privacy_url)) },
+                settingRow("Terms of use", null) { a.openLink(a.getString(R.string.terms_url)) },
             )))
         }
     }
@@ -283,17 +309,21 @@ class ProfileScreen(a: MainActivity) : Screen(a) {
         val demo = Session.isDemo && state != State.OFFLINE
         val unsaved = a.ctl.unsavedCarConnected
         val (name, detail) = when {
-            car != null -> car.name to (carDetail(car) ?: "Tap Edit to add make and model")
+            car != null -> car.name to (carDetail(car) ?: "Tap Edit to add make and model".takeIf { car.make.isNullOrBlank() && car.model.isNullOrBlank() })
             demo -> "Demo car" to "A pretend car for trying the app"
             unsaved -> "This car" to "Not saved yet"
             else -> "Add your car" to "Save it to keep its checks together"
         }
         return card(pad = 24, gap = 16) {
-            add(vehicleImage(Vehicles.current(a), 188, 125, Vehicles.colour(a, Vehicles.currentId()))).also { (it.layoutParams as android.widget.LinearLayout.LayoutParams).gravity = Gravity.CENTER_HORIZONTAL }
+            add(vehicleImage(Vehicles.current(a), 244, 163, Vehicles.currentColour(a))).also { (it.layoutParams as android.widget.LinearLayout.LayoutParams).gravity = Gravity.CENTER_HORIZONTAL }
             add(hbox(12) {
                 add(vbox(4) {
-                    add(text(name, 20f, weight = Ui.Weight.MEDIUM, maxLines = 2))
-                    add(text(detail, 12f, R.color.muted))
+                    add(hbox(8) {
+                        gravity = Gravity.CENTER_VERTICAL
+                        makerLogo(car?.make, 22)?.let { add(it) }
+                        add(text(name, 20f, weight = Ui.Weight.MEDIUM, maxLines = 2), weight = 1f)
+                    })
+                    if (detail != null) add(text(detail, 12f, R.color.muted))
                 }, weight = 1f)
                 when {
                     car != null -> add(smallPill("Edit") { a.push(AddCarScreen(a, AddCarScreen.Mode.EDIT, Vehicles.of(a, car.id), Vehicles.colour(a, car.id), carId = car.id)) })
@@ -317,7 +347,7 @@ class ProfileScreen(a: MainActivity) : Screen(a) {
                     })
                     add(vbox(2) {
                         add(text("My cars", 15f, weight = Ui.Weight.MEDIUM))
-                        add(text("${CarStatus.plural(cars.size, "car")} · ${openText(cars)}", 12f, R.color.muted))
+                        add(text(CarStatus.plural(cars.size, "car"), 12f, R.color.muted))
                     }, weight = 1f)
                     add(icon(R.drawable.ic_chevron, R.color.muted, 14))
                     contentDescription = "My cars. ${CarStatus.plural(cars.size, "car")}"
@@ -346,7 +376,7 @@ class ProfileScreen(a: MainActivity) : Screen(a) {
             else -> "Not connected" to CarStatus.Level.UNKNOWN
         }
         return vbox {
-            background = shape(color(R.color.surface), 24f)
+            background = shape(color(R.color.surface), Ui.CARD_RADIUS)
             setPadding(dp(20), dp(8), dp(20), dp(8))
             add(hbox(12) {
                 minimumHeight = dp(64)
@@ -376,20 +406,20 @@ class ProfileScreen(a: MainActivity) : Screen(a) {
             })
             if (saved != null) {
                 add(divider())
-                add(row("Forget this adapter", "The app won't connect to it by itself", leading = icon(R.drawable.ic_trash, R.color.muted, 18),
-                    titleWeight = Ui.Weight.REGULAR, chevron = false) {
+                add(row("Forget this adapter", "Stops connecting to it by itself", titleWeight = Ui.Weight.REGULAR, chevron = false) {
                     a.ctl.forgetAdapter(); a.toast("Forgot $saved"); a.rerender()
                 })
             }
         }
     }
 
-    private fun Ui.settingRow(title: String, value: String?, iconRes: Int, sub: String? = null, onClick: () -> Unit): View =
-        row(title, sub = sub, trailing = value, leading = icon(iconRes, R.color.muted, 18), titleWeight = Ui.Weight.REGULAR, onClick = onClick)
+    /** A plain settings row: its name, the current value and a chevron (no icon, as on the board). */
+    private fun Ui.settingRow(title: String, value: String?, onClick: () -> Unit): View =
+        row(title, trailing = value, titleWeight = Ui.Weight.REGULAR, onClick = onClick)
 
     private fun Ui.smallPill(s: String, onClick: () -> Unit): View = text(s, 12f, weight = Ui.Weight.MEDIUM, center = true).apply {
-        background = pressable(shape(color(R.color.surface2), 20f))
-        minHeight = dp(40); setPadding(dp(16), 0, dp(16), 0)
+        background = pressable(shape(color(R.color.fill), 24f))
+        minHeight = dp(48); setPadding(dp(16), 0, dp(16), 0)
         isClickable = true; setOnClickListener { onClick() }
         Motion.pressable(this)
     }
@@ -400,7 +430,7 @@ class ProfileScreen(a: MainActivity) : Screen(a) {
         return row("Notifications",
             sub = if (on) null else "Driving alerts won't show as phone notifications",
             trailing = if (on) "On" else "Off", trailingColorRes = if (on) R.color.green_text else R.color.amber_text,
-            leading = icon(R.drawable.ic_bell, R.color.muted, 18), titleWeight = Ui.Weight.REGULAR) { a.turnOnNotifications() }
+            titleWeight = Ui.Weight.REGULAR) { a.turnOnNotifications() }
             .apply { contentDescription = if (on) "Notifications, on. Opens notification settings" else "Notifications, off. Turn them on" }
     }
 
@@ -411,7 +441,7 @@ class ProfileScreen(a: MainActivity) : Screen(a) {
     private fun showHelp() = a.sheet { dismiss ->
         vbox(12) {
             add(title("Help", 20f))
-            add(body("Plug in the adapter, turn the key to ON and tap Check my car. Won't connect? Unplug it for 10 seconds and try again.", R.color.text_secondary))
+            add(body("Plug in the adapter, turn the key to ON and tap Run diagnostics. Won't connect? Unplug it for 10 seconds and try again.", R.color.text_secondary))
             add(note("This app can't confirm a diagnosis. Ask a mechanic before replacing parts."))
             add(button("OK") { dismiss() })
         }
@@ -432,7 +462,7 @@ class AdvancedScreen(a: MainActivity) : Screen(a) {
                     add(text("Extra detail. Not needed for everyday checks.", 15f, R.color.muted, spacing = Ui.PARAGRAPH))
                 })
                 add(listCard(listOf(
-                    row("All warning codes", "Every code, including permanent ones, by computer") { a.push(CodesScreen(a)) },
+                    row("All warning codes", "Every code, including permanent ones, by computer") { a.push(AllCodesScreen(a)) },
                     row("Self-test results", "Misfire counts and detailed part tests") { a.push(TestsScreen(a)) },
                     row("Trip and recordings", "Fuel use, distance, and drive recordings") { a.push(TripScreen(a)) },
                     row("Share with a laptop", "Use your adapter from laptop software") { a.push(BridgeScreen(a)) },
