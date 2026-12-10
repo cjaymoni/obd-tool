@@ -63,3 +63,16 @@ commit).
   from Thailand, Indonesia, South Africa and Turkey (MR0, MHF, AHT, NMT), Hyundais and Kias from Czechia,
   Slovakia and India (TMA, U5Y, MAL), and Daewoo-era Korean Chevrolets (KL…, before 2012).
 - When the rows that hold disagree, nothing is shown.
+
+## Plain titles (`plain-titles.tsv`)
+
+The driver's wording for every description the app can show (generic codes, the cited maker tables in
+`DtcDescriptions.kt` and these lists): `mechanic's description<TAB>plain title`, read by `PlainTitles.kt`.
+Screens show the plain title first and the mechanic's description under it; shared reports carry both.
+The titles were drafted by AI from fixed rules and are not yet reviewed by a mechanic.
+
+Rules: say only what the description says (no guessed causes or advice); the part in everyday words, then
+what's wrong ("Air flow sensor: wiring or part fault", "Cylinder 2 isn't firing properly"); 65 characters at
+most; no jargon (circuit, bank, solenoid, O2, EVAP, PCM…); British spelling, "gearbox". When a description
+is added or reworded here or in `DtcDescriptions.kt`, add its line: `tools/plain_check/run.sh` fails until
+every description has one.
