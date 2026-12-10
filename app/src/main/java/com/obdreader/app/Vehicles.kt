@@ -1,11 +1,6 @@
 package com.obdreader.app
 
 import android.content.Context
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
-import android.graphics.drawable.BitmapDrawable
-import android.graphics.drawable.Drawable
-import android.util.LruCache
 
 /** A point on a vehicle picture, as fractions of its width and height (0..1 from the top left). */
 data class PicturePoint(val x: Float, val y: Float)
@@ -37,10 +32,9 @@ enum class CarColour(val label: String, val swatch: Int) {
     }
 }
 
-/** One picture of a body type per [CarColour], in the enum's order. */
-class Pictures(private vararg val ids: Int) {
-    init { require(ids.size == CarColour.values().size) }
-    operator fun get(colour: CarColour): Int = ids[colour.ordinal]
+/** A body type's pictures, one per [CarColour], named [stem]_<colour> (see [CarPictureDownloads]). */
+class Pictures(private val stem: String) {
+    operator fun get(colour: CarColour): String = stem + "_" + colour.name.lowercase()
 }
 
 /**
@@ -60,32 +54,32 @@ class TopView(val pictures: Pictures, engineY: Float, exhaustY: Float) {
  */
 enum class VehicleType(val label: String, val side: Pictures, val top: TopView) {
     SEDAN("Sedan",
-        Pictures(R.drawable.vehicle_sedan_white, R.drawable.vehicle_sedan_black, R.drawable.vehicle_sedan_grey, R.drawable.vehicle_sedan_blue, R.drawable.vehicle_sedan_red),
-        TopView(Pictures(R.drawable.vehicle_top_sedan_white, R.drawable.vehicle_top_sedan_black, R.drawable.vehicle_top_sedan_grey, R.drawable.vehicle_top_sedan_blue, R.drawable.vehicle_top_sedan_red), 0.17f, 0.92f)),
+        Pictures("vehicle_sedan"),
+        TopView(Pictures("vehicle_top_sedan"), 0.17f, 0.92f)),
     HATCHBACK("Hatchback",
-        Pictures(R.drawable.vehicle_hatchback_white, R.drawable.vehicle_hatchback_black, R.drawable.vehicle_hatchback_grey, R.drawable.vehicle_hatchback_blue, R.drawable.vehicle_hatchback_red),
-        TopView(Pictures(R.drawable.vehicle_top_hatchback_white, R.drawable.vehicle_top_hatchback_black, R.drawable.vehicle_top_hatchback_grey, R.drawable.vehicle_top_hatchback_blue, R.drawable.vehicle_top_hatchback_red), 0.18f, 0.90f)),
+        Pictures("vehicle_hatchback"),
+        TopView(Pictures("vehicle_top_hatchback"), 0.18f, 0.90f)),
     SUV("SUV",
-        Pictures(R.drawable.vehicle_suv_white, R.drawable.vehicle_suv_black, R.drawable.vehicle_suv_grey, R.drawable.vehicle_suv_blue, R.drawable.vehicle_suv_red),
-        TopView(Pictures(R.drawable.vehicle_top_suv_white, R.drawable.vehicle_top_suv_black, R.drawable.vehicle_top_suv_grey, R.drawable.vehicle_top_suv_blue, R.drawable.vehicle_top_suv_red), 0.17f, 0.92f)),
+        Pictures("vehicle_suv"),
+        TopView(Pictures("vehicle_top_suv"), 0.17f, 0.92f)),
     WAGON("Wagon",
-        Pictures(R.drawable.vehicle_wagon_white, R.drawable.vehicle_wagon_black, R.drawable.vehicle_wagon_grey, R.drawable.vehicle_wagon_blue, R.drawable.vehicle_wagon_red),
-        TopView(Pictures(R.drawable.vehicle_top_wagon_white, R.drawable.vehicle_top_wagon_black, R.drawable.vehicle_top_wagon_grey, R.drawable.vehicle_top_wagon_blue, R.drawable.vehicle_top_wagon_red), 0.16f, 0.92f)),
+        Pictures("vehicle_wagon"),
+        TopView(Pictures("vehicle_top_wagon"), 0.16f, 0.92f)),
     COUPE("Coupe",
-        Pictures(R.drawable.vehicle_coupe_white, R.drawable.vehicle_coupe_black, R.drawable.vehicle_coupe_grey, R.drawable.vehicle_coupe_blue, R.drawable.vehicle_coupe_red),
-        TopView(Pictures(R.drawable.vehicle_top_coupe_white, R.drawable.vehicle_top_coupe_black, R.drawable.vehicle_top_coupe_grey, R.drawable.vehicle_top_coupe_blue, R.drawable.vehicle_top_coupe_red), 0.18f, 0.92f)),
+        Pictures("vehicle_coupe"),
+        TopView(Pictures("vehicle_top_coupe"), 0.18f, 0.92f)),
     CONVERTIBLE("Convertible",
-        Pictures(R.drawable.vehicle_convertible_white, R.drawable.vehicle_convertible_black, R.drawable.vehicle_convertible_grey, R.drawable.vehicle_convertible_blue, R.drawable.vehicle_convertible_red),
-        TopView(Pictures(R.drawable.vehicle_top_convertible_white, R.drawable.vehicle_top_convertible_black, R.drawable.vehicle_top_convertible_grey, R.drawable.vehicle_top_convertible_blue, R.drawable.vehicle_top_convertible_red), 0.23f, 0.89f)),
+        Pictures("vehicle_convertible"),
+        TopView(Pictures("vehicle_top_convertible"), 0.23f, 0.89f)),
     MINIVAN("Minivan",
-        Pictures(R.drawable.vehicle_minivan_white, R.drawable.vehicle_minivan_black, R.drawable.vehicle_minivan_grey, R.drawable.vehicle_minivan_blue, R.drawable.vehicle_minivan_red),
-        TopView(Pictures(R.drawable.vehicle_top_minivan_white, R.drawable.vehicle_top_minivan_black, R.drawable.vehicle_top_minivan_grey, R.drawable.vehicle_top_minivan_blue, R.drawable.vehicle_top_minivan_red), 0.14f, 0.91f)),
+        Pictures("vehicle_minivan"),
+        TopView(Pictures("vehicle_top_minivan"), 0.14f, 0.91f)),
     PICKUP("Pickup",
-        Pictures(R.drawable.vehicle_pickup_white, R.drawable.vehicle_pickup_black, R.drawable.vehicle_pickup_grey, R.drawable.vehicle_pickup_blue, R.drawable.vehicle_pickup_red),
-        TopView(Pictures(R.drawable.vehicle_top_pickup_white, R.drawable.vehicle_top_pickup_black, R.drawable.vehicle_top_pickup_grey, R.drawable.vehicle_top_pickup_blue, R.drawable.vehicle_top_pickup_red), 0.16f, 0.92f)),
+        Pictures("vehicle_pickup"),
+        TopView(Pictures("vehicle_top_pickup"), 0.16f, 0.92f)),
     CARGO_VAN("Cargo van",
-        Pictures(R.drawable.vehicle_cargo_van_white, R.drawable.vehicle_cargo_van_black, R.drawable.vehicle_cargo_van_grey, R.drawable.vehicle_cargo_van_blue, R.drawable.vehicle_cargo_van_red),
-        TopView(Pictures(R.drawable.vehicle_top_cargo_van_white, R.drawable.vehicle_top_cargo_van_black, R.drawable.vehicle_top_cargo_van_grey, R.drawable.vehicle_top_cargo_van_blue, R.drawable.vehicle_top_cargo_van_red), 0.13f, 0.92f));
+        Pictures("vehicle_cargo_van"),
+        TopView(Pictures("vehicle_top_cargo_van"), 0.13f, 0.92f));
 
     companion object {
         val DEFAULT = SEDAN
@@ -130,31 +124,11 @@ object Vehicles {
 
     /** The colour of the car the app is showing now. */
     fun currentColour(ctx: Context): CarColour = colour(ctx, currentId())
-}
 
-/**
- * Car pictures as drawables. A picture shown small (a tile, a list row) is decoded at the largest halving that still
- * covers [drawable]'s widthPx, so a row of tiles doesn't hold full-size bitmaps; those are kept for the next redraw.
- */
-object CarPictures {
-    private val bitmaps = object : LruCache<Long, Bitmap>(16 * 1024 * 1024) {
-        override fun sizeOf(key: Long, value: Bitmap) = value.byteCount
-    }
-    private val widths = HashMap<Int, Int>()
-
-    fun drawable(ctx: Context, picture: Int, widthPx: Int? = null): Drawable {
-        var sample = 1
-        if (widthPx != null) while (widthOf(ctx, picture) / (sample * 2) >= widthPx) sample *= 2
-        if (sample == 1) return ctx.getDrawable(picture)!!
-        val key = picture.toLong() shl 8 or sample.toLong()
-        val bitmap = bitmaps[key] ?: BitmapFactory.decodeResource(ctx.resources, picture,
-            BitmapFactory.Options().apply { inScaled = false; inSampleSize = sample }).also { bitmaps.put(key, it) }
-        return BitmapDrawable(ctx.resources, bitmap)
-    }
-
-    /** A picture's width in pixels, read from its header only. */
-    private fun widthOf(ctx: Context, picture: Int): Int = widths.getOrPut(picture) {
-        BitmapFactory.Options().apply { inScaled = false; inJustDecodeBounds = true }
-            .also { BitmapFactory.decodeResource(ctx.resources, picture, it) }.outWidth
+    /** The pictures to download first: this car's, then every body type in its colour (the body-type picker). */
+    fun firstPictures(ctx: Context): List<String> {
+        val type = current(ctx)
+        val colour = currentColour(ctx)
+        return listOf(type.side[colour], type.top.pictures[colour]) + VehicleType.values().map { it.side[colour] }
     }
 }

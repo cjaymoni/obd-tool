@@ -62,7 +62,7 @@ class CarWidget : AppWidgetProvider() {
 
         /** What the widget says, worked out once for both sizes. [look] null = no check yet. */
         private class Summary(
-            val name: String, val picture: Int, val look: Look?, val headline: String,
+            val name: String, val picture: String, val look: Look?, val headline: String,
             val whenLong: String, val whenShort: String, val stale: Boolean,
             val issues: List<Issue>, val calm: String?, val nudge: String,
         ) {
@@ -137,7 +137,10 @@ class CarWidget : AppWidgetProvider() {
         }
 
         private fun fill(ctx: Context, v: RemoteViews, s: Summary, large: Boolean): RemoteViews {
-            v.setImageViewResource(R.id.w_picture, s.picture)
+            // a quarter-size copy is plenty at 60 × 40 dp; until it's downloaded the spot stays empty
+            val picture = CarPictures.load(ctx, s.picture, 4)
+            if (picture == null) CarPictureDownloads.fetch(ctx, listOf(s.picture))
+            v.setImageViewBitmap(R.id.w_picture, picture)
             v.setTextViewText(R.id.w_headline, s.headline)
             v.setTextViewText(R.id.w_when, if (large) s.whenLong else s.whenShort)
             v.textColor(ctx, R.id.w_when, if (s.stale) R.color.amber_text else R.color.muted)

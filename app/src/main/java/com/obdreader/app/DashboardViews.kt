@@ -336,7 +336,9 @@ class CapsuleView(context: Context) : View(context) {
     private val tmp = Path()
 
     private val top = Vehicles.current(context).top
-    private val car: Drawable = context.getDrawable(top.pictures[Vehicles.currentColour(context)])!!
+    private val car: Drawable = CarPictures.drawable(context, top.pictures[Vehicles.currentColour(context)])
+    init { car.callback = this }  // so a picture still downloading redraws the cluster when it arrives
+    override fun verifyDrawable(who: Drawable) = who === car || super.verifyDrawable(who)
     // the picture (1:2, with room for its shadow) centred on x 42 with the vehicle about 156 long from y 0
     private val carRect = android.graphics.Rect(-2, -12, 86, 164)
     private val beam = Paint(Paint.ANTI_ALIAS_FLAG).apply {

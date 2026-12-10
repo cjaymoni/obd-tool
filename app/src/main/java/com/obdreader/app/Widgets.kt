@@ -475,6 +475,9 @@ class HotspotCarView(
  * to the edges, so they overlap the car's sides a little more.
  */
 class CarMapView(context: Context, private val picture: Drawable) : FrameLayout(context) {
+    init { picture.callback = this }  // so a picture still downloading redraws the map when it arrives
+    override fun verifyDrawable(who: Drawable) = who === picture || super.verifyDrawable(who)
+
     /** How a part's line runs to its card: straight across, up to a card at the top, or down to a card at the bottom. */
     enum class Route { ACROSS, UP, DOWN }
 

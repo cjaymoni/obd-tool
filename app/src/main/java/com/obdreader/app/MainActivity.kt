@@ -180,6 +180,8 @@ class MainActivity : Activity(), ObdView {
         if (Build.VERSION.SDK_INT >= 33) onBackInvokedDispatcher.registerOnBackInvokedCallback(
             android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT) { back() }
         ctl.attach(this)
+        // the car pictures aren't in the app: fetch the ones not on the phone yet, this car's first
+        CarPictureDownloads.fetch(this, Vehicles.firstPictures(this))
         // a screen rebuilt mid-session receives no replay of earlier callbacks: draw from current state
         if (needsOnboarding()) startOnboarding()
         else {

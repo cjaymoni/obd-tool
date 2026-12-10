@@ -124,15 +124,18 @@ app/src/main/res/values-night/themes.xml        dark theme
 app/src/main/res/values/styles.xml              Btn.*, Tab, Card, Label text/button styles
 app/src/main/res/values/strings.xml
 app/src/main/res/drawable/*                     backgrounds, icons, launcher icon, widget_* (widget shapes)
-app/src/main/res/drawable-nodpi/vehicle_<type>_<colour>.webp  the body-type photos (sedan, SUV, pickup…) in each of
-                                                the 5 colours (white, black, grey, blue, red): 1008 × 672 (3:2),
-                                                three-quarter front view facing left, transparent, no shadow, all
-                                                framed the same (lowest wheel on y 578); generic cars, no real
-                                                make's look or badges
-app/src/main/res/drawable-nodpi/vehicle_top_<type>_<colour>.webp  the same cars from above (Home car map, Health,
-                                                sideways Dashboard): 600 × 1200 (1:2), nose up, centred,
-                                                transparent with a soft shadow baked in, all framed the same; the
-                                                engine and exhaust spots are set per type in Vehicles.kt
+car pictures (not in the app)                   the body-type photos (sedan, SUV, pickup…) in each of the 5 colours
+                                                (white, black, grey, blue, red), downloaded when the app opens (see
+                                                CarPictures.kt) from the public repo langf00rd/obd-reader-assets,
+                                                https://langf00rd.github.io/obd-reader-assets/cars/v1/. Side views
+                                                vehicle_<type>_<colour>.webp: 1008 × 672 (3:2), three-quarter front
+                                                view facing left, transparent, no shadow, all framed the same (lowest
+                                                wheel on y 578). Top views vehicle_top_<type>_<colour>.webp (Home car
+                                                map, Health, sideways Dashboard): 600 × 1200 (1:2), nose up, centred,
+                                                soft shadow baked in, all framed the same; the engine and exhaust
+                                                spots are set per type in Vehicles.kt. Generic cars, no real make's
+                                                look or badges. A published folder never changes: new pictures go in
+                                                cars/v2/ with the app pointed there
 app/src/main/res/font/manrope_*.ttf             the app font (Manrope Regular and SemiBold)
 app/src/main/assets/licenses/Manrope-OFL.txt    Manrope's licence (SIL OFL); must ship with the font
 app/src/main/java/com/obdreader/app/MainActivity.kt   screen host: navigation stack, nav bar, sheets, theme, ObdView callbacks
@@ -151,9 +154,12 @@ app/src/main/java/com/obdreader/app/DashboardViews.kt the Dashboard's custom vie
 app/src/main/java/com/obdreader/app/ScreensSetup.kt   first-time setup, choose car, My cars, add / edit car, save-this-car prompt
 app/src/main/java/com/obdreader/app/ScreensMore.kt    Connect, Profile, Units, Advanced, Tests, Trip, Recordings, Bridge, Log
 app/src/main/java/com/obdreader/app/ScreensHistory.kt History and saved-check screens
-app/src/main/java/com/obdreader/app/Vehicles.kt       body types (sedan, SUV, pickup…, with their pictures), the 5 car colours (CarColour) and
-                                                      each saved car's body type and colour, kept on the phone (the saved car itself has
-                                                      neither); CarPictures loads a picture at the size it's shown
+app/src/main/java/com/obdreader/app/Vehicles.kt       body types (sedan, SUV, pickup…, with their pictures' names), the 5 car colours (CarColour)
+                                                      and each saved car's body type and colour, kept on the phone (the saved car itself has
+                                                      neither)
+app/src/main/java/com/obdreader/app/CarPictures.kt    car pictures: CarPictureDownloads fetches the ones not on the phone yet when the app opens
+                                                      (this car's first) and keeps them outside backups; CarPictures loads one at the size it's
+                                                      shown, or a placeholder that fills itself in when it arrives
 app/src/main/java/com/obdreader/app/MakerLogos.kt     car makers' logos for the make picker and beside a car's name: res/drawable/logo_*.xml
                                                       (Simple Icons, CC0) and drawable-nodpi/logo_*.webp (Wikimedia Commons, white + alpha);
                                                       tinted to the theme; a make without one gets its first letter

@@ -21,8 +21,7 @@
             android:layout_gravity="start|top"
             android:adjustViewBounds="true"
             android:importantForAccessibility="no"
-            android:scaleType="fitStart"
-            android:src="@drawable/vehicle_sedan_white" />
+            android:scaleType="fitStart" />
 
         <ImageView
             android:id="@+id/w_dot"
