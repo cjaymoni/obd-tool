@@ -32,8 +32,8 @@ enum class CarColour(val label: String, val swatch: Int) {
     }
 }
 
-/** A body type's pictures, one per [CarColour], named [stem]_<colour> (see [CarPictureDownloads]). */
-class Pictures(private val stem: String) {
+/** A body type's pictures, one per [CarColour], named [stem]_<colour> (see [PictureDownloads]). */
+class ColourPictures(private val stem: String) {
     operator fun get(colour: CarColour): String = stem + "_" + colour.name.lowercase()
 }
 
@@ -42,7 +42,7 @@ class Pictures(private val stem: String) {
  * Every top picture is 1:2, nose up, centred and framed the same (with room for its soft shadow), so only how far
  * down the engine (halfway along the bonnet) and the exhaust (the rear bumper) are differs.
  */
-class TopView(val pictures: Pictures, engineY: Float, exhaustY: Float) {
+class TopView(val pictures: ColourPictures, engineY: Float, exhaustY: Float) {
     val engine = PicturePoint(0.5f, engineY)
     val exhaust = PicturePoint(0.5f, exhaustY)
 }
@@ -52,34 +52,34 @@ class TopView(val pictures: Pictures, engineY: Float, exhaustY: Float) {
  * the setup and the widget; 3:2, facing left) and from above ([top]: Health and the Dashboard).
  * The saved car itself ([Car]) has no body type, so the choice is kept on the phone, per car id.
  */
-enum class VehicleType(val label: String, val side: Pictures, val top: TopView) {
+enum class VehicleType(val label: String, val side: ColourPictures, val top: TopView) {
     SEDAN("Sedan",
-        Pictures("vehicle_sedan"),
-        TopView(Pictures("vehicle_top_sedan"), 0.17f, 0.92f)),
+        ColourPictures("vehicle_sedan"),
+        TopView(ColourPictures("vehicle_top_sedan"), 0.17f, 0.92f)),
     HATCHBACK("Hatchback",
-        Pictures("vehicle_hatchback"),
-        TopView(Pictures("vehicle_top_hatchback"), 0.18f, 0.90f)),
+        ColourPictures("vehicle_hatchback"),
+        TopView(ColourPictures("vehicle_top_hatchback"), 0.18f, 0.90f)),
     SUV("SUV",
-        Pictures("vehicle_suv"),
-        TopView(Pictures("vehicle_top_suv"), 0.17f, 0.92f)),
+        ColourPictures("vehicle_suv"),
+        TopView(ColourPictures("vehicle_top_suv"), 0.17f, 0.92f)),
     WAGON("Wagon",
-        Pictures("vehicle_wagon"),
-        TopView(Pictures("vehicle_top_wagon"), 0.16f, 0.92f)),
+        ColourPictures("vehicle_wagon"),
+        TopView(ColourPictures("vehicle_top_wagon"), 0.16f, 0.92f)),
     COUPE("Coupe",
-        Pictures("vehicle_coupe"),
-        TopView(Pictures("vehicle_top_coupe"), 0.18f, 0.92f)),
+        ColourPictures("vehicle_coupe"),
+        TopView(ColourPictures("vehicle_top_coupe"), 0.18f, 0.92f)),
     CONVERTIBLE("Convertible",
-        Pictures("vehicle_convertible"),
-        TopView(Pictures("vehicle_top_convertible"), 0.23f, 0.89f)),
+        ColourPictures("vehicle_convertible"),
+        TopView(ColourPictures("vehicle_top_convertible"), 0.23f, 0.89f)),
     MINIVAN("Minivan",
-        Pictures("vehicle_minivan"),
-        TopView(Pictures("vehicle_top_minivan"), 0.14f, 0.91f)),
+        ColourPictures("vehicle_minivan"),
+        TopView(ColourPictures("vehicle_top_minivan"), 0.14f, 0.91f)),
     PICKUP("Pickup",
-        Pictures("vehicle_pickup"),
-        TopView(Pictures("vehicle_top_pickup"), 0.16f, 0.92f)),
+        ColourPictures("vehicle_pickup"),
+        TopView(ColourPictures("vehicle_top_pickup"), 0.16f, 0.92f)),
     CARGO_VAN("Cargo van",
-        Pictures("vehicle_cargo_van"),
-        TopView(Pictures("vehicle_top_cargo_van"), 0.13f, 0.92f));
+        ColourPictures("vehicle_cargo_van"),
+        TopView(ColourPictures("vehicle_top_cargo_van"), 0.13f, 0.92f));
 
     companion object {
         val DEFAULT = SEDAN

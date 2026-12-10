@@ -126,7 +126,7 @@ app/src/main/res/values/strings.xml
 app/src/main/res/drawable/*                     backgrounds, icons, launcher icon, widget_* (widget shapes)
 car pictures (not in the app)                   the body-type photos (sedan, SUV, pickup…) in each of the 5 colours
                                                 (white, black, grey, blue, red), downloaded when the app opens (see
-                                                CarPictures.kt) from the public repo langf00rd/obd-reader-assets,
+                                                Pictures.kt) from the public repo langf00rd/obd-reader-assets,
                                                 https://langf00rd.github.io/obd-reader-assets/cars/v1/. Side views
                                                 vehicle_<type>_<colour>.webp: 1008 × 672 (3:2), three-quarter front
                                                 view facing left, transparent, no shadow, all framed the same (lowest
@@ -136,6 +136,10 @@ car pictures (not in the app)                   the body-type photos (sedan, SUV
                                                 spots are set per type in Vehicles.kt. Generic cars, no real make's
                                                 look or badges. A published folder never changes: new pictures go in
                                                 cars/v2/ with the app pointed there
+makers' logos (not in the app)                  logos/v1/logo_<make>.webp in the same repo, 128 × 128, white on
+                                                transparent (tinted in the app), downloaded with the car pictures; the
+                                                make → file list is in MakerLogos.kt. Fixed or new logos go in logos/v2/.
+                                                https://langf00rd.github.io/obd-reader-assets/ shows every picture and logo
 app/src/main/res/font/manrope_*.ttf             the app font (Manrope Regular and SemiBold)
 app/src/main/assets/licenses/Manrope-OFL.txt    Manrope's licence (SIL OFL); must ship with the font
 app/src/main/java/com/obdreader/app/MainActivity.kt   screen host: navigation stack, nav bar, sheets, theme, ObdView callbacks
@@ -157,12 +161,12 @@ app/src/main/java/com/obdreader/app/ScreensHistory.kt History and saved-check sc
 app/src/main/java/com/obdreader/app/Vehicles.kt       body types (sedan, SUV, pickup…, with their pictures' names), the 5 car colours (CarColour)
                                                       and each saved car's body type and colour, kept on the phone (the saved car itself has
                                                       neither)
-app/src/main/java/com/obdreader/app/CarPictures.kt    car pictures: CarPictureDownloads fetches the ones not on the phone yet when the app opens
-                                                      (this car's first) and keeps them outside backups; CarPictures loads one at the size it's
-                                                      shown, or a placeholder that fills itself in when it arrives
-app/src/main/java/com/obdreader/app/MakerLogos.kt     car makers' logos for the make picker and beside a car's name: res/drawable/logo_*.xml
-                                                      (Simple Icons, CC0) and drawable-nodpi/logo_*.webp (Wikimedia Commons, white + alpha);
-                                                      tinted to the theme; a make without one gets its first letter
+app/src/main/java/com/obdreader/app/Pictures.kt       car pictures and makers' logos: PictureDownloads fetches the ones not on the phone yet when
+                                                      the app opens (this car's first, then the logos) and keeps them outside backups; Pictures
+                                                      loads one at the size it's shown, or a placeholder that fills itself in when it arrives
+app/src/main/java/com/obdreader/app/MakerLogos.kt     car makers' logos for the make picker and beside a car's name: which make has which
+                                                      downloaded logo; tinted to the theme; a make without one (or before it arrives) gets its
+                                                      first letter
 app/src/main/java/com/obdreader/app/CarWidget.kt      home screen widget; reads the check history only, so it works with the app closed
 ```
 

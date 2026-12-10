@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- suzuki: Simple Icons (CC0 icon data); the logo is its maker's trademark, shown only to name the car's make -->
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
-    <path android:fillColor="#FFFFFFFF" android:pathData="M 17.369 19.995 C 13.51 22.39 12 24 12 24 L .105 15.705 s 5.003 -3.715 9.186 -.87 l 5.61 3.882 .683 -.453 L .106 7.321 s 2.226 -.65 6.524 -3.315 C 10.49 1.609 12 0 12 0 l 11.895 8.296 s -5.003 3.715 -9.187 .87 L 9.1 5.281 l -.683 .454 L 23.893 16.68 s -2.224 .649 -6.524 3.315 Z" />
-</vector>

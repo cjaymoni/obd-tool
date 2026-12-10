@@ -98,7 +98,7 @@ fun Ui.textButton(s: String, colorRes: Int = R.color.text, onClick: () -> Unit):
 
 /** A body type's picture from the side, in [colour] (a saved car's colour, or the one being picked). */
 fun Ui.vehicleImage(type: VehicleType, w: Int, h: Int, colour: CarColour = CarColour.DEFAULT): ImageView = ImageView(c).apply {
-    setImageDrawable(CarPictures.drawable(c, type.side[colour], widthPx = dp(w)))
+    setImageDrawable(Pictures.drawable(c, type.side[colour], widthPx = dp(w)))
     scaleType = ImageView.ScaleType.FIT_CENTER
     adjustViewBounds = false
     layoutParams = LinearLayout.LayoutParams(dp(w), dp(h))
@@ -306,13 +306,13 @@ class VehicleTypeScreen(
         val tiles = mutableMapOf<VehicleType, LinearLayout>()
         val swatches = mutableMapOf<CarColour, View>()
         fun paintStage() {
-            stagePicture.setImageDrawable(CarPictures.drawable(c, picked.side[colour]))
+            stagePicture.setImageDrawable(Pictures.drawable(c, picked.side[colour]))
             stageLabel.text = picked.label
         }
         fun paintTiles() {
             tiles.forEach { (t, v) ->
                 paintTile(v, t == picked)
-                (v.getChildAt(0) as ImageView).setImageDrawable(CarPictures.drawable(c, t.side[colour], widthPx = dp(84)))
+                (v.getChildAt(0) as ImageView).setImageDrawable(Pictures.drawable(c, t.side[colour], widthPx = dp(84)))
             }
             swatches.forEach { (col, v) -> paintSwatch(v, col.swatch, col == colour) }
         }

@@ -596,7 +596,7 @@ class HomeScreen(a: MainActivity) : Screen(a) {
         add(FrameLayout(c).apply {
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
             addView(ImageView(c).apply {
-                setImageDrawable(CarPictures.drawable(c, top.pictures[Vehicles.currentColour(c)]))
+                setImageDrawable(Pictures.drawable(c, top.pictures[Vehicles.currentColour(c)]))
                 scaleType = ImageView.ScaleType.FIT_XY
                 alpha = 0.45f
             }, FrameLayout.LayoutParams(dp(120), dp(240), Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(8) })
@@ -647,7 +647,7 @@ class HomeScreen(a: MainActivity) : Screen(a) {
     private fun Ui.carMap(parts: List<CarStatus.PartStatus>): View {
         val type = Vehicles.current(c)
         val top = type.top
-        val picture = CarPictures.drawable(c, top.pictures[Vehicles.currentColour(c)])
+        val picture = Pictures.drawable(c, top.pictures[Vehicles.currentColour(c)])
         val map = CarMapView(c, picture)
         fun part(p: CarStatus.Part) = parts.first { it.part == p }
         val engine = part(CarStatus.Part.ENGINE); val exhaust = part(CarStatus.Part.EXHAUST)
