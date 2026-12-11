@@ -76,6 +76,14 @@ object Motion {
         }
     }
 
+    /** Slides in from the right as it fades in (Home's car when there are no issues). */
+    fun slideIn(v: View, delay: Long = 60) {
+        if (!enabled) return
+        v.alpha = 0f
+        v.translationX = 20 * v.resources.displayMetrics.density
+        v.animate().alpha(1f).translationX(0f).setStartDelay(delay).setDuration(600).setInterpolator(settle).start()
+    }
+
     /** Grows a bar from its left edge (status segments). */
     fun growIn(v: View, delay: Long) {
         if (!enabled) return

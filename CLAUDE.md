@@ -9,9 +9,11 @@ share the adapter with a laptop over Wi-Fi (the "bridge").
 **On screen now (4 tabs: Home, Health, History, Profile)**
 - **First-time setup:** welcome, body type (sedan, SUV, pickup…), the car's make, model and year,
   connecting the adapter, and a first check. The car details and the adapter can be skipped.
-- **Home:** the car's name (tap to switch car) and picture with tags on problem spots, Live view
-  and Dashboard buttons, overall status (issues count) with "Run diagnostics" (scans codes), battery
-  and engine-temperature tiles, the top warnings, driving alert banners, auto-connect notes.
+- **Home:** the car's name (tap to switch car), driving alert banners, auto-connect notes, then the
+  car from above with a pill on each part that has issues (its count and name), or, with no issues,
+  the car from the side and "No issues found"; overall status (issues count) with "Run diagnostics"
+  (scans codes), Live view and Dashboard buttons, reading tiles, and the car's areas with "See all N
+  issues" above them.
 - **Health:** the car's areas (engine, battery and charging, engine temperature, engine
   performance, emissions readiness), each opening a detail screen; warning codes with
   plain-English meanings, freeze frame, and clearing codes behind the safety warning.

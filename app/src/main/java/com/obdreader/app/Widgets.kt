@@ -469,34 +469,32 @@ class HotspotCarView(
 }
 
 /**
- * Home's car map: the car from above with a dot on each part and that part's card at the side, joined by a line
- * that bends at right angles. Laid out in the design's frame: the car 179 × 358 dp, centred, 8 dp from the top, in
- * a map [MAP_H] tall; cards 12 dp in from the edges. On a narrower phone the car stays centred and the cards keep
- * to the edges, so they overlap the car's sides a little more.
+ * Home's car map: the car from above with a small dot on each part that has issues, and that part's pill at the
+ * side, joined by a dashed line. Laid out in the design's frame: the car 160 × 320 dp, centred, 20 dp from the top,
+ * in a map [MAP_H] tall; pills 12 dp in from the edges. A pill sits level with its dot, or under it when it would
+ * otherwise reach the dot (a long name, a dot near the car's side, a narrow phone or a large font).
  */
 class CarMapView(context: Context, private val picture: Drawable) : FrameLayout(context) {
     init { picture.callback = this }  // so a picture still downloading redraws the map when it arrives
     override fun verifyDrawable(who: Drawable) = who === picture || super.verifyDrawable(who)
 
-    /** How a part's line runs to its card: straight across, up to a card at the top, or down to a card at the bottom. */
-    enum class Route { ACROSS, UP, DOWN }
-
-    /** One part: its spot as fractions of the picture, which side its card is on, and the line's route and colour. */
-    class Spot(val fx: Float, val fy: Float, val right: Boolean, val route: Route, val color: Int, val halo: Int, val card: View)
+    /** One part: its spot as fractions of the picture, which side its pill is on, its colour and the pill. */
+    class Spot(val fx: Float, val fy: Float, val right: Boolean, val color: Int, val pill: View) {
+        internal var below = false
+    }
 
     private val d = resources.displayMetrics.density
     private val spots = mutableListOf<Spot>()
     private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE; strokeWidth = 1.5f * d; strokeCap = Paint.Cap.ROUND
-        pathEffect = android.graphics.CornerPathEffect(8 * d)
+        pathEffect = android.graphics.DashPathEffect(floatArrayOf(3 * d, 4 * d), 0f)
     }
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val ring = context.getColor(R.color.surface)
-    private val path = android.graphics.Path()
+    private val path = Path()
 
     init { setWillNotDraw(false) }
 
-    fun add(spot: Spot) { spots += spot; addView(spot.card, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT)) }
+    fun add(spot: Spot) { spots += spot; addView(spot.pill, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT)) }
 
     private val carW get() = CAR_W * d
     private val carLeft get() = (width - carW) / 2f
@@ -505,22 +503,21 @@ class CarMapView(context: Context, private val picture: Drawable) : FrameLayout(
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val w = MeasureSpec.getSize(widthMeasureSpec)
-        val cardSpec = MeasureSpec.makeMeasureSpec((w * 0.42f).toInt(), MeasureSpec.AT_MOST)
-        spots.forEach { it.card.measure(cardSpec, MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)) }
+        val pillSpec = MeasureSpec.makeMeasureSpec((w - 2 * EDGE * d).toInt().coerceAtLeast(0), MeasureSpec.AT_MOST)
+        spots.forEach { it.pill.measure(pillSpec, MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)) }
         setMeasuredDimension(w, (MAP_H * d).toInt())
     }
 
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
         val edge = (EDGE * d).toInt()
         spots.forEach { s ->
-            val c = s.card
-            val top = when (s.route) {
-                Route.ACROSS -> (spotY(s) - c.measuredHeight / 2f).toInt()
-                Route.UP -> 0
-                Route.DOWN -> height - c.measuredHeight - (6 * d).toInt()
-            }.coerceIn(0, (height - c.measuredHeight).coerceAtLeast(0))
-            val left = if (s.right) width - edge - c.measuredWidth else edge
-            c.layout(left, top, left + c.measuredWidth, top + c.measuredHeight)
+            val p = s.pill
+            val x = spotX(s); val y = spotY(s)
+            val left = if (s.right) width - edge - p.measuredWidth else edge
+            s.below = if (s.right) left < x + CLEAR * d else left + p.measuredWidth > x - CLEAR * d
+            val top = (if (s.below) y + BELOW * d else y - p.measuredHeight / 2f).toInt()
+                .coerceIn(0, (height - p.measuredHeight).coerceAtLeast(0))
+            p.layout(left, top, left + p.measuredWidth, top + p.measuredHeight)
         }
     }
 
@@ -528,37 +525,41 @@ class CarMapView(context: Context, private val picture: Drawable) : FrameLayout(
         val top = CAR_TOP * d
         picture.setBounds(carLeft.toInt(), top.toInt(), (carLeft + carW).toInt(), (top + CAR_H * d).toInt())
         picture.draw(canvas)
-        val halo = HALO / 2f * d
+        val gap = (DOT / 2f + 4) * d
+        // each line starts just off its dot and ends under its pill, which hides the end
         spots.forEach { s ->
             val x = spotX(s); val y = spotY(s)
-            val c = s.card
-            // each line starts under its card (hidden by it) and stops at the halo's edge
-            val under = if (s.right) c.left + 46 * d else c.right - 46 * d
+            val p = s.pill
             path.reset()
-            when (s.route) {
-                Route.ACROSS -> { path.moveTo(under, y); path.lineTo(if (s.right) x + halo else x - halo, y) }
-                Route.UP -> { val cy = (c.top + c.bottom) / 2f; path.moveTo(under, cy); path.lineTo(x, cy); path.lineTo(x, y - halo) }
-                Route.DOWN -> { val bend = if (s.right) c.left + 40 * d else c.left + 40 * d
-                    path.moveTo(if (s.right) x + halo else x - halo, y); path.lineTo(bend, y); path.lineTo(bend, c.top + 8 * d) }
+            if (!s.below) {
+                path.moveTo(if (s.right) x + gap else x - gap, y)
+                path.lineTo(if (s.right) p.left + PILL_END * d else p.right - PILL_END * d, y)
+            } else if (x > p.left && x < p.right) {
+                path.moveTo(x, y + gap); path.lineTo(x, p.top + 2 * d)
+            } else {
+                // the pill is under the dot but not across it: down to its middle, then across into it
+                val cy = (p.top + p.bottom) / 2f
+                path.moveTo(x, y + gap); path.lineTo(x, cy)
+                path.lineTo(if (s.right) p.left + PILL_END * d else p.right - PILL_END * d, cy)
             }
             line.color = s.color
             canvas.drawPath(path, line)
         }
-        // dots last, over the lines: the halo, then the dot with a ring in the card colour
-        spots.forEach { s ->
-            val x = spotX(s); val y = spotY(s)
-            fill.color = s.halo; canvas.drawCircle(x, y, halo, fill)
-            fill.color = ring; canvas.drawCircle(x, y, 7 * d, fill)
-            fill.color = s.color; canvas.drawCircle(x, y, 5 * d, fill)
-        }
+        spots.forEach { s -> fill.color = s.color; canvas.drawCircle(spotX(s), spotY(s), DOT / 2f * d, fill) }
     }
 
     companion object {
-        const val CAR_W = 179f
-        const val CAR_H = 358f
-        const val CAR_TOP = 8f
-        const val MAP_H = 384f
+        const val CAR_W = 160f
+        const val CAR_H = 320f
+        const val CAR_TOP = 20f
+        const val MAP_H = 360f
         const val EDGE = 12f
-        const val HALO = 24f
+        const val DOT = 8f
+        /** Space kept between a level pill and its dot; closer than this and the pill goes under the dot. */
+        const val CLEAR = 12f
+        /** How far under its dot a pill's top sits when it goes under it. */
+        const val BELOW = 28f
+        /** How far a line runs under its pill. */
+        const val PILL_END = 24f
     }
 }
