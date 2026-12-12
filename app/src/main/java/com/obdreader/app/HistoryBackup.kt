@@ -146,7 +146,7 @@ object HistoryBackup {
      * @throws BackupFormatException when the file as a whole isn't a history file this version understands.
      */
     fun decode(text: String, nowMs: Long, source: Source = Source.IMPORT): Decoded {
-        val notBackup = "This file isn't an OBD Reader history backup."
+        val notBackup = "This file isn't a mobilemek history backup."
         if (nestingDepth(text) > MAX_DEPTH) throw BackupFormatException(notBackup)
         val root = try {
             JSONObject(text)

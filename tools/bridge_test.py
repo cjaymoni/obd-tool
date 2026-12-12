@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Test the OBD Reader Wi-Fi bridge from a laptop (no extra packages needed).
+Test the mobilemek Wi-Fi bridge from a laptop (no extra packages needed).
 
     python3 tools/bridge_test.py 192.168.1.23          # one-off check
     python3 tools/bridge_test.py 192.168.1.23 --live   # stream RPM / speed / coolant
