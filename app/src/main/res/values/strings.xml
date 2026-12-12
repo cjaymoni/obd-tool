@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">OBD Reader</string>
+    <string name="app_name">mobilemek</string>
     <!-- Published on Notion; the same links go in the Play Console listing -->
     <string name="privacy_url" translatable="false">https://langfordship.notion.site/OBD-Reader-Privacy-Policy-42fd6fc42a6780b1bf4bead6837a39a4</string>
     <string name="terms_url" translatable="false">https://langfordship.notion.site/OBD-Reader-Terms-Conditions-42fd6fc42a6780a5a085c611277c4faa</string>

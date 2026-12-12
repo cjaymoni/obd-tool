@@ -124,7 +124,7 @@ class LiveScreen(a: MainActivity) : Screen(a) {
             add(page {
                 if (!connected) {
                     add(notice("Connect your adapter to see live readings.", R.color.blue_text, R.color.blue_bg, R.drawable.ic_info))
-                    add(button("Connect adapter", iconRes = R.drawable.ic_bluetooth) { a.push(ConnectScreen(a)) })
+                    add(button("Connect adapter", Ui.Btn.BRAND, iconRes = R.drawable.ic_bluetooth) { a.push(ConnectScreen(a)) })
                     return@page
                 }
                 add(text("Live view", 20f, weight = Ui.Weight.MEDIUM).apply { letterSpacing = -0.01f; setPadding(dp(8), 0, dp(8), 0) })

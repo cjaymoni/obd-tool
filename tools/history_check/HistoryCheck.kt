@@ -51,7 +51,7 @@ fun main() {
     }
 
     // ---- files that aren't backups
-    check("refuses: not JSON", refuses("hello", expect = "isn't an OBD Reader history backup"))
+    check("refuses: not JSON", refuses("hello", expect = "isn't a mobilemek history backup"))
     check("refuses: an empty file", refuses(""))
     check("refuses: a JSON list", refuses("[1,2,3]"))
     check("refuses: another app's JSON", refuses("""{"format":"something-else","checks":[]}"""))

@@ -228,7 +228,7 @@ class WelcomeScreen(a: MainActivity) : Screen(a), FullBleed {
         (bars ?: SystemBars(a).also { bars = it }).paint(color(R.color.photo_ground), darkIcons = false)
         val brand = hbox(10) {
             gravity = Gravity.CENTER
-            add(iconTile(R.drawable.ic_pulse, R.color.on_brand, color(R.color.brand), size = 32, iconSize = 20, radius = 10f))
+            add(iconTile(R.drawable.ic_logo, R.color.on_brand, color(R.color.brand), size = 32, iconSize = 24, radius = 10f))
             add(text(c.getString(R.string.app_name), 18f, R.color.on_photo, Ui.Weight.MEDIUM, maxLines = 1))
         }
         val words = vbox(16) {

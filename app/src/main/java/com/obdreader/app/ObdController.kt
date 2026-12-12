@@ -1517,7 +1517,7 @@ object ObdController {
                     screen = { line -> emit { it.onMessage(line) } })
                 // read before any reset, which may clear the car's details
                 val intro = listOf(
-                    "OBD Reader extra-data probe, " + SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(started),
+                    "mobilemek extra-data probe, " + SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(started),
                     "VIN: ${Session.vin}", "Adapter: ${l.elmVersion}, protocol ${l.protocol}",
                     "Read-only requests (Mode 21 and 22) to the engine (7E0) and gearbox (7E1).")
                 val ours = Session.link === l
@@ -1588,7 +1588,7 @@ object ObdController {
         return Intent(Intent.ACTION_SEND_MULTIPLE).apply {
             type = "*/*"
             putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(files.map { RecordingsProvider.probeUriFor(ctx, it) }))
-            putExtra(Intent.EXTRA_SUBJECT, "OBD Reader extra-data probe")
+            putExtra(Intent.EXTRA_SUBJECT, "mobilemek extra-data probe")
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
     }
@@ -2016,14 +2016,14 @@ object ObdController {
         return try {
             val dir = RecordingsProvider.exportsDir(ctx)
             dir.listFiles()?.forEach { it.delete() } // only the latest export is kept
-            val base = "obd-history-" + SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(Date())
+            val base = "mobilemek-history-" + SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(Date())
             val json = File(dir, "$base.json").apply { writeText(CheckHistory.exportJson(ctx)) }
             val csv = File(dir, "$base.csv").apply { writeText(CheckHistory.exportCsv(ctx)) }
             Intent(Intent.ACTION_SEND_MULTIPLE).apply {
                 type = "*/*" // one .json and one .csv: no narrower type covers both
                 putParcelableArrayListExtra(Intent.EXTRA_STREAM,
                     arrayListOf(RecordingsProvider.exportUriFor(ctx, json), RecordingsProvider.exportUriFor(ctx, csv)))
-                putExtra(Intent.EXTRA_SUBJECT, "OBD Reader check history")
+                putExtra(Intent.EXTRA_SUBJECT, "mobilemek check history")
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
         } catch (e: IOException) {

@@ -1,4 +1,4 @@
-# OBD Reader — guide for agents working on the UI
+# mobilemek — guide for agents working on the UI
 
 Android app (Kotlin) that talks to an ELM327 OBD-II adapter over Bluetooth (Classic or LE), Wi-Fi or USB and shows
 live engine data, fault codes, freeze frame, readiness monitors and vehicle info. It can also
@@ -514,7 +514,7 @@ means the files couldn't be written (an `onMessage` says why). To import, start
 kept, but the history holds at most 500, so importing a large backup can remove the phone's own
 oldest checks (the result message says how many). Then it calls `onHistoryChanged()` if any check
 or code clear was added and always `onMessage(text)` with a one-line result ("Imported 12 checks
-(3 already on this phone).") or the reason it failed ("This file isn't an OBD Reader history
+(3 already on this phone).") or the reason it failed ("This file isn't a mobilemek history
 backup."). Show that text as is. Only the `.json` file can be imported; the `.csv` is for reading.
 Both files contain the car's VIN and the time of every check (demo checks included): say so where
 the user exports, since they may send the file to someone. The developer menu has Export and

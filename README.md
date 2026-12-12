@@ -1,4 +1,4 @@
-# OBD Reader: an Android app for ELM327 Bluetooth adapters
+# mobilemek: an Android app for ELM327 Bluetooth adapters
 
 This app connects to a Bluetooth Classic ELM327 adapter (the blue and orange "ELM 327 Interface" dongle) and lets you:
 

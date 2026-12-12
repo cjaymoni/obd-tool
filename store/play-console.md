@@ -1,4 +1,4 @@
-# OBD Reader: Google Play Console answers
+# mobilemek: Google Play Console answers
 
 Everything to paste or pick in Play Console, in the order the console asks for it.
 The images are in `store/graphics/`.
@@ -14,7 +14,7 @@ Both pages also open from the app: Profile → Privacy policy / Terms of use.
 
 | Field | Answer |
 |---|---|
-| App name | OBD Reader |
+| App name | mobilemek |
 | Default language | English (United Kingdom) – en-GB |
 | App or game | App |
 | Free or paid | Free (you can't switch a free app to paid later) |
@@ -22,7 +22,7 @@ Both pages also open from the app: Profile → Privacy policy / Terms of use.
 
 ## Store listing
 
-**App name** (30 max): `OBD Reader`
+**App name** (30 max): `mobilemek`
 
 **Short description** (80 max):
 
@@ -33,7 +33,7 @@ See what your car's warning lights mean, in plain English, with an OBD adapter.
 **Full description** (4000 max):
 
 ```
-Plug a small OBD-II adapter into your car and OBD Reader tells you what's going on, in words you don't need a mechanic to understand.
+Plug a small OBD-II adapter into your car and mobilemek tells you what's going on, in words you don't need a mechanic to understand.
 
 WARNING LIGHTS EXPLAINED
 Tap Check my car and see every warning code your car has saved, what it means, and how urgent it is: fine to keep driving, check soon, or see a mechanic today. The app shows which part of the car each problem is in.
@@ -61,7 +61,7 @@ No account, no ads, no tracking. Everything stays on your phone.
 WHAT YOU NEED
 An ELM327-compatible OBD-II adapter (Bluetooth, Bluetooth LE or Wi-Fi), sold separately. Works with most petrol cars from 2001, diesels from 2004 and US cars from 1996.
 
-OBD Reader helps you understand your car. It doesn't replace a mechanic: ask one before you replace parts.
+mobilemek helps you understand your car. It doesn't replace a mechanic: ask one before you replace parts.
 ```
 
 **Graphics**
@@ -119,7 +119,7 @@ No login is needed. To try every screen without a car or adapter: open the adapt
 - Description:
 
 ```
-OBD Reader connects to an OBD-II adapter that the user plugs into their car (Bluetooth or Wi-Fi). While connected, a foreground service keeps that connection open so the app can keep reading engine data and warn the driver about an overheating engine, a battery that isn't charging, or a new fault code, even when the screen is off. The service starts only after the user connects to an adapter, shows an ongoing notification, and stops when they disconnect.
+mobilemek connects to an OBD-II adapter that the user plugs into their car (Bluetooth or Wi-Fi). While connected, a foreground service keeps that connection open so the app can keep reading engine data and warn the driver about an overheating engine, a battery that isn't charging, or a new fault code, even when the screen is off. The service starts only after the user connects to an adapter, shows an ongoing notification, and stops when they disconnect.
 ```
 
 - Impact if deferred or interrupted: driving alerts would stop and the adapter would disconnect.

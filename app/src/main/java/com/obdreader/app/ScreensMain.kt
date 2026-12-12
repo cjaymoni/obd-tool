@@ -616,7 +616,7 @@ class HomeScreen(a: MainActivity) : Screen(a) {
             add(driveButtons()).gapAbove(dp(12))
         } else {
             add(listCard(CONNECT_STEPS.mapIndexed { i, s -> stepRow(i + 1, s) })).gapAbove(dp(20))
-            add(button("Connect adapter", iconRes = R.drawable.ic_bluetooth) { a.push(ConnectScreen(a)) }).gapAbove(dp(16))
+            add(button("Connect adapter", Ui.Btn.BRAND, iconRes = R.drawable.ic_bluetooth) { a.push(ConnectScreen(a)) }).gapAbove(dp(16))
         }
     }
 
@@ -1222,7 +1222,7 @@ class CodesScreen(a: MainActivity) : Screen(a) {
                                 gravity = Gravity.CENTER; setPadding(dp(8), 0, dp(8), 0)
                             })
                         }
-                    } else add(button("Connect adapter", iconRes = R.drawable.ic_bluetooth) { a.push(ConnectScreen(a)) })
+                    } else add(button("Connect adapter", Ui.Btn.BRAND, iconRes = R.drawable.ic_bluetooth) { a.push(ConnectScreen(a)) })
                 })
             })
         }
@@ -1310,7 +1310,7 @@ class AllCodesScreen(a: MainActivity) : Screen(a) {
                         })
                     }
                 })
-                else add(button("Connect adapter", iconRes = R.drawable.ic_bluetooth) { a.push(ConnectScreen(a)) })
+                else add(button("Connect adapter", Ui.Btn.BRAND, iconRes = R.drawable.ic_bluetooth) { a.push(ConnectScreen(a)) })
             })
         }
     }

@@ -345,7 +345,7 @@ class HistoryScreen(a: MainActivity) : Screen(a) {
         add(vbox(8) {
             if (a.ctl.state == ObdController.State.CONNECTED) add(button(if (a.checking) "Checking…" else "Run diagnostics", Ui.Btn.BRAND, iconRes = R.drawable.ic_diagnostics) {
                 a.checkCar()
-            }) else add(button("Connect adapter", iconRes = R.drawable.ic_bluetooth) { a.push(ConnectScreen(a)) })
+            }) else add(button("Connect adapter", Ui.Btn.BRAND, iconRes = R.drawable.ic_bluetooth) { a.push(ConnectScreen(a)) })
             if (restore) {
                 add(button("Restore from a backup", Ui.Btn.GHOST, R.drawable.ic_download) { a.importHistory() })
                 add(note("New phone? Restore brings your saved checks and cars across.").apply {

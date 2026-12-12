@@ -161,7 +161,7 @@ class ObdService : Service() {
 
         return Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_engine)
-            .setContentTitle("OBD Reader · ${Session.link?.elmVersion ?: "connected"}")
+            .setContentTitle("mobilemek · ${Session.link?.elmVersion ?: "connected"}")
             .setContentText(text)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
