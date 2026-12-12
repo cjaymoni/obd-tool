@@ -86,7 +86,7 @@ class ConnectScreen(a: MainActivity, private val onboarding: Boolean = false) : 
             add(note("Works with most cars from 2001 (diesel: 2004, US cars: 1996).").apply { setPadding(dp(8), 0, dp(8), 0) })
         }, actions = {
             if (best != null && state == State.OFFLINE && showList) a.ctl.deviceName(best).let { name ->
-                add(button("Connect to $name") { attempt(name) { a.connectDevice(best) } })
+                add(button("Connect to $name", Ui.Btn.BRAND) { attempt(name) { a.connectDevice(best) } })
             }
             // the demo car lives here only (not in first-time setup or Profile); while it runs, a way out
             if (Session.isDemo && state != State.OFFLINE) add(textButton("Stop the demo car") { a.ctl.disconnect() })
@@ -250,7 +250,7 @@ class ConnectScreen(a: MainActivity, private val onboarding: Boolean = false) : 
                 add(error)
                 add(note("Most adapters use ${WifiAddress.DEFAULT}. Only change it if your manual says so."))
             })
-            add(button("Connect") {
+            add(button("Connect", Ui.Btn.BRAND) {
                 val address = WifiAddress.parse(input.text.toString())
                 if (address == null) {
                     error.text = "That isn't an address. Try one like ${WifiAddress.DEFAULT}."
