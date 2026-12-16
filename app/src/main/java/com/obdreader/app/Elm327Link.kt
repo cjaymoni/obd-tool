@@ -138,6 +138,12 @@ abstract class Elm327Link(protected val log: (String) -> Unit) : ObdLink {
         protocol = readProtocol() ?: UNKNOWN_PROTOCOL.also {
             log("Couldn't read which protocol the car uses (ATDPN): treated as unknown, so as not CAN, until it reconnects")
         }
+        if (usesObdOnUds && !isCan) {
+            // OBD on UDS runs on ISO 15765-4 CAN only (and the app reads its answers as CAN frames)
+            log("A 22 F400 answer came on protocol $protocol, which isn't CAN: not taken as OBD on UDS")
+            // only reachable when the search had found a protocol (the probes set CAN ones), so the car did answer
+            usesObdOnUds = false
+        }
         // the faster timing is checked with 0100, which an OBD-on-UDS car doesn't answer
         if (!usesObdOnUds && AdapterChip.timingFor(firmware) == AdapterChip.TIMING_FAST) useFastTiming(AdapterChip.answeringComputers(r))
         adapterInfo?.let { log(it.summary) }

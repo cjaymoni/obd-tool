@@ -1338,7 +1338,8 @@ object ObdController {
      */
     private fun readDtcsByModule(l: ObdLink): List<Dtc> {
         // OBD on UDS: service 19's answers say which computer sent each code and keep its failure type
-        if (l.usesObdOnUds) return withHeaders(l) { ObdOnUds.readEmissionCodes({ cmd, timeout -> l.send(cmd, timeout) }, l.is29bit) }
+        // (an answer it can't read throws: the scan fails with a log line instead of saving "no codes")
+        if (l.usesObdOnUds) return withHeaders(l) { ObdOnUds.readEmissionCodes({ cmd, timeout -> l.send(cmd, timeout) }, l.is29bit, Session::log) }
         val modes = listOf(Triple("03", 0x43, Dtc.Kind.STORED), Triple("07", 0x47, Dtc.Kind.PENDING),
             Triple("0A", 0x4A, Dtc.Kind.PERMANENT))
         try {

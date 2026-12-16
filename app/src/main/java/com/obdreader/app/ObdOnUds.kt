@@ -40,7 +40,8 @@ object ObdOnUds {
     /** ISO 15765-4's protocols as ELM327 numbers: 11-bit 500 kbit/s (most cars), 29-bit 500, 11-bit 250, 29-bit 250. */
     private val CAN_PROTOCOLS = listOf("6", "7", "8", "9")
     private const val AUTO_PROTOCOL = "ATSP0"
-    private const val PROBE_TIMEOUT_MS = 3_000L
+    /** The adapter ends a missing answer itself (NO DATA, CAN ERROR) well within this; it only bounds a hung one. */
+    private const val PROBE_TIMEOUT_MS = 1_500L
     private const val SETTING_TIMEOUT_MS = 1_000L
     private const val CODES_TIMEOUT_MS = 6_000L
     private const val NO_DATA = "NO DATA"
@@ -198,28 +199,48 @@ object ObdOnUds {
     /**
      * The codes of [kind] in [raw], a reply read with headers on to the request for that kind, each tagged with the
      * computer that sent it and keeping its failure type and status. Cut-off answers are left out.
+     * @return null when computers answered (not with a refusal) but no answer could be read: "no codes" would be a
+     *   false all-clear. Each answer that can't be read is logged with its bytes.
      */
-    fun codesFrom(raw: String, kind: Dtc.Kind, is29bit: Boolean): List<Dtc> =
+    fun codesFrom(raw: String, kind: Dtc.Kind, is29bit: Boolean, log: (String) -> Unit = {}): List<Dtc>? {
         // by address: interleaved multi-frame answers end in any order
-        Diagnostics.messages(raw, isCan = true, is29bit = is29bit).filter { it.complete }.sortedBy { it.header }.flatMap { m ->
+        val messages = Diagnostics.messages(raw, isCan = true, is29bit = is29bit).sortedBy { it.header }
+        val answers = messages.filter { it.data.isNotEmpty() && it.data[0] != NEGATIVE_REPLY }
+        var readable = 0
+        val codes = answers.flatMap { m ->
+            val records = if (m.complete) codeRecords(m.data) else null
+            if (records == null) {
+                log("OBD on UDS: ${kind.name.lowercase()} code answer from ${m.header} not understood" +
+                    "${if (m.complete) "" else " (cut off)"}: ${m.data.joinToString("") { "%02X".format(it) }}")
+                return@flatMap emptyList()
+            }
+            readable++
             val module = Diagnostics.moduleName(m.header, isCan = true, is29bit = is29bit)
-            codeRecords(m.data).orEmpty().filter { r -> kind == Dtc.Kind.PERMANENT || r.status and statusMask(kind) != 0 }
-                .mapNotNull { r ->
-                    val code = r.code ?: return@mapNotNull null
-                    Dtc(code, kind, module, address = m.header, failureType = r.failureType, status = r.status)
-                }
+            records.filter { r -> kind == Dtc.Kind.PERMANENT || r.status and statusMask(kind) != 0 }.mapNotNull { r ->
+                val code = r.code ?: return@mapNotNull null
+                Dtc(code, kind, module, address = m.header, failureType = r.failureType, status = r.status)
+            }
         }.distinct()
+        return if (answers.isNotEmpty() && readable == 0) null else codes
+    }
 
     private fun statusMask(kind: Dtc.Kind) = if (kind == Dtc.Kind.STORED) STATUS_CONFIRMED else STATUS_PENDING
 
     /**
      * Stored, pending and permanent codes of an OBD-on-UDS car with their failure types, like the classic scan's
      * Mode 03 / 07 / 0A. [send] must reach the car as it is (not translated) with headers on.
+     * @throws Unreadable when the car answered one of the requests but no answer could be read (see [codesFrom]),
+     *   so a scan isn't taken (and saved) as "no codes".
      */
-    fun readEmissionCodes(send: (String, Long) -> String, is29bit: Boolean): List<Dtc> =
+    fun readEmissionCodes(send: (String, Long) -> String, is29bit: Boolean, log: (String) -> Unit = {}): List<Dtc> =
         listOf(CONFIRMED_CODES_REQUEST to Dtc.Kind.STORED, PENDING_CODES_REQUEST to Dtc.Kind.PENDING,
             PERMANENT_CODES_REQUEST to Dtc.Kind.PERMANENT)
-            .flatMap { (request, kind) -> codesFrom(send(request, CODES_TIMEOUT_MS), kind, is29bit) }
+            .flatMap { (request, kind) ->
+                codesFrom(send(request, CODES_TIMEOUT_MS), kind, is29bit, log) ?: throw Unreadable(request)
+            }
+
+    /** The car answered [request] in a way the app can't read (the Log tab has the bytes). */
+    class Unreadable(request: String) : IllegalStateException("The car's answer to $request couldn't be read (OBD on UDS)")
 
     // ------------------------------------------------------------------ translating replies
 
@@ -319,7 +340,11 @@ object ObdOnUds {
      */
     internal fun classicReply(raw: String, t: Route.Translated, headers: Boolean, spaces: Boolean, is29bit: Boolean): String {
         val answers = answersIn(raw, headers, is29bit).mapNotNull { a -> classic(a.data, t)?.let { a.header to it } }
-        if (answers.isEmpty()) return if (ObdParser.isError(raw)) raw.trim() else NO_DATA
+        if (answers.isEmpty()) {
+            if (ObdParser.isError(raw)) return raw.trim()
+            // a restart banner or "LV RESET" after a stray fragment must still be seen (VinAutoRead.restartIn)
+            return (listOf(NO_DATA) + adapterNotices(raw)).joinToString("\r")
+        }
         return (elmLines(answers, spaces) + adapterNotices(raw)).joinToString("\r")
     }
 

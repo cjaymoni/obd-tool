@@ -189,6 +189,8 @@ private fun translationChecks() {
     check("no answer is NO DATA", l.send("0111") == "NO DATA")
     check("an adapter error passes as it came", l.send("010D") == "BUFFER FULL")
     check("the adapter's notices are kept after the answer (a restart is still seen)", l.send("0110") == "411001\rLV RESET")
+    val rebooted = ObdOnUds.Link(FakeCar(mapOf("22F802" to "4D383236\rELM327 v1.5"))) {}.send("0902")
+    check("a restart banner after a stray fragment is kept with NO DATA", rebooted.startsWith("NO DATA") && rebooted.contains("ELM327 v1.5"))
     check("F401: light and code count as from 0101", CodeCheck.milFrom(l.send("0101")) == Pair(true, 2))
     check("F401: readiness as from 0101", Readiness.read(l)?.first == false && Readiness.read(l)?.second?.isNotEmpty() == true)
 
@@ -248,7 +250,7 @@ private fun translationChecks() {
 // ---------------------------------------------------------------- codes with their failure types
 
 private fun emissionCodeChecks() {
-    val stored = ObdOnUds.codesFrom(CONFIRMED_ON, Dtc.Kind.STORED, false)
+    val stored = ObdOnUds.codesFrom(CONFIRMED_ON, Dtc.Kind.STORED, false).orEmpty()
     check("stored codes from two computers answering at once, interleaved frames",
         stored.map { it.code } == listOf("P0301", "P0420", "P0700"))
     check("each keeps its failure type and status", stored.map { it.failureType to it.status } == listOf(0 to 0x89, 0x11 to 0x08, 0 to 0x08))
@@ -257,17 +259,29 @@ private fun emissionCodeChecks() {
     check("the warning light bit reads as with every computer's codes", stored.map { it.warningLightOn } == listOf(true, false, false))
     check("still the emissions scan (source OBD), the system from the computer",
         stored.all { it.source == Dtc.Source.OBD } && stored.last().system == Dtc.System.TRANSMISSION)
-    val pending = ObdOnUds.codesFrom(PENDING_ON, Dtc.Kind.PENDING, false)
+    val pending = ObdOnUds.codesFrom(PENDING_ON, Dtc.Kind.PENDING, false).orEmpty()
     check("pending code after a busy answer, failure type 1C", pending.map { Triple(it.code, it.kind, it.failureType) } ==
         listOf(Triple("P0171", Dtc.Kind.PENDING, 0x1C)))
     check("a record without the asked status bit isn't taken", ObdOnUds.codesFrom(PENDING_ON.replace(" 1C 06", " 1C 08"),
-        Dtc.Kind.PENDING, false).isEmpty())
-    check("permanent code", ObdOnUds.codesFrom(PERMANENT_ON, Dtc.Kind.PERMANENT, false).map { it.code to it.kind } ==
+        Dtc.Kind.PENDING, false) == emptyList<Dtc>())
+    check("permanent code", ObdOnUds.codesFrom(PERMANENT_ON, Dtc.Kind.PERMANENT, false)?.map { it.code to it.kind } ==
         listOf("P0420" to Dtc.Kind.PERMANENT))
-    check("J1939 format: no codes made up", ObdOnUds.codesFrom(J1939_FORMAT, Dtc.Kind.STORED, false).isEmpty())
-    check("a cut-off answer: no codes made up", ObdOnUds.codesFrom(CUT_OFF, Dtc.Kind.STORED, false).isEmpty())
+    val logged = mutableListOf<String>()
+    check("J1939 format: unreadable, not \"no codes\", and logged with its bytes",
+        ObdOnUds.codesFrom(J1939_FORMAT, Dtc.Kind.STORED, false) { logged += it } == null &&
+            logged.singleOrNull()?.contains("7E8") == true && logged.single().contains("594233FF0202"))
+    check("a cut-off answer: unreadable, not \"no codes\"", ObdOnUds.codesFrom(CUT_OFF, Dtc.Kind.STORED, false) == null)
+    check("one computer unreadable, another read: the readable codes are kept",
+        ObdOnUds.codesFrom(J1939_FORMAT.replace("7E8", "7E9") + "\r" + PENDING_ON.substringAfter("\r").replace(" 1C 06", " 1C 08"),
+            Dtc.Kind.STORED, false)?.map { it.code } == listOf("P0171"))
+    check("a refusal or no answer is no codes, not unreadable", ObdOnUds.codesFrom("7E8 03 7F 19 11", Dtc.Kind.PERMANENT, false) ==
+        emptyList<Dtc>() && ObdOnUds.codesFrom("NO DATA", Dtc.Kind.STORED, false) == emptyList<Dtc>())
+    val unreadable = try {
+        ObdOnUds.readEmissionCodes({ cmd, _ -> if (cmd == "1942330802") J1939_FORMAT else "NO DATA" }, false); null
+    } catch (e: ObdOnUds.Unreadable) { e }
+    check("readEmissionCodes: an unreadable answer fails the scan instead of a false all-clear", unreadable != null)
     check("29-bit CAN: the computer named from its address", ObdOnUds.codesFrom("18DAF110 0B 59 42 33 FF 02 04 02 01 71 1C 08",
-        Dtc.Kind.STORED, true).map { it.code to it.module } == listOf("P0171" to "Engine (ECM)"))
+        Dtc.Kind.STORED, true)?.map { it.code to it.module } == listOf("P0171" to "Engine (ECM)"))
 
     val asked = mutableListOf<String>()
     val all = ObdOnUds.readEmissionCodes({ cmd, _ ->
