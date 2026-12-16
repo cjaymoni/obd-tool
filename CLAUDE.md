@@ -100,14 +100,20 @@ the protocol, the modules or the codes, and how they cope with slower live value
 through the adapter's protocol search (`Elm327Link`), so it says nothing about whether a real ISO
 9141-2 or KWP2000 car is found within the 15 s connect timeout: only a real older car shows that.
 
+It can also talk like a newer car on OBD on UDS (SAE J1979-2, some US cars from model year 2023): developer
+menu → "Demo car (OBD on UDS, SAE J1979-2)" (`connectDemo(DemoLink.Bus.OBD_ON_UDS)`). The same car, codes,
+VIN, readings and alert script, on CAN at the usual speed, but it answers only the UDS requests, so the app
+reads it the way it reads such a car (see OBD on UDS below). Its freeze frame and self-test results aren't
+read, and its codes carry a failure type (00 on the demo car).
+
 There is also a demo **electric** car: developer menu → "Demo electric car" (`connectDemo(electric = true)`,
 CAN only). It reports fuel type electric (PID 51 = 08), so `ObdController.powerType` is ELECTRIC, and of the
 standard values only what a car with no engine has: speed, the battery pack (PID 5B, running down from 80 to
 70 % over each 15 minutes), control module voltage (the 12 V battery), ambient temperature, distances, run
 time and odometer. No RPM, coolant, fuel or misfires; readiness lists no monitors; no emissions codes (Mode 03/07/0A),
 freeze frame or self-test results; no gearbox answering; its own VIN (`DemoLink.EV_VIN`), calibration ID and computer name.
-"Read codes from every computer" finds the ABS and airbag codes as on the usual demo car, and none from the
-engine range.
+"Read codes from every computer" gives the same ABS codes as the usual demo car (C0035, C0040, U0100 and the
+tyre code C0077), the airbag answers with none, and the engine range answers with no codes.
 Its 12 V battery follows the same script (not charging from 6 to 9 minutes in, the alert at about 8
 minutes, worded for the 12 V battery); nothing overheats. Use it to check screens that hide the engine
 areas (see Power type below).
@@ -239,6 +245,9 @@ Diagnostics.kt        modules, codes per module, Mode 06 decoding (Module, Dtc, 
                       misfire verdict (Misfire, MisfireSummary)
 AllComputers.kt       codes from every computer (ABS, airbag, body…) with UDS service 19 on 11-bit CAN: which
                       addresses per make, reading the answers, status → kind, keeping the code list
+ObdOnUds.kt           OBD on UDS (SAE J1979-2, newer US cars): telling such a car apart while connecting, the link
+                      that asks classic requests as UDS ones (22 F4xx, 22 F8xx, 19 42 / 19 55, 14 FFFF33) and turns
+                      the answers back, emissions codes with their failure types; protocol facts and what isn't confirmed
 LegacyInfo.kt         reading Mode 09 (VIN, calibration IDs): an older (non-CAN) car's with headers on and sorted by
                       module, or headers off when the adapter's check bytes can't be used
 CheckHistory.kt       saved checks, clears and cars on the phone (CheckRecord, CheckDiff, Comeback),
@@ -293,13 +302,13 @@ PollScheduler.kt      which live value to ask for next (RPM ~every 200 ms, speed
                       never answer) and LiveTiming (the "Live timing:" log line every 10 s)
 CodeCheck.kt          the driving-alert code check, one request per polling tick
 tools/                laptop-side scripts; tools/alerts_check, history_check, live_check, dtc_check,
-                      vin_check, units_check, adapter_check, maker_check, range_check, legacy_check and ev_check (each run.sh)
-                      check the alert rules, the history format, saved cars and the power type, the live polling order, the fault-code descriptions
-                      and every computer's codes (UDS),
+                      vin_check, units_check, adapter_check, maker_check, range_check, legacy_check, uds_check and ev_check
+                      (each run.sh) check the alert rules, the history format, saved cars and the power type, the live
+                      polling order, the fault-code descriptions and every computer's codes (UDS),
                       the VIN read, the units and Wi-Fi addresses, Bluetooth LE, auto-connect, the ELM327 connection (with
                       fake OBDLink, ELM327 and clone chips), the extra-data probe, the fuel range, and older (non-CAN) cars'
-                      replies and the demo car's non-CAN modes, the demo electric car and its alerts, on the computer
-                      (dtc_check also checks every row of
+                      replies and the demo car's non-CAN modes, OBD on UDS cars and that demo mode, the demo electric car
+                      and its alerts, on the computer (dtc_check also checks every row of
                       maker-codes/ and fails on any it can't read)
 ```
 
@@ -352,7 +361,8 @@ needle trail the engine.
 While no screen of the app is showing (screen off, another app in front, for more than about ¾ s) and no
 drive is being recorded, polling is lighter to save battery (#77): only RPM and speed (every 2 s, before the rest), coolant, oil
 temperature and control module voltage (every 3.5 s), fuel rate (or air flow when the car has no fuel rate, every
-2.5 s) and fuel level (every minute), so the alerts, the trip computer and the range keep working. The other values
+2.5 s), fuel level and the battery pack (PID 5B, every minute), so the alerts, the trip computer, the range and
+the battery level keep working. The other values
 get no `onLiveValue` (and no graph points) until a screen starts again; then RPM and speed come straight away and
 the rest as each takes its turn, a few seconds on a car with many values. Live data stays on (`isLive` doesn't
 change). The controller follows the app's activities by itself; the UI needs to do nothing for it.
@@ -374,8 +384,32 @@ extra-data probe; permanent codes and the computer name are usually missing. Liv
 slowly (each reply takes about 100 ms, and the first can wait 2–3 s while the car's bus wakes up).
 `connectDemo(bus: DemoLink.Bus = DemoLink.Bus.CAN)`: `connectDemo()` is the usual demo car; pass
 `DemoLink.Bus.ISO_9141`, `J1850_VPW` or `KWP_FAST` for the same car on an older protocol
-(`Bus.label` is a name for a menu row). `connectDemo(electric = true)` is the demo electric car (CAN only;
-with an older bus it throws `IllegalArgumentException`).
+(`Bus.label` is a name for a menu row), or `OBD_ON_UDS` for it on OBD on UDS (`Bus.obdOnUds` is true; it's a
+CAN bus, so lists of older protocols filter on `!isCan` as before). `connectDemo(electric = true)` is the demo
+electric car (classic OBD on CAN only; with any other bus it throws `IllegalArgumentException`).
+
+**OBD on UDS** (SAE J1979-2): `Session.link?.usesObdOnUds` is true for a car that answers the newer UDS
+requests instead of the classic modes (California allows it from model year 2023 and requires it from 2027).
+The app finds that out while connecting, only when the car gives no classic
+answer to 0100, so classic cars connect as before. Such a car is CAN (`isCan` true, `protocol` "6" for
+11-bit 500 kbit/s, the usual one); show "OBD on UDS" next to the connection type where the protocol is shown.
+Everything works through the usual fields and callbacks (live values, supported values, modules, light and
+code counts, codes, permanent codes, clearing with the same safety text, readiness, VIN, calibration ID,
+computer name, driving alerts, check history, codes from every computer), with these differences: the freeze
+frame isn't read yet, so `Session.freezeFrame` stays null (not read) after a code scan, never empty; and
+`readTests()` sends `onMessage` saying test results can't be read yet on this car, with `Session.tests` empty.
+The car's codes have a failure type: in `Session.dtcList` each code has `failureType`, `status` and `address`
+(with `warningLightOn`) like the codes from every computer, but `source` stays `OBD` (it's the emissions scan);
+`code` is the base code ("P0301"), so `DtcDescriptions` describes it as usual, and the failure type can be
+shown after it for mechanics ("P0301-00"). `Session.codes`, `Session.permanent`, the check history and alerts
+hold the base codes. If the car answers the code requests in a way the app can't read, the scan fails (a Log
+line with the bytes, `onScanRunning(false)`, `onMessage` saying the codes couldn't be read, no `onCodesChanged`,
+nothing saved) rather than showing "no codes"; the driving-alert code check then finds no new codes on that car
+(the check-engine alert still works). Finding out costs a car that doesn't answer at all (ignition off, away
+from the car) a few more seconds before `onConnectFailed`: after the adapter's own search, the app tries the
+four CAN settings once each (not when the adapter itself never answered: that fails as before). If the car
+answers OBD on UDS but the adapter won't say on which protocol, the connection fails as the adapter having
+stopped answering. The developer menu has "Demo car (OBD on UDS, SAE J1979-2)".
 
 When the laptop leaves and the adapter won't go back to the app's settings, the connection drops and
 reconnects by itself (detail "Adapter dropped out. Reconnecting…"); a button pressed in the seconds before
@@ -476,7 +510,8 @@ ENGINE, TRANSMISSION, BRAKES, TYRES, AIRBAG, BODY, INSTRUMENTS, OTHER, each with
 (ABS)" or "Tyres (TPMS)") and `source` (`Dtc.Source.OBD` = the emissions scan, `UDS` = read from one
 computer, below); a UDS code also has `address` (the computer's reply address, e.g. "7B8"), `failureType`
 (the byte after the code, e.g. 0x1C; 0 = no detail; could be shown as "C0035-1C") and `status` (the raw
-status byte), with `warningLightOn` (true = that computer has its warning light on for it). These are null on emissions-scan codes.
+status byte), with `warningLightOn` (true = that computer has its warning light on for it). These are null on emissions-scan codes, except on a car
+using OBD on UDS (above), whose emissions-scan codes have them too.
 A UDS code's `system` is its computer's, except a standard tyre-pressure code from a computer outside the
 engine range, which is TYRES whichever computer sent it (most cars keep the tyre warning in the body computer
 or the ABS): C0077 low tyre pressure, C0083 tyre warning light, C0750 / C0755 / C0760 / C0765 / C0775 tyre

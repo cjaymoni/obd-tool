@@ -25,6 +25,10 @@ abstract class Elm327Link(protected val log: (String) -> Unit) : ObdLink {
     final override var elmVersion: String = ""
         private set
 
+    /** The car answered OBD on UDS (SAE J1979-2) instead of 0100; set while connecting (see [ObdOnUds.detect]). */
+    @Volatile final override var usesObdOnUds: Boolean = false
+        private set
+
     /**
      * What the adapter turned out to be (see [AdapterChip]): null until the reset and echo-off have run, set
      * partway through connecting and complete when [start] returns. Later only its refused list can grow.
@@ -59,6 +63,7 @@ abstract class Elm327Link(protected val log: (String) -> Unit) : ObdLink {
         val resetMs: Long = RESET_TIMEOUT_MS,
         val protocolMs: Long = PROTOCOL_TIMEOUT_MS,
         val restoreStepsWithinMs: Long = RESTORE_STEPS_WITHIN_MS,
+        val searchMs: Long = SEARCH_TIMEOUT_MS,
     )
     @Volatile internal var timing = Timing()
 
@@ -142,19 +147,40 @@ abstract class Elm327Link(protected val log: (String) -> Unit) : ObdLink {
         if (AdapterChip.shouldCheckActivityMonitor(identity, firmware)) checkActivityMonitor()
         send("ATSP0", timing.settingMs)  // automatic protocol detection
         // First real request makes the adapter search for the car's protocol (can take ~10 s)
-        val r = send("0100", SEARCH_TIMEOUT_MS)
-        if (ObdParser.isError(r)) {
-            // the raw reply (NO DATA, UNABLE TO CONNECT, BUS INIT: ...ERROR) is for the log, not the message
-            log("The car didn't answer the first request (0100): ${r.trim().replace("\n", " | ").ifEmpty { "nothing" }}")
-            throw ConnectFailedException(ConnectFailure.carSilent(adapterAnswered))
-        }
+        val r = send("0100", timing.searchMs)
+        // a newer car may answer only OBD on UDS: asked only when 0100 got no classic answer, and only of an
+        // adapter that has answered something (a mute one would just wait out every probe, about 11 s)
+        usesObdOnUds = adapterAnswered && ObdOnUds.detect(r, { cmd, timeout -> send(cmd, timeout) }, log)
+        if (ObdParser.isError(r) && !usesObdOnUds) throw carDidNotAnswer(r)
         carAnswered = true
         protocol = readProtocol() ?: UNKNOWN_PROTOCOL.also {
             log("Couldn't read which protocol the car uses (ATDPN): treated as unknown, so as not CAN, until it reconnects")
         }
-        if (AdapterChip.timingFor(firmware) == AdapterChip.TIMING_FAST) useFastTiming(AdapterChip.answeringComputers(r))
+        if (usesObdOnUds && protocol == UNKNOWN_PROTOCOL) {
+            // the car answered 22 F400, but the adapter won't say on which protocol, so its answers can't be read
+            log("The car answered OBD on UDS, but the adapter didn't say which protocol (ATDPN): can't carry on")
+            throw ConnectFailedException(ConnectFailure.ADAPTER_STOPPED)
+        }
+        if (usesObdOnUds && !isCan) {
+            // OBD on UDS runs on ISO 15765-4 CAN only (and the app reads its answers as CAN frames)
+            log("A 22 F400 answer came on protocol $protocol, which isn't CAN: not taken as OBD on UDS")
+            usesObdOnUds = false
+            // after the probes (the search found nothing) there's no classic car to carry on with
+            if (ObdParser.isError(r)) throw carDidNotAnswer(r)
+        }
+        // the faster timing is checked with 0100, which an OBD-on-UDS car doesn't answer
+        if (!usesObdOnUds && AdapterChip.timingFor(firmware) == AdapterChip.TIMING_FAST) useFastTiming(AdapterChip.answeringComputers(r))
         adapterInfo?.let { log(it.summary) }
-        log("Protocol: $protocol (${if (isCan) "CAN" else "legacy"})")
+        log("Protocol: $protocol (${if (isCan) "CAN" else "legacy"})" + if (usesObdOnUds) ", OBD on UDS (SAE J1979-2)" else "")
+    }
+
+    /**
+     * The failure when the car didn't answer the first request (0100). The raw reply (NO DATA, UNABLE TO CONNECT,
+     * BUS INIT: ...ERROR) is for the log, not the message.
+     */
+    private fun carDidNotAnswer(r: String): ConnectFailedException {
+        log("The car didn't answer the first request (0100): ${r.trim().replace("\n", " | ").ifEmpty { "nothing" }}")
+        return ConnectFailedException(ConnectFailure.carSilent(adapterAnswered))
     }
 
     /** ATDPN's protocol number, asked once more after getting back in step; null when no clear answer came. */

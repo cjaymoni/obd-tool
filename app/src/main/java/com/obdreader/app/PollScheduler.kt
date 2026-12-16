@@ -61,15 +61,18 @@ class PollScheduler(
          * Background intervals. RPM, speed and the fuel values stay well under 5 s, the age after which the
          * alert rules (engine running) and the trip computer (distance, idle time, fuel) stop counting a
          * reading, leaving room for a slow reply, the code check and the adapter voltage read; alert values keep
-         * [ALERT_MS] for their hold timers. The fuel level only feeds the range, which keeps a reading 2 minutes.
+         * [ALERT_MS] for their hold timers. The fuel level only feeds the range, and the battery pack (5B) only
+         * the battery level shown, each keeping a reading 2 minutes.
          */
         const val BACKGROUND_RPM_MS = 2_000L
         const val BACKGROUND_SPEED_MS = 2_000L
         const val BACKGROUND_FUEL_MS = 2_500L
         const val BACKGROUND_FUEL_LEVEL_MS = 60_000L
+        const val BACKGROUND_PACK_MS = 60_000L
         private const val FUEL_RATE = 0x5E
         private const val AIR_FLOW = 0x10
         private const val FUEL_LEVEL = 0x2F
+        private const val BATTERY_PACK = 0x5B
         /** Polling ticks in the foreground: a short pause after each, the adapter's reply time is the pace. */
         const val FOREGROUND_TICK_MS = 10L
         /**
@@ -90,13 +93,14 @@ class PollScheduler(
             if (appVisible || recording) Mode.FULL else Mode.BACKGROUND
 
         /**
-         * The values polled in the background: RPM, speed, the [alertPids], the fuel level (for the range) and the
+         * The values polled in the background: RPM, speed, the [alertPids], the fuel level (for the range), the
+         * hybrid / electric battery pack (5B, so the level shown doesn't lapse to "not reported") and the
          * trip computer's fuel flow: the car's fuel rate, or air flow (MAF) only when [carPids] has no fuel rate
          * (Trip.fuelRate prefers the fuel rate; one the car lists but never answers is hidden, and air flow
          * then takes over).
          */
         fun pollsInBackground(pid: Int, alertPids: Set<Int>, carPids: Set<Int>): Boolean = when (pid) {
-            Pids.RPM, Pids.SPEED, FUEL_RATE, FUEL_LEVEL -> true
+            Pids.RPM, Pids.SPEED, FUEL_RATE, FUEL_LEVEL, BATTERY_PACK -> true
             AIR_FLOW -> FUEL_RATE !in carPids
             else -> pid in alertPids
         }
@@ -118,6 +122,7 @@ class PollScheduler(
                     Pids.SPEED -> BACKGROUND_SPEED_MS
                     in alertPids -> ALERT_MS
                     FUEL_LEVEL -> BACKGROUND_FUEL_LEVEL_MS
+                    BATTERY_PACK -> BACKGROUND_PACK_MS
                     else -> BACKGROUND_FUEL_MS
                 }
             },

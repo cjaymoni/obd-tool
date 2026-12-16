@@ -29,6 +29,8 @@ object DevActions {
             "Demo car (older, non-CAN)…" to { legacyDemo(a) },
             "Demo electric car" to { ctl.connectDemo(electric = true) },
             "Power type" to { info(a, "Power type", power()) },
+            // the same demo car answering only OBD on UDS, like some 2023 and newer US cars (#71)
+            "Demo car (OBD on UDS, SAE J1979-2)" to { ctl.connectDemo(DemoLink.Bus.OBD_ON_UDS) },
             "Modules answering" to { info(a, "Modules", modules()) },
             "Codes by module" to { info(a, "Codes by module", codes()) },
             "Read codes from every computer" to {
