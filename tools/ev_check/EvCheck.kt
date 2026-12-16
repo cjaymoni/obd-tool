@@ -80,6 +80,11 @@ fun main() {
     check("electric demo: power type electric, from the car", power.type == PowerType.ELECTRIC && power.source == PowerInfo.Source.CAR)
     check("electric demo: engine temperature, revs, misfires, readiness and fuel don't apply; the pack does",
         power.notApplicable == setOf(CarArea.ENGINE_TEMPERATURE, CarArea.ENGINE_SPEED, CarArea.MISFIRES, CarArea.EMISSIONS_READINESS, CarArea.FUEL))
+    check("battery pack readable: once connected, with 5B among the live values",
+        PowerType.packReadable(connected = true, activePids = sup.filter { it == 0x5B || it == Pids.SPEED }))
+    check("battery pack readable: not while connecting, whatever was listed", !PowerType.packReadable(false, listOf(0x5B)))
+    check("battery pack readable: not once a listed 5B that never answers is taken out of the live values",
+        !PowerType.packReadable(true, listOf(Pids.SPEED, 0x42)))
     check("usual demo: power type petrol, battery pack doesn't apply",
         PowerType.decide(fuelCode(petrol), null, 0x5B in supported(petrol)).let { it.type == PowerType.PETROL && it.notApplicable == setOf(CarArea.BATTERY_PACK) })
 

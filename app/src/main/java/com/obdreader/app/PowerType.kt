@@ -30,6 +30,17 @@ enum class PowerType(val label: String) {
         }
 
     companion object {
+        /** Mode 01 PID 5B: hybrid / electric battery pack remaining (%). */
+        const val BATTERY_PACK_PID = 0x5B
+
+        /**
+         * Whether the battery pack value can be read now: [connected] (fully connected, not connecting) and 5B is
+         * among the car's [activePids] (the live values being read; one the car lists but never answers is taken
+         * out of them). Not the same as the car listing 5B, which is what says it has a pack (see [decide]).
+         */
+        fun packReadable(connected: Boolean, activePids: Collection<Int>): Boolean =
+            connected && BATTERY_PACK_PID in activePids
+
         /** Every area that needs a combustion engine. */
         private val ENGINE_AREAS = setOf(
             CarArea.ENGINE_TEMPERATURE, CarArea.ENGINE_SPEED, CarArea.MISFIRES, CarArea.EMISSIONS_READINESS, CarArea.FUEL,

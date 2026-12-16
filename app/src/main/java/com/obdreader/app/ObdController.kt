@@ -136,7 +136,7 @@ object ObdController {
     private const val FUEL_LEVEL_PID = 0x2F
     private const val FUEL_LEVEL_MAX_AGE_MS = 120_000L
     /** Hybrid / EV battery pack remaining (%), Mode 01 PID 5B. */
-    private const val BATTERY_PACK_PID = 0x5B
+    private const val BATTERY_PACK_PID = PowerType.BATTERY_PACK_PID
     /** Plausible battery readings; anything outside is a garbled reply. */
     private val VOLTS_RANGE = 5.0..20.0
     /** Values the alert rules watch: the scheduler reads them at least every few seconds. */
@@ -1841,6 +1841,7 @@ object ObdController {
             return PowerType.decide(
                 fuelCode = if (connected) Session.fuelType else null,
                 saved = currentCar?.powerType,
+                // the car listing 5B says it has a pack, even if it never answers it (see reportsBatteryPack)
                 reportsPackLife = connected && BATTERY_PACK_PID in Session.supported,
                 hasEngineValues = connected && (Pids.RPM in Session.supported || AlertMonitor.PID_COOLANT in Session.supported),
             )
@@ -1856,14 +1857,17 @@ object ObdController {
      * live value ([Session.activePids]); new readings come with [ObdView.onLiveValue].
      */
     val batteryPackPercent: Double?
-        get() = if (state == State.OFFLINE) null else History.latest(BATTERY_PACK_PID, PACK_MAX_AGE_MS)
+        // only once connected: while connecting, History can still hold the last car's readings
+        get() = if (state != State.CONNECTED) null else History.latest(BATTERY_PACK_PID, PACK_MAX_AGE_MS)
 
     /**
-     * True while connected to a car that lists PID 5B (the battery pack): then a null [batteryPackPercent] means
-     * not read yet, not "this car doesn't report it". False offline and for cars that don't list it.
+     * True while connected to a car whose battery pack (PID 5B) is being read: then a null [batteryPackPercent]
+     * means the first reading hasn't come yet, not "this car doesn't report it". False offline, while connecting
+     * (nothing is known yet), for cars that don't list 5B, and once a listed 5B that never answers is taken out
+     * of the live values ([ObdView.onLivePidsChanged]).
      */
     val reportsBatteryPack: Boolean
-        get() = state != State.OFFLINE && BATTERY_PACK_PID in Session.supported
+        get() = PowerType.packReadable(state == State.CONNECTED, Session.activePids.map { it.pid })
 
     /** The car whose learned fuel use the range uses: the demo car, the saved car connected (a first guess too), or none. */
     private fun fuelUseKey(): String? = if (Session.isDemo) FuelRange.DEMO_KEY else CheckHistory.carForNewChecks
