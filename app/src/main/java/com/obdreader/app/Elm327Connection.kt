@@ -29,13 +29,28 @@ class Elm327Connection(log: (String) -> Unit) : Elm327Link(log) {
             if (aborted) throw e
             // Many cheap clones only answer on RFCOMM channel 1 via this hidden API.
             log("Standard connect failed (${e.message}), trying fallback channel 1…")
-            val m = device.javaClass.getMethod("createRfcommSocket", Int::class.javaPrimitiveType)
-            openSocket { m.invoke(device, 1) as BluetoothSocket }
+            openFallbackSocket(device)
         }
         socket = s
         // an abort() between openSocket() returning and the line above found nothing to close
-        if (aborted) { close(); throw IOException("Connection cancelled") }
+        if (aborted) { close(); throw IOException(CANCELLED) }
         start(s.inputStream, s.outputStream)
+    }
+
+    /**
+     * The hidden-API socket on RFCOMM channel 1, connected. Android's own error (and a phone that has no such
+     * method) goes to the log; the failure says in plain words that the phone couldn't reach the adapter.
+     */
+    private fun openFallbackSocket(device: BluetoothDevice): BluetoothSocket = try {
+        val m = device.javaClass.getMethod("createRfcommSocket", Int::class.javaPrimitiveType)
+        openSocket { m.invoke(device, 1) as BluetoothSocket }
+    } catch (e: Exception) {
+        // reflection wraps the socket's own error: log the one that says what happened
+        val cause = (e as? java.lang.reflect.InvocationTargetException)?.targetException ?: e
+        if (aborted) throw IOException(CANCELLED, cause)
+        if (cause is SecurityException) throw cause // a missing permission is a bug to see, not "can't reach"
+        log("Fallback connect failed too: ${cause.message ?: cause.javaClass.simpleName}")
+        throw ConnectFailedException(ConnectFailure.BLUETOOTH_UNREACHABLE, cause)
     }
 
     /** Connects a new socket; closes it if the connect fails or [abort] was called meanwhile. */
@@ -44,9 +59,9 @@ class Elm327Connection(log: (String) -> Unit) : Elm327Link(log) {
         val s = create()
         pending = s
         try {
-            if (aborted) throw IOException("Connection cancelled")
+            if (aborted) throw IOException(CANCELLED)
             s.connect()
-            if (aborted) throw IOException("Connection cancelled")
+            if (aborted) throw IOException(CANCELLED)
             return s
         } catch (e: IOException) {
             closeQuietly(s)
@@ -77,5 +92,6 @@ class Elm327Connection(log: (String) -> Unit) : Elm327Link(log) {
 
     companion object {
         val SPP_UUID: UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")
+        private const val CANCELLED = "Connection cancelled"
     }
 }

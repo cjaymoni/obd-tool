@@ -37,8 +37,9 @@ class WifiElm327Connection(
         } catch (e: Exception) {
             close() // whatever went wrong (a network-bound factory can also throw SecurityException…)
             if (e !is IOException) throw e
-            throw if (aborted) IOException(CANCELLED) else
-                IOException("Couldn't reach the Wi-Fi adapter at $address. Is the phone on the adapter's Wi-Fi? (${e.message})", e)
+            if (aborted) throw IOException(CANCELLED)
+            log("Wi-Fi connect to $address failed: ${e.message ?: e.javaClass.simpleName}")
+            throw ConnectFailedException(unreachable(address), e)
         }
         try {
             start(streams.first, streams.second)
@@ -63,9 +64,12 @@ class WifiElm327Connection(
         try { s.close() } catch (e: IOException) { log("Closing Wi-Fi socket failed: ${e.message}") }
     }
 
-    private companion object {
-        const val CANCELLED = "Connection cancelled"
+    companion object {
+        /** The phone couldn't reach the Wi-Fi adapter at [address]: what to check. */
+        fun unreachable(address: WifiAddress) =
+            "The phone couldn't reach the Wi-Fi adapter at $address. Is the phone on the adapter's Wi-Fi?"
+        private const val CANCELLED = "Connection cancelled"
         /** An adapter on the same Wi-Fi answers in well under a second; this is for a slow phone. */
-        const val CONNECT_TIMEOUT_MS = 5_000
+        private const val CONNECT_TIMEOUT_MS = 5_000
     }
 }

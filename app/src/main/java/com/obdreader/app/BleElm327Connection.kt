@@ -57,20 +57,29 @@ class BleElm327Connection(private val ctx: Context, log: (String) -> Unit) : Elm
             close()
             throw when {
                 steps.aborted -> IOException(GattSteps.CANCELLED)
-                e is IOException -> e
-                else -> IOException("Bluetooth LE: ${e.message ?: e.javaClass.simpleName}", e)
+                e is ConnectFailedException -> e
+                else -> {
+                    // a step that timed out, or an error Android gave: the detail is for the log
+                    log("BLE: set-up failed: ${e.message ?: e.javaClass.simpleName}")
+                    val reason = if (e is IOException) BleUart.setupProblem(connecting = false, dropped = false, status = null)
+                    else ConnectFailure.UNKNOWN
+                    ConnectFailedException(reason, e)
+                }
             }
         }
         started = true
         try {
             start(input, BleOutput())
         } catch (e: IOException) {
-            throw when {
-                steps.aborted -> IOException(GattSteps.CANCELLED)
-                e is GattSteps.Disconnected -> IOException(BleUart.setupProblem(connecting = false, dropped = true, status = e.status), e)
-                else -> e
-            }
+            throw if (steps.aborted) IOException(GattSteps.CANCELLED) else e
         }
+    }
+
+    /** A drop while the adapter is set up says so (as Bluetooth LE words it); anything else as for every adapter. */
+    override fun setupFailed(e: IOException): ConnectFailedException {
+        if (e !is GattSteps.Disconnected) return super.setupFailed(e)
+        log("BLE: ${e.message}")
+        return ConnectFailedException(BleUart.setupProblem(connecting = false, dropped = true, status = e.status), e)
     }
 
     /**
@@ -92,7 +101,7 @@ class BleElm327Connection(private val ctx: Context, log: (String) -> Unit) : Elm
                     continue
                 }
                 val connecting = e.op == Op.CONNECT
-                throw IOException(BleUart.setupProblem(connecting, dropped = e is GattSteps.Disconnected, status = e.status), e)
+                throw ConnectFailedException(BleUart.setupProblem(connecting, dropped = e is GattSteps.Disconnected, status = e.status), e)
             }
         }
     }
@@ -107,12 +116,12 @@ class BleElm327Connection(private val ctx: Context, log: (String) -> Unit) : Elm
         try {
             steps.run(Op.CONNECT, "connect", CONNECT_TIMEOUT_MS) {
                 val g = device.connectGatt(ctx, false, cb, BluetoothDevice.TRANSPORT_LE)
-                    ?: throw IOException("Bluetooth LE isn't available right now. Turn Bluetooth off and on.")
+                    ?: throw ConnectFailedException("Bluetooth LE isn't available right now. Turn Bluetooth off and on.")
                 gatt.set(g)
                 true
             }
         } catch (e: GattSteps.Timeout) {
-            throw IOException(BleUart.connectProblem(BleUart.STATUS_TIMEOUT), e)
+            throw ConnectFailedException(BleUart.connectProblem(BleUart.STATUS_TIMEOUT), e)
         }
         val g = gatt.get() ?: throw IOException(GattSteps.CANCELLED)
         // a bigger MTU fits a whole reply line in one notification; an adapter that refuses (or doesn't
@@ -127,8 +136,10 @@ class BleElm327Connection(private val ctx: Context, log: (String) -> Unit) : Elm
             log("BLE: MTU stays $mtu (${e.message})")
         }
         steps.run(Op.DISCOVER, "service discovery", DISCOVERY_TIMEOUT_MS) { g.discoverServices() }
-        val l = BleUart.pick(g.services.map(::describe))
-            ?: throw IOException("This Bluetooth LE device isn't an OBD adapter (no serial service found).")
+        val l = BleUart.pick(g.services.map(::describe)) ?: run {
+            log("BLE: no serial service among ${g.services.size} service(s)")
+            throw ConnectFailedException("This Bluetooth LE device isn't an OBD adapter.")
+        }
         log("BLE: service ${l.service}, replies ${l.notify}, commands ${l.write}")
         val service = g.getService(UUID.fromString(l.service)) ?: throw IOException("Bluetooth LE: the adapter's service went away")
         val notify = service.getCharacteristic(UUID.fromString(l.notify)) ?: throw IOException("Bluetooth LE: no reply characteristic")
@@ -147,7 +158,7 @@ class BleElm327Connection(private val ctx: Context, log: (String) -> Unit) : Elm
     }
 
     private fun enableReplies(g: BluetoothGatt, notify: BluetoothGattCharacteristic, indicate: Boolean) {
-        if (!g.setCharacteristicNotification(notify, true)) throw IOException("The adapter refused to send replies (notifications).")
+        if (!g.setCharacteristicNotification(notify, true)) throw ConnectFailedException(BleUart.setupProblem(connecting = false, dropped = false, status = null))
         // the switch on the adapter's side; a few adapters send replies without one
         val cccd = notify.getDescriptor(CCCD) ?: return
         val value = if (indicate) BluetoothGattDescriptor.ENABLE_INDICATION_VALUE else BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE

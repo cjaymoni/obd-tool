@@ -32,15 +32,16 @@ class UsbElm327Connection(private val manager: UsbManager, log: (String) -> Unit
     @Throws(IOException::class)
     fun connect(device: UsbDevice) {
         close()
-        val driver = UsbSerialProber.getDefaultProber().probeDevice(device) ?: throw IOException(NOT_SERIAL)
-        if (!manager.hasPermission(device)) throw IOException(NO_PERMISSION)
-        val connection = manager.openDevice(device) ?: throw IOException(CANT_OPEN)
-        val p = driver.ports.firstOrNull() ?: run { connection.close(); throw IOException(NOT_SERIAL) }
+        val driver = UsbSerialProber.getDefaultProber().probeDevice(device) ?: throw ConnectFailedException(NOT_SERIAL)
+        if (!manager.hasPermission(device)) throw ConnectFailedException(NO_PERMISSION)
+        val connection = manager.openDevice(device) ?: throw ConnectFailedException(CANT_OPEN)
+        val p = driver.ports.firstOrNull() ?: run { connection.close(); throw ConnectFailedException(NOT_SERIAL) }
         try {
             p.open(connection)
         } catch (e: IOException) {
             connection.close()
-            throw IOException("Couldn't open the USB adapter (${e.message}). Unplug it and plug it in again.", e)
+            log("Opening the USB adapter failed: ${e.message ?: e.javaClass.simpleName}")
+            throw ConnectFailedException(CANT_OPEN, e)
         }
         port = p
         // from here on the port is open: anything that goes wrong closes it, or the cable stays claimed
@@ -49,13 +50,15 @@ class UsbElm327Connection(private val manager: UsbManager, log: (String) -> Unit
             log("USB adapter: ${UsbAdapter.chipName(driver.javaClass.simpleName)} chip, " +
                 "vendor %04X product %04X".format(device.vendorId, device.productId))
             setControlLines(p)
-            val baud = BaudProbe(ProbePort(p), { aborted }, log).find() ?: throw IOException(
-                "The USB device didn't answer like an OBD adapter at any speed. Is it an OBD cable, and is it plugged into the car?")
+            val baud = BaudProbe(ProbePort(p), { aborted }, log).find() ?: throw ConnectFailedException(NO_ANSWER)
             log("USB adapter answers at $baud baud")
             startReading(p)
         } catch (e: Exception) {
             close()
-            throw e
+            if (aborted || e !is IOException || e is ConnectFailedException) throw e
+            // the cable's own error (a speed it can't take, a read that failed) is for the log
+            log("The USB adapter failed while finding its speed: ${e.message ?: e.javaClass.simpleName}")
+            throw ConnectFailedException(CANT_OPEN, e)
         }
         start(replies ?: throw IOException(CANCELLED), PortOutputStream(p))
     }
@@ -138,6 +141,8 @@ class UsbElm327Connection(private val manager: UsbManager, log: (String) -> Unit
         const val NOT_SERIAL = "This USB device isn't an OBD adapter the app can use."
         const val NO_PERMISSION = "The app wasn't allowed to use the USB adapter."
         const val CANT_OPEN = "Couldn't open the USB adapter. Unplug it and plug it in again."
+        const val NO_ANSWER =
+            "The USB device didn't answer like an OBD adapter at any speed. Is it an OBD cable, and is it plugged into the car?"
         private const val CANCELLED = "Connection cancelled"
         private const val DATA_BITS = 8
         private const val WRITE_TIMEOUT_MS = 2_000

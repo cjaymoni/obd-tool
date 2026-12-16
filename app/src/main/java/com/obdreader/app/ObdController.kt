@@ -416,7 +416,7 @@ object ObdController {
             if (!quiet) emit { it.onConnectFailed(reason) }
             return
         }
-        runConnect(keepIds = keepIds, quiet = quiet) { throw IOException(reason) }
+        runConnect(keepIds = keepIds, quiet = quiet) { throw ConnectFailedException(reason) }
     }
 
     /** A USB permission request waiting for Android's answer. Main thread; [cancelConnect] drops it. */
@@ -700,11 +700,11 @@ object ObdController {
         when {
             wifi != null -> connectWifi(wifi, quiet = true)
             next.usb -> pluggedUsb(ctx).firstOrNull { it.key == next.address }?.let { connectUsb(it.device, quiet = true) }
-                ?: autoTryFailed(ctx, "the USB adapter isn't plugged in")
+                ?: autoTryFailed(ctx, "The USB adapter isn't plugged in.")
             ble != null && bluetooth != null ->
                 connectBle(bluetooth.getRemoteDevice(ble), BleUart.nameFromDisplay(next.name), quiet = true)
             else -> pairedDevice(ctx, next.address)?.let { connectBluetooth(it, quiet = true) }
-                ?: autoTryFailed(ctx, "${next.name} isn't paired or Bluetooth is off")
+                ?: autoTryFailed(ctx, "${next.name} isn't paired, or Bluetooth is off.")
         }
     }
 
@@ -821,7 +821,9 @@ object ObdController {
             } catch (e: Exception) {
                 opened?.close()
                 if (opened != null && Session.link === opened) Session.link = null
-                val reason = e.message ?: e.toString()
+                // the raw error is for the adapter log; the user gets a plain sentence saying which step failed
+                Session.log("Connect failed: ${e.javaClass.simpleName}: ${e.message}")
+                val reason = ConnectFailure.reasonFor(e, carAnswered = opened != null && e is IOException)
                 main.post {
                     if (gen != connectGen) return@post // superseded: whoever cancelled it has set the state
                     cancelPending = null

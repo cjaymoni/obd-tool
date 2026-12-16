@@ -242,6 +242,8 @@ DevActions.kt         developer menu (long-press header): plain dialogs for the 
 Elm327Link.kt         the ELM327 conversation over any connection: init, command/reply I/O, engine-only and
                       one-computer addressing,
                       falling back when a clone refuses a command
+ConnectFailure.kt     plain connect-failure reasons, one per step (phone can't reach the adapter, adapter
+                      silent or stopped, car silent, car went quiet), ConnectFailedException
 AdapterChip.kt        telling OBDLink/STN chips, ELM327s and clones apart (AdapterInfo, AdapterKind), which
                       optional commands to use, engine-only addresses; the sources for each clone rule
 FormatGuard.kt        after the bridge: skip adapter work while the adapter is half put back, and end the
@@ -331,7 +333,13 @@ replies around 100 ms, RPM arrives every 250–350 ms: a dial animation longer t
 needle trail the engine.
 
 **Connection:** `ObdController.state` (OFFLINE / CONNECTING / CONNECTED; changes arrive via
-`onStateChanged(state, detail)`, and connection errors via `onConnectFailed(reason)`),
+`onStateChanged(state, detail)`, and connection errors via `onConnectFailed(reason)`; `reason` is a plain
+sentence to show as is, saying which step failed: the phone couldn't reach the adapter (with what to check for
+Bluetooth, Bluetooth LE, Wi-Fi or USB), the adapter didn't answer or stopped answering ("The phone reached the
+adapter, but…"), the adapter answered but the car didn't ("The adapter answered, but the car didn't. Is the
+ignition on?…"), or the car answered then went quiet ("The car answered, then went quiet…"); the constants are in
+`ConnectFailure`. Raw replies (`NO DATA`, `UNABLE TO CONNECT`) and Android's own error text go to the adapter log,
+never into `reason`),
 `ObdController.isLive`, `Session.isDemo`,
 `Session.link?.elmVersion`, `Session.link?.protocol` (→ `protocolName()`),
 `Session.liveOn`, `Session.bridgeBusy` (a laptop is using the adapter, so live data is paused).
@@ -622,9 +630,11 @@ next adapter the state stays CONNECTING (`onStateChanged(CONNECTING, null)` may 
 it is then follows the usual rules (Saved cars, below): an adapter that belongs to another saved car
 doesn't make that car the current one by itself. If every attempt fails (for example, the phone is
 away from the car), there is **no** `onConnectFailed`:
-the state goes back to OFFLINE with one `detail` starting "Couldn't connect automatically:" plus
-the last reason, and the adapters tried when there were several ("… (tried OBDII, Vgate)"). The UI
-should show that detail, since nothing else tells the user. Away from the car,
+the state goes back to OFFLINE with one `detail` starting "Couldn't connect automatically:"
+(`AutoConnect.FAILURE_PREFIX`) plus the last adapter's plain reason (the same sentences as `onConnectFailed`),
+then a sentence naming the adapters tried when there were several ("Couldn't connect automatically: The phone
+couldn't reach the adapter over Bluetooth. Is it plugged in…? Tried OBDII and Vgate."). The UI should show that
+detail as is, since nothing else tells the user. Away from the car,
 each attempt can take 20–40 s; `disconnect()` cancels it straight away, between adapters too (so does
 picking another adapter or the demo), so offer a Cancel while CONNECTING. `lastAdapterName()` (null =
 none yet) and `forgetAdapter()` are for a settings row. `forgetAdapter()` forgets the last adapter and
@@ -635,7 +645,7 @@ a VIN is recognised. `carAdapterName(car)` names a car's adapter for My cars (#5
 by hand and never connected). An adapter that never connected on this phone (a car from a backup) gets
 a plain name ("USB adapter", "Bluetooth adapter 00:1D:…", or its paired name). A car's adapter changes
 when the car is connected through another one. These and `autoConnect` throw if used before
-`attach()`. The detail text after the colon is technical (Android's own message), not user copy.
+`attach()`. The whole detail is plain user copy; the technical detail is in the adapter log.
 The demo car is never remembered.
 
 **Wi-Fi adapters:** `ObdController.connectWifi(address: WifiAddress)`. The user first joins the
