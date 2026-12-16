@@ -69,7 +69,7 @@ A small, clearly separated read-only accessor is the most you should add without
 
 - Open the repo root in **Android Studio**. Gradle JDK: Android Studio's bundled **JDK 21**
   (Gradle 8.13 does not run on JDK 25).
-- AGP 8.13.2, Gradle 8.13, Kotlin 2.0.21, `compileSdk`/`targetSdk` 35, `minSdk` 26.
+- AGP 8.13.2, Gradle 8.13, Kotlin 2.0.21, `compileSdk`/`targetSdk` 36, `minSdk` 26 (see `docs/android-release-checklist.md` for when to raise it).
 - **One third-party library, and no AndroidX for the UI:** plain `android.app.Activity`,
   framework widgets, `Theme.Material`. The one library is usb-serial-for-android (USB cables, from
   JitPack; it brings `androidx.annotation`, annotations only). Adding AndroidX, Material Components or
