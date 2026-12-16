@@ -54,7 +54,8 @@ interface ObdLink {
  * manufacturer data; no second computer answering Mode 01. Its own VIN ([EV_VIN]), calibration ID and
  * computer name. In the every-computer read (UDS) the engine range answers with no codes, no gearbox
  * answers, and the ABS and airbag answer as on the usual demo car (the app asks a demo car at
- * [AllComputers.DEMO_MAKE]'s addresses whatever its VIN). The battery pack runs down from 80 % to 70 % over each 15-minute alert cycle.
+ * [AllComputers.DEMO_MAKE]'s addresses whatever its VIN). The battery pack runs down from 80 % to 70 % over
+ * each 15-minute alert cycle.
  *
  * @param bus how the car talks: CAN (default) or an older protocol.
  * @param clock milliseconds, for the drive loop and alert script (checks pass a fixed one).

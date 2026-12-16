@@ -77,13 +77,15 @@ enum class PowerType(val label: String) {
          * @param hasEngineValues the car lists engine speed or coolant temperature (PID 0C / 05), which no pure electric car has.
          */
         fun decide(fuelCode: Int?, saved: PowerType?, reportsPackLife: Boolean = false, hasEngineValues: Boolean = false): PowerInfo {
-            val reported = fromFuelCode(fuelCode)?.let { if (it == ELECTRIC && hasEngineValues) HYBRID else it }
+            val reported = fromFuelCode(fuelCode)
+            // what the car's answer comes to: "electric" with engine values listed is a hybrid in one running mode
+            val fromCar = if (reported == ELECTRIC && hasEngineValues) HYBRID else reported
             val choice = saved?.takeIf { it != UNKNOWN }
             val (type, source) = when {
-                reported == null -> (choice ?: UNKNOWN) to (if (choice != null) PowerInfo.Source.SAVED_CAR else PowerInfo.Source.NONE)
-                choice == null -> reported to PowerInfo.Source.CAR
+                fromCar == null -> (choice ?: UNKNOWN) to (if (choice != null) PowerInfo.Source.SAVED_CAR else PowerInfo.Source.NONE)
+                choice == null -> fromCar to PowerInfo.Source.CAR
                 choice == HYBRID || choice == PLUG_IN_HYBRID -> choice to PowerInfo.Source.SAVED_CAR
-                else -> reported to PowerInfo.Source.CAR
+                else -> fromCar to PowerInfo.Source.CAR
             }
             val notApplicable = if (reportsPackLife) type.notApplicable - CarArea.BATTERY_PACK else type.notApplicable
             return PowerInfo(type, source, reported, choice, notApplicable)
@@ -111,7 +113,8 @@ enum class CarArea {
  * The car's power type and where it came from.
  * @property type what screens go by.
  * @property source where [type] came from.
- * @property reported what the car's fuel-type value says (null = it says nothing usable).
+ * @property reported what the car's fuel-type value says, as it said it (null = it says nothing usable). It can
+ *   differ from [type] with [source] CAR: "electric" from a car that lists engine values gives [PowerType.HYBRID].
  * @property saved the saved car's choice (null = none).
  * @property notApplicable areas this car doesn't have: hide them rather than show "—".
  */

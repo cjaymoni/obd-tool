@@ -104,7 +104,7 @@ There is also a demo **electric** car: developer menu → "Demo electric car" (`
 CAN only). It reports fuel type electric (PID 51 = 08), so `ObdController.powerType` is ELECTRIC, and of the
 standard values only what a car with no engine has: speed, the battery pack (PID 5B, running down from 80 to
 70 % over each 15 minutes), control module voltage (the 12 V battery), ambient temperature, distances, run
-time and odometer. No RPM, coolant, fuel or misfires; readiness lists no monitors; no codes, freeze frame or
+time and odometer. No RPM, coolant, fuel or misfires; readiness lists no monitors; no emissions codes (Mode 03/07/0A), freeze frame or
 self-test results; no gearbox answering; its own VIN (`DemoLink.EV_VIN`), calibration ID and computer name.
 "Read codes from every computer" finds the ABS and airbag codes as on the usual demo car, and none from the
 engine range.
