@@ -79,6 +79,10 @@ object AllComputers {
      * Other computers per make, at the addresses commonly listed for them in public scan-tool address lists (to be
      * confirmed on real cars). Each replies at its request address + 8. A computer one car doesn't have just
      * doesn't answer, which costs a fraction of a second.
+     *
+     * Tyre pressure (docs/tpms-research.md): Ford keeps it in the body computer (726) and Hyundai/Kia in the body
+     * computer (7A0) or, on some, a tyre computer of their own (7D6), so both are asked. Toyota's tyre computer is
+     * at 750 with extended address 2A, which this read can't reach yet; its tyre codes don't show.
      */
     val MAKER_COMPUTERS: Map<DtcDescriptions.Make, List<Computer>> = mapOf(
         DtcDescriptions.Make.TOYOTA to listOf(
@@ -91,6 +95,9 @@ object AllComputers {
             Computer("Airbags (SRS)", Dtc.System.AIRBAG, "7D2", "7DA"),
             Computer("Body (BCM)", Dtc.System.BODY, "7A0", "7A8"),
             Computer("Instruments (cluster)", Dtc.System.INSTRUMENTS, "7C6", "7CE"),
+            // OBDb's Kia and Hyundai-Veloster signal sets read tyre pressures here (21 06); newer cars keep them in
+            // the BCM (7A0, 22 C00B) instead. An older computer like this may refuse service 19: reported as refused.
+            Computer("Tyres (TPMS)", Dtc.System.TYRES, "7D6", "7DE"),
         ),
         DtcDescriptions.Make.FORD to listOf(
             Computer("Brakes (ABS)", Dtc.System.BRAKES, "760", "768"),
@@ -218,7 +225,8 @@ object AllComputers {
             val code = ObdParser.decodeDtc(data[i], data[i + 1]) ?: return@mapNotNull null
             val status = data[i + 3]
             val kind = kindOf(status) ?: return@mapNotNull null
-            Dtc(code, kind, computer.name, computer.system, Dtc.Source.UDS, computer.reply, failureType = data[i + 2], status = status)
+            val system = Dtc.System.forCode(code, computer.system)
+            Dtc(code, kind, computer.name, system, Dtc.Source.UDS, computer.reply, failureType = data[i + 2], status = status)
         }.distinct()
 
     // ------------------------------------------------------------------ asking the car

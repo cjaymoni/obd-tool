@@ -56,6 +56,11 @@ data class Dtc(
         ENGINE("Engine"),
         TRANSMISSION("Gearbox"),
         BRAKES("Brakes (ABS)"),
+        /**
+         * Tyre pressure monitoring. A code is put here by what it means ([forCode]), whichever computer sent it: most
+         * cars keep the tyre warning in the body computer or the ABS, and only some have a computer of their own.
+         */
+        TYRES("Tyres (TPMS)"),
         AIRBAG("Airbags"),
         BODY("Body"),
         INSTRUMENTS("Instruments"),
@@ -70,6 +75,42 @@ data class Dtc(
                 Diagnostics.BRAKES_MODULE -> BRAKES
                 else -> OTHER
             }
+
+            /**
+             * The system for [code] read from a computer that looks after [computer]: [TYRES] for a tyre-pressure
+             * code ([isTyreCode]), else the computer's own system.
+             */
+            fun forCode(code: String, computer: System): System = if (isTyreCode(code)) TYRES else computer
+
+            /**
+             * A standard code about tyre pressure monitoring. Only codes in the ranges SAE J2012 controls (C0xxx,
+             * U0xxx), which mean the same on every make; a maker's own tyre codes (C1xxx, C2xxx, B…) mean something
+             * else on other makes, so they stay with the computer that sent them. Sources in docs/tpms-research.md.
+             */
+            fun isTyreCode(code: String): Boolean {
+                val c = code.trim().uppercase()
+                if (c in TYRE_CODES) return true
+                val digits = c.drop(1)
+                if (c.length != CODE_LENGTH || c[0] != 'C' || !digits.all { it in HEX_DIGITS }) return false
+                return digits.toInt(HEX) in TYRE_SENSOR_RANGE
+            }
+
+            private const val HEX = 16
+            private const val HEX_DIGITS = "0123456789ABCDEF"
+            private const val CODE_LENGTH = 5
+
+            /**
+             * C0750–C0775: one block per wheel's sensor (C0750 left front, C0755 right front, C0760 left rear,
+             * C0765 right rear on GM cars) and C0775 sensors not learned, as GM's service information gives them
+             * (BCM codes); the codes between weren't found in a primary source. Read as hex, like the code itself.
+             */
+            private val TYRE_SENSOR_RANGE = 0x0750..0x0775
+
+            /**
+             * Single codes: C0077 low tyre pressure and C0083 tyre pressure monitor warning light (SAE J2012, Dec 2007,
+             * table C1); U0127 lost communication with the tyre pressure monitor module and U0430 invalid data from it.
+             */
+            private val TYRE_CODES = setOf("C0077", "C0083", "U0127", "U0430")
         }
     }
 
