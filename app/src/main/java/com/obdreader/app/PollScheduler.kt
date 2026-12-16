@@ -62,12 +62,17 @@ class PollScheduler(
         const val BACKGROUND_RPM_MS = 2_000L
         const val BACKGROUND_SPEED_MS = 2_000L
         const val BACKGROUND_FUEL_MS = 2_500L
+        /** Polling ticks in the foreground: a short pause after each, the adapter's reply time is the pace. */
+        const val FOREGROUND_TICK_MS = 10L
         /**
-         * Pause between polling ticks in the background. In the foreground the tick is short (the adapter's
-         * reply time is the pace); in the background most ticks find nothing due, and waking 100 times a
-         * second for that would cost battery for nothing.
+         * Polling ticks in the background, at a fixed rate (a reply overlaps the wait, so a slow adapter
+         * doesn't stretch the gaps past 5 s). Most ticks find nothing due, and waking 100 times a second for
+         * that would cost battery for nothing.
          */
         const val BACKGROUND_TICK_MS = 250L
+
+        /** How often the polling task runs in [mode]; the background one at a fixed rate (see [BACKGROUND_TICK_MS]). */
+        fun tickMsFor(mode: Mode): Long = if (mode == Mode.BACKGROUND) BACKGROUND_TICK_MS else FOREGROUND_TICK_MS
         /** Fuel rate and air flow (MAF): the trip computer's fuel used, and the fuel use the range learns. */
         private val TRIP_FUEL = setOf(0x5E, 0x10)
 

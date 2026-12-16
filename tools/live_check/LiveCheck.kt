@@ -310,36 +310,30 @@ private fun backgroundChecks() {
 
     val ordinary = (0x60..0x6B).toList()
     val car = listOf(Pids.RPM, Pids.SPEED, COOLANT, 0x5C, 0x42, THROTTLE, 0x5E, 0x10, 0x2F) + ordinary
-    // a fast adapter (60 ms) for 2 minutes: the background asks only what's due, so speed doesn't change the rate
-    val s = PollScheduler.forBackground(alerts)
-    s.setPids(car)
-    val asked = HashMap<Int, MutableList<Long>>()
-    var now = 1_000_000L
-    val end = now + 120_000
-    var requests = 0
-    while (now < end) {
-        val pid = s.next(now)
-        if (pid == null) { now += PollScheduler.BACKGROUND_TICK_MS; continue }
-        s.asked(pid, now)
-        asked.getOrPut(pid) { mutableListOf() } += now
-        requests++
-        now += 60
-    }
     val expected = setOf(Pids.RPM, Pids.SPEED, COOLANT, 0x5C, 0x42, 0x5E, 0x10)
-    check("background: only RPM, speed, the alert values and the trip's fuel values are asked", asked.keys == expected)
+    for (replyMs in listOf(60L, 200L, 300L)) {
+        val (asked, perSecond) = simulateBackground(car, alerts, replyMs)
+        val label = "background, $replyMs ms replies"
+        check("$label: only RPM, speed, the alert values and the trip's fuel values are asked", asked.keys == expected)
+        // the alert rules (engine running) and the trip computer drop RPM, speed and fuel readings older than 5 s
+        val trip = expected - alerts
+        check("$label: RPM, speed and fuel values read again within 5 s (longest gap ${trip.maxOf { maxGap(asked[it]) }} ms)",
+            trip.all { maxGap(asked[it]) <= 5_000 })
+        // an alert's hold timer only starts over after 20 s without a reading; on a fast adapter within 5 s
+        val alertLimit = if (replyMs <= 200) 5_000L else 6_000L
+        check("$label: alert values read again within ${alertLimit / 1000} s (longest gap ${alerts.maxOf { maxGap(asked[it]) }} ms)",
+            alerts.all { maxGap(asked[it]) <= alertLimit })
+        check("$label: RPM no more often than every ${PollScheduler.BACKGROUND_RPM_MS} ms",
+            asked[Pids.RPM]!!.zipWithNext { a, b -> b - a }.all { it >= PollScheduler.BACKGROUND_RPM_MS })
+        // the foreground uses every reply: about 16 a second at 60 ms
+        check("$label: under 4 requests a second (got %.1f)".format(perSecond), perSecond < 4.0)
+    }
+    val (fast, _) = simulateBackground(car, alerts, 60)
     check("background: throttle, fuel level and ordinary values wait for the screen",
-        THROTTLE !in asked && 0x2F !in asked && ordinary.none { it in asked })
-    // the alert rules and the trip computer drop readings older than 5 s; a tick and a reply may come on top
-    val slack = PollScheduler.BACKGROUND_TICK_MS + 60 * expected.size
-    check("background: every value it keeps is read again within 5 s", expected.all { maxGap(asked[it]) <= 5_000 })
-    check("background: alert values at least every ${PollScheduler.ALERT_MS} ms (their hold timers)",
-        alerts.all { maxGap(asked[it]) <= PollScheduler.ALERT_MS + slack })
-    check("background: RPM no more often than every ${PollScheduler.BACKGROUND_RPM_MS} ms",
-        asked[Pids.RPM]!!.zipWithNext { a, b -> b - a }.all { it >= PollScheduler.BACKGROUND_RPM_MS })
-    // in the foreground the same 2 minutes on the same adapter use every reply (about 2,000 requests)
-    val perSecond = requests / 120.0
-    check("background: under 4 requests a second, against about 16 in the foreground (got %.1f)".format(perSecond),
-        perSecond < 4.0)
+        THROTTLE !in fast && 0x2F !in fast && ordinary.none { it in fast })
+    check("ticks: short in the foreground, longer in the background",
+        PollScheduler.tickMsFor(PollScheduler.Mode.FULL) == PollScheduler.FOREGROUND_TICK_MS &&
+            PollScheduler.tickMsFor(PollScheduler.Mode.BACKGROUND) == PollScheduler.BACKGROUND_TICK_MS)
     check("background: nothing due, nothing asked", PollScheduler.forBackground(alerts).let { b ->
         b.setPids(listOf(Pids.RPM))
         b.asked(b.next(0)!!, 0)
@@ -351,4 +345,49 @@ private fun backgroundChecks() {
     val full = simulate(car, 60, 120)
     check("foreground: every value is read, throttle and fuel level included",
         car.all { (full[it]?.size ?: 0) >= 2 } && full.values.sumOf { it.size } > 1_500)
+}
+
+/**
+ * The controller's background loop for 2 minutes: a tick every [PollScheduler.BACKGROUND_TICK_MS] at a fixed
+ * rate (a tick that comes due during a reply runs straight after it), one request per tick at most, every
+ * other tick after a value the alert checks' turn (the code check: 3 requests every 20 s, slower replies).
+ * Returns when each PID was asked, and requests per second.
+ */
+private fun simulateBackground(pids: List<Int>, alertPids: Set<Int>, replyMs: Long): Pair<Map<Int, List<Long>>, Double> {
+    val s = PollScheduler.forBackground(alertPids)
+    s.setPids(pids)
+    val asked = HashMap<Int, MutableList<Long>>()
+    val tick = PollScheduler.tickMsFor(PollScheduler.Mode.BACKGROUND)
+    var now = 1_000_000L
+    val end = now + 120_000
+    var nextTick = now
+    var lastWasValue = false
+    var codeStep = 0
+    var codeStartedAt = Long.MIN_VALUE / 2
+    var requests = 0
+    fun codeCheckDue() = codeStep > 0 || now - codeStartedAt >= CodeCheck.PERIOD_MS
+    fun codeCheckStep() {
+        if (codeStep == 0) codeStartedAt = now
+        codeStep = (codeStep + 1) % 3
+        requests++
+        now += 2 * replyMs // a code reply is longer
+    }
+    while (now < end) {
+        if (now < nextTick) now = nextTick
+        nextTick += tick
+        val alertTurn = lastWasValue
+        lastWasValue = false
+        if (alertTurn && codeCheckDue()) { codeCheckStep(); continue }
+        val pid = s.next(now)
+        if (pid == null) {
+            if (!alertTurn && codeCheckDue()) codeCheckStep()
+            continue
+        }
+        s.asked(pid, now)
+        asked.getOrPut(pid) { mutableListOf() } += now
+        lastWasValue = true
+        requests++
+        now += replyMs
+    }
+    return asked to requests / 120.0
 }

@@ -83,10 +83,8 @@ object ObdController {
     private var lastTickWasValue = false
     /** The link a request last failed on; polling skips it until the reconnect replaces it (worker thread). */
     private var lostLink: ObdLink? = null
-    /** Pause between polling ticks. Each tick sends one request; the adapter's reply time is the real pace. */
-    private const val TICK_MS = 10L
-    /** The pause the running polling task was started with ([TICK_MS], or the background one). Main thread. */
-    private var pollTickMs = TICK_MS
+    /** The tick the running polling task was started with ([PollScheduler.tickMsFor]). Main thread. */
+    private var pollTickMs = PollScheduler.FOREGROUND_TICK_MS
     /**
      * True while one of the app's screens is started (on screen, not behind another app or the lock screen).
      * True to begin with: the first [attach] comes from a screen that's about to start. Set on the main
@@ -95,10 +93,20 @@ object ObdController {
     @Volatile private var appVisible = true
     /** How many of the app's activities are started now (main thread). */
     private var startedActivities = 0
+    /**
+     * Activities stopped only to be rebuilt (a theme change): not counted as leaving, and the start of their
+     * new copy not counted as coming back, so a theme change doesn't flip polling to the background (main thread).
+     */
+    private var rebuilding = 0
     /** Follows the app's screens, so polling gets lighter when none is on screen (#77). Registered once. */
     private val screenWatcher = object : Application.ActivityLifecycleCallbacks {
-        override fun onActivityStarted(activity: Activity) { startedActivities++; onVisibilityChanged() }
+        override fun onActivityStarted(activity: Activity) {
+            if (rebuilding > 0) { rebuilding--; return }
+            startedActivities++
+            onVisibilityChanged()
+        }
         override fun onActivityStopped(activity: Activity) {
+            if (activity.isChangingConfigurations) { rebuilding++; return }
             // floored: a screen started before the watcher was registered stops without having been counted
             startedActivities = maxOf(0, startedActivities - 1)
             onVisibilityChanged()
@@ -169,6 +177,7 @@ object ObdController {
             chosenCarId = carPrefs(ctx).getString(KEY_CURRENT_CAR, null)
             registerUsbReceiver(ctx)
             (ctx as? Application)?.registerActivityLifecycleCallbacks(screenWatcher)
+                ?: Session.log("Can't follow the app's screens: live data stays full in the background")
             startAutoConnect(ctx, autoConnectCandidates(ctx))
         }
     }
@@ -955,10 +964,17 @@ object ObdController {
         emit { it.onLiveRunningChanged(true) }
     }
 
-    /** Start the polling task at the pace [pollMode] wants. Main thread. */
+    /**
+     * Start the polling task at the pace [pollMode] wants: in the foreground a short pause after each tick, in the
+     * background a fixed rate, so a slow reply doesn't add to the wait (ticks that pile up after a long reply
+     * find nothing due and send nothing). Main thread.
+     */
     private fun schedulePolling() {
-        pollTickMs = if (pollMode() == PollScheduler.Mode.BACKGROUND) PollScheduler.BACKGROUND_TICK_MS else TICK_MS
-        pollTask = worker.scheduleWithFixedDelay({ pollOnce() }, 0, pollTickMs, TimeUnit.MILLISECONDS)
+        val mode = pollMode()
+        pollTickMs = PollScheduler.tickMsFor(mode)
+        pollTask = if (mode == PollScheduler.Mode.BACKGROUND)
+            worker.scheduleAtFixedRate({ pollOnce() }, 0, pollTickMs, TimeUnit.MILLISECONDS)
+        else worker.scheduleWithFixedDelay({ pollOnce() }, 0, pollTickMs, TimeUnit.MILLISECONDS)
     }
 
     /**
@@ -982,8 +998,7 @@ object ObdController {
      */
     private fun updatePollPace() {
         val task = pollTask ?: return
-        val wanted = if (pollMode() == PollScheduler.Mode.BACKGROUND) PollScheduler.BACKGROUND_TICK_MS else TICK_MS
-        if (wanted == pollTickMs) return
+        if (PollScheduler.tickMsFor(pollMode()) == pollTickMs) return
         task.cancel(false) // the worker is single-threaded: a tick in progress finishes before the new task runs
         schedulePolling()
     }
