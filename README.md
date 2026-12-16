@@ -59,7 +59,7 @@ during a session.
 
 | Problem | Fix |
 |---|---|
-| "Car did not answer" / `UNABLE TO CONNECT` | Turn the ignition fully on, or start the engine. Unplug the adapter, wait 5 s and plug it back in. |
+| "The adapter answered, but the car didn't" (the adapter log shows `UNABLE TO CONNECT` or `NO DATA`) | Turn the ignition fully on, or start the engine. Unplug the adapter, wait 5 s and plug it back in. |
 | Connection fails immediately | Close other OBD apps (Torque, Car Scanner). Only one app can use the adapter at a time. |
 | Some live values show "—" | Your car doesn't report that value. This is normal. |
 | Codes won't clear | Have the ignition ON and the engine OFF. Some cars refuse to clear codes while the engine is running. |

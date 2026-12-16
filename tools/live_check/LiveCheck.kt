@@ -190,6 +190,7 @@ fun main() {
 
     fillerChecks()
     readinessChecks()
+    backgroundChecks()
 
     println(if (failures == 0) "ALL PASSED" else "$failures FAILED")
     if (failures > 0) kotlin.system.exitProcess(1)
@@ -290,4 +291,179 @@ private fun readinessChecks() {
         mixed.second.first { it.name == "Catalyst" }.state == Readiness.State.COMPLETE &&
         mixed.second.first { it.name == "Components" }.state == Readiness.State.COMPLETE)
     check("readiness: a short answer next to a full one", Readiness.read(TwoComputers(ENGINE_READY, "410100", engineOnlyWorks = false)) == engineAlone)
+}
+
+/**
+ * Background polling (#77): with the app out of sight, only what the alerts, the trip computer and the range
+ * need, each when due and no more often, and every value again while recording or back on screen.
+ */
+private fun backgroundChecks() {
+    val alerts = setOf(COOLANT, 0x5C, 0x42)
+    check("mode: full on screen, background out of sight, full while recording out of sight",
+        PollScheduler.modeFor(appVisible = true, recording = false) == PollScheduler.Mode.FULL &&
+            PollScheduler.modeFor(appVisible = false, recording = false) == PollScheduler.Mode.BACKGROUND &&
+            PollScheduler.modeFor(appVisible = false, recording = true) == PollScheduler.Mode.FULL &&
+            PollScheduler.modeFor(appVisible = true, recording = true) == PollScheduler.Mode.FULL)
+    check("mode: each scheduler says which mode it's for",
+        PollScheduler.forMode(PollScheduler.Mode.FULL, alerts).mode == PollScheduler.Mode.FULL &&
+            PollScheduler.forMode(PollScheduler.Mode.BACKGROUND, alerts).mode == PollScheduler.Mode.BACKGROUND)
+    check("ticks: short in the foreground, longer in the background",
+        PollScheduler.tickMsFor(PollScheduler.Mode.FULL) == PollScheduler.FOREGROUND_TICK_MS &&
+            PollScheduler.tickMsFor(PollScheduler.Mode.BACKGROUND) == PollScheduler.BACKGROUND_TICK_MS)
+
+    val ordinary = (0x60..0x6B).toList()
+    val car = listOf(Pids.RPM, Pids.SPEED, COOLANT, 0x5C, 0x42, THROTTLE, 0x5E, 0x10, 0x2F) + ordinary
+    val expected = setOf(Pids.RPM, Pids.SPEED, COOLANT, 0x5C, 0x42, 0x5E, 0x2F)
+    // RPM and speed: the alert rules' engine-running check and the trip computer drop them after 5 s; this
+    // leaves room for a reply on its way. The fuel rate feeds the trip only, which also drops it after 5 s.
+    val freshMs = 4_500L
+    for (replyMs in listOf(60L, 200L, 300L)) for (reportsVoltage in listOf(true, false)) {
+        val pids = if (reportsVoltage) car else car - 0x42
+        val (asked, perSecond) = simulateBackground(pids, alerts, replyMs)
+        val label = "background, $replyMs ms replies${if (reportsVoltage) "" else ", adapter voltage every 5 s"}"
+        check("$label: only RPM, speed, the alert values, fuel rate and fuel level are asked",
+            asked.keys == expected.filter { it in pids }.toSet())
+        val rpmGap = maxOf(maxGap(asked[Pids.RPM]), maxGap(asked[Pids.SPEED]))
+        check("$label: RPM and speed within ${freshMs / 1000.0} s (longest gap $rpmGap ms)", rpmGap <= freshMs)
+        check("$label: fuel rate within 5 s (longest gap ${maxGap(asked[0x5E])} ms)", maxGap(asked[0x5E]) <= 5_000)
+        // an alert's hold timer only starts over after 20 s without a reading; on a fast adapter within 5 s
+        val alertLimit = if (replyMs <= 200) 5_000L else 6_000L
+        val alertGap = alerts.filter { it in pids }.maxOf { maxGap(asked[it]) }
+        check("$label: alert values within ${alertLimit / 1000} s (longest gap $alertGap ms)", alertGap <= alertLimit)
+        check("$label: RPM no more often than every ${PollScheduler.BACKGROUND_RPM_MS} ms",
+            asked[Pids.RPM]!!.zipWithNext { a, b -> b - a }.all { it >= PollScheduler.BACKGROUND_RPM_MS })
+        check("$label: fuel level about once a minute, for the range (2 minutes)",
+            asked[0x2F]!!.size in 2..3 && maxGap(asked[0x2F]) <= 120_000)
+        // the foreground uses every reply: about 16 a second at 60 ms
+        check("$label: under 4 requests a second (got %.1f)".format(perSecond), perSecond < 4.0)
+    }
+    // a code check step that waits out its timeout (a car slow to answer 03/07) pauses everything that long,
+    // in the foreground too; RPM is asked again first, as soon as it's over
+    val (stalled, _) = simulateBackground(car, alerts, 300, stallOnce = true)
+    check("background: a code step that times out holds RPM up by about that step only (longest gap ${maxGap(stalled[Pids.RPM])} ms)",
+        maxGap(stalled[Pids.RPM]) <= CodeCheck.CODES_TIMEOUT_MS + PollScheduler.BACKGROUND_RPM_MS)
+    val (fast, _) = simulateBackground(car, alerts, 60)
+    check("background: throttle and ordinary values wait for the screen", THROTTLE !in fast && ordinary.none { it in fast })
+    check("background: air flow only when the car has no fuel rate", 0x10 !in fast &&
+        simulateBackground(car - 0x5E, alerts, 60).first[0x10].orEmpty().size > 20)
+    check("background: nothing due, nothing asked", PollScheduler.forBackground(alerts).let { b ->
+        b.setPids(listOf(Pids.RPM))
+        b.asked(b.next(0)!!, 0)
+        b.next(PollScheduler.BACKGROUND_RPM_MS - 1) == null && b.next(PollScheduler.BACKGROUND_RPM_MS) == Pids.RPM
+    })
+    check("background: RPM and speed go before a value more overdue", PollScheduler.forBackground(alerts).let { b ->
+        b.setPids(listOf(COOLANT, Pids.RPM))
+        b.asked(COOLANT, 0); b.asked(Pids.RPM, 0)
+        b.next(10_000) == Pids.RPM
+    })
+    check("background: a car with none of those values asks nothing", PollScheduler.forBackground(alerts).let { b ->
+        b.setPids(listOf(THROTTLE) + ordinary); b.next(0) == null
+    })
+    val full = simulate(car, 60, 120)
+    check("foreground: every value is read, throttle and fuel level included",
+        car.all { (full[it]?.size ?: 0) >= 2 } && full.values.sumOf { it.size } > 1_500)
+    screenChecks()
+}
+
+/** When the app counts as out of sight (#77): only after no screen has started for a moment. */
+private fun screenChecks() {
+    val delay = ScreenVisibility.HIDE_DELAY_MS
+    ScreenVisibility().let { v ->
+        v.started(0)
+        val wait = v.stopped(1_000)
+        check("screens: out of sight once the last screen has been stopped for the delay",
+            wait == delay && v.isVisible && !v.hideIfDue(1_000 + delay - 1) && v.hideIfDue(1_000 + delay) && !v.isVisible)
+        check("screens: back in sight at once", v.started(5_000) && v.isVisible)
+    }
+    ScreenVisibility().let { v ->
+        v.started(0)
+        v.stopped(1_000)          // a theme change: the old copy stops...
+        v.started(1_050)          // ...and the new one starts
+        check("screens: a rebuilt screen never goes out of sight", !v.hideIfDue(1_000 + delay) && v.isVisible)
+        v.stopped(9_000)
+        check("screens: after a rebuild the next real stop still counts", v.hideIfDue(9_000 + delay) && !v.isVisible)
+    }
+    ScreenVisibility().let { v ->
+        // the first screen was created before it started: stopped without a counted start
+        check("screens: a stop never counted as started floors at none", v.stopped(0) == delay && v.hideIfDue(delay))
+        check("screens: and the next start counts", v.started(2_000) && v.isVisible && v.stopped(3_000) == delay)
+    }
+    ScreenVisibility().let { v ->
+        v.started(0); v.started(10)
+        check("screens: two screens, one stops: still in sight", v.stopped(1_000) == null && !v.hideIfDue(5_000) && v.isVisible)
+        check("screens: the second stops too: out of sight after the delay", v.stopped(6_000) == delay && v.hideIfDue(6_000 + delay))
+    }
+    ScreenVisibility().let { v ->
+        v.started(0)
+        v.stopped(1_000); v.started(1_100); v.stopped(1_200)
+        check("screens: quick stop, start, stop: the first check is too early, the last one hides",
+            !v.hideIfDue(1_000 + delay) && v.hideIfDue(1_200 + delay) && !v.isVisible)
+        check("screens: a check with nothing pending changes nothing", !v.hideIfDue(99_000) && !v.isVisible)
+    }
+}
+
+/**
+ * The controller's background loop (ObdController.pollOnce and runAlertCheckStep: change them together) for
+ * 2 minutes: a tick every [PollScheduler.BACKGROUND_TICK_MS] at a fixed rate (a tick that comes due during a
+ * reply runs straight after it), one request per tick at most, and every other tick after a value the alert
+ * checks' turn: the code check (3 requests every 20 s, slower replies), then the adapter's own voltage (ATRV)
+ * every 5 s when the car doesn't report it (PID 42). [stallOnce]: the first code list waits out its timeout.
+ * Returns when each PID was asked, and requests per second.
+ */
+private fun simulateBackground(
+    pids: List<Int>,
+    alertPids: Set<Int>,
+    replyMs: Long,
+    stallOnce: Boolean = false,
+): Pair<Map<Int, List<Long>>, Double> {
+    val s = PollScheduler.forBackground(alertPids)
+    s.setPids(pids)
+    val asked = HashMap<Int, MutableList<Long>>()
+    val tick = PollScheduler.tickMsFor(PollScheduler.Mode.BACKGROUND)
+    val readsAdapterVoltage = 0x42 !in pids
+    var now = 1_000_000L
+    val end = now + 120_000
+    var nextTick = now
+    var lastWasValue = false
+    var codeStep = 0
+    var codeStartedAt = Long.MIN_VALUE / 2
+    var lastVoltage = 0L
+    var stalled = !stallOnce
+    var requests = 0
+    /** One step of the alert checks if one is due; true if it sent a request. */
+    fun alertCheckStep(): Boolean {
+        if (codeStep > 0 || now - codeStartedAt >= CodeCheck.PERIOD_MS) {
+            if (codeStep == 0) codeStartedAt = now
+            val step = codeStep
+            codeStep = (codeStep + 1) % 3
+            requests++
+            now += if (step == 1 && !stalled) CodeCheck.CODES_TIMEOUT_MS.also { stalled = true } else 2 * replyMs
+            return true
+        }
+        if (readsAdapterVoltage && now - lastVoltage >= 5_000) {
+            lastVoltage = now
+            requests++
+            now += replyMs
+            return true
+        }
+        return false
+    }
+    while (now < end) {
+        if (now < nextTick) now = nextTick
+        nextTick += tick
+        val alertTurn = lastWasValue
+        lastWasValue = false
+        if (alertTurn && alertCheckStep()) continue
+        val pid = s.next(now)
+        if (pid == null) {
+            if (!alertTurn) alertCheckStep()
+            continue
+        }
+        s.asked(pid, now)
+        asked.getOrPut(pid) { mutableListOf() } += now
+        lastWasValue = true
+        requests++
+        now += replyMs
+    }
+    return asked to requests / 120.0
 }

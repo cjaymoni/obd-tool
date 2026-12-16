@@ -220,12 +220,22 @@ object AutoConnect {
     fun mayTryAnother(startedMs: Long, nowMs: Long): Boolean = nowMs - startedMs < NEW_TRY_CUTOFF_MS
 
     /**
-     * The state detail when auto-connect gave up: [reason] is why the last adapter failed; with more than
-     * one [tried], their names follow (a name shared by two adapters once). Always starts
-     * "Couldn't connect automatically:". Pure.
+     * The state detail when auto-connect gave up, plain enough to show as is: [reason] is why the last adapter
+     * failed (a sentence, see [ConnectFailure]); with more than one [tried], a sentence naming them follows (a
+     * name shared by two adapters once). Always starts "Couldn't connect automatically:". Pure.
      */
-    fun failureDetail(reason: String, tried: List<String>): String =
-        "Couldn't connect automatically: $reason" + if (tried.size > 1) " (tried ${tried.distinct().joinToString()})" else ""
+    fun failureDetail(reason: String, tried: List<String>): String {
+        val names = tried.distinct()
+        val triedText = if (tried.size > 1) " Tried ${inWords(names)}." else ""
+        return "$FAILURE_PREFIX ${ConnectFailure.sentence(reason)}$triedText"
+    }
+
+    /** "A", "A and B", "A, B and C". */
+    private fun inWords(names: List<String>): String =
+        if (names.size <= 1) names.joinToString() else names.dropLast(1).joinToString() + " and " + names.last()
+
+    /** How [failureDetail] always starts, so a screen can tell an auto-connect failure from another state detail. */
+    const val FAILURE_PREFIX = "Couldn't connect automatically:"
 
     /**
      * A name for an adapter known only by its [key] (e.g. a car's adapter restored from a backup, or last

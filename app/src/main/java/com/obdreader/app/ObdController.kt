@@ -4,6 +4,8 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
+import android.app.Activity
+import android.app.Application
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -13,6 +15,7 @@ import android.hardware.usb.UsbManager
 import com.hoho.android.usbserial.driver.UsbSerialProber
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -80,8 +83,31 @@ object ObdController {
     private var lastTickWasValue = false
     /** The link a request last failed on; polling skips it until the reconnect replaces it (worker thread). */
     private var lostLink: ObdLink? = null
-    /** Pause between polling ticks. Each tick sends one request; the adapter's reply time is the real pace. */
-    private const val TICK_MS = 10L
+    /** The tick the running polling task was started with ([PollScheduler.tickMsFor]). Main thread. */
+    private var pollTickMs = PollScheduler.FOREGROUND_TICK_MS
+    /**
+     * True while one of the app's screens is showing (see [screens]). Set on the main thread, read by the
+     * poller to pick [PollScheduler.Mode] (#77).
+     */
+    @Volatile private var appVisible = true
+    /** Which of the app's screens are started, and when the app went out of sight (main thread). */
+    private val screens = ScreenVisibility()
+    /** Follows the app's screens, so polling gets lighter when none is on screen (#77). Registered once. */
+    private val screenWatcher = object : Application.ActivityLifecycleCallbacks {
+        override fun onActivityStarted(activity: Activity) {
+            if (screens.started(SystemClock.uptimeMillis())) onVisibilityChanged()
+        }
+        override fun onActivityStopped(activity: Activity) {
+            // out of sight only if no screen starts within the delay (a theme change rebuilds the screen)
+            val delay = screens.stopped(SystemClock.uptimeMillis()) ?: return
+            main.postDelayed({ if (screens.hideIfDue(SystemClock.uptimeMillis())) onVisibilityChanged() }, delay)
+        }
+        override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
+        override fun onActivityResumed(activity: Activity) = Unit
+        override fun onActivityPaused(activity: Activity) = Unit
+        override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
+        override fun onActivityDestroyed(activity: Activity) = Unit
+    }
     /** How long a Bluetooth LE scan runs: adapters advertise several times a second. */
     private const val BLE_SCAN_MS = 10_000L
     private val timing = LiveTiming { Session.log(it); Recorder.event("live timing", it) }
@@ -141,6 +167,8 @@ object ObdController {
             loadUnits(ctx)
             chosenCarId = carPrefs(ctx).getString(KEY_CURRENT_CAR, null)
             registerUsbReceiver(ctx)
+            (ctx as? Application)?.registerActivityLifecycleCallbacks(screenWatcher)
+                ?: Session.log("Can't follow the app's screens: live data stays full in the background")
             startAutoConnect(ctx, autoConnectCandidates(ctx))
         }
     }
@@ -416,7 +444,7 @@ object ObdController {
             if (!quiet) emit { it.onConnectFailed(reason) }
             return
         }
-        runConnect(keepIds = keepIds, quiet = quiet) { throw IOException(reason) }
+        runConnect(keepIds = keepIds, quiet = quiet) { throw ConnectFailedException(reason) }
     }
 
     /** A USB permission request waiting for Android's answer. Main thread; [cancelConnect] drops it. */
@@ -700,11 +728,11 @@ object ObdController {
         when {
             wifi != null -> connectWifi(wifi, quiet = true)
             next.usb -> pluggedUsb(ctx).firstOrNull { it.key == next.address }?.let { connectUsb(it.device, quiet = true) }
-                ?: autoTryFailed(ctx, "the USB adapter isn't plugged in")
+                ?: autoTryFailed(ctx, "The USB adapter isn't plugged in.")
             ble != null && bluetooth != null ->
                 connectBle(bluetooth.getRemoteDevice(ble), BleUart.nameFromDisplay(next.name), quiet = true)
             else -> pairedDevice(ctx, next.address)?.let { connectBluetooth(it, quiet = true) }
-                ?: autoTryFailed(ctx, "${next.name} isn't paired or Bluetooth is off")
+                ?: autoTryFailed(ctx, "${next.name} isn't paired, or Bluetooth is off.")
         }
     }
 
@@ -782,7 +810,7 @@ object ObdController {
                 }
                 Session.supported = sup
                 misses.clear(); alertPidMisses.clear()
-                scheduler = PollScheduler.forLiveData(ALERT_PIDS)
+                scheduler = PollScheduler.forMode(pollMode(), ALERT_PIDS)
                 scheduledPids = null
                 codeCheck.reset()
                 lostLink = null
@@ -821,7 +849,9 @@ object ObdController {
             } catch (e: Exception) {
                 opened?.close()
                 if (opened != null && Session.link === opened) Session.link = null
-                val reason = e.message ?: e.toString()
+                // the raw error is for the adapter log; the user gets a plain sentence saying which step failed
+                Session.log("Connect failed: ${e.javaClass.simpleName}: ${e.message}")
+                val reason = ConnectFailure.reasonFor(e, linkOpened = opened != null)
                 main.post {
                     if (gen != connectGen) return@post // superseded: whoever cancelled it has set the state
                     cancelPending = null
@@ -851,7 +881,7 @@ object ObdController {
      */
     private fun endDrive() {
         clearAlerts()
-        if (Recorder.isRecording) { Recorder.stop(); emit { it.onRecordingChanged() } }
+        if (Recorder.isRecording) { Recorder.stop(); updatePollPace(); emit { it.onRecordingChanged() } }
         appContext?.let { ObdService.stop(it) }
     }
 
@@ -921,8 +951,45 @@ object ObdController {
         if (pollTask != null || Session.link == null) return
         Session.liveOn = true
         worker.execute { timing.reset() } // a pause would skew the first timing line
-        pollTask = worker.scheduleWithFixedDelay({ pollOnce() }, 0, TICK_MS, TimeUnit.MILLISECONDS)
+        schedulePolling()
         emit { it.onLiveRunningChanged(true) }
+    }
+
+    /**
+     * Start the polling task at the pace [pollMode] wants: in the foreground a short pause after each tick, in the
+     * background a fixed rate, so a slow reply doesn't add to the wait (ticks that pile up after a long reply
+     * find nothing due and send nothing). Main thread.
+     */
+    private fun schedulePolling() {
+        val mode = pollMode()
+        pollTickMs = PollScheduler.tickMsFor(mode)
+        pollTask = if (mode == PollScheduler.Mode.BACKGROUND)
+            worker.scheduleAtFixedRate({ pollOnce() }, 0, pollTickMs, TimeUnit.MILLISECONDS)
+        else worker.scheduleWithFixedDelay({ pollOnce() }, 0, pollTickMs, TimeUnit.MILLISECONDS)
+    }
+
+    /**
+     * How to poll now (#77): everything while the app is on screen or recording, only what the alerts and
+     * the trip computer need in the background. Any thread.
+     */
+    private fun pollMode(): PollScheduler.Mode = PollScheduler.modeFor(appVisible, Recorder.isRecording)
+
+    /** The app came into sight or went out of it ([screens]): polling follows. Main thread. */
+    private fun onVisibilityChanged() {
+        appVisible = screens.isVisible
+        updatePollPace()
+    }
+
+    /**
+     * Restart the polling task if its pace no longer fits [pollMode] (the app went out of sight or came back,
+     * a recording started or stopped). The poller swaps its scheduler by itself (see [nextLiveValue]); this is
+     * only how often it wakes. Live data stays on throughout. Main thread.
+     */
+    private fun updatePollPace() {
+        val task = pollTask ?: return
+        if (PollScheduler.tickMsFor(pollMode()) == pollTickMs) return
+        task.cancel(false) // the worker is single-threaded: a tick in progress finishes before the new task runs
+        schedulePolling()
     }
 
     private fun stopPolling() {
@@ -936,6 +1003,8 @@ object ObdController {
     /**
      * One polling tick: one request to the adapter. Usually the live value the scheduler says is most
      * due; at most every other tick, a step of the alert checks instead. Worker thread.
+     * tools/live_check (simulateBackground) copies this turn order and runAlertCheckStep's to check the
+     * background gaps: change them together.
      */
     private fun pollOnce() {
         if (Session.bridgeBusy) { codeCheck.cancel(); return } // the laptop has the adapter (and may clear codes)
@@ -964,6 +1033,13 @@ object ObdController {
     /** The live value to ask for now, marked as asked; null if there's none. Worker thread. */
     private fun nextLiveValue(): Pid? {
         val pids = Session.activePids
+        val mode = pollMode()
+        if (mode != scheduler.mode) {
+            scheduler = PollScheduler.forMode(mode, ALERT_PIDS)
+            scheduledPids = null
+            Session.log(if (mode == PollScheduler.Mode.BACKGROUND) "Live data: app out of sight, reading only what the alerts and trip need"
+                else "Live data: reading every value again")
+        }
         if (pids !== scheduledPids) { scheduler.setPids(pids.map { it.pid }); scheduledPids = pids }
         val now = System.currentTimeMillis()
         val pid = scheduler.next(now) ?: return null
@@ -1735,11 +1811,13 @@ object ObdController {
         } catch (e: Exception) {
             emit { it.onMessage("Couldn't start recording: ${e.message}") }
         }
+        updatePollPace() // a recording needs every column, also with the screen off
         emit { it.onRecordingChanged() }
     }
 
     fun stopRecording() {
         Recorder.stop()
+        updatePollPace()
         emit { it.onRecordingChanged() }
     }
 

@@ -69,7 +69,7 @@ A small, clearly separated read-only accessor is the most you should add without
 
 - Open the repo root in **Android Studio**. Gradle JDK: Android Studio's bundled **JDK 21**
   (Gradle 8.13 does not run on JDK 25).
-- AGP 8.13.2, Gradle 8.13, Kotlin 2.0.21, `compileSdk`/`targetSdk` 35, `minSdk` 26.
+- AGP 8.13.2, Gradle 8.13, Kotlin 2.0.21, `compileSdk`/`targetSdk` 36, `minSdk` 26. Raise `targetSdk` as Google Play requires: see `docs/android-release-checklist.md`.
 - **One third-party library, and no AndroidX for the UI:** plain `android.app.Activity`,
   framework widgets, `Theme.Material`. The one library is usb-serial-for-android (USB cables, from
   JitPack; it brings `androidx.annotation`, annotations only). Adding AndroidX, Material Components or
@@ -242,6 +242,8 @@ DevActions.kt         developer menu (long-press header): plain dialogs for the 
 Elm327Link.kt         the ELM327 conversation over any connection: init, command/reply I/O, engine-only and
                       one-computer addressing,
                       falling back when a clone refuses a command
+ConnectFailure.kt     plain connect-failure reasons, one per step (phone can't reach the adapter, adapter
+                      silent or stopped, car silent, adapter dropped after the car answered), ConnectFailedException
 AdapterChip.kt        telling OBDLink/STN chips, ELM327s and clones apart (AdapterInfo, AdapterKind), which
                       optional commands to use, engine-only addresses; the sources for each clone rule
 FormatGuard.kt        after the bridge: skip adapter work while the adapter is half put back, and end the
@@ -269,9 +271,12 @@ maker-codes/          the maker code lists as CSV (one per maker, see its README
 AndroidManifest.xml   permissions (UI may only touch label/icon/theme attributes)
 MakerProbe.kt         manufacturer-specific data probe (Mode 21/22, read-only requests to the engine and gearbox
                       computers, report + samples to share); developer menu only, for mapping a car's extra values
+ScreenVisibility.kt   whether one of the app's screens is showing (activity starts/stops, a short delay before
+                      "out of sight"), for the background polling
 PollScheduler.kt      which live value to ask for next (RPM ~every 200 ms, speed 400 ms, throttle/load
-                      700 ms, others 1.5–3.5 s), MissTracker (hiding values that never answer) and
-                      LiveTiming (the "Live timing:" log line every 10 s)
+                      700 ms, others 1.5–3.5 s), the lighter background mode (only what the alerts and trip
+                      need, when the app is out of sight and not recording), MissTracker (hiding values that
+                      never answer) and LiveTiming (the "Live timing:" log line every 10 s)
 CodeCheck.kt          the driving-alert code check, one request per polling tick
 tools/                laptop-side scripts; tools/alerts_check, history_check, live_check, dtc_check,
                       vin_check, units_check, adapter_check, maker_check, range_check and legacy_check (each run.sh) check the
@@ -329,9 +334,22 @@ Values don't all update at the same rate: the adapter answers one request at a t
 several times a second, throttle and load about every ¾ s, temperatures every few seconds. With
 replies around 100 ms, RPM arrives every 250–350 ms: a dial animation longer than that makes the
 needle trail the engine.
+While no screen of the app is showing (screen off, another app in front, for more than about ¾ s) and no
+drive is being recorded, polling is lighter to save battery (#77): only RPM and speed (every 2 s, before the rest), coolant, oil
+temperature and control module voltage (every 3.5 s), fuel rate (or air flow when the car has no fuel rate, every
+2.5 s) and fuel level (every minute), so the alerts, the trip computer and the range keep working. The other values
+get no `onLiveValue` (and no graph points) until a screen starts again; then RPM and speed come straight away and
+the rest as each takes its turn, a few seconds on a car with many values. Live data stays on (`isLive` doesn't
+change). The controller follows the app's activities by itself; the UI needs to do nothing for it.
 
 **Connection:** `ObdController.state` (OFFLINE / CONNECTING / CONNECTED; changes arrive via
-`onStateChanged(state, detail)`, and connection errors via `onConnectFailed(reason)`),
+`onStateChanged(state, detail)`, and connection errors via `onConnectFailed(reason)`; `reason` is a plain
+sentence to show as is, saying which step failed: the phone couldn't reach the adapter (with what to check for
+Bluetooth, Bluetooth LE, Wi-Fi or USB), the adapter didn't answer or stopped answering ("The phone reached the
+adapter, but…"), the adapter answered but the car didn't ("The adapter answered, but the car didn't. Is the
+ignition on?…"), or the car answered but then the adapter dropped out ("The car answered, but then the adapter dropped out…"); the constants are in
+`ConnectFailure`. Raw replies (`NO DATA`, `UNABLE TO CONNECT`) and Android's own error text go to the adapter log,
+never into `reason`),
 `ObdController.isLive`, `Session.isDemo`,
 `Session.link?.elmVersion`, `Session.link?.protocol` (→ `protocolName()`),
 `Session.liveOn`, `Session.bridgeBusy` (a laptop is using the adapter, so live data is paused).
@@ -602,7 +620,8 @@ is started (another adapter, the same one, or the demo) and when the app is clos
 **Background:** while a real adapter is connected, `ObdService` keeps the app running with a
 notification (screen off / other app in front). On Android 13+ the notification is only visible
 if the user grants `ObdController.notificationPermissions()`; ask for it once, for example after
-the first successful connection. The connection works either way.
+the first successful connection. The connection works either way. Polling is lighter meanwhile
+(see Live values above).
 
 **Auto-connect:** the last adapter that connected successfully is remembered on the phone, and so is
 the adapter last used with each saved car (`Car.adapterKey`). When the app opens (first screen of the
@@ -622,9 +641,11 @@ next adapter the state stays CONNECTING (`onStateChanged(CONNECTING, null)` may 
 it is then follows the usual rules (Saved cars, below): an adapter that belongs to another saved car
 doesn't make that car the current one by itself. If every attempt fails (for example, the phone is
 away from the car), there is **no** `onConnectFailed`:
-the state goes back to OFFLINE with one `detail` starting "Couldn't connect automatically:" plus
-the last reason, and the adapters tried when there were several ("… (tried OBDII, Vgate)"). The UI
-should show that detail, since nothing else tells the user. Away from the car,
+the state goes back to OFFLINE with one `detail` starting "Couldn't connect automatically:"
+(`AutoConnect.FAILURE_PREFIX`) plus the last adapter's plain reason (the same sentences as `onConnectFailed`),
+then a sentence naming the adapters tried when there were several ("Couldn't connect automatically: The phone
+couldn't reach the adapter over Bluetooth. Is it plugged in…? Tried OBDII and Vgate."). The UI should show that
+detail as is, since nothing else tells the user. Away from the car,
 each attempt can take 20–40 s; `disconnect()` cancels it straight away, between adapters too (so does
 picking another adapter or the demo), so offer a Cancel while CONNECTING. `lastAdapterName()` (null =
 none yet) and `forgetAdapter()` are for a settings row. `forgetAdapter()` forgets the last adapter and
@@ -635,7 +656,7 @@ a VIN is recognised. `carAdapterName(car)` names a car's adapter for My cars (#5
 by hand and never connected). An adapter that never connected on this phone (a car from a backup) gets
 a plain name ("USB adapter", "Bluetooth adapter 00:1D:…", or its paired name). A car's adapter changes
 when the car is connected through another one. These and `autoConnect` throw if used before
-`attach()`. The detail text after the colon is technical (Android's own message), not user copy.
+`attach()`. The whole detail is plain user copy; the technical detail is in the adapter log.
 The demo car is never remembered.
 
 **Wi-Fi adapters:** `ObdController.connectWifi(address: WifiAddress)`. The user first joins the
