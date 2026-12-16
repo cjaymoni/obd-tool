@@ -441,8 +441,8 @@ are kept apart, below, so the issue counts mean what they did. Each `Dtc` also h
 ENGINE, TRANSMISSION, BRAKES, TYRES, AIRBAG, BODY, INSTRUMENTS, OTHER, each with a `label` such as "Brakes
 (ABS)" or "Tyres (TPMS)") and `source` (`Dtc.Source.OBD` = the emissions scan, `UDS` = read from one
 computer, below); a UDS code also has `address` (the computer's reply address, e.g. "7B8"), `failureType`
-(the byte after the code, e.g. 0x1C; 0 = no detail; could be shown as "C0035-1C") and `status` (the raw status byte), with `warningLightOn`
-(true = that computer has its warning light on for it). These are null on emissions-scan codes.
+(the byte after the code, e.g. 0x1C; 0 = no detail; could be shown as "C0035-1C") and `status` (the raw
+status byte), with `warningLightOn` (true = that computer has its warning light on for it). These are null on emissions-scan codes.
 A UDS code's `system` is its computer's, except a standard tyre-pressure code from a computer outside the
 engine range, which is TYRES whichever computer sent it (most cars keep the tyre warning in the body computer
 or the ABS): C0077 low tyre pressure, C0083 tyre warning light, C0750 / C0755 / C0760 / C0765 / C0775 tyre

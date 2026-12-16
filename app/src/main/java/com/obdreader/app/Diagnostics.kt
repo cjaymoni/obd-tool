@@ -78,7 +78,8 @@ data class Dtc(
 
             /**
              * The system for [code] read from a computer that looks after [computer]: [TYRES] for a tyre-pressure
-             * code ([isTyreCode]), else the computer's own system.
+             * code ([isTyreCode]), else the computer's own system. Applies to any computer: [AllComputers] skips it for
+             * the engine range, whose codes stay with the engine and gearbox.
              */
             fun forCode(code: String, computer: System): System = if (isTyreCode(code)) TYRES else computer
 
