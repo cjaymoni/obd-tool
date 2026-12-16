@@ -52,7 +52,9 @@ interface ObdLink {
  * (the 12 V battery, which follows the same not-charging script), ambient temperature, distances, run time
  * and odometer. No RPM, coolant or fuel; readiness lists no monitors; no codes, freeze frame, Mode 06 or
  * manufacturer data; no second computer answering Mode 01. Its own VIN ([EV_VIN]), calibration ID and
- * computer name. The battery pack runs down from 80 % to 70 % over each 15-minute alert cycle.
+ * computer name. In the every-computer read (UDS) the engine range answers with no codes, no gearbox
+ * answers, and the ABS and airbag answer as on the usual demo car (the app asks a demo car at
+ * [AllComputers.DEMO_MAKE]'s addresses whatever its VIN). The battery pack runs down from 80 % to 70 % over each 15-minute alert cycle.
  *
  * @param bus how the car talks: CAN (default) or an older protocol.
  * @param clock milliseconds, for the drive loop and alert script (checks pass a fixed one).
@@ -279,7 +281,7 @@ class DemoLink(
                 record("0171", 0, UDS_PENDING).takeIf { !cleared },
                 record("0302", 0, UDS_PENDING).takeIf { t >= NEW_CODE_AFTER_S },
             )))
-            "7E1" -> format(refusal + UDS_NOT_SUPPORTED, Ecu.GEARBOX)
+            "7E1" -> if (electric) NO_DATA else format(refusal + UDS_NOT_SUPPORTED, Ecu.GEARBOX)
             // C0035 and C0040 are 40 35 / 40 40 (01 in the top two bits is C), U0100 is C1 00
             "7B0" -> format(answer(listOf(record("4035", 0x1C, UDS_STORED or UDS_WARNING), record("4040", 0x29, UDS_PENDING),
                 record("C100", 0x87, UDS_STORED))), Ecu.ABS)
@@ -319,9 +321,10 @@ class DemoLink(
      */
     private fun electricData(req: String): String? {
         val t = (clock() - t0) / 1000.0
-        val isBitmap = req.length == 4 && req.startsWith("01") && req.substring(2).toInt(16) % 0x20 == 0
+        val mode01Pid = if (req.length == 4 && req.startsWith("01")) req.substring(2).toIntOrNull(16) else null
         return when {
-            isBitmap -> format("41" + req.substring(2) + mask(req.substring(2).toInt(16), electricSupported))
+            req.length == 4 && req.startsWith("01") && mode01Pid == null -> "?" // not hex: an ELM327 says "?"
+            mode01Pid != null && mode01Pid % 0x20 == 0 -> format("41" + req.substring(2) + mask(mode01Pid, electricSupported))
             req == "0101" -> format("4101" + "00000000") // light off, no codes, no monitors (no engine)
             req == "0151" -> format("4151" + hex1(FUEL_ELECTRIC))
             req == "015B" -> format("415B" + hex1((packAt(t) * 2.55).roundToInt()))
@@ -333,7 +336,7 @@ class DemoLink(
             req == "0904" -> format("490401" + ascii("DEMO-EV-CAL-0001"))
             req == "090A" -> format("490A01" + ascii("VCU\u0000-VehicleControl".padEnd(20, '\u0000')))
             req.startsWith("02") || req.startsWith("06") || req.startsWith("21") || req.startsWith("22") -> NO_DATA
-            req.length == 4 && req.startsWith("01") && req.substring(2).toIntOrNull(16) !in electricSupported -> NO_DATA
+            mode01Pid != null && mode01Pid !in electricSupported -> NO_DATA
             else -> null
         }
     }

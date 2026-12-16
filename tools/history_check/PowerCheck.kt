@@ -69,6 +69,20 @@ internal fun powerChecks(check: (String, Boolean) -> Unit) {
         check("decide: a hybrid code wins over a saved petrol", it.type == PowerType.HYBRID && it.savedDisagrees)
     }
 
+    PowerType.decide(0x08, null, hasEngineValues = true).let {
+        check("decide: 'electric' from a car that lists engine values is a hybrid (engine areas stay)",
+            it.type == PowerType.HYBRID && it.reported == PowerType.HYBRID && it.notApplicable.isEmpty())
+    }
+    check("decide: 'electric' with no engine values stays electric", PowerType.decide(0x08, null, hasEngineValues = false).type == PowerType.ELECTRIC)
+    check("decide: engine values don't change other codes", PowerType.decide(0x04, null, hasEngineValues = true).type == PowerType.DIESEL)
+
+    // ---- the power type an edit saves (ObdController.addCar / updateCar)
+    check("save: not asked keeps the car's own", Cars.powerTypeToSave(CarDetails("A"), PowerType.DIESEL) == PowerType.DIESEL)
+    check("save: unknown clears it", Cars.powerTypeToSave(CarDetails("A", powerType = PowerType.UNKNOWN), PowerType.DIESEL) == null)
+    check("save: a choice replaces it", Cars.powerTypeToSave(CarDetails("A", powerType = PowerType.ELECTRIC), PowerType.DIESEL) == PowerType.ELECTRIC)
+    check("save: a new car with none, or 'unknown', saves none",
+        Cars.powerTypeToSave(CarDetails("A"), null) == null && Cars.powerTypeToSave(CarDetails("A", powerType = PowerType.UNKNOWN), null) == null)
+
     // ---- areas that don't apply
     val engineAreas = setOf(CarArea.ENGINE_TEMPERATURE, CarArea.ENGINE_SPEED, CarArea.MISFIRES, CarArea.EMISSIONS_READINESS, CarArea.FUEL)
     check("areas: electric has none of the engine areas, and a battery pack",

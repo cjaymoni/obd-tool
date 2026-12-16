@@ -61,6 +61,10 @@ fun main() {
     check("electric demo: the engine-range UDS read has no codes", run {
         ev.send("ATSH7E0"); val r = ev.send("190208"); ev.send("ATSH7DF"); r.replace(" ", "").contains("5902") && !r.contains("0301")
     })
+    check("electric demo: no gearbox answers the every-computer read", run {
+        ev.send("ATSH7E1"); val r = ev.send("190208"); ev.send("ATSH7DF"); r == "NO DATA"
+    })
+    check("electric demo: a request that isn't hex gets '?'", ev.send("01ZZ") == "?")
     check("electric demo: CAN only", try { DemoLink(bus = DemoLink.Bus.ISO_9141, electric = true) {}; false } catch (e: IllegalArgumentException) { true })
 
     // ---- the usual demo car is unchanged

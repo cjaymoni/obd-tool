@@ -86,6 +86,17 @@ object Cars {
     /** Fuel tank sizes that make sense, in litres: a small motorbike to a big pickup. */
     val TANK_LITRES = 2.0..250.0
 
+    /**
+     * The power type to save from what the user typed ([CarDetails.powerType]) for a car that had [current]:
+     * null (not asked) keeps [current], [PowerType.UNKNOWN] clears it, anything else replaces it. For a new
+     * car pass [current] null.
+     */
+    fun powerTypeToSave(details: CarDetails, current: PowerType?): PowerType? = when (details.powerType) {
+        null -> current
+        PowerType.UNKNOWN -> null
+        else -> details.powerType
+    }
+
     /** Which saved car is connected. */
     sealed class Match {
         data class Saved(val car: Car) : Match()

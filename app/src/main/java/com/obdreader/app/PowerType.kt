@@ -63,18 +63,21 @@ enum class PowerType(val label: String) {
          * - The car says nothing (or offline): the saved car's, else [UNKNOWN].
          * - Nothing saved: what the car says.
          * - Saved as a hybrid or plug-in hybrid: that, whatever the car says. The fuel-type value has no
-         *   plug-in code, its hybrid codes follow the running mode (a hybrid driving on its battery may
-         *   say 0x14 or, on some cars, plain electric), and a hybrid's engine computer may just report
-         *   its fuel (petrol); a hybrid choice keeps the engine areas on screen, which is the safe side.
+         *   plug-in code, its hybrid codes follow the running mode (0x14 while driving on the battery), and
+         *   a hybrid's engine computer may just report its fuel (petrol); a hybrid choice keeps the engine
+         *   areas on screen, which is the safe side.
          * - Otherwise the car wins: its computer knows whether it has an engine. [PowerInfo.savedDisagrees]
          *   then says the saved choice is different, so the UI can offer to correct it.
+         * - Except that a car saying electric while it lists engine values ([hasEngineValues]) has an engine:
+         *   it counts as [HYBRID] (a hybrid seen in one running mode), so its engine areas stay on screen.
          *
          * @param fuelCode [Session.fuelType] of the connected car; null when offline or not reported.
          * @param saved the saved car's choice ([Car.powerType]); null or [UNKNOWN] = none.
          * @param reportsPackLife the car lists PID 5B (battery pack remaining): it has a pack to show, whatever the type.
+         * @param hasEngineValues the car lists engine speed or coolant temperature (PID 0C / 05), which no pure electric car has.
          */
-        fun decide(fuelCode: Int?, saved: PowerType?, reportsPackLife: Boolean = false): PowerInfo {
-            val reported = fromFuelCode(fuelCode)
+        fun decide(fuelCode: Int?, saved: PowerType?, reportsPackLife: Boolean = false, hasEngineValues: Boolean = false): PowerInfo {
+            val reported = fromFuelCode(fuelCode)?.let { if (it == ELECTRIC && hasEngineValues) HYBRID else it }
             val choice = saved?.takeIf { it != UNKNOWN }
             val (type, source) = when {
                 reported == null -> (choice ?: UNKNOWN) to (if (choice != null) PowerInfo.Source.SAVED_CAR else PowerInfo.Source.NONE)

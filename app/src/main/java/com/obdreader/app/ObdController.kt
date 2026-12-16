@@ -1736,6 +1736,7 @@ object ObdController {
                 fuelCode = if (connected) Session.fuelType else null,
                 saved = currentCar?.powerType,
                 reportsPackLife = connected && BATTERY_PACK_PID in Session.supported,
+                hasEngineValues = connected && (Pids.RPM in Session.supported || AlertMonitor.PID_COOLANT in Session.supported),
             )
         }
 
@@ -1849,10 +1850,10 @@ object ObdController {
 
     // ================================================================ saved cars
 
-    /** The saved car connected or chosen last (saved on the phone). Main thread. */
-    private var chosenCarId: String? = null
-    /** True while a real car that matches no saved car is connected. Main thread. */
-    private var unsavedConnected = false
+    /** The saved car connected or chosen last (saved on the phone). Written on the main thread; volatile because the alert rules read it (through [powerType]) on the worker. */
+    @Volatile private var chosenCarId: String? = null
+    /** True while a real car that matches no saved car is connected. Written on the main thread; volatile like [chosenCarId]. */
+    @Volatile private var unsavedConnected = false
     /** With [unsavedConnected]: a saved car without a VIN used last with this adapter ([Cars.Match.Unsaved.likely]). */
     private var likelyCarId: String? = null
     /** When this drive's connection started (a reconnect after a dropout keeps it): its checks follow the car. */
@@ -1915,7 +1916,7 @@ object ObdController {
         if (cars.size >= Cars.MAX_CARS) { message("You can save up to ${Cars.MAX_CARS} cars. Delete one first."); return null }
         if (isConnectedCar && !connectedToRealCar()) { message("Connect to the car first."); return null }
         val car = Car(UUID.randomUUID().toString(), d.name, null, d.make, d.model, d.year, null, 0L, tankLitres = d.tankLitres,
-            powerType = d.powerType?.takeIf { it != PowerType.UNKNOWN })
+            powerType = Cars.powerTypeToSave(d, current = null))
         if (isConnectedCar) {
             val vin = ConnectedVin.of(Session.vin)
             Cars.refusalToConnect(car, cars, vin)?.let { message(it); return null }
@@ -1938,7 +1939,7 @@ object ObdController {
         val d = details.cleaned()
         val car = CheckHistory.cars(ctx).firstOrNull { it.id == id } ?: run { message("That car isn't saved any more."); return }
         reportSave(CheckHistory.saveCar(ctx, car.copy(name = d.name, make = d.make, model = d.model, year = d.year, tankLitres = d.tankLitres,
-            powerType = when (d.powerType) { null -> car.powerType; PowerType.UNKNOWN -> null; else -> d.powerType })), "the car")
+            powerType = Cars.powerTypeToSave(d, car.powerType))), "the car")
         emit { it.onCarsChanged() }
     }
 
