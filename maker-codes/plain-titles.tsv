@@ -3362,6 +3362,7 @@ Internal mode switch 'P' circuit high voltage	Internal mode switch P: wiring or 
 Internal mode switch 'S' circuit high voltage	Internal mode switch S: wiring or part fault
 Internal mode switch 'S' circuit low voltage	Internal mode switch S: wiring or part fault
 Invalid data received from engine computer (ECM/PCM)	Bad data received from the engine computer
+Invalid data received from tyre pressure monitor module	Bad data received from the tyre pressure computer
 K/D servo switch-open/short	Kick-down servo switch: wiring or part fault
 Key line voltage	Key line power fault
 Key not programmed into immobilizer control module	Key not programmed into the immobiliser
@@ -3482,6 +3483,7 @@ Lost communication with motor electronics coolant pump (C-CAN)	Lost contact with
 Lost communication with power steering module	Lost contact with the power steering computer
 Lost communication with steering angle sensor module	Lost contact with the steering angle sensor computer
 Lost communication with transmission computer (TCM)	Lost contact with the gearbox computer
+Lost communication with tyre pressure monitor module	Lost contact with the tyre pressure computer
 Lost communication with vehicle dynamics (stability) module	Lost contact with the stability control computer
 Low engine coolant circuit	Engine coolant level low
 Low engine power (engine output lower than expected)	Engine power lower than expected
@@ -3490,6 +3492,7 @@ Low pressure fuel sensor fault	Low-pressure fuel sensor fault
 Low pressure pump for brake power too low	Low-pressure pump for brake power is too low
 Low speed fuel pump fault	Low speed fuel pump fault
 Low speed radiator fan control relay	Cooling fan relay (low speed) fault
+Low tyre pressure	A tyre is low on air
 Low voltage detected	Low voltage detected
 Low-pressure fuel system: fuel pressure out of range	Low-pressure fuel system: pressure doesn't look right
 Lower control panel: control unit doesn't match vehicle type	Lower control panel: doesn't match vehicle type
@@ -4856,6 +4859,12 @@ Turbocharger / supercharger boost pressure control circuit low	Turbo boost contr
 Turbocharger / supercharger boost pressure control open circuit	Turbo boost control: wiring or part fault
 Turbocharger control module 1 defective	Turbo computer 1 is faulty
 Turbocharger control module 2 defective	Turbo computer 2 is faulty
+Tyre pressure sensor fault (left front on GM cars)	Tyre pressure sensor problem (left front on GM cars)
+Tyre pressure sensor fault (left rear on GM cars)	Tyre pressure sensor problem (left rear on GM cars)
+Tyre pressure sensor fault (right front on GM cars)	Tyre pressure sensor problem (right front on GM cars)
+Tyre pressure sensor fault (right rear on GM cars)	Tyre pressure sensor problem (right rear on GM cars)
+Tyre pressure sensors not learned to their wheels	Tyre sensors need to be matched to their wheels
+Tyre pressure warning light fault	Tyre pressure warning light fault
 U phase motor current sensor circuit fault	U phase motor current sensor: wiring or part fault
 UC atmospheric balance air control solenoid valve fault	Air pressure balance valve fault
 Unable to pull vacuum in tank	Can't build suction in the fuel tank

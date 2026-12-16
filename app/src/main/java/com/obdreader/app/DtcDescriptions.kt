@@ -397,6 +397,15 @@ object DtcDescriptions {
         "P2463" to "Diesel particulate filter soot accumulation",
         "P2A00" to "O2 sensor circuit range/performance (bank 1 sensor 1)",
         "P2A03" to "O2 sensor circuit range/performance (bank 2 sensor 1)",
+        // tyre pressure monitoring (Dtc.System.TYRES; sources in docs/tpms-research.md): C0077 and C0083 from SAE J2012
+        // (Dec 2007), the sensor block from GM's service information (the wheel order is GM's)
+        "C0077" to "Low tyre pressure",
+        "C0083" to "Tyre pressure warning light fault",
+        "C0750" to "Tyre pressure sensor fault (left front on GM cars)",
+        "C0755" to "Tyre pressure sensor fault (right front on GM cars)",
+        "C0760" to "Tyre pressure sensor fault (left rear on GM cars)",
+        "C0765" to "Tyre pressure sensor fault (right rear on GM cars)",
+        "C0775" to "Tyre pressure sensors not learned to their wheels",
         "U0001" to "High-speed CAN communication bus",
         "U0073" to "Control module communication bus off",
         "U0100" to "Lost communication with engine computer (ECM/PCM)",
@@ -404,12 +413,14 @@ object DtcDescriptions {
         "U0121" to "Lost communication with ABS module",
         "U0122" to "Lost communication with vehicle dynamics (stability) module",
         "U0126" to "Lost communication with steering angle sensor module",
+        "U0127" to "Lost communication with tyre pressure monitor module",
         "U0131" to "Lost communication with power steering module",
         "U0140" to "Lost communication with body control module",
         "U0151" to "Lost communication with airbag (restraints) module",
         "U0155" to "Lost communication with instrument cluster",
         "U0164" to "Lost communication with HVAC (climate) module",
         "U0401" to "Invalid data received from engine computer (ECM/PCM)",
+        "U0430" to "Invalid data received from tyre pressure monitor module",
     )
 
     // ------------------------------------------------------------------ manufacturer-specific codes

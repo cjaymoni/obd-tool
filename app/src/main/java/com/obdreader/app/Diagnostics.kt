@@ -56,6 +56,11 @@ data class Dtc(
         ENGINE("Engine"),
         TRANSMISSION("Gearbox"),
         BRAKES("Brakes (ABS)"),
+        /**
+         * Tyre pressure monitoring. A code is put here by what it means ([forCode]), whichever computer sent it: most
+         * cars keep the tyre warning in the body computer or the ABS, and only some have a computer of their own.
+         */
+        TYRES("Tyres (TPMS)"),
         AIRBAG("Airbags"),
         BODY("Body"),
         INSTRUMENTS("Instruments"),
@@ -70,6 +75,29 @@ data class Dtc(
                 Diagnostics.BRAKES_MODULE -> BRAKES
                 else -> OTHER
             }
+
+            /**
+             * The system for [code] read from a computer that looks after [computer]: [TYRES] for a tyre-pressure
+             * code ([isTyreCode]), else the computer's own system. Applies to any computer: [AllComputers] skips it for
+             * the engine range, whose codes stay with the engine and gearbox.
+             */
+            fun forCode(code: String, computer: System): System = if (isTyreCode(code)) TYRES else computer
+
+            /**
+             * A standard code about tyre pressure monitoring. Only codes in the ranges SAE J2012 controls (C0xxx,
+             * U0xxx), which mean the same on every make; a maker's own tyre codes (C1xxx, C2xxx, B…) mean something
+             * else on other makes, so they stay with the computer that sent them. Sources in docs/tpms-research.md.
+             */
+            fun isTyreCode(code: String): Boolean = code.trim().uppercase() in TYRE_CODES
+
+            /**
+             * C0077 low tyre pressure and C0083 tyre pressure monitor warning light (SAE J2012, Dec 2007, table C1);
+             * C0750, C0755, C0760, C0765 one wheel's sensor each (left front, right front, left rear, right rear on GM
+             * cars) and C0775 sensors not learned (GM service information, BCM codes); U0127 lost communication with
+             * the tyre pressure monitor module and U0430 invalid data from it. Only codes a source names: the numbers
+             * between C0750 and C0775 weren't found in one.
+             */
+            private val TYRE_CODES = setOf("C0077", "C0083", "C0750", "C0755", "C0760", "C0765", "C0775", "U0127", "U0430")
         }
     }
 
