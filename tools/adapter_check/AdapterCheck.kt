@@ -10,6 +10,8 @@ import com.obdreader.app.WifiAddress
 import com.obdreader.app.UsbAdapter
 import com.obdreader.app.BaudProbe
 import com.obdreader.app.BleUart
+import com.obdreader.app.ObdOnUds
+import com.obdreader.app.ObdParser
 import com.obdreader.app.WifiElm327Connection
 import com.obdreader.app.WifiNetworks
 import com.obdreader.app.WifiNetworks.Candidate
@@ -62,12 +64,17 @@ class FakeChip(
  * A fake ELM327 on a free local port: answers like a real one (or like [chip]), or with [carAnswer] to
  * 0100, or never answers at all ([silent]). [clientGone] opens when the app's side closes the connection.
  * It keeps the request header and receive filter it was given, to check none is left switched.
+ * [udsProtocol]: the car answers OBD on UDS (22 F400) on that ELM327 protocol number, or on the one the
+ * automatic search found ("0", when [carAnswer] isn't an error); null = it doesn't.
  */
 class FakeAdapter(
     private val carAnswer: String = "4100BE3EB813",
     private val silent: Boolean = false,
     private val chip: FakeChip = FakeChip(),
+    private val udsProtocol: String? = null,
 ) : AutoCloseable {
+    /** The protocol set with ATSP ("0" = automatic search). */
+    @Volatile var selectedProtocol = "0"
     private val server = ServerSocket(0)
     val port: Int get() = server.localPort
     val commands = mutableListOf<String>()
@@ -164,7 +171,14 @@ class FakeAdapter(
                 chip.secondComputer && !(fastTiming && chip.secondLateWithFastTiming) -> "$carAnswer\r4100${SECOND_COMPUTER_PIDS}"
                 else -> carAnswer
             }
-            cmd == "ATDPN" -> chip.protocol
+            cmd == "ATDPN" -> if (selectedProtocol != "0") selectedProtocol else chip.protocol
+            cmd.startsWith("ATSP") -> "OK".also { selectedProtocol = cmd.removePrefix("ATSP") }
+            cmd == ObdOnUds.SUPPORT_REQUEST -> when {
+                udsProtocol == null -> "NO DATA"
+                selectedProtocol == udsProtocol || (selectedProtocol == "0" && !ObdParser.isError(carAnswer)) -> "62F400BE1FA813"
+                selectedProtocol == "0" -> "NO DATA"
+                else -> "CAN ERROR"
+            }
             cmd == "010C" -> "410C1AF8"
             cmd.startsWith("ATSH") -> "OK".also { header = cmd.removePrefix("ATSH") }
             cmd == "ATAR" || cmd == "ATCRA" -> "OK".also { filter = null }
@@ -599,6 +613,45 @@ private fun connectionChecks() {
     }
     val gone = try { WifiElm327Connection(log, noSocket).connect(WifiAddress.DEFAULT); null } catch (e: IOException) { e.message }
     check("Wi-Fi gone while connecting: says what to check", gone?.contains("adapter's Wi-Fi") == true)
+    obdOnUdsConnectionChecks()
+}
+
+/** Connecting to a car on OBD on UDS (SAE J1979-2), and that a classic car's connection is as before. */
+private fun obdOnUdsConnectionChecks() {
+    val log = { _: String -> }
+    FakeAdapter().use { fake ->
+        val link = WifiElm327Connection(log)
+        link.connect(WifiAddress("127.0.0.1", fake.port))
+        check("classic car: only 0100 between ATSP0 and ATDPN, nothing asked in UDS",
+            fake.sent().dropWhile { it != "ATSP0" }.takeWhile { it != "ATDPN" } == listOf("ATSP0", "0100") &&
+                ObdOnUds.SUPPORT_REQUEST !in fake.sent() && !link.usesObdOnUds)
+        link.close()
+    }
+    FakeAdapter(carAnswer = "SEARCHING...\rUNABLE TO CONNECT", udsProtocol = "6").use { fake ->
+        val link = WifiElm327Connection(log)
+        link.connect(WifiAddress("127.0.0.1", fake.port))
+        check("OBD on UDS: the search finds nothing, 22 F400 answers on protocol 6: connected",
+            link.isConnected && link.usesObdOnUds && link.protocol == "6" && link.isCan)
+        check("OBD on UDS: left on that protocol, not put back on automatic search",
+            fake.sent().dropWhile { it != "0100" }.takeWhile { it != "ATDPN" } == listOf("0100", "ATSP6", ObdOnUds.SUPPORT_REQUEST))
+        check("OBD on UDS: classic requests then go out as UDS through the app's link",
+            ObdOnUds.linkFor(link, log).send("0100") == "4100BE1FA813" && fake.sent().last() == ObdOnUds.SUPPORT_REQUEST)
+        link.close()
+    }
+    FakeAdapter(carAnswer = "7F0111", udsProtocol = "0").use { fake ->
+        val link = WifiElm327Connection(log)
+        link.connect(WifiAddress("127.0.0.1", fake.port))
+        check("OBD on UDS: 0100 refused on the protocol found, 22 F400 answered there",
+            link.usesObdOnUds && "ATSP6" !in fake.sent() && fake.sent().count { it == ObdOnUds.SUPPORT_REQUEST } == 1)
+        link.close()
+    }
+    FakeAdapter(carAnswer = "NO DATA").use { fake ->
+        val link = WifiElm327Connection(log)
+        val error = try { link.connect(WifiAddress("127.0.0.1", fake.port)); null } catch (e: IOException) { e.message }
+        check("no car at all: still the clear error, after trying the CAN protocols, back on automatic search",
+            error?.contains("car did not answer") == true && fake.sent().filter { it.startsWith("ATSP") } ==
+                listOf("ATSP0", "ATSP6", "ATSP7", "ATSP8", "ATSP9", "ATSP0"))
+    }
 }
 
 fun main() {

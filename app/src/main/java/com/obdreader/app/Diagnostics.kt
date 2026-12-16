@@ -32,14 +32,18 @@ data class Dtc(
     val system: System = System.of(module),
     /** How the code was read. */
     val source: Source = Source.OBD,
-    /** Reply address of the computer that sent it ("7B8"), for [Source.UDS] codes; null for emissions-scan codes. */
+    /**
+     * Reply address of the computer that sent it ("7B8"), for [Source.UDS] codes and an OBD-on-UDS car's emissions
+     * scan ([ObdOnUds]); null for classic emissions-scan codes.
+     */
     val address: String? = null,
     /**
      * UDS failure-type byte (the third DTC byte, SAE J2012-DA): what kind of fault, e.g. 0x1C "circuit voltage out
-     * of range"; 0 = no detail. Null for [Source.OBD] codes, which have no such byte.
+     * of range"; 0 = no detail. Null for classic emissions-scan codes (Mode 03 / 07 / 0A), which have no such byte;
+     * an OBD-on-UDS car's emissions scan ([ObdOnUds], still [Source.OBD]) has it. [code] is always the base code.
      */
     val failureType: Int? = null,
-    /** UDS status byte as the computer sent it (ISO 14229-1, DTC status bits); null for [Source.OBD] codes. */
+    /** UDS status byte as the computer sent it (ISO 14229-1, DTC status bits); null for classic emissions-scan codes. */
     val status: Int? = null,
 ) {
     enum class Kind { STORED, PENDING, PERMANENT }

@@ -23,6 +23,11 @@ interface ObdLink {
     /** True for 29-bit CAN (protocols 7 and 9): longer headers. */
     val is29bit: Boolean get() = protocol == "7" || protocol == "9"
     /**
+     * True for a car that uses OBD on UDS (SAE J1979-2) instead of the classic modes; the app then talks to it
+     * through [ObdOnUds.Link]. False for every other car.
+     */
+    val usesObdOnUds: Boolean get() = false
+    /**
      * Run [block] with requests sent to the engine computer only and only its replies accepted.
      * Used for long multi-part replies (VIN, Mode 06): when several modules answer such a
      * request at once, cheap clone adapters can overflow and reboot.
@@ -73,11 +78,14 @@ class DemoLink(
         val replyMs: Long,
         val extraLineMs: Long,
         val wakeUpMs: Long,
+        /** The car answers OBD on UDS (SAE J1979-2) only, not the classic modes (see [obdOnUdsCommand]). */
+        val obdOnUds: Boolean = false,
     ) {
         CAN("6", "ISO 15765-4 (CAN 11/500)", "CAN (2008 and newer)", true, 30, 0, 0),
         ISO_9141("3", "ISO 9141-2", "ISO 9141-2 (most older European and Asian cars)", false, 120, 50, 2_600),
         J1850_VPW("2", "SAE J1850 VPW", "SAE J1850 VPW (older GM and Chrysler)", false, 60, 15, 0),
         KWP_FAST("5", "ISO 14230-4 (KWP FAST)", "ISO 14230-4 KWP2000 (fast init)", false, 100, 40, 350),
+        OBD_ON_UDS("6", "ISO 15765-4 (CAN 11/500)", "OBD on UDS (SAE J1979-2, 2023 and newer)", true, 30, 0, 0, obdOnUds = true),
     }
 
     /** The computers that answer: their CAN reply header and their older-bus source address (SAE J2178-1). */
@@ -109,6 +117,7 @@ class DemoLink(
 
     override val isConnected get() = open
     override val isCan get() = bus.isCan
+    override val usesObdOnUds get() = bus.obdOnUds
     override val protocol get() = bus.number
     override val elmVersion = "ELM327 v1.5 (demo)"
 
@@ -186,6 +195,7 @@ class DemoLink(
     // ------------------------------------------------------------------ OBD requests
 
     private fun obdCommand(c: String): String {
+        if (bus.obdOnUds) return obdOnUdsCommand(c)
         // some programs append a response count, e.g. "010C1"
         val req = if (c.length == 5 && c.startsWith("01")) c.substring(0, 4) else c
         if (req.startsWith("02") && req.length == 6) return freeze(req)
@@ -267,6 +277,63 @@ class DemoLink(
                 airbagAsked++
                 if (airbagAsked == 1) format(refusal + UDS_RESPONSE_PENDING, Ecu.AIRBAG) else format(answer(emptyList()), Ecu.AIRBAG)
             }
+            else -> NO_DATA
+        }
+    }
+
+    /**
+     * The car on OBD on UDS ([Bus.OBD_ON_UDS], SAE J1979-2; layouts in [ObdOnUds]): the same car, codes, VIN and alert
+     * script, through UDS only. Classic requests (01, 03, 09…) get no answer, as on such a car.
+     * - 22 F4xx: the Mode 01 PID xx data under DID F4xx; the gearbox answers alongside, as in the classic modes;
+     * - 22 F8xx: Mode 09 InfoType xx, text items without the item count byte (whether J1979-2 keeps it isn't
+     *   confirmed; the app reads both);
+     * - 19 42 33 <status mask> <severity mask>: the codes whose status matches the mask, 5-byte records with
+     *   severity class 1 and failure type 00; the gearbox answers with none;
+     * - 19 55 33: no permanent codes (the engine and the gearbox answer, empty);
+     * - 14 FF FF 33: clears, like Mode 04;
+     * - other 21 / 22 and 19 02 requests as on the classic CAN car (manufacturer data, every computer's codes).
+     */
+    private fun obdOnUdsCommand(req: String): String {
+        val t = (clock() - t0) / 1000.0
+        fun withGearbox(engine: String, gearbox: String?): String =
+            if (onlyEngine || gearbox == null) format(engine) else format(engine) + "\r" + format(gearbox, Ecu.GEARBOX)
+        return when {
+            req.startsWith(UDS_CURRENT_DATA) && req.length == UDS_DID_REQUEST_LENGTH -> {
+                val classic = "01" + req.substring(4)
+                val data = obdData(classic) ?: return NO_DATA
+                val second = when {
+                    classic in fillerPids -> data.substring(2, 4) + "FF".repeat(data.length / 2 - 2)
+                    classic == "0100" -> "00" + "98180001"
+                    else -> null
+                }
+                withGearbox(UDS_CURRENT_DATA_REPLY + data.substring(2), second?.let { UDS_CURRENT_DATA_REPLY + it })
+            }
+            req.startsWith(UDS_VEHICLE_INFO) && req.length == UDS_DID_REQUEST_LENGTH -> {
+                val id = req.substring(4).toInt(16)
+                val data = obdData("09%02X".format(id)) ?: return NO_DATA
+                // the CAN layout's item count byte comes after "49 id" in the text items
+                val payload = if (id in NUMBERED_INFO) data.substring(6) else data.substring(4)
+                format(UDS_VEHICLE_INFO_REPLY + "%02X".format(id) + payload)
+            }
+            req.startsWith(UDS_EMISSION_CODES) && req.length == UDS_EMISSION_CODES.length + 4 -> {
+                val mask = req.substring(UDS_EMISSION_CODES.length, UDS_EMISSION_CODES.length + 2).toInt(16)
+                fun record(code: String, status: Int) = hex1(UDS_SEVERITY_CLASS_1) + code + "00" + hex1(status)
+                val records = listOfNotNull(
+                    ("0301" to (UDS_STORED or UDS_WARNING)).takeIf { !cleared },
+                    ("0420" to (UDS_STORED or UDS_WARNING)).takeIf { !cleared },
+                    ("0171" to UDS_PENDING).takeIf { !cleared },
+                    ("0302" to UDS_PENDING).takeIf { t >= NEW_CODE_AFTER_S },
+                ).filter { (_, status) -> status and mask != 0 }.joinToString("") { (code, status) -> record(code, status) }
+                val head = UDS_EMISSION_CODES_REPLY + hex1(UDS_STATUS_AVAILABILITY) + hex1(UDS_SEVERITY_CLASS_1) + UDS_J2012_FORMAT
+                withGearbox(head + records, head)
+            }
+            req == UDS_PERMANENT_CODES -> {
+                val empty = UDS_PERMANENT_CODES_REPLY + hex1(UDS_STATUS_AVAILABILITY) + UDS_J2012_FORMAT
+                withGearbox(empty, empty)
+            }
+            req == UDS_CLEAR_EMISSIONS -> { cleared = true; format(UDS_CLEARED) }
+            req.startsWith("21") || req.startsWith("22") -> maker(req)
+            req.startsWith(UDS_READ_CODES) -> udsCodes()
             else -> NO_DATA
         }
     }
@@ -524,5 +591,21 @@ class DemoLink(
         /** ISO 14229-1 status: test failed this operation cycle + pending. */
         private const val UDS_PENDING = 0x06
         private const val UDS_WARNING = 0x80
+        // OBD on UDS (SAE J1979-2; see ObdOnUds)
+        private const val UDS_CURRENT_DATA = "22F4"
+        private const val UDS_CURRENT_DATA_REPLY = "62F4"
+        private const val UDS_VEHICLE_INFO = "22F8"
+        private const val UDS_VEHICLE_INFO_REPLY = "62F8"
+        private const val UDS_DID_REQUEST_LENGTH = 6
+        /** Report WWH-OBD DTCs by mask record, emissions group 33; the status and severity masks follow. */
+        private const val UDS_EMISSION_CODES = "194233"
+        private const val UDS_EMISSION_CODES_REPLY = "594233"
+        private const val UDS_PERMANENT_CODES = "195533"
+        private const val UDS_PERMANENT_CODES_REPLY = "595533"
+        private const val UDS_CLEAR_EMISSIONS = "14FFFF33"
+        private const val UDS_CLEARED = "54"
+        private const val UDS_SEVERITY_CLASS_1 = 0x02
+        /** SAE J2012-DA DTC format 04 (3-byte DTCs). */
+        private const val UDS_J2012_FORMAT = "04"
     }
 }

@@ -27,6 +27,8 @@ object DevActions {
             "Connect to a USB adapter…" to { usb(a) },
             "Scan for Bluetooth LE adapters…" to { ble(a) },
             "Demo car (older, non-CAN)…" to { legacyDemo(a) },
+            // the same demo car answering only OBD on UDS, like some 2023 and newer US cars (#71)
+            "Demo car (OBD on UDS, SAE J1979-2)" to { ctl.connectDemo(DemoLink.Bus.OBD_ON_UDS) },
             "Modules answering" to { info(a, "Modules", modules()) },
             "Codes by module" to { info(a, "Codes by module", codes()) },
             "Read codes from every computer" to {

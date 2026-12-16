@@ -25,6 +25,10 @@ abstract class Elm327Link(protected val log: (String) -> Unit) : ObdLink {
     final override var elmVersion: String = ""
         private set
 
+    /** The car answered OBD on UDS (SAE J1979-2) instead of 0100; set while connecting (see [ObdOnUds.detect]). */
+    @Volatile final override var usesObdOnUds: Boolean = false
+        private set
+
     /**
      * What the adapter turned out to be (see [AdapterChip]): null until the reset and echo-off have run, set
      * partway through connecting and complete when [start] returns. Later only its refused list can grow.
@@ -125,16 +129,19 @@ abstract class Elm327Link(protected val log: (String) -> Unit) : ObdLink {
         send("ATSP0", timing.settingMs)  // automatic protocol detection
         // First real request makes the adapter search for the car's protocol (can take ~10 s)
         val r = send("0100", SEARCH_TIMEOUT_MS)
-        if (ObdParser.isError(r)) {
+        // a newer car may answer only OBD on UDS: asked only when 0100 got no classic answer
+        usesObdOnUds = ObdOnUds.detect(r, { cmd, timeout -> send(cmd, timeout) }, log)
+        if (ObdParser.isError(r) && !usesObdOnUds) {
             throw IOException("Adapter connected, but the car did not answer.\n" +
                 "Is the ignition ON? Reply was: ${r.trim()}")
         }
         protocol = readProtocol() ?: UNKNOWN_PROTOCOL.also {
             log("Couldn't read which protocol the car uses (ATDPN): treated as unknown, so as not CAN, until it reconnects")
         }
-        if (AdapterChip.timingFor(firmware) == AdapterChip.TIMING_FAST) useFastTiming(AdapterChip.answeringComputers(r))
+        // the faster timing is checked with 0100, which an OBD-on-UDS car doesn't answer
+        if (!usesObdOnUds && AdapterChip.timingFor(firmware) == AdapterChip.TIMING_FAST) useFastTiming(AdapterChip.answeringComputers(r))
         adapterInfo?.let { log(it.summary) }
-        log("Protocol: $protocol (${if (isCan) "CAN" else "legacy"})")
+        log("Protocol: $protocol (${if (isCan) "CAN" else "legacy"})" + if (usesObdOnUds) ", OBD on UDS (SAE J1979-2)" else "")
     }
 
     /** ATDPN's protocol number, asked once more after getting back in step; null when no clear answer came. */

@@ -112,6 +112,8 @@ object ObdController {
     private const val DROPPED_OUT = "Adapter dropped out. Reconnecting…"
     /** The state detail while reconnecting to reset an adapter that didn't go back to normal. */
     private const val RESETTING_ADAPTER = "Resetting the adapter. Reconnecting…"
+    /** [readTests] on a car using OBD on UDS. */
+    private const val TESTS_NOT_ON_UDS = "Test results can't be read yet on this car: it uses the newer OBD on UDS (SAE J1979-2)"
     /** A value the car never answers is hidden after this many misses in a row over at least this long. */
     private const val MAX_MISSES = 3
     private const val MISS_HIDE_MS = 20_000L
@@ -767,7 +769,8 @@ object ObdController {
         worker.execute {
             var opened: ObdLink? = null
             try {
-                val l = open()
+                // a car on OBD on UDS (SAE J1979-2) is read through a link that asks the classic requests in UDS
+                val l = ObdOnUds.linkFor(open(), Session::log)
                 opened = l
                 if (gen != connectGen) { l.close(); return@execute } // disconnected or replaced meanwhile
                 Session.link = l
@@ -795,7 +798,8 @@ object ObdController {
                 val mil = readMil(l)
                 Session.mil = Triple(mil?.first, mil?.second ?: 0, 0)
                 readBasics(l)
-                Recorder.event("connected", "${l.elmVersion}, protocol ${l.protocol}, ${Session.modules.size} module(s)")
+                Recorder.event("connected", "${l.elmVersion}, protocol ${l.protocol}${if (l.usesObdOnUds) " (OBD on UDS)" else ""}, " +
+                    "${Session.modules.size} module(s)")
                 main.post {
                     if (gen != connectGen) {
                         // the user disconnected (or connected elsewhere) while we were reading the car
@@ -1102,7 +1106,8 @@ object ObdController {
             alertMonitor.codesRead(mil?.first, stored + pending) // seen now: no "new code" alert for these later
             Recorder.event("codes scanned", if (list.isEmpty()) "none" else list.joinToString("; ") { "${it.code} ${it.kind.name.lowercase()} (${it.module})" })
             emit { it.onMilChanged(); it.onCodesChanged() }
-            Session.freezeFrame = readFreezeFrame(l)
+            // an OBD-on-UDS car's freeze frames (service 19 04) aren't read yet: left as not read, not "none"
+            Session.freezeFrame = if (l.usesObdOnUds) null else readFreezeFrame(l)
             saveCheck(l)
             emit { it.onFreezeChanged(); it.onHistoryChanged() }
         } finally {
@@ -1332,6 +1337,8 @@ object ObdController {
      * Falls back to the plain (headers off) parser if the tagged replies can't be read.
      */
     private fun readDtcsByModule(l: ObdLink): List<Dtc> {
+        // OBD on UDS: service 19's answers say which computer sent each code and keep its failure type
+        if (l.usesObdOnUds) return withHeaders(l) { ObdOnUds.readEmissionCodes({ cmd, timeout -> l.send(cmd, timeout) }, l.is29bit) }
         val modes = listOf(Triple("03", 0x43, Dtc.Kind.STORED), Triple("07", 0x47, Dtc.Kind.PENDING),
             Triple("0A", 0x4A, Dtc.Kind.PERMANENT))
         try {
@@ -1436,6 +1443,12 @@ object ObdController {
         if (!l.isCan) {
             Session.tests = emptyList()
             emit { it.onTestsChanged(); it.onMessage("Test results are only available on CAN cars (most 2008 and newer)") }
+            return
+        }
+        if (l.usesObdOnUds) {
+            // J1979-2 moves them to service 22 DIDs F6xx, whose layout isn't confirmed yet (see ObdOnUds)
+            Session.tests = emptyList()
+            emit { it.onTestsChanged(); it.onMessage(TESTS_NOT_ON_UDS) }
             return
         }
         emit { it.onTestsRunning(true) }
