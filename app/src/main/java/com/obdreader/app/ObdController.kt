@@ -823,7 +823,7 @@ object ObdController {
                 if (opened != null && Session.link === opened) Session.link = null
                 // the raw error is for the adapter log; the user gets a plain sentence saying which step failed
                 Session.log("Connect failed: ${e.javaClass.simpleName}: ${e.message}")
-                val reason = ConnectFailure.reasonFor(e, carAnswered = opened != null && e is IOException)
+                val reason = ConnectFailure.reasonFor(e, linkOpened = opened != null)
                 main.post {
                     if (gen != connectGen) return@post // superseded: whoever cancelled it has set the state
                     cancelPending = null

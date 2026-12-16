@@ -243,7 +243,7 @@ Elm327Link.kt         the ELM327 conversation over any connection: init, command
                       one-computer addressing,
                       falling back when a clone refuses a command
 ConnectFailure.kt     plain connect-failure reasons, one per step (phone can't reach the adapter, adapter
-                      silent or stopped, car silent, car went quiet), ConnectFailedException
+                      silent or stopped, car silent, adapter dropped after the car answered), ConnectFailedException
 AdapterChip.kt        telling OBDLink/STN chips, ELM327s and clones apart (AdapterInfo, AdapterKind), which
                       optional commands to use, engine-only addresses; the sources for each clone rule
 FormatGuard.kt        after the bridge: skip adapter work while the adapter is half put back, and end the
@@ -337,7 +337,7 @@ needle trail the engine.
 sentence to show as is, saying which step failed: the phone couldn't reach the adapter (with what to check for
 Bluetooth, Bluetooth LE, Wi-Fi or USB), the adapter didn't answer or stopped answering ("The phone reached the
 adapter, but…"), the adapter answered but the car didn't ("The adapter answered, but the car didn't. Is the
-ignition on?…"), or the car answered then went quiet ("The car answered, then went quiet…"); the constants are in
+ignition on?…"), or the car answered but then the adapter dropped out ("The car answered, but then the adapter dropped out…"); the constants are in
 `ConnectFailure`. Raw replies (`NO DATA`, `UNABLE TO CONNECT`) and Android's own error text go to the adapter log,
 never into `reason`),
 `ObdController.isLive`, `Session.isDemo`,

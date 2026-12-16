@@ -58,9 +58,14 @@ class UsbElm327Connection(private val manager: UsbManager, log: (String) -> Unit
             if (aborted || e !is IOException || e is ConnectFailedException) throw e
             // the cable's own error (a speed it can't take, a read that failed) is for the log
             log("The USB adapter failed while finding its speed: ${e.message ?: e.javaClass.simpleName}")
-            throw ConnectFailedException(CANT_OPEN, e)
+            throw ConnectFailedException(STOPPED, e)
         }
-        start(replies ?: throw IOException(CANCELLED), PortOutputStream(p))
+        try {
+            start(replies ?: throw IOException(CANCELLED), PortOutputStream(p))
+        } catch (e: IOException) {
+            // start() has closed it; a cancel during set-up shows as a closed port, so say what it was
+            throw if (aborted) IOException(CANCELLED) else e
+        }
     }
 
     /** Replies from now on arrive on the library's thread and are queued for [Elm327Link.send]. */
@@ -141,6 +146,8 @@ class UsbElm327Connection(private val manager: UsbManager, log: (String) -> Unit
         const val NOT_SERIAL = "This USB device isn't an OBD adapter the app can use."
         const val NO_PERMISSION = "The app wasn't allowed to use the USB adapter."
         const val CANT_OPEN = "Couldn't open the USB adapter. Unplug it and plug it in again."
+        const val STOPPED = "The USB adapter stopped answering while the app was finding its speed. " +
+            "Unplug it and plug it in again."
         const val NO_ANSWER =
             "The USB device didn't answer like an OBD adapter at any speed. Is it an OBD cable, and is it plugged into the car?"
         private const val CANCELLED = "Connection cancelled"

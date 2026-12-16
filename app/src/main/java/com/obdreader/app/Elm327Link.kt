@@ -39,9 +39,11 @@ abstract class Elm327Link(protected val log: (String) -> Unit) : ObdLink {
     /** What the adapter answers to ATI, to recognise it when getting back in step; null = not known. */
     @Volatile private var adapterName: String? = null
     /** True once the adapter has finished a reply with its ">" prompt since [start]: it's there and talking. */
-    @Volatile private var adapterAnswered = false
+    @Volatile protected var adapterAnswered = false
+        private set
     /** True once the car has answered the first request during [start]. */
-    @Volatile private var carAnswered = false
+    @Volatile protected var carAnswered = false
+        private set
 
     /** True from a [restoreFormat] that had to stop until one finishes: the format may still be a laptop's. */
     @Volatile final override var formatRestorePending = false

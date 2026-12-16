@@ -34,7 +34,12 @@ class Elm327Connection(log: (String) -> Unit) : Elm327Link(log) {
         socket = s
         // an abort() between openSocket() returning and the line above found nothing to close
         if (aborted) { close(); throw IOException(CANCELLED) }
-        start(s.inputStream, s.outputStream)
+        try {
+            start(s.inputStream, s.outputStream)
+        } catch (e: IOException) {
+            // start() has closed it; a cancel during set-up shows as a closed socket, so say what it was
+            throw if (aborted) IOException(CANCELLED) else e
+        }
     }
 
     /**

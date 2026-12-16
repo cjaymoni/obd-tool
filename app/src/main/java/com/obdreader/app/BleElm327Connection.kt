@@ -75,9 +75,12 @@ class BleElm327Connection(private val ctx: Context, log: (String) -> Unit) : Elm
         }
     }
 
-    /** A drop while the adapter is set up says so (as Bluetooth LE words it); anything else as for every adapter. */
+    /**
+     * A drop before the adapter answered anything says so as Bluetooth LE words it; once it has answered (or the
+     * car has), the step it got to says more, as for every adapter.
+     */
     override fun setupFailed(e: IOException): ConnectFailedException {
-        if (e !is GattSteps.Disconnected) return super.setupFailed(e)
+        if (e !is GattSteps.Disconnected || adapterAnswered) return super.setupFailed(e)
         log("BLE: ${e.message}")
         return ConnectFailedException(BleUart.setupProblem(connecting = false, dropped = true, status = e.status), e)
     }

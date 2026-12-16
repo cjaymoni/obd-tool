@@ -372,12 +372,12 @@ private fun multiCarChecks() {
         check("run: then the third", run.failed("timeout", 2_000) == AutoConnect.Run.Step.TryNext(three[2]))
         check("run: all three failed: one detail naming them, the last reason",
             run.failed("socket closed", 3_000) == AutoConnect.Run.Step.GiveUp(
-                "Couldn't connect automatically: Socket closed. Tried OBDII, Vgate and Wi-Fi.", emptyList()))
+                "Couldn't connect automatically: socket closed. Tried OBDII, Vgate and Wi-Fi.", emptyList()))
     }
     AutoConnect.Run(three, 0).let { run ->
         run.next()
         check("run: out of time with tries left: gives up, the rest not tried",
-            run.failed("timeout", cutoff) == AutoConnect.Run.Step.GiveUp("Couldn't connect automatically: Timeout.", three.drop(1)))
+            run.failed("timeout", cutoff) == AutoConnect.Run.Step.GiveUp("Couldn't connect automatically: timeout.", three.drop(1)))
     }
     AutoConnect.Run(three, 0).let { run ->
         run.next()
@@ -387,27 +387,27 @@ private fun multiCarChecks() {
     }
     AutoConnect.Run(emptyList(), 0).let { run ->
         check("run: nothing to try: no first adapter, and a failure gives up plainly",
-            run.next() == null && run.failed("x", 0) == AutoConnect.Run.Step.GiveUp("Couldn't connect automatically: X.", emptyList()))
+            run.next() == null && run.failed("x", 0) == AutoConnect.Run.Step.GiveUp("Couldn't connect automatically: x.", emptyList()))
     }
     AutoConnect.Run(listOf(Adapter(a, "OBDII")), 0).let { run ->
         run.next()
         check("run: a single adapter says what it always said",
-            run.failed("read failed", 10) == AutoConnect.Run.Step.GiveUp("Couldn't connect automatically: Read failed.", emptyList()))
+            run.failed("read failed", 10) == AutoConnect.Run.Step.GiveUp("Couldn't connect automatically: read failed.", emptyList()))
     }
 
     // time, failure text and names
     check("failure: two adapters with the same name are named once",
-        AutoConnect.failureDetail("timeout", listOf("OBDII", "OBDII")) == "Couldn't connect automatically: Timeout. Tried OBDII.")
+        AutoConnect.failureDetail("timeout", listOf("OBDII", "OBDII")) == "Couldn't connect automatically: timeout. Tried OBDII.")
     check("time: another try within the cut-off, none after",
         AutoConnect.mayTryAnother(1_000, 1_000 + AutoConnect.NEW_TRY_CUTOFF_MS - 1) &&
             !AutoConnect.mayTryAnother(1_000, 1_000 + AutoConnect.NEW_TRY_CUTOFF_MS))
     check("failure: one adapter says what it always said",
-        AutoConnect.failureDetail("read failed", listOf("OBDII")) == "Couldn't connect automatically: Read failed." &&
-            AutoConnect.failureDetail("read failed", emptyList()) == "Couldn't connect automatically: Read failed.")
+        AutoConnect.failureDetail("read failed", listOf("OBDII")) == "Couldn't connect automatically: read failed." &&
+            AutoConnect.failureDetail("read failed", emptyList()) == "Couldn't connect automatically: read failed.")
     check("failure: several adapters are named",
-        AutoConnect.failureDetail("timeout", listOf("OBDII", "Vgate")) == "Couldn't connect automatically: Timeout. Tried OBDII and Vgate." &&
+        AutoConnect.failureDetail("timeout", listOf("OBDII", "Vgate")) == "Couldn't connect automatically: timeout. Tried OBDII and Vgate." &&
             AutoConnect.failureDetail("timeout", listOf("OBDII", "Vgate", "IOS-Vlink (Bluetooth LE)")) ==
-            "Couldn't connect automatically: Timeout. Tried OBDII, Vgate and IOS-Vlink (Bluetooth LE).")
+            "Couldn't connect automatically: timeout. Tried OBDII, Vgate and IOS-Vlink (Bluetooth LE).")
     check("failure: a plain reason is shown as it is, after the prefix",
         AutoConnect.failureDetail(ConnectFailure.CAR_SILENT, listOf("OBDII")) == "${AutoConnect.FAILURE_PREFIX} ${ConnectFailure.CAR_SILENT}" &&
             AutoConnect.FAILURE_PREFIX == "Couldn't connect automatically:")
@@ -690,7 +690,7 @@ private fun setupStepChecks() {
 
     ScriptedAdapter { answerOrHangUp(it, hangUpAt = "ATDPN") }.use { a ->
         val (error, logged) = connect(a)
-        check("set-up: the car answered, then the adapter went quiet: says so", error == ConnectFailure.CAR_WENT_QUIET)
+        check("set-up: the car answered, then the adapter dropped out: says so", error == ConnectFailure.ADAPTER_DROPPED)
         check("set-up: the raw error is in the log", logged.any { it.startsWith("Set-up stopped:") })
     }
     ScriptedAdapter { answerOrHangUp(it, hangUpAt = "ATL0") }.use { a ->
@@ -708,29 +708,45 @@ private fun setupStepChecks() {
             error == ConnectFailure.CAR_SILENT && logged.any { it.contains("UNABLE TO CONNECT") })
     }
 
+    ScriptedAdapter { null }.use { a ->
+        check("set-up: an adapter that hangs up before any reply didn't answer", connect(a).first == ConnectFailure.ADAPTER_SILENT)
+    }
+    // a cancel while the adapter is being set up is a cancel, not a failure step
+    val released = CountDownLatch(1)
+    ScriptedAdapter { cmd -> if (cmd == "ATZ") { released.await(5, TimeUnit.SECONDS); null } else "OK" }.use { a ->
+        val link = WifiElm327Connection({})
+        thread { Thread.sleep(300); link.abort(); released.countDown() }
+        val error = try { link.connect(WifiAddress("127.0.0.1", a.port)); null } catch (e: IOException) { e }
+        check("set-up: a cancel during set-up stays a cancel", error != null && error !is ConnectFailedException &&
+            error.message == "Connection cancelled")
+    }
+
     // the steps in words, and what the controller shows for each kind of failure
     check("steps: nothing from the adapter, the adapter only, the car too",
         ConnectFailure.duringSetup(adapterAnswered = false, carAnswered = false) == ConnectFailure.ADAPTER_SILENT &&
             ConnectFailure.duringSetup(adapterAnswered = true, carAnswered = false) == ConnectFailure.ADAPTER_STOPPED &&
-            ConnectFailure.duringSetup(adapterAnswered = true, carAnswered = true) == ConnectFailure.CAR_WENT_QUIET)
+            ConnectFailure.duringSetup(adapterAnswered = true, carAnswered = true) == ConnectFailure.ADAPTER_DROPPED)
     check("steps: no answer to 0100 from a silent adapter blames the adapter, not the car",
         ConnectFailure.carSilent(adapterAnswered = false) == ConnectFailure.ADAPTER_SILENT &&
             ConnectFailure.carSilent(adapterAnswered = true) == ConnectFailure.CAR_SILENT)
     check("reason: a plain failure keeps its sentence",
-        ConnectFailure.reasonFor(ConnectFailedException("The USB adapter isn't plugged in."), carAnswered = false) ==
+        ConnectFailure.reasonFor(ConnectFailedException("The USB adapter isn't plugged in."), linkOpened = false) ==
             "The USB adapter isn't plugged in.")
-    check("reason: a raw error after the car answered says the car went quiet, never the raw text",
-        ConnectFailure.reasonFor(IOException("read failed, socket might closed or timeout, read ret: -1"), carAnswered = true) ==
-            ConnectFailure.CAR_WENT_QUIET)
-    check("reason: an unexpected error before that points to the log",
-        ConnectFailure.reasonFor(IllegalStateException("boom"), carAnswered = false) == ConnectFailure.UNKNOWN)
+    check("reason: an I/O error once the link was open says the adapter dropped out, never the raw text",
+        ConnectFailure.reasonFor(IOException("read failed, socket might closed or timeout, read ret: -1"), linkOpened = true) ==
+            ConnectFailure.ADAPTER_DROPPED)
+    check("reason: an unexpected error points to the log, before or after the link was open",
+        ConnectFailure.reasonFor(IllegalStateException("boom"), linkOpened = false) == ConnectFailure.UNKNOWN &&
+            ConnectFailure.reasonFor(IllegalStateException("boom"), linkOpened = true) == ConnectFailure.UNKNOWN &&
+            ConnectFailure.reasonFor(IOException("read failed"), linkOpened = false) == ConnectFailure.UNKNOWN)
     val all = listOf(ConnectFailure.BLUETOOTH_UNREACHABLE, ConnectFailure.ADAPTER_SILENT, ConnectFailure.ADAPTER_STOPPED,
-        ConnectFailure.NOT_AN_ADAPTER, ConnectFailure.CAR_SILENT, ConnectFailure.CAR_WENT_QUIET, ConnectFailure.UNKNOWN,
+        ConnectFailure.NOT_AN_ADAPTER, ConnectFailure.CAR_SILENT, ConnectFailure.ADAPTER_DROPPED, ConnectFailure.UNKNOWN,
         WifiElm327Connection.unreachable(WifiAddress.DEFAULT))
     val raw = Regex("""Reply was|\bAT[A-Z]|NO DATA|Exception|socket|ret:""")
     check("wording: every reason is a sentence without commands, replies or exception text",
         all.all { it.first().isUpperCase() && it.last() in ".?!" && !raw.containsMatchIn(it) })
-    check("sentence: a capital and a full stop, and nothing added to one that has them",
-        ConnectFailure.sentence(" the USB adapter isn't plugged in ") == "The USB adapter isn't plugged in." &&
+    check("sentence: a full stop, nothing added to one that has it, and a name keeps its small letter",
+        ConnectFailure.sentence(" The USB adapter isn't plugged in ") == "The USB adapter isn't plugged in." &&
+            ConnectFailure.sentence("vLinker MC+ isn't paired") == "vLinker MC+ isn't paired." &&
             ConnectFailure.sentence("Is it on?") == "Is it on?" && ConnectFailure.sentence("") == "")
 }
