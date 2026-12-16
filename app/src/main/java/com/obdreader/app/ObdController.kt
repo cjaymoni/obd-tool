@@ -1058,6 +1058,11 @@ object ObdController {
         runAlertCheckStep(l)
     } catch (e: IOException) {
         linkLost(l, e); true
+    } catch (e: ObdOnUds.Unreadable) {
+        // the scan a new-code alert starts, on a car whose OBD on UDS code answers can't be read
+        Session.log("Code scan failed: ${e.message}")
+        message(CODES_UNREADABLE)
+        true
     } catch (e: Exception) {
         Session.log("Alert check failed: ${e.message}") // CodeCheck cancelled itself
         true

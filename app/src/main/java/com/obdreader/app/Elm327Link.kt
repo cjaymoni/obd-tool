@@ -63,6 +63,7 @@ abstract class Elm327Link(protected val log: (String) -> Unit) : ObdLink {
         val resetMs: Long = RESET_TIMEOUT_MS,
         val protocolMs: Long = PROTOCOL_TIMEOUT_MS,
         val restoreStepsWithinMs: Long = RESTORE_STEPS_WITHIN_MS,
+        val searchMs: Long = SEARCH_TIMEOUT_MS,
     )
     @Volatile internal var timing = Timing()
 
@@ -146,13 +147,19 @@ abstract class Elm327Link(protected val log: (String) -> Unit) : ObdLink {
         if (AdapterChip.shouldCheckActivityMonitor(identity, firmware)) checkActivityMonitor()
         send("ATSP0", timing.settingMs)  // automatic protocol detection
         // First real request makes the adapter search for the car's protocol (can take ~10 s)
-        val r = send("0100", SEARCH_TIMEOUT_MS)
-        // a newer car may answer only OBD on UDS: asked only when 0100 got no classic answer
-        usesObdOnUds = ObdOnUds.detect(r, { cmd, timeout -> send(cmd, timeout) }, log)
+        val r = send("0100", timing.searchMs)
+        // a newer car may answer only OBD on UDS: asked only when 0100 got no classic answer, and only of an
+        // adapter that has answered something (a mute one would just wait out every probe, about 11 s)
+        usesObdOnUds = adapterAnswered && ObdOnUds.detect(r, { cmd, timeout -> send(cmd, timeout) }, log)
         if (ObdParser.isError(r) && !usesObdOnUds) throw carDidNotAnswer(r)
         carAnswered = true
         protocol = readProtocol() ?: UNKNOWN_PROTOCOL.also {
             log("Couldn't read which protocol the car uses (ATDPN): treated as unknown, so as not CAN, until it reconnects")
+        }
+        if (usesObdOnUds && protocol == UNKNOWN_PROTOCOL) {
+            // the car answered 22 F400, but the adapter won't say on which protocol, so its answers can't be read
+            log("The car answered OBD on UDS, but the adapter didn't say which protocol (ATDPN): can't carry on")
+            throw ConnectFailedException(ConnectFailure.ADAPTER_STOPPED)
         }
         if (usesObdOnUds && !isCan) {
             // OBD on UDS runs on ISO 15765-4 CAN only (and the app reads its answers as CAN frames)

@@ -390,7 +390,9 @@ line with the bytes, `onScanRunning(false)`, `onMessage` saying the codes couldn
 nothing saved) rather than showing "no codes"; the driving-alert code check then finds no new codes on that car
 (the check-engine alert still works). Finding out costs a car that doesn't answer at all (ignition off, away
 from the car) a few more seconds before `onConnectFailed`: after the adapter's own search, the app tries the
-four CAN settings once each. The developer menu has "Demo car (OBD on UDS, SAE J1979-2)".
+four CAN settings once each (not when the adapter itself never answered: that fails as before). If the car
+answers OBD on UDS but the adapter won't say on which protocol, the connection fails as the adapter having
+stopped answering. The developer menu has "Demo car (OBD on UDS, SAE J1979-2)".
 
 When the laptop leaves and the adapter won't go back to the app's settings, the connection drops and
 reconnects by itself (detail "Adapter dropped out. Reconnecting…"); a button pressed in the seconds before

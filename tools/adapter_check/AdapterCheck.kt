@@ -667,8 +667,17 @@ private fun obdOnUdsConnectionChecks() {
         val link = WifiElm327Connection(log)
         link.timing = Elm327Link.Timing(settingMs = 250, settlePauseMs = 20, resetMs = 300, protocolMs = 400)
         val error = try { link.connect(WifiAddress("127.0.0.1", fake.port)); null } catch (e: IOException) { e.message }
-        check("OBD on UDS found but ATDPN unanswered: the clear error, not a connection that reads nothing",
-            error == ConnectFailure.CAR_SILENT && !link.isConnected)
+        check("OBD on UDS found but ATDPN unanswered: the adapter stopped (the car did answer), not a connection that reads nothing",
+            error == ConnectFailure.ADAPTER_STOPPED && !link.isConnected)
+    }
+    FakeAdapter(chip = FakeChip(deafAfter = "ATZ")).use { fake ->
+        // accepts the connection but never answers anything: set-up runs on timeouts down to 0100
+        val link = WifiElm327Connection(log)
+        link.timing = Elm327Link.Timing(settingMs = 150, settlePauseMs = 20, resetMs = 200, protocolMs = 200, searchMs = 300)
+        val error = try { link.connect(WifiAddress("127.0.0.1", fake.port)); null } catch (e: IOException) { e.message }
+        check("a mute adapter: says the adapter didn't answer, without trying the OBD on UDS probes",
+            error == ConnectFailure.ADAPTER_SILENT && "0100" in fake.sent() && "ATSP6" !in fake.sent() &&
+                ObdOnUds.SUPPORT_REQUEST !in fake.sent())
     }
     FakeAdapter(carAnswer = "NO DATA").use { fake ->
         val link = WifiElm327Connection(log)
