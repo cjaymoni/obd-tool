@@ -142,7 +142,8 @@ object BleUart {
         STATUS_TIMEOUT, STATUS_GATT_ERROR, STATUS_FAILED_TO_ESTABLISH ->
             "Couldn't reach the Bluetooth LE adapter. Is it plugged in, with the ignition on, and not connected to another phone?"
         STATUS_REMOTE_ENDED -> "The Bluetooth LE adapter ended the connection. Unplug it for a few seconds and try again."
-        else -> "The Bluetooth LE connection failed (status $status). Try again, or turn Bluetooth off and on."
+        // the status number is in the log (the caller logs the failed operation with it), not in the sentence
+        else -> "The Bluetooth LE connection failed. Try again, or turn Bluetooth off and on."
     }
 
     /** Whether a failed BLE set-up gets another try: after Android's catch-all error 133, once. */

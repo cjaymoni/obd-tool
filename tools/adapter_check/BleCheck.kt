@@ -83,8 +83,8 @@ fun bleChecks(check: (String, Boolean) -> Unit) {
     val old = MutableList(5) { now - 31_000L - it }
     check("BLE: old scans stop counting and are dropped", BleUart.admitScan(old, now) && old.isEmpty())
     check("BLE: a start in the future (clock jumped) doesn't count", BleUart.admitScan(MutableList(5) { now + 1000L }, now))
-    check("BLE: status 133 in plain words", BleUart.connectProblem(133).startsWith("Couldn't reach the Bluetooth LE adapter") &&
-        "133" !in BleUart.connectProblem(133) && BleUart.connectProblem(999).contains("999"))
+    check("BLE: GATT statuses in plain words, the number only in the log", BleUart.connectProblem(133).startsWith("Couldn't reach the Bluetooth LE adapter") &&
+        "133" !in BleUart.connectProblem(133) && "999" !in BleUart.connectProblem(999))
 
     check("BLE: one retry after 133", BleUart.retryAfter(133, attempt = 1, attempts = 2) &&
         !BleUart.retryAfter(133, attempt = 2, attempts = 2))
