@@ -272,8 +272,9 @@ AndroidManifest.xml   permissions (UI may only touch label/icon/theme attributes
 MakerProbe.kt         manufacturer-specific data probe (Mode 21/22, read-only requests to the engine and gearbox
                       computers, report + samples to share); developer menu only, for mapping a car's extra values
 PollScheduler.kt      which live value to ask for next (RPM ~every 200 ms, speed 400 ms, throttle/load
-                      700 ms, others 1.5–3.5 s), MissTracker (hiding values that never answer) and
-                      LiveTiming (the "Live timing:" log line every 10 s)
+                      700 ms, others 1.5–3.5 s), the lighter background mode (only what the alerts and trip
+                      need, when the app is out of sight and not recording), MissTracker (hiding values that
+                      never answer) and LiveTiming (the "Live timing:" log line every 10 s)
 CodeCheck.kt          the driving-alert code check, one request per polling tick
 tools/                laptop-side scripts; tools/alerts_check, history_check, live_check, dtc_check,
                       vin_check, units_check, adapter_check, maker_check, range_check and legacy_check (each run.sh) check the
@@ -331,6 +332,12 @@ Values don't all update at the same rate: the adapter answers one request at a t
 several times a second, throttle and load about every ¾ s, temperatures every few seconds. With
 replies around 100 ms, RPM arrives every 250–350 ms: a dial animation longer than that makes the
 needle trail the engine.
+While no screen of the app is showing (screen off, another app in front) and no drive is being recorded,
+polling is lighter to save battery (#77): only RPM, speed, coolant, oil temperature, control module voltage,
+fuel rate and air flow, every 2–3.5 s, so the alerts and the trip computer keep working. The other values get
+no `onLiveValue` (and no graph points) until a screen starts again, when every value comes back within a
+second or two. Live data stays on (`isLive` doesn't change). The controller follows the app's activities by
+itself; the UI needs to do nothing for it.
 
 **Connection:** `ObdController.state` (OFFLINE / CONNECTING / CONNECTED; changes arrive via
 `onStateChanged(state, detail)`, and connection errors via `onConnectFailed(reason)`; `reason` is a plain
@@ -610,7 +617,8 @@ is started (another adapter, the same one, or the demo) and when the app is clos
 **Background:** while a real adapter is connected, `ObdService` keeps the app running with a
 notification (screen off / other app in front). On Android 13+ the notification is only visible
 if the user grants `ObdController.notificationPermissions()`; ask for it once, for example after
-the first successful connection. The connection works either way.
+the first successful connection. The connection works either way. Polling is lighter meanwhile
+(see Live values above).
 
 **Auto-connect:** the last adapter that connected successfully is remembered on the phone, and so is
 the adapter last used with each saved car (`Car.adapterKey`). When the app opens (first screen of the

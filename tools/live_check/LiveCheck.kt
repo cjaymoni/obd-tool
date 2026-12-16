@@ -190,6 +190,7 @@ fun main() {
 
     fillerChecks()
     readinessChecks()
+    backgroundChecks()
 
     println(if (failures == 0) "ALL PASSED" else "$failures FAILED")
     if (failures > 0) kotlin.system.exitProcess(1)
@@ -290,4 +291,64 @@ private fun readinessChecks() {
         mixed.second.first { it.name == "Catalyst" }.state == Readiness.State.COMPLETE &&
         mixed.second.first { it.name == "Components" }.state == Readiness.State.COMPLETE)
     check("readiness: a short answer next to a full one", Readiness.read(TwoComputers(ENGINE_READY, "410100", engineOnlyWorks = false)) == engineAlone)
+}
+
+/**
+ * Background polling (#77): with the app out of sight, only what the alerts and the trip computer need, each
+ * when due and no more often, and every value again while recording or back on screen.
+ */
+private fun backgroundChecks() {
+    val alerts = setOf(COOLANT, 0x5C, 0x42)
+    check("mode: full on screen, background out of sight, full while recording out of sight",
+        PollScheduler.modeFor(appVisible = true, recording = false) == PollScheduler.Mode.FULL &&
+            PollScheduler.modeFor(appVisible = false, recording = false) == PollScheduler.Mode.BACKGROUND &&
+            PollScheduler.modeFor(appVisible = false, recording = true) == PollScheduler.Mode.FULL &&
+            PollScheduler.modeFor(appVisible = true, recording = true) == PollScheduler.Mode.FULL)
+    check("mode: each scheduler says which mode it's for",
+        PollScheduler.forMode(PollScheduler.Mode.FULL, alerts).mode == PollScheduler.Mode.FULL &&
+            PollScheduler.forMode(PollScheduler.Mode.BACKGROUND, alerts).mode == PollScheduler.Mode.BACKGROUND)
+
+    val ordinary = (0x60..0x6B).toList()
+    val car = listOf(Pids.RPM, Pids.SPEED, COOLANT, 0x5C, 0x42, THROTTLE, 0x5E, 0x10, 0x2F) + ordinary
+    // a fast adapter (60 ms) for 2 minutes: the background asks only what's due, so speed doesn't change the rate
+    val s = PollScheduler.forBackground(alerts)
+    s.setPids(car)
+    val asked = HashMap<Int, MutableList<Long>>()
+    var now = 1_000_000L
+    val end = now + 120_000
+    var requests = 0
+    while (now < end) {
+        val pid = s.next(now)
+        if (pid == null) { now += PollScheduler.BACKGROUND_TICK_MS; continue }
+        s.asked(pid, now)
+        asked.getOrPut(pid) { mutableListOf() } += now
+        requests++
+        now += 60
+    }
+    val expected = setOf(Pids.RPM, Pids.SPEED, COOLANT, 0x5C, 0x42, 0x5E, 0x10)
+    check("background: only RPM, speed, the alert values and the trip's fuel values are asked", asked.keys == expected)
+    check("background: throttle, fuel level and ordinary values wait for the screen",
+        THROTTLE !in asked && 0x2F !in asked && ordinary.none { it in asked })
+    // the alert rules and the trip computer drop readings older than 5 s; a tick and a reply may come on top
+    val slack = PollScheduler.BACKGROUND_TICK_MS + 60 * expected.size
+    check("background: every value it keeps is read again within 5 s", expected.all { maxGap(asked[it]) <= 5_000 })
+    check("background: alert values at least every ${PollScheduler.ALERT_MS} ms (their hold timers)",
+        alerts.all { maxGap(asked[it]) <= PollScheduler.ALERT_MS + slack })
+    check("background: RPM no more often than every ${PollScheduler.BACKGROUND_RPM_MS} ms",
+        asked[Pids.RPM]!!.zipWithNext { a, b -> b - a }.all { it >= PollScheduler.BACKGROUND_RPM_MS })
+    // in the foreground the same 2 minutes on the same adapter use every reply (about 2,000 requests)
+    val perSecond = requests / 120.0
+    check("background: under 4 requests a second, against about 16 in the foreground (got %.1f)".format(perSecond),
+        perSecond < 4.0)
+    check("background: nothing due, nothing asked", PollScheduler.forBackground(alerts).let { b ->
+        b.setPids(listOf(Pids.RPM))
+        b.asked(b.next(0)!!, 0)
+        b.next(PollScheduler.BACKGROUND_RPM_MS - 1) == null && b.next(PollScheduler.BACKGROUND_RPM_MS) == Pids.RPM
+    })
+    check("background: a car with none of those values asks nothing", PollScheduler.forBackground(alerts).let { b ->
+        b.setPids(listOf(THROTTLE) + ordinary); b.next(0) == null
+    })
+    val full = simulate(car, 60, 120)
+    check("foreground: every value is read, throttle and fuel level included",
+        car.all { (full[it]?.size ?: 0) >= 2 } && full.values.sumOf { it.size } > 1_500)
 }
