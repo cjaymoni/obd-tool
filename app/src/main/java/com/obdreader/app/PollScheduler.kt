@@ -17,6 +17,7 @@ package com.obdreader.app
  *
  * In the background ([Mode.BACKGROUND], see [forBackground]) only the values [polls] lets through are asked
  * for, and with [onlyWhenDue] nothing is asked until one is due, so the adapter (and the phone) rest between.
+ * [firstWhenDue] values go before any other due value (RPM and speed there, which go stale after 5 s).
  *
  * Pure (no Android, no I/O) and not thread-safe: the controller uses it from the adapter thread only.
  */
@@ -24,8 +25,10 @@ class PollScheduler(
     private val intervalFor: (Int) -> Long,
     private val isStrict: (Int) -> Boolean,
     private val anchor: Int? = null,
-    private val polls: (Int) -> Boolean = { true },
+    /** Whether to ask for a value, given every value the car has (the second argument). */
+    private val polls: (pid: Int, carPids: Set<Int>) -> Boolean = { _, _ -> true },
     private val onlyWhenDue: Boolean = false,
+    private val firstWhenDue: Set<Int> = emptySet(),
     /** Which [Mode] this scheduler is for, so the controller can tell when to swap it. */
     val mode: Mode = Mode.FULL,
 ) {
@@ -55,13 +58,18 @@ class PollScheduler(
             0x4D, 0x4E, 0x5C, 0x7F, 0xA6)
 
         /**
-         * Background intervals. Each stays under 5 s, the age after which the alert rules (engine running)
-         * and the trip computer (distance, idle time, fuel) stop counting a reading; alert values keep
-         * [ALERT_MS] for their hold timers.
+         * Background intervals. RPM, speed and the fuel values stay well under 5 s, the age after which the
+         * alert rules (engine running) and the trip computer (distance, idle time, fuel) stop counting a
+         * reading, leaving room for a slow reply, the code check and the adapter voltage read; alert values keep
+         * [ALERT_MS] for their hold timers. The fuel level only feeds the range, which keeps a reading 2 minutes.
          */
         const val BACKGROUND_RPM_MS = 2_000L
         const val BACKGROUND_SPEED_MS = 2_000L
         const val BACKGROUND_FUEL_MS = 2_500L
+        const val BACKGROUND_FUEL_LEVEL_MS = 60_000L
+        private const val FUEL_RATE = 0x5E
+        private const val AIR_FLOW = 0x10
+        private const val FUEL_LEVEL = 0x2F
         /** Polling ticks in the foreground: a short pause after each, the adapter's reply time is the pace. */
         const val FOREGROUND_TICK_MS = 10L
         /**
@@ -73,8 +81,6 @@ class PollScheduler(
 
         /** How often the polling task runs in [mode]; the background one at a fixed rate (see [BACKGROUND_TICK_MS]). */
         fun tickMsFor(mode: Mode): Long = if (mode == Mode.BACKGROUND) BACKGROUND_TICK_MS else FOREGROUND_TICK_MS
-        /** Fuel rate and air flow (MAF): the trip computer's fuel used, and the fuel use the range learns. */
-        private val TRIP_FUEL = setOf(0x5E, 0x10)
 
         /**
          * Which [Mode] to poll in: FULL while the app is on screen ([appVisible]) or a drive is being recorded
@@ -83,9 +89,17 @@ class PollScheduler(
         fun modeFor(appVisible: Boolean, recording: Boolean): Mode =
             if (appVisible || recording) Mode.FULL else Mode.BACKGROUND
 
-        /** The values polled in the background: RPM, speed, the [alertPids] and the trip computer's fuel values. */
-        fun pollsInBackground(pid: Int, alertPids: Set<Int>): Boolean =
-            pid == Pids.RPM || pid == Pids.SPEED || pid in alertPids || pid in TRIP_FUEL
+        /**
+         * The values polled in the background: RPM, speed, the [alertPids], the fuel level (for the range) and the
+         * trip computer's fuel flow: the car's fuel rate, or air flow (MAF) only when [carPids] has no fuel rate
+         * (Trip.fuelRate prefers the fuel rate; one the car lists but never answers is hidden, and air flow
+         * then takes over).
+         */
+        fun pollsInBackground(pid: Int, alertPids: Set<Int>, carPids: Set<Int>): Boolean = when (pid) {
+            Pids.RPM, Pids.SPEED, FUEL_RATE, FUEL_LEVEL -> true
+            AIR_FLOW -> FUEL_RATE !in carPids
+            else -> pid in alertPids
+        }
 
         /** The scheduler for [mode]. */
         fun forMode(mode: Mode, alertPids: Set<Int>): PollScheduler = when (mode) {
@@ -94,8 +108,8 @@ class PollScheduler(
         }
 
         /**
-         * The background scheduler: only [pollsInBackground] values, each at its background interval, and
-         * nothing in between (no request until one is due).
+         * The background scheduler: only [pollsInBackground] values, each at its background interval, RPM and
+         * speed before the others when due, and nothing in between (no request until one is due).
          */
         fun forBackground(alertPids: Set<Int>) = PollScheduler(
             intervalFor = { pid ->
@@ -103,13 +117,15 @@ class PollScheduler(
                     Pids.RPM -> BACKGROUND_RPM_MS
                     Pids.SPEED -> BACKGROUND_SPEED_MS
                     in alertPids -> ALERT_MS
+                    FUEL_LEVEL -> BACKGROUND_FUEL_LEVEL_MS
                     else -> BACKGROUND_FUEL_MS
                 }
             },
             isStrict = { true }, // every value left is one something relies on: each is asked when due
             anchor = null,
-            polls = { pollsInBackground(it, alertPids) },
+            polls = { pid, carPids -> pollsInBackground(pid, alertPids, carPids) },
             onlyWhenDue = true,
+            firstWhenDue = setOf(Pids.RPM, Pids.SPEED),
             mode = Mode.BACKGROUND,
         )
 
@@ -142,7 +158,8 @@ class PollScheduler(
      * Values no longer listed are forgotten.
      */
     fun setPids(list: List<Int>) {
-        pids = list.distinct().filter(polls)
+        val carPids = list.toSet()
+        pids = list.distinct().filter { polls(it, carPids) }
         lastAsked.keys.retainAll(pids.toSet())
         hasNonStrict = pids.any { !isStrict(it) }
     }
@@ -156,6 +173,7 @@ class PollScheduler(
         // strict values that are due: the one furthest past its due time first
         if (strictInARow < MAX_STRICT_IN_A_ROW) {
             val due = pids.filter { isStrict(it) && overdue(it, nowMs) >= 1.0 }
+            due.filter { it in firstWhenDue }.maxByOrNull { pastDueMs(it, nowMs) }?.let { return it }
             if (anchor != null && strictSinceAnchor >= 1 && anchor in due) return anchor
             due.maxByOrNull { pastDueMs(it, nowMs) }?.let { return it }
         }

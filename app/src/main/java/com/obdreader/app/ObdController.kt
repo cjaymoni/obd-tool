@@ -86,30 +86,21 @@ object ObdController {
     /** The tick the running polling task was started with ([PollScheduler.tickMsFor]). Main thread. */
     private var pollTickMs = PollScheduler.FOREGROUND_TICK_MS
     /**
-     * True while one of the app's screens is started (on screen, not behind another app or the lock screen).
-     * True to begin with: the first [attach] comes from a screen that's about to start. Set on the main
-     * thread, read by the poller to pick [PollScheduler.Mode] (#77).
+     * True while one of the app's screens is showing (see [screens]). Set on the main thread, read by the
+     * poller to pick [PollScheduler.Mode] (#77).
      */
     @Volatile private var appVisible = true
-    /** How many of the app's activities are started now (main thread). */
-    private var startedActivities = 0
-    /**
-     * Activities stopped only to be rebuilt (a theme change): not counted as leaving, and the start of their
-     * new copy not counted as coming back, so a theme change doesn't flip polling to the background (main thread).
-     */
-    private var rebuilding = 0
+    /** Which of the app's screens are started, and when the app went out of sight (main thread). */
+    private val screens = ScreenVisibility()
     /** Follows the app's screens, so polling gets lighter when none is on screen (#77). Registered once. */
     private val screenWatcher = object : Application.ActivityLifecycleCallbacks {
         override fun onActivityStarted(activity: Activity) {
-            if (rebuilding > 0) { rebuilding--; return }
-            startedActivities++
-            onVisibilityChanged()
+            if (screens.started(SystemClock.uptimeMillis())) onVisibilityChanged()
         }
         override fun onActivityStopped(activity: Activity) {
-            if (activity.isChangingConfigurations) { rebuilding++; return }
-            // floored: a screen started before the watcher was registered stops without having been counted
-            startedActivities = maxOf(0, startedActivities - 1)
-            onVisibilityChanged()
+            // out of sight only if no screen starts within the delay (a theme change rebuilds the screen)
+            val delay = screens.stopped(SystemClock.uptimeMillis()) ?: return
+            main.postDelayed({ if (screens.hideIfDue(SystemClock.uptimeMillis())) onVisibilityChanged() }, delay)
         }
         override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
         override fun onActivityResumed(activity: Activity) = Unit
@@ -983,11 +974,9 @@ object ObdController {
      */
     private fun pollMode(): PollScheduler.Mode = PollScheduler.modeFor(appVisible, Recorder.isRecording)
 
-    /** A screen started or stopped: polling follows once no screen (or a first one) is showing. Main thread. */
+    /** The app came into sight or went out of it ([screens]): polling follows. Main thread. */
     private fun onVisibilityChanged() {
-        val visible = startedActivities > 0
-        if (visible == appVisible) return
-        appVisible = visible
+        appVisible = screens.isVisible
         updatePollPace()
     }
 
@@ -1014,6 +1003,8 @@ object ObdController {
     /**
      * One polling tick: one request to the adapter. Usually the live value the scheduler says is most
      * due; at most every other tick, a step of the alert checks instead. Worker thread.
+     * tools/live_check (simulateBackground) copies this turn order and runAlertCheckStep's to check the
+     * background gaps: change them together.
      */
     private fun pollOnce() {
         if (Session.bridgeBusy) { codeCheck.cancel(); return } // the laptop has the adapter (and may clear codes)
