@@ -199,8 +199,9 @@ object ObdOnUds {
     /**
      * The codes of [kind] in [raw], a reply read with headers on to the request for that kind, each tagged with the
      * computer that sent it and keeping its failure type and status. Cut-off answers are left out.
-     * @return null when computers answered (not with a refusal) but no answer could be read: "no codes" would be a
-     *   false all-clear. Each answer that can't be read is logged with its bytes.
+     * @return null when any computer's answer (other than a refusal) can't be read: "no codes" would be a false
+     *   all-clear, and the engine's unreadable answer mustn't hide behind a gearbox's readable empty one. Each answer
+     *   that can't be read is logged with its bytes.
      */
     fun codesFrom(raw: String, kind: Dtc.Kind, is29bit: Boolean, log: (String) -> Unit = {}): List<Dtc>? {
         // by address: interleaved multi-frame answers end in any order
@@ -221,7 +222,7 @@ object ObdOnUds {
                 Dtc(code, kind, module, address = m.header, failureType = r.failureType, status = r.status)
             }
         }.distinct()
-        return if (answers.isNotEmpty() && readable == 0) null else codes
+        return if (readable != answers.size) null else codes
     }
 
     private fun statusMask(kind: Dtc.Kind) = if (kind == Dtc.Kind.STORED) STATUS_CONFIRMED else STATUS_PENDING

@@ -367,7 +367,12 @@ The car's codes have a failure type: in `Session.dtcList` each code has `failure
 (with `warningLightOn`) like the codes from every computer, but `source` stays `OBD` (it's the emissions scan);
 `code` is the base code ("P0301"), so `DtcDescriptions` describes it as usual, and the failure type can be
 shown after it for mechanics ("P0301-00"). `Session.codes`, `Session.permanent`, the check history and alerts
-hold the base codes. The developer menu has "Demo car (OBD on UDS, SAE J1979-2)".
+hold the base codes. If the car answers the code requests in a way the app can't read, the scan fails (a Log
+line with the bytes, `onScanRunning(false)`, `onMessage` saying the codes couldn't be read, no `onCodesChanged`,
+nothing saved) rather than showing "no codes"; the driving-alert code check then finds no new codes on that car
+(the check-engine alert still works). Finding out costs a car that doesn't answer at all (ignition off, away
+from the car) a few more seconds before `onConnectFailed`: after the adapter's own search, the app tries the
+four CAN settings once each. The developer menu has "Demo car (OBD on UDS, SAE J1979-2)".
 
 When the laptop leaves and the adapter won't go back to the app's settings, the connection drops and
 reconnects by itself (detail "Adapter dropped out. Reconnecting…"); a button pressed in the seconds before

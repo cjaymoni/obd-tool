@@ -141,8 +141,10 @@ abstract class Elm327Link(protected val log: (String) -> Unit) : ObdLink {
         if (usesObdOnUds && !isCan) {
             // OBD on UDS runs on ISO 15765-4 CAN only (and the app reads its answers as CAN frames)
             log("A 22 F400 answer came on protocol $protocol, which isn't CAN: not taken as OBD on UDS")
-            // only reachable when the search had found a protocol (the probes set CAN ones), so the car did answer
             usesObdOnUds = false
+            // after the probes (the search found nothing) there's no classic car to carry on with
+            if (ObdParser.isError(r)) throw IOException("Adapter connected, but the car did not answer.\n" +
+                "Is the ignition ON? Reply was: ${r.trim()}")
         }
         // the faster timing is checked with 0100, which an OBD-on-UDS car doesn't answer
         if (!usesObdOnUds && AdapterChip.timingFor(firmware) == AdapterChip.TIMING_FAST) useFastTiming(AdapterChip.answeringComputers(r))

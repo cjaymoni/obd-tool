@@ -112,6 +112,8 @@ object ObdController {
     private const val DROPPED_OUT = "Adapter dropped out. Reconnecting…"
     /** The state detail while reconnecting to reset an adapter that didn't go back to normal. */
     private const val RESETTING_ADAPTER = "Resetting the adapter. Reconnecting…"
+    /** A code scan on a car using OBD on UDS whose answer the app can't read. */
+    private const val CODES_UNREADABLE = "Couldn't read this car's fault codes (newer OBD on UDS format). The adapter log has the details."
     /** [readTests] on a car using OBD on UDS. */
     private const val TESTS_NOT_ON_UDS = "Test results can't be read yet on this car: it uses the newer OBD on UDS (SAE J1979-2)"
     /** A value the car never answers is hidden after this many misses in a row over at least this long. */
@@ -1077,6 +1079,9 @@ object ObdController {
                 runScan(l)
             } catch (e: IOException) {
                 onLinkLost(e)
+            } catch (e: ObdOnUds.Unreadable) {
+                Session.log("Code scan failed: ${e.message}")
+                message(CODES_UNREADABLE)
             } catch (e: Exception) {
                 Session.log("Code scan failed: ${e.message}") // the executor would drop it unseen
             }

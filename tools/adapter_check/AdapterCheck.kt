@@ -10,6 +10,7 @@ import com.obdreader.app.WifiAddress
 import com.obdreader.app.UsbAdapter
 import com.obdreader.app.BaudProbe
 import com.obdreader.app.BleUart
+import com.obdreader.app.Elm327Link
 import com.obdreader.app.ObdOnUds
 import com.obdreader.app.ObdParser
 import com.obdreader.app.WifiElm327Connection
@@ -644,6 +645,13 @@ private fun obdOnUdsConnectionChecks() {
         check("OBD on UDS: 0100 refused on the protocol found, 22 F400 answered there",
             link.usesObdOnUds && "ATSP6" !in fake.sent() && fake.sent().count { it == ObdOnUds.SUPPORT_REQUEST } == 1)
         link.close()
+    }
+    FakeAdapter(carAnswer = "NO DATA", udsProtocol = "6", chip = FakeChip(silentTo = setOf("ATDPN"))).use { fake ->
+        val link = WifiElm327Connection(log)
+        link.timing = Elm327Link.Timing(settingMs = 250, settlePauseMs = 20, resetMs = 300, protocolMs = 400)
+        val error = try { link.connect(WifiAddress("127.0.0.1", fake.port)); null } catch (e: IOException) { e.message }
+        check("OBD on UDS found but ATDPN unanswered: the clear error, not a connection that reads nothing",
+            error?.contains("car did not answer") == true && !link.isConnected)
     }
     FakeAdapter(carAnswer = "NO DATA").use { fake ->
         val link = WifiElm327Connection(log)

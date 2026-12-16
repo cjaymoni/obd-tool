@@ -271,9 +271,8 @@ private fun emissionCodeChecks() {
         ObdOnUds.codesFrom(J1939_FORMAT, Dtc.Kind.STORED, false) { logged += it } == null &&
             logged.singleOrNull()?.contains("7E8") == true && logged.single().contains("594233FF0202"))
     check("a cut-off answer: unreadable, not \"no codes\"", ObdOnUds.codesFrom(CUT_OFF, Dtc.Kind.STORED, false) == null)
-    check("one computer unreadable, another read: the readable codes are kept",
-        ObdOnUds.codesFrom(J1939_FORMAT.replace("7E8", "7E9") + "\r" + PENDING_ON.substringAfter("\r").replace(" 1C 06", " 1C 08"),
-            Dtc.Kind.STORED, false)?.map { it.code } == listOf("P0171"))
+    check("the engine unreadable, the gearbox readable and empty: still unreadable, not \"no codes\"",
+        ObdOnUds.codesFrom(J1939_FORMAT + "\r7E9 06 59 42 33 FF 02 04", Dtc.Kind.STORED, false) == null)
     check("a refusal or no answer is no codes, not unreadable", ObdOnUds.codesFrom("7E8 03 7F 19 11", Dtc.Kind.PERMANENT, false) ==
         emptyList<Dtc>() && ObdOnUds.codesFrom("NO DATA", Dtc.Kind.STORED, false) == emptyList<Dtc>())
     val unreadable = try {
