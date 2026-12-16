@@ -113,7 +113,7 @@ object Pids {
         Pid(0x78, "Exhaust temp B1", "°C", 0, 3, -40.0, 1000.0, { u16(it, 1) / 10.0 - 40 }),
         Pid(0x79, "Exhaust temp B2", "°C", 0, 3, -40.0, 1000.0, { u16(it, 1) / 10.0 - 40 }),
         Pid(0x7C, "DPF temp", "°C", 0, 2, -40.0, 1000.0, { u16(it) / 10.0 - 40 }),
-        Pid(0x5B, "Hybrid battery life", "%", 0, 1, 0.0, 100.0, { pct(it[0]) }),
+        Pid(0x5B, "Battery pack remaining", "%", 0, 1, 0.0, 100.0, { pct(it[0]) }),
         Pid(0x50, "Max air flow", "g/s", 0, 1, 0.0, 2550.0, { it[0] * 10.0 }),
 
         // --- counters

@@ -94,11 +94,17 @@ object ObdController {
     private const val VOLTAGE_CHECK_MS = 5_000L
     /** RPM older than this doesn't count when judging whether the engine is running. */
     private const val RPM_MAX_AGE_MS = 5_000L
+    /** Speed older than this doesn't count when judging whether the car is driving (battery rule, see [AlertMonitor]). */
+    private const val SPEED_MAX_AGE_MS = 5_000L
+    /** The battery pack value (PID 5B) is polled every few seconds; older than this counts as not read. */
+    private const val PACK_MAX_AGE_MS = 60_000L
     /** Wait for a Mode 09 text reply (calibration IDs, ECU name): several lines, more on an older car. */
     private const val MODE09_TEXT_TIMEOUT_MS = 8_000L
     /** Fuel level (%), and how old a reading may be for the range: it's polled every few seconds. */
     private const val FUEL_LEVEL_PID = 0x2F
     private const val FUEL_LEVEL_MAX_AGE_MS = 120_000L
+    /** Hybrid / EV battery pack remaining (%), Mode 01 PID 5B. */
+    private const val BATTERY_PACK_PID = 0x5B
     /** Plausible battery readings; anything outside is a garbled reply. */
     private val VOLTS_RANGE = 5.0..20.0
     /** Values the alert rules watch: the scheduler reads them at least every few seconds. */
@@ -501,11 +507,14 @@ object ObdController {
     /**
      * Connect to the simulated car. [bus] picks how it talks: CAN like most 2008 and newer cars (the
      * default), or an older car's protocol (ISO 9141-2, J1850 VPW, KWP2000) with that protocol's reply
-     * format and slower replies, for trying the app as an older car would show it.
+     * format and slower replies, for trying the app as an older car would show it. [electric] = the demo
+     * electric car instead (CAN only, see [DemoLink]): fuel type electric, no engine values, battery pack 5B.
+     * @throws IllegalArgumentException for [electric] on an older bus (no electric car uses one).
      */
-    fun connectDemo(bus: DemoLink.Bus = DemoLink.Bus.CAN) {
+    fun connectDemo(bus: DemoLink.Bus = DemoLink.Bus.CAN, electric: Boolean = false) {
+        require(!electric || bus.isCan) { "The demo electric car talks CAN only" }
         Session.isDemo = true
-        runConnect { DemoLink(bus) { Session.log(it) } }
+        runConnect { DemoLink(bus, electric = electric) { Session.log(it) } }
     }
 
     fun connectBluetooth(device: BluetoothDevice) = connectBluetooth(device, quiet = false)
@@ -1044,7 +1053,8 @@ object ObdController {
         } else tracker.answered(p.pid)
         if (v != null) {
             History.add(p.pid, v)
-            applyAlerts(alertMonitor.reading(p.pid, v, History.latest(Pids.RPM, RPM_MAX_AGE_MS), System.currentTimeMillis()))
+            applyAlerts(alertMonitor.reading(p.pid, v, History.latest(Pids.RPM, RPM_MAX_AGE_MS), System.currentTimeMillis(),
+                History.latest(Pids.SPEED, SPEED_MAX_AGE_MS)))
         }
         if (p.pid == Pids.RPM || p.pid == Pids.SPEED) {
             Trip.tick()
@@ -1601,6 +1611,7 @@ object ObdController {
     }
 
     private fun newAlertMonitor() = AlertMonitor(
+        chargesWhileDriving = { powerType.hasTractionBattery },
         describe = { code -> currentCar.let { car -> PlainTitles.of(DtcDescriptions.describe(code, Session.vin, car?.model, car?.year)) } },
         temperatureText = { Units.temperature(it).text },
     )
@@ -1637,7 +1648,8 @@ object ObdController {
         if (!carReportsVoltage && now - lastVoltageCheck >= VOLTAGE_CHECK_MS) {
             lastVoltageCheck = now
             val volts = l.send("ATRV").filter { it.isDigit() || it == '.' }.toDoubleOrNull()?.takeIf { it in VOLTS_RANGE }
-            if (volts != null) applyAlerts(alertMonitor.voltage(volts, History.latest(Pids.RPM, RPM_MAX_AGE_MS), now))
+            if (volts != null) applyAlerts(alertMonitor.voltage(volts, History.latest(Pids.RPM, RPM_MAX_AGE_MS), now,
+                History.latest(Pids.SPEED, SPEED_MAX_AGE_MS)))
             return true
         }
         return false
@@ -1708,6 +1720,36 @@ object ObdController {
             return FuelRange.rangeKm(History.latest(FUEL_LEVEL_PID, FUEL_LEVEL_MAX_AGE_MS), tank,
                 FuelRange.use(ctx, fuelUseKey(), Trip.snapshot()))
         }
+
+    /**
+     * The car's power type (#70) and which areas it doesn't have ([PowerInfo.notApplicable]): from the
+     * connected car's fuel-type value (PID 51, read while connecting) and the current car's saved choice
+     * ([Car.powerType]), by the rule in [PowerType.decide]. Offline, the current car's saved choice only.
+     * Changes arrive with [ObdView.onVehicleChanged] (the fuel type is read with the vehicle info),
+     * [ObdView.onCarsChanged] (another car, or its saved choice changed) and [ObdView.onStateChanged].
+     * Reads the saved cars (a small file kept in memory): fine on the main thread.
+     */
+    val power: PowerInfo
+        get() {
+            val connected = state != State.OFFLINE
+            return PowerType.decide(
+                fuelCode = if (connected) Session.fuelType else null,
+                saved = currentCar?.powerType,
+                reportsPackLife = connected && BATTERY_PACK_PID in Session.supported,
+            )
+        }
+
+    /** [power]'s type: what screens go by. [PowerType.UNKNOWN] = treat it as a car with an engine. */
+    val powerType: PowerType get() = power.type
+
+    /**
+     * The high-voltage battery pack, in %, from PID 5B, or null (offline, the car doesn't report it, or no
+     * reading in the last minute). SAE J1979 names it "battery pack remaining life", but cars seem to use it
+     * for the charge left (docs/ev-research.md): call it the battery's charge, not its health. It's also a
+     * live value ([Session.activePids]); new readings come with [ObdView.onLiveValue].
+     */
+    val batteryPackPercent: Double?
+        get() = if (state == State.OFFLINE) null else History.latest(BATTERY_PACK_PID, PACK_MAX_AGE_MS)
 
     /** The car whose learned fuel use the range uses: the demo car, the saved car connected (a first guess too), or none. */
     private fun fuelUseKey(): String? = if (Session.isDemo) FuelRange.DEMO_KEY else CheckHistory.carForNewChecks
@@ -1872,7 +1914,8 @@ object ObdController {
         val cars = CheckHistory.cars(ctx)
         if (cars.size >= Cars.MAX_CARS) { message("You can save up to ${Cars.MAX_CARS} cars. Delete one first."); return null }
         if (isConnectedCar && !connectedToRealCar()) { message("Connect to the car first."); return null }
-        val car = Car(UUID.randomUUID().toString(), d.name, null, d.make, d.model, d.year, null, 0L, tankLitres = d.tankLitres)
+        val car = Car(UUID.randomUUID().toString(), d.name, null, d.make, d.model, d.year, null, 0L, tankLitres = d.tankLitres,
+            powerType = d.powerType?.takeIf { it != PowerType.UNKNOWN })
         if (isConnectedCar) {
             val vin = ConnectedVin.of(Session.vin)
             Cars.refusalToConnect(car, cars, vin)?.let { message(it); return null }
@@ -1886,14 +1929,16 @@ object ObdController {
     }
 
     /**
-     * Change a saved car's name, make, model, year and tank size. Then [ObdView.onCarsChanged].
+     * Change a saved car's name, make, model, year, tank size and power type. A null [CarDetails.powerType]
+     * keeps the car's, [PowerType.UNKNOWN] clears it. Then [ObdView.onCarsChanged].
      * @throws IllegalArgumentException when [details] can't be used; the message is a sentence for the user.
      */
     fun updateCar(id: String, details: CarDetails) {
         val ctx = requireContext("updateCar")
         val d = details.cleaned()
         val car = CheckHistory.cars(ctx).firstOrNull { it.id == id } ?: run { message("That car isn't saved any more."); return }
-        reportSave(CheckHistory.saveCar(ctx, car.copy(name = d.name, make = d.make, model = d.model, year = d.year, tankLitres = d.tankLitres)), "the car")
+        reportSave(CheckHistory.saveCar(ctx, car.copy(name = d.name, make = d.make, model = d.model, year = d.year, tankLitres = d.tankLitres,
+            powerType = when (d.powerType) { null -> car.powerType; PowerType.UNKNOWN -> null; else -> d.powerType })), "the car")
         emit { it.onCarsChanged() }
     }
 

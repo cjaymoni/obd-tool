@@ -186,6 +186,7 @@ fun main() {
 
     // ---- saved cars (CarsCheck.kt)
     carChecks(::check)
+    powerChecks(::check)
 
     println(if (failures == 0) "ALL PASSED" else "$failures FAILED")
     if (failures > 0) kotlin.system.exitProcess(1)

@@ -52,7 +52,9 @@ data class ImportResult(
  *
  * The format is versioned. A file from a newer app version is refused rather than half-read.
  * Version 2 added saved cars ("cars", and "car" on checks and clears); version 1 files still read,
- * with no cars.
+ * with no cars. Optional fields added to a car since then ("tank", "power") keep version 2: a file
+ * without them reads with none, and an older app reading a newer file just ignores them, where a
+ * version 3 would make it refuse the whole backup.
  * Every entry is checked when reading. Imports get the strict rules, because a shared file can
  * contain anything; the app's own file only has to be well formed, so a wrong phone clock or an
  * unusual VIN never makes the app throw away its own history.
@@ -302,11 +304,16 @@ object HistoryBackup {
         put("lastUsed", c.lastUsedMs)
         if (c.reportsNoVin) put("noVin", true)
         c.tankLitres?.let { put("tank", it) }
+        c.powerType?.let { put("power", it.name) }
     }
 
+    /** A stored power type; null for a name this version doesn't know (or "UNKNOWN", which is never stored). */
+    private fun powerTypeOf(name: String): PowerType? =
+        PowerType.entries.firstOrNull { it.name == name }?.takeIf { it != PowerType.UNKNOWN }
+
     /**
-     * One car, or null if it's damaged (no id or name). [strict] (imports) also drops an implausible
-     * VIN, year or tank size, and treats a last use in the future as now (it would always win the adapter match).
+     * One car, or null if it's damaged (no id or name). An unknown power type is dropped (the car is
+     * kept). [strict] (imports) also drops an implausible VIN, year or tank size, and treats a last use in the future as now (it would always win the adapter match).
      */
     private fun carFromJson(o: JSONObject, nowMs: Long, strict: Boolean): Car? {
         val id = optText(o, "id")?.takeIf { it.isNotBlank() && it.length <= MAX_ID } ?: return null
@@ -323,6 +330,7 @@ object HistoryBackup {
             lastUsedMs = o.optLong("lastUsed", 0L).coerceAtLeast(0L).let { if (strict) it.coerceAtMost(nowMs) else it },
             reportsNoVin = o.optBoolean("noVin"),
             tankLitres = o.optDouble("tank", Double.NaN).takeIf { it.isFinite() && (!strict || it in Cars.TANK_LITRES) },
+            powerType = optText(o, "power")?.let(::powerTypeOf),
         )
     }
 
