@@ -439,16 +439,19 @@ answers alongside the engine.
 emissions scan's only ("scan for codes": Mode 03 / 07 / 0A, engine and gearbox); the other computers' codes
 are kept apart, below, so the issue counts mean what they did. Each `Dtc` also has `system` (`Dtc.System`:
 ENGINE, TRANSMISSION, BRAKES, TYRES, AIRBAG, BODY, INSTRUMENTS, OTHER, each with a `label` such as "Brakes
-(ABS)" or "Tyres (TPMS)") and `source` (`Dtc.Source.OBD` = the emissions scan, `UDS` = read from one computer, below); a UDS code also
-has `address` (the computer's reply address, e.g. "7B8"), `failureType` (the byte after the code, e.g. 0x1C;
-0 = no detail; could be shown as "C0035-1C") and `status` (the raw status byte), with `warningLightOn`
+(ABS)" or "Tyres (TPMS)") and `source` (`Dtc.Source.OBD` = the emissions scan, `UDS` = read from one
+computer, below); a UDS code also has `address` (the computer's reply address, e.g. "7B8"), `failureType`
+(the byte after the code, e.g. 0x1C; 0 = no detail; could be shown as "C0035-1C") and `status` (the raw status byte), with `warningLightOn`
 (true = that computer has its warning light on for it). These are null on emissions-scan codes.
-A UDS code's `system` is its computer's, except a standard tyre-pressure code, which is TYRES whichever computer
-sent it (most cars keep the tyre warning in the body computer or the ABS): C0077 low tyre pressure, C0083 tyre
-warning light, C0750–C0775 tyre sensors, U0127 / U0430 the tyre computer (`Dtc.System.isTyreCode(code)`; sources
-in `docs/tpms-research.md`). So `module` still names the computer ("Brakes (ABS)") while `system` says tyres:
-show `module` where the screen means "which computer". A maker's own tyre codes (C1xxx, C2xxx, B…) can't be told
-apart by number and stay under their computer. There are no tyre pressures yet, only codes (#103).
+A UDS code's `system` is its computer's, except a standard tyre-pressure code from a computer outside the
+engine range, which is TYRES whichever computer sent it (most cars keep the tyre warning in the body computer
+or the ABS): C0077 low tyre pressure, C0083 tyre warning light, C0750 / C0755 / C0760 / C0765 / C0775 tyre
+sensors, U0127 / U0430 the tyre computer (`Dtc.System.isTyreCode(code)`; sources in `docs/tpms-research.md`).
+The same code from the engine range (7E8–7EF) or the emissions scan keeps its computer's system, on purpose.
+`module` still names the computer ("Brakes (ABS)") while `system` says tyres, so showing `system.label` as
+where an other-computer code belongs (as the screens do) reads "Tyres (TPMS)"; `module` says which computer
+sent it. A maker's own tyre codes (C1xxx, C2xxx, B…) can't be told apart by number and stay under their
+computer. There are no tyre pressures yet, only codes (#103).
 
 **Codes from every computer** (ABS, airbags, body, instruments: C, B and U codes; UI issue #55 shows these):
 `ObdController.scanAllComputers()` asks each computer the app knows for this car with the UDS request
@@ -469,9 +472,10 @@ engine range's reports and codes (7E0–7E7, which that scan has newer word on, 
 keeps the rest, and `summary` then keeps its counts with a sentence added saying so; a code clear
 (Mode 04) doesn't reach the ABS, airbag and other computers, so their codes stay: don't promise the clear
 removes them. Which computers: every car's engine range (7E0–7E7), plus the ABS, airbag, body and
-instrument computers of Toyota/Lexus, Hyundai/Kia and Ford/Lincoln, and Hyundai/Kia's tyre computer (7D6,
-"Tyres (TPMS)", which an older one may refuse), by the make from the VIN (or the saved car's make). Ford's
-tyre warning lives in its body computer, already asked; Toyota's tyre computer can't be reached yet. The UDS status maps to our kinds: confirmed = STORED, pending or failed this drive = PENDING;
+instrument computers of Toyota/Lexus, Hyundai/Kia and Ford/Lincoln, by the make from the VIN (or the saved
+car's make). Ford's and newer Hyundai/Kias' tyre warning lives in their body computer, already asked; no
+make's own tyre computer is asked yet. The UDS status maps to our kinds: confirmed = STORED, pending or
+failed this drive = PENDING;
 there is no PERMANENT from these computers. **Older cars:** only the engine's codes can be read.
 `ObdController.otherComputersUnavailable: String?` is null when the other computers can be read, else a
 sentence to show ("On this car only the engine's codes can be read…"; also for 29-bit CAN cars, which

@@ -87,30 +87,16 @@ data class Dtc(
              * U0xxx), which mean the same on every make; a maker's own tyre codes (C1xxx, C2xxx, B…) mean something
              * else on other makes, so they stay with the computer that sent them. Sources in docs/tpms-research.md.
              */
-            fun isTyreCode(code: String): Boolean {
-                val c = code.trim().uppercase()
-                if (c in TYRE_CODES) return true
-                val digits = c.drop(1)
-                if (c.length != CODE_LENGTH || c[0] != 'C' || !digits.all { it in HEX_DIGITS }) return false
-                return digits.toInt(HEX) in TYRE_SENSOR_RANGE
-            }
-
-            private const val HEX = 16
-            private const val HEX_DIGITS = "0123456789ABCDEF"
-            private const val CODE_LENGTH = 5
+            fun isTyreCode(code: String): Boolean = code.trim().uppercase() in TYRE_CODES
 
             /**
-             * C0750–C0775: one block per wheel's sensor (C0750 left front, C0755 right front, C0760 left rear,
-             * C0765 right rear on GM cars) and C0775 sensors not learned, as GM's service information gives them
-             * (BCM codes); the codes between weren't found in a primary source. Read as hex, like the code itself.
+             * C0077 low tyre pressure and C0083 tyre pressure monitor warning light (SAE J2012, Dec 2007, table C1);
+             * C0750, C0755, C0760, C0765 one wheel's sensor each (left front, right front, left rear, right rear on GM
+             * cars) and C0775 sensors not learned (GM service information, BCM codes); U0127 lost communication with
+             * the tyre pressure monitor module and U0430 invalid data from it. Only codes a source names: the numbers
+             * between C0750 and C0775 weren't found in one.
              */
-            private val TYRE_SENSOR_RANGE = 0x0750..0x0775
-
-            /**
-             * Single codes: C0077 low tyre pressure and C0083 tyre pressure monitor warning light (SAE J2012, Dec 2007,
-             * table C1); U0127 lost communication with the tyre pressure monitor module and U0430 invalid data from it.
-             */
-            private val TYRE_CODES = setOf("C0077", "C0083", "U0127", "U0430")
+            private val TYRE_CODES = setOf("C0077", "C0083", "C0750", "C0755", "C0760", "C0765", "C0775", "U0127", "U0430")
         }
     }
 

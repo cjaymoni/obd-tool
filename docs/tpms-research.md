@@ -30,9 +30,9 @@ can't put them under tyres from the code alone. They still show, under the compu
 | C0077 | Low tire pressure (subfault) | J2012 (2007) table C1. Chrysler's wireless control module uses it too (Jeep Wrangler JK service page). | yes |
 | C0078 | Tire diameter (subfault) | J2012 (2007) | **no**: a wrong tyre size for the ABS's wheel-speed sums, not tyre pressure. It stays under the ABS. |
 | C0083 | Tire pressure monitor malfunction indicator (subfault) | J2012 (2007) | yes |
-| C0750, C0755, C0760, C0765 | Left front, right front, left rear, right rear tire pressure sensor (failure types 03 low voltage, 29 too few pulses, 39 internal) | GM Volt SM, Saab WIS: set by the BCM | yes (range C0750–C0775) |
+| C0750, C0755, C0760, C0765 | Left front, right front, left rear, right rear tire pressure sensor (failure types 03 low voltage, 29 too few pulses, 39 internal) | GM Volt SM, Saab WIS: set by the BCM | yes |
 | C0775 | Tire pressure monitoring system sensors malfunction: sensor IDs not learned | GM Volt SM, Saab WIS | yes |
-| C0751–C0774 (the rest) | Not found in a primary source. One aftermarket bulletin (Bartec RP-561-012) gives C0751 "reception failure"; one code list says reserved. None is anything other than tyres. | | yes, as part of the block |
+| C0751–C0774 (the rest) | Not found in a primary source. One aftermarket bulletin (Bartec RP-561-012) gives C0751 "reception failure"; one code list says reserved. | | **no**: only codes a source names |
 | U0127 | Lost communication with tire pressure monitor module | Lexus LS 460, Chrysler 300 and Ram service code charts (manuals.autorepairshq.com); Audi bulletins (U012700) | yes |
 | U0430 | Invalid data received from tire pressure monitor module | Code-list sites only (repairpal.com, ucode.neocities.org). openlaborproject.com gives U0428 instead; U0428 is usually listed as the steering angle sensor. | yes, the weakest entry: drop it if J2012-DA says otherwise |
 
@@ -66,9 +66,10 @@ descriptions in `DtcDescriptions` say "on GM cars" for that reason.
     wheel) and **C002** (the four sensor IDs). OBDb (Kia, Hyundai-Veloster) and evDash (Kona, Niro, Ioniq,
     E-GMP cars, EV9) agree on the request.
   - A tyre computer of its own at **7D6 → 7DE**: OBDb's Kia and Hyundai-Veloster sets read pressures and
-    temperatures there with the older request **21 06** (marked `dbg`, still being checked). This one was
-    added to `MAKER_COMPUTERS` as "Tyres (TPMS)". It answers in KWP2000 style, so it may well refuse UDS 19;
-    the read then reports it as refused, which is still useful to know. A car without it just doesn't answer.
+    temperatures there with the older request **21 06** (marked `dbg`, still being checked). **Not added** to `MAKER_COMPUTERS`
+    yet: on every car without it (most newer ones) the read would list "Tyres (TPMS): no answer" and the check
+    summary would say the tyres couldn't be read, though their codes came back from the BCM. It answers in
+    KWP2000 style, so it may refuse UDS 19 anyway. Add it once a real car shows it answering.
 - **Indirect:** OBDb's Kia-Stonic (a Europe-only model) reads tyre "deflation odometer" history from the ABS
   (7D1, DID C104), alongside wheel speeds: an ABS-based system with no pressures.
 
@@ -116,9 +117,11 @@ battery use from scanning in the background (Android's scan limits apply, see `B
 ## What was built for #103 now
 
 - `Dtc.System.TYRES` ("Tyres (TPMS)") and `Dtc.System.isTyreCode` / `forCode`: the standard tyre codes above
-  go under tyres whichever computer sent them (`AllComputers` codes only; emissions-scan codes keep their module).
+  go under tyres whichever computer outside the engine range sent them (`AllComputers` codes only; the engine
+  range's and the emissions scan's keep their computer's system, so a gearbox code stays with the gearbox).
 - Generic descriptions for those codes in `DtcDescriptions`, with plain titles.
-- Hyundai/Kia's tyre computer (7D6 → 7DE) in `MAKER_COMPUTERS`.
+- No new computer: Ford's and newer Hyundai/Kias' tyre data is in the body computer, already asked; Hyundai/Kia's
+  7D6 is unconfirmed and Toyota's needs extended addressing.
 - The demo car's ABS reports pending **C0077** (low tyre pressure), so the tyres group shows in "codes from
   every computer".
 
@@ -139,7 +142,7 @@ No pressure DIDs are in the code.
 4. **Toyota** needs extended addressing in `AllComputers` (and its own flow control) before anything else;
    do it together with Toyota's body computer.
 5. **Valve caps** last, starting with the "TPMS" kind, with a real cap on the desk to settle gauge vs absolute.
-6. **Confirm U0430 and the C0751–C0774 gaps** against J2012-DA if anyone can get a copy.
+6. **Confirm U0430, and whether C0751–C0774 mean anything,** against J2012-DA if anyone can get a copy.
 
 **Needs a real car with MakerProbe:** every pressure DID above (Ford 726, Hyundai/Kia 7A0 and 7D6, Toyota 750/2A
 once reachable), whether each answers in the default session or needs an extended one (10 03, which the app

@@ -187,8 +187,9 @@ private fun computerListChecks(check: (String, Boolean) -> Unit) {
 
 private fun tyreChecks(check: (String, Boolean) -> Unit) {
     val tyre = Dtc.System::isTyreCode
-    check("tyres: the sensor block C0750–C0775, both ends and between", listOf("C0750", "C0755", "C0760", "C0765", "C0775", "C076A").all(tyre))
-    check("tyres: just outside the block isn't", listOf("C074F", "C0749", "C0776", "C0780", "C0850", "C1750", "C0050").none(tyre))
+    check("tyres: the sensor codes C0750, C0755, C0760, C0765, C0775", listOf("C0750", "C0755", "C0760", "C0765", "C0775").all(tyre))
+    check("tyres: the numbers between and around them no source names aren't",
+        listOf("C074F", "C0749", "C0751", "C0754", "C076A", "C0770", "C0774", "C0776", "C0780", "C0850", "C1750", "C0050").none(tyre))
     check("tyres: the single standard codes", listOf("C0077", "C0083", "U0127", "U0430").all(tyre))
     check("tyres: their neighbours aren't", listOf("C0076", "C0078", "C0082", "C0084", "U0126", "U0128", "U0429", "U0431").none(tyre))
     check("tyres: a maker's own tyre codes stay with their computer (C1xxx, C2xxx mean other things on other makes)",
@@ -206,15 +207,17 @@ private fun tyreChecks(check: (String, Boolean) -> Unit) {
         fromBody.codes.map { it.code to it.system } == listOf("C0750" to Dtc.System.TYRES, "B1001" to Dtc.System.BODY) &&
             fromBody.codes.all { it.module == "Body (BCM)" && it.address == "72E" })
     check("tyres: an emissions code from the three-field form isn't moved", Dtc("U0127", Dtc.Kind.STORED, "Engine (ECM)").system == Dtc.System.ENGINE)
+    val fromGearbox = AllComputers.answer(frames("7E9", "5902FF" + "C1270009"), AllComputers.STANDARD[1])
+    check("tyres: a tyre code from the engine range stays with that computer (gearbox)",
+        fromGearbox.codes.single().let { it.code == "U0127" && it.system == Dtc.System.TRANSMISSION })
     check("tyres: labelled for a list", Dtc.System.TYRES.label == "Tyres (TPMS)")
 
-    val tpms = AllComputers.Computer("Tyres (TPMS)", Dtc.System.TYRES, "7D6", "7DE")
-    check("tyres: Hyundai/Kia asks the tyre computer 7D6", tpms in AllComputers.computersFor(Make.HYUNDAI_KIA))
-    check("tyres: no other make asks it", Make.entries.filter { it != Make.HYUNDAI_KIA }.none { m ->
+    check("tyres: no make asks a tyre computer of its own yet (Hyundai/Kia 7D6 unconfirmed)", Make.entries.none { m ->
         AllComputers.computersFor(m).any { it.system == Dtc.System.TYRES || it.request == "7D6" }
-    } && AllComputers.computersFor(null).none { it.request == "7D6" })
-    check("tyres: Ford's tyre data is in the body computer, which is already asked",
-        AllComputers.computersFor(Make.FORD).any { it.request == "726" && it.reply == "72E" })
+    })
+    check("tyres: Ford's and Hyundai/Kia's tyre data is in the body computer, which is already asked",
+        AllComputers.computersFor(Make.FORD).any { it.request == "726" && it.reply == "72E" } &&
+            AllComputers.computersFor(Make.HYUNDAI_KIA).any { it.request == "7A0" && it.reply == "7A8" })
     check("tyres: Toyota's tyre computer (750, extended addressing) isn't asked",
         AllComputers.computersFor(Make.TOYOTA).none { it.request == "750" })
 }
