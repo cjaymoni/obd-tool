@@ -342,6 +342,23 @@ private fun backgroundChecks() {
     val (stalled, _) = simulateBackground(car, alerts, 300, stallOnce = true)
     check("background: a code step that times out holds RPM up by about that step only (longest gap ${maxGap(stalled[Pids.RPM])} ms)",
         maxGap(stalled[Pids.RPM]) <= CodeCheck.CODES_TIMEOUT_MS + PollScheduler.BACKGROUND_RPM_MS)
+    // an electric car: no RPM, coolant, fuel or air flow; speed, the 12 V voltage and the battery pack (5B)
+    val ev = listOf(Pids.SPEED, 0x42, 0x1F, 0x21, 0x31, 0x46, 0x5B)
+    for (replyMs in listOf(60L, 300L)) for (reportsVoltage in listOf(true, false)) {
+        val pids = if (reportsVoltage) ev else ev - 0x42
+        val (asked, _) = simulateBackground(pids, alerts, replyMs)
+        val label = "background, electric car, $replyMs ms replies${if (reportsVoltage) "" else ", adapter voltage every 5 s"}"
+        check("$label: only speed, the 12 V voltage and the battery pack are asked",
+            asked.keys == setOf(Pids.SPEED, 0x42, 0x5B).filter { it in pids }.toSet())
+        check("$label: speed within ${freshMs / 1000.0} s (longest gap ${maxGap(asked[Pids.SPEED])} ms)",
+            maxGap(asked[Pids.SPEED]) <= freshMs)
+        if (reportsVoltage) check("$label: the 12 V voltage within 5 s (longest gap ${maxGap(asked[0x42])} ms)",
+            maxGap(asked[0x42]) <= 5_000)
+        // each reading must come before the last one ages out (kept 2 minutes): about every minute, with slack
+        // for a code step or a slow reply
+        check("$label: the battery pack about once a minute (longest gap ${maxGap(asked[0x5B])} ms)",
+            asked[0x5B]!!.size in 2..3 && maxGap(asked[0x5B]) <= PollScheduler.BACKGROUND_PACK_MS + 5_000)
+    }
     val (fast, _) = simulateBackground(car, alerts, 60)
     check("background: throttle and ordinary values wait for the screen", THROTTLE !in fast && ordinary.none { it in fast })
     check("background: air flow only when the car has no fuel rate", 0x10 !in fast &&

@@ -27,6 +27,8 @@ object DevActions {
             "Connect to a USB adapter…" to { usb(a) },
             "Scan for Bluetooth LE adapters…" to { ble(a) },
             "Demo car (older, non-CAN)…" to { legacyDemo(a) },
+            "Demo electric car" to { ctl.connectDemo(electric = true) },
+            "Power type" to { info(a, "Power type", power()) },
             // the same demo car answering only OBD on UDS, like some 2023 and newer US cars (#71)
             "Demo car (OBD on UDS, SAE J1979-2)" to { ctl.connectDemo(DemoLink.Bus.OBD_ON_UDS) },
             "Modules answering" to { info(a, "Modules", modules()) },
@@ -264,6 +266,7 @@ object DevActions {
         val items = listOf(
             (if (ctl.state == ObdController.State.CONNECTED) "This is the connected car" else "Make current") to { ctl.selectCar(c.id) },
             "Rename…" to { carName(a, "Rename", c.name) { d -> ctl.updateCar(c.id, d.copy(make = c.make, model = c.model, year = c.year, tankLitres = c.tankLitres)) } },
+            "Power type (${c.powerType?.label ?: "not given"})…" to { carPower(a, c) },
             "Delete, keep its $checks checks" to { ctl.deleteCar(c.id, deleteChecks = false) },
             "Delete with its $checks checks" to { ctl.deleteCar(c.id, deleteChecks = true) },
         )
@@ -271,6 +274,35 @@ object DevActions {
             .setTitle(c.name)
             .setItems(items.map { it.first }.toTypedArray()) { _, i -> items[i].second() }
             .show()
+    }
+
+    /** Set a saved car's power type until the UI asks for it (#70); "Not given" clears it. */
+    private fun carPower(a: Activity, c: Car) {
+        val choices = PowerType.entries.filter { it != PowerType.UNKNOWN }
+        val labels = choices.map { it.label } + "Not given"
+        AlertDialog.Builder(a)
+            .setTitle("${c.name}: power type")
+            .setItems(labels.toTypedArray()) { _, i ->
+                val chosen = choices.getOrNull(i) ?: PowerType.UNKNOWN
+                ctl.updateCar(c.id, CarDetails(c.name, c.make, c.model, c.year, c.tankLitres, chosen))
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    /** The power type the app goes by, where it came from, and what it hides. */
+    private fun power(): String {
+        val p = ctl.power
+        val pack = ctl.batteryPackPercent?.let { "%.0f %%".format(Locale.US, it) } ?: "—"
+        return listOf(
+            "Power type: ${p.type.label}",
+            "From: ${p.source.name.lowercase().replace('_', ' ')}",
+            "The car says: ${p.reported?.label ?: "nothing (or offline)"}",
+            "Saved car: ${p.saved?.label ?: "not given"}",
+            if (p.savedDisagrees) "The saved car's choice differs from what the app goes by (${p.type.label})." else null,
+            "Not applicable: ${p.notApplicable.joinToString { it.name.lowercase() }.ifEmpty { "none" }}",
+            "Battery pack (5B): $pack",
+        ).filterNotNull().joinToString("\n")
     }
 
     /** Ask for a name ([prefill]); [save] gets it as details. A refused name shows its reason. */

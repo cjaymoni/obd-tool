@@ -106,6 +106,18 @@ VIN, readings and alert script, on CAN at the usual speed, but it answers only t
 reads it the way it reads such a car (see OBD on UDS below). Its freeze frame and self-test results aren't
 read, and its codes carry a failure type (00 on the demo car).
 
+There is also a demo **electric** car: developer menu → "Demo electric car" (`connectDemo(electric = true)`,
+CAN only). It reports fuel type electric (PID 51 = 08), so `ObdController.powerType` is ELECTRIC, and of the
+standard values only what a car with no engine has: speed, the battery pack (PID 5B, running down from 80 to
+70 % over each 15 minutes), control module voltage (the 12 V battery), ambient temperature, distances, run
+time and odometer. No RPM, coolant, fuel or misfires; readiness lists no monitors; no emissions codes (Mode 03/07/0A),
+freeze frame or self-test results; no gearbox answering; its own VIN (`DemoLink.EV_VIN`), calibration ID and computer name.
+"Read codes from every computer" gives the same ABS codes as the usual demo car (C0035, C0040, U0100 and the
+tyre code C0077), the airbag answers with none, and the engine range answers with no codes.
+Its 12 V battery follows the same script (not charging from 6 to 9 minutes in, the alert at about 8
+minutes, worded for the 12 V battery); nothing overheats. Use it to check screens that hide the engine
+areas (see Power type below).
+
 Check every UI change in:
 - **Light and dark** (Profile → Appearance → Light / Dark / Match phone). Switching themes
   recreates the Activity while connected; the connection and data must survive.
@@ -242,6 +254,8 @@ CheckHistory.kt       saved checks, clears and cars on the phone (CheckRecord, C
                       HistoryRules (diff, comebacks, moving checks between cars)
 Cars.kt               saved cars (Car, CarDetails) and their rules: which saved car is connected, which
                       checks a car takes
+PowerType.kt          power type (petrol, diesel, hybrid, plug-in hybrid, electric) from the fuel-type value
+                      (PID 51) and the saved car, and which areas (CarArea) each kind of car doesn't have
 Trip.kt               History (value history for graphs), Trip / TripStats (trip computer)
 FuelRange.kt          range on the fuel left: fuel use learned per car (last 500 km, kept on the phone)
 Recorder.kt           drive recording to CSV + RecordingsProvider (sharing files)
@@ -268,7 +282,7 @@ UsbElm327Connection.kt   USB cable (USB-OTG) through usb-serial-for-android: fin
 UsbAdapter.kt         USB adapters' keys, names, chip kinds and serial speeds
 ObdParser.kt          reply cleaning, data extraction (FF-filler handling), DTC/VIN/ASCII parsing
 PidTable.kt           Pids (all live values + formulas), InfoPids, Readiness decoding
-DemoLink.kt           ObdLink interface + simulated car, on CAN or an older protocol (DemoLink.Bus)
+DemoLink.kt           ObdLink interface + simulated car, on CAN or an older protocol (DemoLink.Bus), or electric
 BridgeServer.kt       Wi-Fi bridge (TCP 35000)
 Session.kt            state that survives Activity recreation
 DtcDescriptions.kt    fault-code descriptions (generic codes, maker codes per make from the VIN with the maker
@@ -288,12 +302,13 @@ PollScheduler.kt      which live value to ask for next (RPM ~every 200 ms, speed
                       never answer) and LiveTiming (the "Live timing:" log line every 10 s)
 CodeCheck.kt          the driving-alert code check, one request per polling tick
 tools/                laptop-side scripts; tools/alerts_check, history_check, live_check, dtc_check,
-                      vin_check, units_check, adapter_check, maker_check, range_check, legacy_check and uds_check (each run.sh) check the
-                      alert rules, the history format and saved cars, the live polling order, the fault-code descriptions
-                      and every computer's codes (UDS),
+                      vin_check, units_check, adapter_check, maker_check, range_check, legacy_check, uds_check and ev_check
+                      (each run.sh) check the alert rules, the history format, saved cars and the power type, the live
+                      polling order, the fault-code descriptions and every computer's codes (UDS),
                       the VIN read, the units and Wi-Fi addresses, Bluetooth LE, auto-connect, the ELM327 connection (with
                       fake OBDLink, ELM327 and clone chips), the extra-data probe, the fuel range, and older (non-CAN) cars'
-                      replies and the demo car's non-CAN modes, OBD on UDS cars and that demo mode, on the computer (dtc_check also checks every row of
+                      replies and the demo car's non-CAN modes, OBD on UDS cars and that demo mode, the demo electric car
+                      and its alerts, on the computer (dtc_check also checks every row of
                       maker-codes/ and fails on any it can't read)
 ```
 
@@ -346,7 +361,8 @@ needle trail the engine.
 While no screen of the app is showing (screen off, another app in front, for more than about ¾ s) and no
 drive is being recorded, polling is lighter to save battery (#77): only RPM and speed (every 2 s, before the rest), coolant, oil
 temperature and control module voltage (every 3.5 s), fuel rate (or air flow when the car has no fuel rate, every
-2.5 s) and fuel level (every minute), so the alerts, the trip computer and the range keep working. The other values
+2.5 s), fuel level and the battery pack (PID 5B, every minute), so the alerts, the trip computer, the range and
+the battery level keep working. The other values
 get no `onLiveValue` (and no graph points) until a screen starts again; then RPM and speed come straight away and
 the rest as each takes its turn, a few seconds on a car with many values. Live data stays on (`isLive` doesn't
 change). The controller follows the app's activities by itself; the UI needs to do nothing for it.
@@ -369,7 +385,8 @@ slowly (each reply takes about 100 ms, and the first can wait 2–3 s while the 
 `connectDemo(bus: DemoLink.Bus = DemoLink.Bus.CAN)`: `connectDemo()` is the usual demo car; pass
 `DemoLink.Bus.ISO_9141`, `J1850_VPW` or `KWP_FAST` for the same car on an older protocol
 (`Bus.label` is a name for a menu row), or `OBD_ON_UDS` for it on OBD on UDS (`Bus.obdOnUds` is true; it's a
-CAN bus, so lists of older protocols filter on `!isCan` as before).
+CAN bus, so lists of older protocols filter on `!isCan` as before). `connectDemo(electric = true)` is the demo
+electric car (classic OBD on CAN only; with any other bus it throws `IllegalArgumentException`).
 
 **OBD on UDS** (SAE J1979-2): `Session.link?.usesObdOnUds` is true for a car that answers the newer UDS
 requests instead of the classic modes (California allows it from model year 2023 and requires it from 2027).
@@ -601,11 +618,14 @@ VIN says otherwise). Offer `likelyCar` first when it's set: a saved car with no 
 this adapter, so probably this car saved before its VIN was read ("Is this Mum's Corolla?"); the app
 doesn't take it by itself because the adapter may be in another car. Offline,
 `selectCar(id)` just changes the current car. `addCar(details, isConnectedCar = false)` saves a car by
-hand. `CarDetails(name, make?, model?, year?, tankLitres?)`: `addCar` and `updateCar` throw
+hand. `CarDetails(name, make?, model?, year?, tankLitres?, powerType?)`: `addCar` and `updateCar` throw
 `IllegalArgumentException` with a sentence to show when it can't be used (blank or over 40 characters,
 year outside 1900–2100, tank outside `Cars.TANK_LITRES`, 2–250 L). `Car.tankLitres` is the fuel tank
 size in litres (null = not given; it's what makes a range possible); turn a size typed in gallons into
-litres with `Units.litres(volume)`. `connectedCarMake()` suggests a make from the VIN ("Toyota/Lexus", null =
+litres with `Units.litres(volume)`. `Car.powerType` is what the user said moves the car (`PowerType`, see
+Power type below; null = not given). In `CarDetails`, `powerType = null` means "not asked": `addCar` saves
+none and `updateCar` **keeps** the car's own, so an edit screen that doesn't ask for it doesn't erase it;
+pass `PowerType.UNKNOWN` to clear it. `connectedCarMake()` suggests a make from the VIN ("Toyota/Lexus", null =
 unknown); it now also gives "Volkswagen" and "Audi" for their VINs, and a saved car's typed make "Volkswagen"
 or "Audi" is now recognised (for the codes from every computer). `deleteCar(id, deleteChecks)`: say what happens to its checks (deleted, or kept without a
 car). `assignCheck(checkId, carId)` moves one check by hand (e.g. old checks from before cars, which
@@ -618,6 +638,42 @@ empty instead). Backups carry the cars, tank size included (format version 2; ve
 checks matched to cars by VIN). The CSV has a `car` column. Backups now also hold car names and
 the adapter each car was used with (a Bluetooth adapter's address): include the car names in the
 export notice next to the VIN and check times. The developer menu has "Saved cars…" until My cars exists.
+
+**Power type** (electric and hybrid cars, #70): `ObdController.powerType: PowerType` (PETROL, DIESEL,
+HYBRID, PLUG_IN_HYBRID, ELECTRIC, UNKNOWN; `label` is a name to show, "Plug-in hybrid") and the details in
+`ObdController.power: PowerInfo`: `type` (the same), `source` (CAR = the car's fuel-type value, SAVED_CAR =
+the saved car's `powerType`, NONE), `reported` (the car's fuel-type value as it sent it, null = nothing usable;
+it can differ from `type`: "electric" from a car that also lists RPM or coolant is taken as HYBRID), `saved` (the
+saved car's choice, null = none), `savedDisagrees` (the type taken from the car differs from the saved choice:
+offer to save `type`, not `reported`, e.g. "This car reports it's electric. Update Mum's car?", or for that
+hybrid case "This car has an engine as well as its battery. Save it as a hybrid?") and `notApplicable: Set<CarArea>`:
+the areas this car doesn't have, to hide rather than show "—". `CarArea`: ENGINE_TEMPERATURE (coolant and oil
+temperature, overheating), ENGINE_SPEED (RPM, rev dial), MISFIRES, EMISSIONS_READINESS, FUEL (fuel level, use,
+economy, range, trims) and BATTERY_PACK (the hybrid / electric battery). An electric car has none of the first
+five; a hybrid or plug-in has everything (its engine is often off while driving, so RPM 0 and a cool engine are
+normal there); petrol, diesel and UNKNOWN have no battery pack, unless the car reports PID 5B. BATTERY_PACK
+applying means the car has one, not that the app can read it: many hybrids and EVs don't report PID 5B, so
+once connected, when `ObdController.reportsBatteryPack` is false show something like "This car doesn't report
+its battery level" rather than a bare "—"; when it's true and `batteryPackPercent` is still null, the first
+reading hasn't come yet (a few seconds after connecting). Both are false / null while connecting and offline
+(show neither message then); redraw at `onStateChanged` and `onLivePidsChanged` (a listed 5B that never
+answers is taken out of the live values, and `reportsBatteryPack` turns false). UNKNOWN means
+neither the car nor the saved car says: treat it as a car with an engine (show everything, as today).
+How it's decided (`PowerType.decide`): the car's fuel-type value (PID 51, read while connecting, also shown as
+"Fuel type" in `Session.info`) when it gives one and nothing is saved; the saved car's when the car says
+nothing (many pure EVs answer little or no standard OBD) and always offline; and when both say something,
+the car, except that a saved hybrid or plug-in hybrid always wins (the standard has no plug-in code, a hybrid's
+code follows its running mode and some report just their fuel). A car that says electric but lists engine
+speed or coolant temperature counts as HYBRID, so its engine areas stay. Ethanol, LPG, CNG and other spark-ignition
+fuels count as PETROL; the exact fuel stays in "Fuel type". Redraw at `onVehicleChanged()`, `onCarsChanged()`
+and `onStateChanged`. Both read the saved cars (in memory): fine on the main thread.
+`ObdController.batteryPackPercent: Double?` is the battery pack value (PID 5B, %), null unless connected, when not
+reported, not read yet (`reportsBatteryPack` says which) or with no reading in the last 2 minutes. SAE calls it "battery pack remaining life", but cars seem to use it as the charge left (see
+`docs/ev-research.md`), so show it as the battery's charge ("Battery 72 %"), never as its health. It's also an
+ordinary live value (label "Battery pack remaining", until now "Hybrid battery life", which also renames
+its drive-recording column), so new readings come with `onLiveValue`. Battery health,
+cell voltages and pack temperature are maker data (Mode 21/22), not read yet: `docs/ev-research.md` lists
+where they are for some models, to verify on real cars with the extra-data probe.
 
 **Trip computer:** `ObdController.trip: TripStats` (`durationS`, `movingS`, `idleS`,
 `distanceKm`, `avgSpeedKmh`, `maxSpeedKmh`, `maxRpm`, `fuelUsedL?`, `avgLPer100km?`,
@@ -756,7 +812,10 @@ off; needs the Android 13+ notification permission). `dismissAlert(kind)` remove
 notification; it comes back only if the problem stops and starts again. A code alert also starts
 a full code scan by itself, so `onScanRunning`, `onCodesChanged` and `onHistoryChanged` follow.
 Value alerts end by themselves once the reading is back to normal (battery ones only while the
-engine runs); code alerts end when codes are cleared. Alerts survive an automatic reconnect and
+engine runs, or for a hybrid or electric car also while driving above 5 km/h: its 12 V battery is charged
+from the high-voltage battery whenever the car is on, engine or not, so `BATTERY_NOT_CHARGING` is judged
+then too, titled "12 V battery isn't charging"; a parked electric car isn't judged, since standard OBD can't
+tell "ready" from switched on); code alerts end when codes are cleared. Alerts survive an automatic reconnect and
 are cleared on disconnect, when that reconnect fails, and when a new connection is started. They are checked only while live data is on (they need the readings).
 The scan a code alert starts pauses live values for a few seconds (longer on pre-2008 cars).
 

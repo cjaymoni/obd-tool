@@ -87,6 +87,12 @@ class Debounce(private val holdMs: Long, private val staleMs: Long = DEFAULT_STA
 class AlertMonitor(
     /** A temperature (°C) as the driver reads it, e.g. "248 °F"; the rules themselves stay in °C. */
     private val temperatureText: (Double) -> String = { String.format(Locale.US, "%.0f °C", it) },
+    /**
+     * True for a car with a high-voltage battery ([PowerType.hasTractionBattery]): its 12 V battery is
+     * charged from that battery (a DC-DC converter) whenever the car is on, engine or not, so the battery
+     * rule also judges it while driving. Asked at each reading: the power type can become known mid-drive.
+     */
+    private val chargesWhileDriving: () -> Boolean = { false },
     // last, so `AlertMonitor { code -> … }` keeps meaning the description, as before
     private val describe: (String) -> String = { "" },
 ) {
@@ -114,6 +120,8 @@ class AlertMonitor(
         const val HIGH_V_HOLD_MS = 30_000L
         /** RPM above which the engine counts as running (cranking and stalls are below it). */
         const val RUNNING_RPM = 400.0
+        /** Speed above which a car with a high-voltage battery counts as driving, so its 12 V battery should be charging. */
+        const val DRIVING_KMH = 5.0
 
         const val PID_COOLANT = 0x05
         const val PID_OIL = 0x5C
@@ -133,8 +141,11 @@ class AlertMonitor(
     /** Active alerts, newest first. */
     val alerts: List<Alert> get() = active.values.sortedByDescending { it.raisedAtMs }
 
-    /** A live reading. [rpm] = latest engine speed (null = unknown), for the battery rules. */
-    fun reading(pid: Int, value: Double, rpm: Double?, nowMs: Long): List<AlertChange> = when (pid) {
+    /**
+     * A live reading. [rpm] = latest engine speed and [speedKmh] latest road speed (null = unknown), for
+     * the battery rules.
+     */
+    fun reading(pid: Int, value: Double, rpm: Double?, nowMs: Long, speedKmh: Double? = null): List<AlertChange> = when (pid) {
         PID_COOLANT -> temperature(coolant, AlertKind.COOLANT_HOT, value >= COOLANT_RAISE_C, value < COOLANT_CLEAR_C, nowMs) {
             Alert(AlertKind.COOLANT_HOT, critical = true, "Engine is overheating",
                 "Coolant is at ${temperatureText(value)}. Stop somewhere safe and let the engine cool down. " +
@@ -144,13 +155,21 @@ class AlertMonitor(
             Alert(AlertKind.OIL_HOT, critical = true, "Engine oil is too hot",
                 "Oil is at ${temperatureText(value)}. Ease off and let the engine cool down.", nowMs)
         }
-        PID_MODULE_VOLTAGE -> voltage(value, rpm, nowMs)
+        PID_MODULE_VOLTAGE -> voltage(value, rpm, nowMs, speedKmh)
         else -> emptyList()
     }
 
-    /** Battery voltage from any source (the car's module voltage or the adapter's own reading). */
-    fun voltage(volts: Double, rpm: Double?, nowMs: Long): List<AlertChange> {
-        val running = rpm != null && rpm > RUNNING_RPM
+    /**
+     * Battery voltage from any source (the car's module voltage or the adapter's own reading).
+     * [rpm] and [speedKmh]: latest engine and road speed, null = unknown.
+     */
+    fun voltage(volts: Double, rpm: Double?, nowMs: Long, speedKmh: Double? = null): List<AlertChange> {
+        val engineRunning = rpm != null && rpm > RUNNING_RPM
+        // An electric car has no RPM, and a hybrid's engine is often off while it drives; their 12 V battery
+        // is charged from the high-voltage one while the car is on, so driving counts too. Parked "ready"
+        // isn't judged: standard OBD can't tell it from switched on with the high-voltage side off.
+        val electrified = chargesWhileDriving()
+        val running = engineRunning || (electrified && speedKmh != null && speedKmh > DRIVING_KMH)
         val out = mutableListOf<AlertChange?>()
         // Only judged while running. Engine off (a stop-start stop, or parked) pauses it: it neither
         // raises nor ends it, keeps the running time already counted and adds none, so stop-start
@@ -158,7 +177,11 @@ class AlertMonitor(
         // doesn't re-alert at every traffic light.
         if (!running) lowVoltage.pause(nowMs)
         else if (lowVoltage.update(raise = volts < LOW_V_RAISE, clear = volts >= LOW_V_CLEAR, nowMs)) {
-            out += if (lowVoltage.isActive) raise(Alert(AlertKind.BATTERY_NOT_CHARGING, critical = false,
+            out += if (lowVoltage.isActive) raise(if (electrified) Alert(AlertKind.BATTERY_NOT_CHARGING, critical = false,
+                "12 V battery isn't charging",
+                "${tenths(volts)} V while the car is running. Its high-voltage battery should be charging it; " +
+                    "the car can shut down once the 12 V battery runs down.", nowMs)
+            else Alert(AlertKind.BATTERY_NOT_CHARGING, critical = false,
                 "Battery isn't charging",
                 "${tenths(volts)} V with the engine running. The alternator may not be charging; " +
                     "the car can stop once the battery runs down.", nowMs))

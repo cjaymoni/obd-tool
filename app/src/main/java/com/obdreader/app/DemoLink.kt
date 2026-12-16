@@ -52,16 +52,33 @@ interface ObdLink {
  * answers are framed and how fast they come differ. On an older bus it also has no ECU name, no
  * permanent codes, no Mode 06 in the CAN layout and no manufacturer data, like a pre-2008 car.
  *
+ * [electric] makes it an electric car instead (#70), on classic OBD over CAN: fuel type electric (PID 51 = 08), and of the
+ * Mode 01 values only what a car with no engine has: speed, the battery pack (5B), control module voltage
+ * (the 12 V battery, which follows the same not-charging script), ambient temperature, distances, run time
+ * and odometer. No RPM, coolant or fuel; readiness lists no monitors; no codes, freeze frame, Mode 06 or
+ * manufacturer data; no second computer answering Mode 01. Its own VIN ([EV_VIN]), calibration ID and
+ * computer name. In the every-computer read (UDS) the engine range answers with no codes, no gearbox
+ * answers, and the ABS and airbag answer as on the usual demo car (the app asks a demo car at
+ * [AllComputers.DEMO_MAKE]'s addresses whatever its VIN). The battery pack runs down from 80 % to 70 % over
+ * each 15-minute alert cycle.
+ *
  * @param bus how the car talks: CAN (default) or an older protocol.
  * @param clock milliseconds, for the drive loop and alert script (checks pass a fixed one).
  * @param pause waits as long as a real car would take to answer (checks pass one that doesn't wait).
+ * @param electric the electric car (classic OBD on CAN only).
+ * @throws IllegalArgumentException for [electric] on any bus but [Bus.CAN] (older buses and OBD on UDS).
  */
 class DemoLink(
     val bus: Bus = Bus.CAN,
     private val clock: () -> Long = System::currentTimeMillis,
     private val pause: (Long) -> Unit = { Thread.sleep(it) },
+    val electric: Boolean = false,
     private val log: (String) -> Unit,
 ) : ObdLink {
+
+    init {
+        require(!electric || bus == Bus.CAN) { "The demo electric car talks classic OBD on CAN only" }
+    }
 
     /**
      * The protocols the demo car can use: ATDPN number, ATDP text (ELM327 datasheet, protocol list),
@@ -124,6 +141,11 @@ class DemoLink(
     private val supported = setOf(
         0x01, 0x03, 0x04, 0x05, 0x06, 0x07, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F, 0x10, 0x11, 0x13, 0x14, 0x15,
         0x1C, 0x1F, 0x20, 0x21, 0x2F, 0x30, 0x31, 0x33, 0x3C, 0x40, 0x42, 0x46, 0x4E, 0x51, 0x5C,
+        0x60, 0x80, 0xA0, 0xA6
+    )
+    /** The electric car's Mode 01 PIDs (with the 20/40/… bits that say the next block exists). */
+    private val electricSupported = setOf(
+        0x01, 0x0D, 0x1C, 0x1F, 0x20, 0x21, 0x31, 0x33, 0x40, 0x42, 0x46, 0x4E, 0x51, 0x5B,
         0x60, 0x80, 0xA0, 0xA6
     )
     private val freezeSupported = setOf(0x02, 0x04, 0x05, 0x06, 0x07, 0x0B, 0x0C, 0x0D, 0x0F, 0x11)
@@ -198,6 +220,7 @@ class DemoLink(
         if (bus.obdOnUds) return obdOnUdsCommand(c)
         // some programs append a response count, e.g. "010C1"
         val req = if (c.length == 5 && c.startsWith("01")) c.substring(0, 4) else c
+        if (electric) electricData(req)?.let { return it }
         if (req.startsWith("02") && req.length == 6) return freeze(req)
         // an older car's Mode 06 has another layout (test IDs) the app doesn't read, and it has no
         // manufacturer data the probe could map (the app asks neither of an older car)
@@ -207,7 +230,7 @@ class DemoLink(
         if (req.startsWith(UDS_READ_CODES)) return if (bus.isCan) udsCodes() else NO_DATA
         val data = obdData(req) ?: return NO_DATA
         val reply = format(data)
-        if (onlyEngine) return reply
+        if (onlyEngine || electric) return reply
         // a second module (transmission, 7E9) also answers some requests, like the real car does:
         // with "not available" filler for live values, its own small PID list, and no codes
         val second = when {
@@ -263,13 +286,13 @@ class DemoLink(
         fun answer(records: List<String>) = UDS_CODES_REPLY + hex1(UDS_STATUS_AVAILABILITY) + records.joinToString("")
         val refusal = "7F" + UDS_READ_CODES.take(2)
         return when (requestTo) {
-            "7E0" -> format(answer(listOfNotNull(
+            "7E0" -> if (electric) format(answer(emptyList())) else format(answer(listOfNotNull(
                 record("0301", 0, UDS_STORED).takeIf { !cleared },
                 record("0420", 0, UDS_STORED).takeIf { !cleared },
                 record("0171", 0, UDS_PENDING).takeIf { !cleared },
                 record("0302", 0, UDS_PENDING).takeIf { t >= NEW_CODE_AFTER_S },
             )))
-            "7E1" -> format(refusal + UDS_NOT_SUPPORTED, Ecu.GEARBOX)
+            "7E1" -> if (electric) NO_DATA else format(refusal + UDS_NOT_SUPPORTED, Ecu.GEARBOX)
             // C0035, C0040 and C0077 are 40 35 / 40 40 / 40 77 (01 in the top two bits is C), U0100 is C1 00
             "7B0" -> format(answer(listOf(record("4035", 0x1C, UDS_STORED or UDS_WARNING), record("4040", 0x29, UDS_PENDING),
                 record("C100", 0x87, UDS_STORED), record("4077", 0, UDS_PENDING))), Ecu.ABS)
@@ -359,6 +382,35 @@ class DemoLink(
         }
         return format("46$body")
     }
+
+    /**
+     * The electric car's own answers, or null to answer as the usual car does (bitmaps from [electricSupported],
+     * Mode 09 and UDS). An engine value it doesn't have is NO DATA, like a real car asked for a PID it doesn't list.
+     */
+    private fun electricData(req: String): String? {
+        val t = (clock() - t0) / 1000.0
+        val mode01Pid = if (req.length == 4 && req.startsWith("01")) req.substring(2).toIntOrNull(16) else null
+        return when {
+            req.length == 4 && req.startsWith("01") && mode01Pid == null -> "?" // not hex: an ELM327 says "?"
+            mode01Pid != null && mode01Pid % 0x20 == 0 -> format("41" + req.substring(2) + mask(mode01Pid, electricSupported))
+            req == "0101" -> format("4101" + "00000000") // light off, no codes, no monitors (no engine)
+            req == "0151" -> format("4151" + hex1(FUEL_ELECTRIC))
+            req == "015B" -> format("415B" + hex1((packAt(t) * 2.55).roundToInt()))
+            req == "03" -> format("4300")
+            req == "07" -> format("4700")
+            req == "0A" -> format("4A00")
+            req == "04" -> { cleared = true; format("44") }
+            req == "0902" -> format("490201" + ascii(EV_VIN))
+            req == "0904" -> format("490401" + ascii("DEMO-EV-CAL-0001"))
+            req == "090A" -> format("490A01" + ascii("VCU\u0000-VehicleControl".padEnd(20, '\u0000')))
+            req.startsWith("02") || req.startsWith("06") || req.startsWith("21") || req.startsWith("22") -> NO_DATA
+            mode01Pid != null && mode01Pid !in electricSupported -> NO_DATA
+            else -> null
+        }
+    }
+
+    /** The electric car's battery pack (%): down from 80 to 70 over each alert cycle, with a little regeneration. */
+    private fun packAt(t: Double): Double = 80 - 10 * cycleS(t) / ALERT_CYCLE_S + 0.4 * sin(t / 4.0)
 
     /** Mode 02: freeze frame 0, a fixed snapshot taken when P0171 was set. */
     private fun freeze(req: String): String {
@@ -562,6 +614,10 @@ class DemoLink(
         private const val AT_REPLY_MS = 30L
         /** The demo car's VIN (a well-known example VIN). */
         const val VIN = "1HGCM82633A004352"
+        /** The electric demo car's VIN: made up, Hyundai-style (KM8), with a valid check digit. */
+        const val EV_VIN = "KM8K23AG3LU012345"
+        /** PID 51 fuel type: electric (SAE J1979). */
+        private const val FUEL_ELECTRIC = 0x08
         // older buses' headers (ELM327 datasheet; SAE J1850, ISO 9141-2, ISO 14230-4)
         private const val LEGACY_PRIORITY = 0x48
         private const val LEGACY_TESTER = 0x6B

@@ -22,12 +22,19 @@ data class Car(
     val reportsNoVin: Boolean = false,
     /** Fuel tank size in litres, as the user gave it (for the range, see [FuelRange]); null = not given. */
     val tankLitres: Double? = null,
+    /** What moves it (petrol, diesel, hybrid, plug-in, electric), as the user gave it; null = not given (never [PowerType.UNKNOWN]). */
+    val powerType: PowerType? = null,
 )
 
-/** What the user types for a car. [cleaned] checks it. [tankLitres] is the fuel tank size in litres. */
+/**
+ * What the user types for a car. [cleaned] checks it. [tankLitres] is the fuel tank size in litres.
+ * [powerType]: null = not given; [ObdController.addCar] saves none, and [ObdController.updateCar] keeps the
+ * car's own (so an edit screen that doesn't ask for it doesn't erase it). [PowerType.UNKNOWN] = none:
+ * [ObdController.updateCar] clears it.
+ */
 data class CarDetails(
     val name: String, val make: String? = null, val model: String? = null, val year: Int? = null,
-    val tankLitres: Double? = null,
+    val tankLitres: Double? = null, val powerType: PowerType? = null,
 ) {
     /**
      * Trimmed, empty texts as null.
@@ -44,7 +51,7 @@ data class CarDetails(
         }
         require(year == null || year in Cars.YEARS) { "The year should be between ${Cars.YEARS.first} and ${Cars.YEARS.last}." }
         require(tankLitres == null || tankLitres in Cars.TANK_LITRES) { "That fuel tank size doesn't look right." }
-        return CarDetails(n, mk, md, year, tankLitres)
+        return CarDetails(n, mk, md, year, tankLitres, powerType)
     }
 }
 
@@ -78,6 +85,17 @@ object Cars {
     val YEARS = 1900..2100
     /** Fuel tank sizes that make sense, in litres: a small motorbike to a big pickup. */
     val TANK_LITRES = 2.0..250.0
+
+    /**
+     * The power type to save from what the user typed ([CarDetails.powerType]) for a car that had [current]:
+     * null (not asked) keeps [current], [PowerType.UNKNOWN] clears it, anything else replaces it. For a new
+     * car pass [current] null.
+     */
+    fun powerTypeToSave(details: CarDetails, current: PowerType?): PowerType? = when (details.powerType) {
+        null -> current
+        PowerType.UNKNOWN -> null
+        else -> details.powerType
+    }
 
     /** Which saved car is connected. */
     sealed class Match {

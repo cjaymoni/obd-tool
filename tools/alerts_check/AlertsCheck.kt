@@ -121,6 +121,61 @@ fun main() {
         check("battery: overcharging ends below 15.0 after 30 s", feed(m, 14.2, 2000.0, 350_000, 380_000).cleared() == listOf(AlertKind.BATTERY_OVERCHARGING))
     }
 
+    // ---- Battery on cars with a high-voltage battery (#70): no RPM on an electric car, the engine often
+    // off on a hybrid; the 12 V battery is charged whenever the car is on, so driving counts too
+    fun feedDriving(m: AlertMonitor, v: Double, rpm: Double?, speed: Double?, from: Long, to: Long): List<AlertChange> {
+        val out = mutableListOf<AlertChange>()
+        var t = from
+        while (t <= to) { out += m.voltage(v, rpm, t, speed); t += 10_000 }
+        return out
+    }
+    run {
+        val m = AlertMonitor(chargesWhileDriving = { true })
+        check("electric: parked (no RPM, not moving), low volts is not 'not charging'",
+            feedDriving(m, 11.8, null, 0.0, 0, 300_000).isEmpty() && feedDriving(m, 11.8, null, null, 310_000, 600_000).isEmpty())
+    }
+    run {
+        val m = AlertMonitor(chargesWhileDriving = { true })
+        check("electric: not before 2 min driving below 12.3", feedDriving(m, 12.0, null, 50.0, 0, 110_000).isEmpty())
+        val up = feedDriving(m, 12.0, null, 50.0, 120_000, 120_000)
+        check("electric: not charging after 2 min driving", up.raised() == listOf(AlertKind.BATTERY_NOT_CHARGING))
+        check("electric: the message is about the 12 V battery, not an alternator",
+            m.alerts.single().title.startsWith("12 V") && "alternator" !in m.alerts.single().message)
+        check("electric: a stop neither ends nor re-raises it", feedDriving(m, 12.0, null, 0.0, 130_000, 400_000).isEmpty() && m.alerts.size == 1)
+        check("electric: charging again for 2 min while driving ends it",
+            feedDriving(m, 13.9, null, 40.0, 410_000, 530_000).cleared() == listOf(AlertKind.BATTERY_NOT_CHARGING))
+    }
+    run {
+        val m = AlertMonitor(chargesWhileDriving = { true })
+        check("electric: creeping at walking pace isn't driving", feedDriving(m, 12.0, null, 4.0, 0, 300_000).isEmpty())
+        check("electric: 12.6 V (smart 12 V charging) never raises", feedDriving(m, 12.6, null, 60.0, 310_000, 900_000).isEmpty())
+    }
+    run {
+        val m = AlertMonitor(chargesWhileDriving = { true })
+        feedDriving(m, 12.0, 1500.0, 0.0, 0, 60_000)   // hybrid: engine running, parked
+        val up = feedDriving(m, 12.0, 0.0, 30.0, 70_000, 120_000) // engine off, driving on the battery
+        check("hybrid: engine time and battery-driving time add up to the 2 min", up.raised() == listOf(AlertKind.BATTERY_NOT_CHARGING))
+    }
+    run {
+        val m = AlertMonitor() // petrol: unchanged by speed
+        check("petrol: moving with the engine off (coasting) still isn't judged", feedDriving(m, 12.0, 0.0, 60.0, 0, 300_000).isEmpty())
+    }
+    run {
+        var electric = false
+        val m = AlertMonitor(chargesWhileDriving = { electric })
+        feedDriving(m, 12.0, null, 50.0, 0, 60_000)
+        electric = true // the fuel type was read: it's electric
+        check("electric: the power type is asked at each reading", feedDriving(m, 12.0, null, 50.0, 70_000, 190_000).raised() ==
+            listOf(AlertKind.BATTERY_NOT_CHARGING))
+    }
+    run {
+        val m = AlertMonitor(chargesWhileDriving = { true })
+        check("electric: overcharging is judged as before", feedDriving(m, 15.8, null, 0.0, 0, 30_000).raised() ==
+            listOf(AlertKind.BATTERY_OVERCHARGING))
+        check("electric: a module voltage reading passes the speed on", m.reading(0x42, 12.0, null, 40_000, 50.0).isEmpty() &&
+            m.readingLost(0x05).isEmpty())
+    }
+
     // ---- Codes
     run {
         val m = AlertMonitor { if (it == "P0302") "Cylinder 2 misfire detected" else "" }
