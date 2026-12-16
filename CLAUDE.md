@@ -69,7 +69,7 @@ A small, clearly separated read-only accessor is the most you should add without
 
 - Open the repo root in **Android Studio**. Gradle JDK: Android Studio's bundled **JDK 21**
   (Gradle 8.13 does not run on JDK 25).
-- AGP 8.13.2, Gradle 8.13, Kotlin 2.0.21, `compileSdk`/`targetSdk` 35, `minSdk` 26.
+- AGP 8.13.2, Gradle 8.13, Kotlin 2.0.21, `compileSdk`/`targetSdk` 36, `minSdk` 26. Raise `targetSdk` as Google Play requires: see `docs/android-release-checklist.md`.
 - **One third-party library, and no AndroidX for the UI:** plain `android.app.Activity`,
   framework widgets, `Theme.Material`. The one library is usb-serial-for-android (USB cables, from
   JitPack; it brings `androidx.annotation`, annotations only). Adding AndroidX, Material Components or
@@ -256,6 +256,8 @@ DevActions.kt         developer menu (long-press header): plain dialogs for the 
 Elm327Link.kt         the ELM327 conversation over any connection: init, command/reply I/O, engine-only and
                       one-computer addressing,
                       falling back when a clone refuses a command
+ConnectFailure.kt     plain connect-failure reasons, one per step (phone can't reach the adapter, adapter
+                      silent or stopped, car silent, adapter dropped after the car answered), ConnectFailedException
 AdapterChip.kt        telling OBDLink/STN chips, ELM327s and clones apart (AdapterInfo, AdapterKind), which
                       optional commands to use, engine-only addresses; the sources for each clone rule
 FormatGuard.kt        after the bridge: skip adapter work while the adapter is half put back, and end the
@@ -283,9 +285,12 @@ maker-codes/          the maker code lists as CSV (one per maker, see its README
 AndroidManifest.xml   permissions (UI may only touch label/icon/theme attributes)
 MakerProbe.kt         manufacturer-specific data probe (Mode 21/22, read-only requests to the engine and gearbox
                       computers, report + samples to share); developer menu only, for mapping a car's extra values
+ScreenVisibility.kt   whether one of the app's screens is showing (activity starts/stops, a short delay before
+                      "out of sight"), for the background polling
 PollScheduler.kt      which live value to ask for next (RPM ~every 200 ms, speed 400 ms, throttle/load
-                      700 ms, others 1.5–3.5 s), MissTracker (hiding values that never answer) and
-                      LiveTiming (the "Live timing:" log line every 10 s)
+                      700 ms, others 1.5–3.5 s), the lighter background mode (only what the alerts and trip
+                      need, when the app is out of sight and not recording), MissTracker (hiding values that
+                      never answer) and LiveTiming (the "Live timing:" log line every 10 s)
 CodeCheck.kt          the driving-alert code check, one request per polling tick
 tools/                laptop-side scripts; tools/alerts_check, history_check, live_check, dtc_check,
                       vin_check, units_check, adapter_check, maker_check, range_check, legacy_check and ev_check (each run.sh)
@@ -344,9 +349,22 @@ Values don't all update at the same rate: the adapter answers one request at a t
 several times a second, throttle and load about every ¾ s, temperatures every few seconds. With
 replies around 100 ms, RPM arrives every 250–350 ms: a dial animation longer than that makes the
 needle trail the engine.
+While no screen of the app is showing (screen off, another app in front, for more than about ¾ s) and no
+drive is being recorded, polling is lighter to save battery (#77): only RPM and speed (every 2 s, before the rest), coolant, oil
+temperature and control module voltage (every 3.5 s), fuel rate (or air flow when the car has no fuel rate, every
+2.5 s) and fuel level (every minute), so the alerts, the trip computer and the range keep working. The other values
+get no `onLiveValue` (and no graph points) until a screen starts again; then RPM and speed come straight away and
+the rest as each takes its turn, a few seconds on a car with many values. Live data stays on (`isLive` doesn't
+change). The controller follows the app's activities by itself; the UI needs to do nothing for it.
 
 **Connection:** `ObdController.state` (OFFLINE / CONNECTING / CONNECTED; changes arrive via
-`onStateChanged(state, detail)`, and connection errors via `onConnectFailed(reason)`),
+`onStateChanged(state, detail)`, and connection errors via `onConnectFailed(reason)`; `reason` is a plain
+sentence to show as is, saying which step failed: the phone couldn't reach the adapter (with what to check for
+Bluetooth, Bluetooth LE, Wi-Fi or USB), the adapter didn't answer or stopped answering ("The phone reached the
+adapter, but…"), the adapter answered but the car didn't ("The adapter answered, but the car didn't. Is the
+ignition on?…"), or the car answered but then the adapter dropped out ("The car answered, but then the adapter dropped out…"); the constants are in
+`ConnectFailure`. Raw replies (`NO DATA`, `UNABLE TO CONNECT`) and Android's own error text go to the adapter log,
+never into `reason`),
 `ObdController.isLive`, `Session.isDemo`,
 `Session.link?.elmVersion`, `Session.link?.protocol` (→ `protocolName()`),
 `Session.liveOn`, `Session.bridgeBusy` (a laptop is using the adapter, so live data is paused).
@@ -454,11 +472,20 @@ answers alongside the engine.
 `module` name). `Session.codes` / `Session.permanent` still hold the plain lists. All three are the
 emissions scan's only ("scan for codes": Mode 03 / 07 / 0A, engine and gearbox); the other computers' codes
 are kept apart, below, so the issue counts mean what they did. Each `Dtc` also has `system` (`Dtc.System`:
-ENGINE, TRANSMISSION, BRAKES, AIRBAG, BODY, INSTRUMENTS, OTHER, each with a `label` such as "Brakes (ABS)")
-and `source` (`Dtc.Source.OBD` = the emissions scan, `UDS` = read from one computer, below); a UDS code also
-has `address` (the computer's reply address, e.g. "7B8"), `failureType` (the byte after the code, e.g. 0x1C;
-0 = no detail; could be shown as "C0035-1C") and `status` (the raw status byte), with `warningLightOn`
-(true = that computer has its warning light on for it). These are null on emissions-scan codes.
+ENGINE, TRANSMISSION, BRAKES, TYRES, AIRBAG, BODY, INSTRUMENTS, OTHER, each with a `label` such as "Brakes
+(ABS)" or "Tyres (TPMS)") and `source` (`Dtc.Source.OBD` = the emissions scan, `UDS` = read from one
+computer, below); a UDS code also has `address` (the computer's reply address, e.g. "7B8"), `failureType`
+(the byte after the code, e.g. 0x1C; 0 = no detail; could be shown as "C0035-1C") and `status` (the raw
+status byte), with `warningLightOn` (true = that computer has its warning light on for it). These are null on emissions-scan codes.
+A UDS code's `system` is its computer's, except a standard tyre-pressure code from a computer outside the
+engine range, which is TYRES whichever computer sent it (most cars keep the tyre warning in the body computer
+or the ABS): C0077 low tyre pressure, C0083 tyre warning light, C0750 / C0755 / C0760 / C0765 / C0775 tyre
+sensors, U0127 / U0430 the tyre computer (`Dtc.System.isTyreCode(code)`; sources in `docs/tpms-research.md`).
+The same code from the engine range (7E8–7EF) or the emissions scan keeps its computer's system, on purpose.
+`module` still names the computer ("Brakes (ABS)") while `system` says tyres, so showing `system.label` as
+where an other-computer code belongs (as the screens do) reads "Tyres (TPMS)"; `module` says which computer
+sent it. A maker's own tyre codes (C1xxx, C2xxx, B…) can't be told apart by number and stay under their
+computer. There are no tyre pressures yet, only codes (#103).
 
 **Codes from every computer** (ABS, airbags, body, instruments: C, B and U codes; UI issue #55 shows these):
 `ObdController.scanAllComputers()` asks each computer the app knows for this car with the UDS request
@@ -467,7 +494,7 @@ it takes a few seconds (each computer that isn't there costs a fraction of a sec
 pause meanwhile. Progress comes as `onScanRunning(true/false)` (the same callback as the code scan: if both
 are queued one after the other, the first one's `false` can arrive while the second is still to run), the
 result as `onCodesChanged()` and a one-line summary as `onMessage(text)` ("Asked 11 computers: 3 answered,
-2 with codes (6 codes). 1 refused."). Everything is in `Session.computerScan: AllComputers.Scan?` (null =
+2 with codes (7 codes). 1 refused."). Everything is in `Session.computerScan: AllComputers.Scan?` (null =
 not read on this connection), **not** in `Session.dtcList`: `codes: List<Dtc>` (all `source == UDS`), and
 `reports` (one per computer: `computer.name`, `computer.system`, `computer.reply`, and `outcome` ANSWERED /
 REFUSED / BUSY / NO_ANSWER / UNREADABLE / NOT_ASKED, with `text(codeCount)` in words; its codes are the
@@ -480,7 +507,9 @@ keeps the rest, and `summary` then keeps its counts with a sentence added saying
 (Mode 04) doesn't reach the ABS, airbag and other computers, so their codes stay: don't promise the clear
 removes them. Which computers: every car's engine range (7E0–7E7), plus the ABS, airbag, body and
 instrument computers of Toyota/Lexus, Hyundai/Kia and Ford/Lincoln, by the make from the VIN (or the saved
-car's make). The UDS status maps to our kinds: confirmed = STORED, pending or failed this drive = PENDING;
+car's make). Ford's and newer Hyundai/Kias' tyre warning lives in their body computer, already asked; no
+make's own tyre computer is asked yet. The UDS status maps to our kinds: confirmed = STORED, pending or
+failed this drive = PENDING;
 there is no PERMANENT from these computers. **Older cars:** only the engine's codes can be read.
 `ObdController.otherComputersUnavailable: String?` is null when the other computers can be read, else a
 sentence to show ("On this car only the engine's codes can be read…"; also for 29-bit CAN cars, which
@@ -490,7 +519,8 @@ adapter. Reconnecting…", even straight after another automatic reconnect); the
 through that reconnect. If the reconnect fails, the result stays in `Session.computerScan` while offline
 (like the VIN) until the next connection, so label it as from the last connection. The demo car never
 needs a reset. These codes aren't saved in the check history yet.
-On the demo car (CAN), the ABS answers with C0035 (warning light on), C0040 (pending) and U0100, the
+On the demo car (CAN), the ABS answers with C0035 (warning light on), C0040 (pending), U0100 and C0077
+(pending, low tyre pressure: `system` TYRES, `module` "Brakes (ABS)"), the
 gearbox refuses, the airbag answers after a "busy" with no codes, the instruments don't answer; the older
 demo buses say engine only. The developer menu has "Read codes from every computer" until there's a screen (#55).
 
@@ -654,7 +684,8 @@ is started (another adapter, the same one, or the demo) and when the app is clos
 **Background:** while a real adapter is connected, `ObdService` keeps the app running with a
 notification (screen off / other app in front). On Android 13+ the notification is only visible
 if the user grants `ObdController.notificationPermissions()`; ask for it once, for example after
-the first successful connection. The connection works either way.
+the first successful connection. The connection works either way. Polling is lighter meanwhile
+(see Live values above).
 
 **Auto-connect:** the last adapter that connected successfully is remembered on the phone, and so is
 the adapter last used with each saved car (`Car.adapterKey`). When the app opens (first screen of the
@@ -674,9 +705,11 @@ next adapter the state stays CONNECTING (`onStateChanged(CONNECTING, null)` may 
 it is then follows the usual rules (Saved cars, below): an adapter that belongs to another saved car
 doesn't make that car the current one by itself. If every attempt fails (for example, the phone is
 away from the car), there is **no** `onConnectFailed`:
-the state goes back to OFFLINE with one `detail` starting "Couldn't connect automatically:" plus
-the last reason, and the adapters tried when there were several ("… (tried OBDII, Vgate)"). The UI
-should show that detail, since nothing else tells the user. Away from the car,
+the state goes back to OFFLINE with one `detail` starting "Couldn't connect automatically:"
+(`AutoConnect.FAILURE_PREFIX`) plus the last adapter's plain reason (the same sentences as `onConnectFailed`),
+then a sentence naming the adapters tried when there were several ("Couldn't connect automatically: The phone
+couldn't reach the adapter over Bluetooth. Is it plugged in…? Tried OBDII and Vgate."). The UI should show that
+detail as is, since nothing else tells the user. Away from the car,
 each attempt can take 20–40 s; `disconnect()` cancels it straight away, between adapters too (so does
 picking another adapter or the demo), so offer a Cancel while CONNECTING. `lastAdapterName()` (null =
 none yet) and `forgetAdapter()` are for a settings row. `forgetAdapter()` forgets the last adapter and
@@ -687,7 +720,7 @@ a VIN is recognised. `carAdapterName(car)` names a car's adapter for My cars (#5
 by hand and never connected). An adapter that never connected on this phone (a car from a backup) gets
 a plain name ("USB adapter", "Bluetooth adapter 00:1D:…", or its paired name). A car's adapter changes
 when the car is connected through another one. These and `autoConnect` throw if used before
-`attach()`. The detail text after the colon is technical (Android's own message), not user copy.
+`attach()`. The whole detail is plain user copy; the technical detail is in the adapter log.
 The demo car is never remembered.
 
 **Wi-Fi adapters:** `ObdController.connectWifi(address: WifiAddress)`. The user first joins the

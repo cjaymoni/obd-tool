@@ -54,6 +54,7 @@ fun allComputersChecks(check: (String, Boolean) -> Unit) {
     answerChecks(check)
     statusChecks(check)
     computerListChecks(check)
+    tyreChecks(check)
     listKeepingChecks(check)
     demoChecks(check)
     runChecks(check)
@@ -184,6 +185,43 @@ private fun computerListChecks(check: (String, Boolean) -> Unit) {
     check("11-bit CAN: can be read", AllComputers.unavailableReason(isCan = true, is29bit = false) == null)
 }
 
+private fun tyreChecks(check: (String, Boolean) -> Unit) {
+    val tyre = Dtc.System::isTyreCode
+    check("tyres: the sensor codes C0750, C0755, C0760, C0765, C0775", listOf("C0750", "C0755", "C0760", "C0765", "C0775").all(tyre))
+    check("tyres: the numbers between and around them no source names aren't",
+        listOf("C074F", "C0749", "C0751", "C0754", "C076A", "C0770", "C0774", "C0776", "C0780", "C0850", "C1750", "C0050").none(tyre))
+    check("tyres: the single standard codes", listOf("C0077", "C0083", "U0127", "U0430").all(tyre))
+    check("tyres: their neighbours aren't", listOf("C0076", "C0078", "C0082", "C0084", "U0126", "U0128", "U0429", "U0431").none(tyre))
+    check("tyres: a maker's own tyre codes stay with their computer (C1xxx, C2xxx mean other things on other makes)",
+        listOf("C1501", "C2121", "B1182").none(tyre))
+    check("tyres: other letters with the same digits aren't", listOf("P0750", "B0750", "U0750", "P0077", "B0127").none(tyre))
+    check("tyres: case and spaces aside", tyre(" c0750 ") && tyre("u0127"))
+    check("tyres: anything that isn't a code isn't", listOf("", "C", "C075", "C07500", "C+750", "C-750", "C0 75", "C٠٧٥٠", "—").none(tyre))
+
+    check("tyres: a tyre code from the ABS goes under tyres", Dtc.System.forCode("C0750", Dtc.System.BRAKES) == Dtc.System.TYRES)
+    check("tyres: other codes keep their computer's system", Dtc.System.forCode("C0035", Dtc.System.BRAKES) == Dtc.System.BRAKES &&
+        Dtc.System.forCode("B1001", Dtc.System.BODY) == Dtc.System.BODY)
+    val fromBody = AllComputers.answer(frames("72E", "5902FF" + "47500009" + "90010008"),
+        AllComputers.Computer("Body (BCM)", Dtc.System.BODY, "726", "72E"))
+    check("tyres: a body computer's answer puts its tyre code under tyres and the rest under body",
+        fromBody.codes.map { it.code to it.system } == listOf("C0750" to Dtc.System.TYRES, "B1001" to Dtc.System.BODY) &&
+            fromBody.codes.all { it.module == "Body (BCM)" && it.address == "72E" })
+    check("tyres: an emissions code from the three-field form isn't moved", Dtc("U0127", Dtc.Kind.STORED, "Engine (ECM)").system == Dtc.System.ENGINE)
+    val fromGearbox = AllComputers.answer(frames("7E9", "5902FF" + "C1270009"), AllComputers.STANDARD[1])
+    check("tyres: a tyre code from the engine range stays with that computer (gearbox)",
+        fromGearbox.codes.single().let { it.code == "U0127" && it.system == Dtc.System.TRANSMISSION })
+    check("tyres: labelled for a list", Dtc.System.TYRES.label == "Tyres (TPMS)")
+
+    check("tyres: no make asks a tyre computer of its own yet (Hyundai/Kia 7D6 unconfirmed)", Make.entries.none { m ->
+        AllComputers.computersFor(m).any { it.system == Dtc.System.TYRES || it.request == "7D6" }
+    })
+    check("tyres: Ford's and Hyundai/Kia's tyre data is in the body computer, which is already asked",
+        AllComputers.computersFor(Make.FORD).any { it.request == "726" && it.reply == "72E" } &&
+            AllComputers.computersFor(Make.HYUNDAI_KIA).any { it.request == "7A0" && it.reply == "7A8" })
+    check("tyres: Toyota's tyre computer (750, extended addressing) isn't asked",
+        AllComputers.computersFor(Make.TOYOTA).none { it.request == "750" })
+}
+
 private fun listKeepingChecks(check: (String, Boolean) -> Unit) {
     val engine = AllComputers.STANDARD[0]
     val hybrid = AllComputers.STANDARD[2]
@@ -220,9 +258,13 @@ private fun demoChecks(check: (String, Boolean) -> Unit) {
     val absCodes = scan.codes.filter { it.address == "7B8" }
     check("demo: every computer asked", scan.reports.size == 11 && !scan.stoppedEarly && scan.restored)
     check("demo ABS: answers with C codes and a U code", report("7B0").outcome == Outcome.ANSWERED &&
-        absCodes.map { it.code to it.kind } == listOf("C0035" to Dtc.Kind.STORED, "C0040" to Dtc.Kind.PENDING, "U0100" to Dtc.Kind.STORED))
-    check("demo ABS: brakes, with the warning light on C0035", absCodes.all { it.system == Dtc.System.BRAKES } &&
+        absCodes.map { it.code to it.kind } == listOf("C0035" to Dtc.Kind.STORED, "C0040" to Dtc.Kind.PENDING,
+            "U0100" to Dtc.Kind.STORED, "C0077" to Dtc.Kind.PENDING))
+    check("demo ABS: brakes, with the warning light on C0035", absCodes.take(3).all { it.system == Dtc.System.BRAKES } &&
         absCodes.first().warningLightOn == true && absCodes.first().failureType == 0x1C)
+    check("demo ABS: low tyre pressure C0077 under tyres, from the ABS", absCodes.last().let {
+        it.system == Dtc.System.TYRES && it.module == "Brakes (ABS)" && it.warningLightOn == false
+    } && scan.codes.single { it.system == Dtc.System.TYRES }.code == "C0077")
     check("demo gearbox: refuses (service not supported)", report("7E1").outcome == Outcome.REFUSED && report("7E1").nrc == 0x11)
     check("demo airbag: busy at first, then no codes", report("780").outcome == Outcome.ANSWERED &&
         scan.codes.none { it.address == "788" } && pauses == 1)
@@ -234,14 +276,14 @@ private fun demoChecks(check: (String, Boolean) -> Unit) {
         sent.count(AllComputers::isReadOnly) == 12)
     check("demo: headers off and requests back to every computer at the end",
         sent.last { it.startsWith("ATH") } == "ATH0" && sent.last { it.startsWith("ATSH") } == "ATSH7DF")
-    check("demo: the summary counts them", scan.summary.startsWith("Asked 11 computers: 3 answered, 2 with codes (6 codes).") &&
+    check("demo: the summary counts them", scan.summary.startsWith("Asked 11 computers: 3 answered, 2 with codes (7 codes).") &&
         scan.summary.contains("1 refused."))
 
     now += 95_000 // past the new pending code
     demo.send("04") // clear: the engine's codes go, the ABS's stay
     val after = AllComputers.run(demo, AllComputers.computersFor(AllComputers.DEMO_MAKE), knowsMake = true, log = {}, pause = {})
     check("demo after a clear: the engine has only the new pending code, the ABS keeps its codes",
-        after.codes.filter { it.address == "7E8" }.map { it.code } == listOf("P0302") && after.codes.count { it.address == "7B8" } == 3)
+        after.codes.filter { it.address == "7E8" }.map { it.code } == listOf("P0302") && after.codes.count { it.address == "7B8" } == 4)
 
     val older = DemoLink(bus = DemoLink.Bus.ISO_9141, clock = { now }, pause = {}, log = {})
     check("older demo car: engine only", AllComputers.unavailableReason(older.isCan, older.is29bit) == AllComputers.ENGINE_ONLY)
