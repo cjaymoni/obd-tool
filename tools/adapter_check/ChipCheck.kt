@@ -8,6 +8,7 @@ import com.obdreader.app.AdapterChip.Findings
 import com.obdreader.app.AdapterChip.Version
 import com.obdreader.app.AdapterInfo
 import com.obdreader.app.AdapterKind
+import com.obdreader.app.ConnectFailure
 import com.obdreader.app.Elm327Link
 import com.obdreader.app.FormatGuard
 import com.obdreader.app.ObdLink
@@ -321,7 +322,7 @@ private fun detectionChecks(check: (String, Boolean) -> Unit) {
         val link = checkLink {}
         val error = try { link.connect(WifiAddress("127.0.0.1", fake.port)); null } catch (e: IOException) { e.message }
         check("echo can't be turned off: a clear error, connection released",
-            error?.contains("echo off") == true && !link.isConnected && link.adapterInfo == null)
+            error == ConnectFailure.NOT_AN_ADAPTER && !link.isConnected && link.adapterInfo == null)
     }
 }
 

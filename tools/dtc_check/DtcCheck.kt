@@ -2,6 +2,7 @@
 // The project has no unit-test setup yet; run with tools/dtc_check/run.sh.
 // Once JUnit is approved this moves to app/src/test.
 
+import com.obdreader.app.Dtc
 import com.obdreader.app.DtcDescriptions
 import com.obdreader.app.ObdParser
 import java.util.Locale
@@ -72,6 +73,14 @@ fun main() {
     check("unknown body code", d.describe("B0001") == "Body fault (this code isn't in the app's list)")
     check("fallback is marked unknown", !d.info("P0399").known)
     check("unknown chassis code", d.describe("C0123") == "Chassis fault (this code isn't in the app's list)")
+    // tyre codes (Dtc.System.TYRES): described, generic, and every described tyre code is one the system takes
+    check("tyre codes described", d.describe("C0077") == "Low tyre pressure" &&
+        d.describe("U0127") == "Lost communication with tyre pressure monitor module" &&
+        d.describe("C0750") == "Tyre pressure sensor fault (left front on GM cars)")
+    check("tyre codes are generic, not a maker's", listOf("C0077", "C0083", "C0750", "C0775", "U0127", "U0430").all {
+        d.info(it).known && !d.info(it).manufacturerSpecific
+    })
+    check("every described tyre code goes under tyres", d.GENERIC.filter { it.value.contains("tyre", ignoreCase = true) }.keys.all(Dtc.System::isTyreCode))
     check("P2A01 is an O2 sensor code, not hybrid", d.describe("P2A01") == "Fuel and air system fault (this code isn't in the app's list)")
     check("P0Bxx is hybrid", d.describe("P0B00").startsWith("Hybrid system"))
     check("P28xx is transmission", d.describe("P2800") == "Transmission fault (this code isn't in the app's list)")

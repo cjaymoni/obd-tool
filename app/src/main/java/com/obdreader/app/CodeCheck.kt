@@ -28,8 +28,9 @@ class CodeCheck(
         const val MAX_AGE_MS = 15_000L
         /** What two FF filler bytes decode to: never a real code. */
         const val FILLER_CODE = "U3FFF"
-        private const val CODES_TIMEOUT_MS = 6_000L
-        private const val MIL_TIMEOUT_MS = 4_000L
+        /** The longest wait for a code list (03 / 07) or the light (0101): live values pause this long at worst. */
+        const val CODES_TIMEOUT_MS = 6_000L
+        const val MIL_TIMEOUT_MS = 4_000L
 
         /**
          * A Mode 01 PID 01 reply → (check-engine light on?, stored code count), or null if unreadable.

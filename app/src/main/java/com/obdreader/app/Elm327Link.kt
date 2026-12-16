@@ -42,6 +42,12 @@ abstract class Elm327Link(protected val log: (String) -> Unit) : ObdLink {
     @Volatile private var starting = false
     /** What the adapter answers to ATI, to recognise it when getting back in step; null = not known. */
     @Volatile private var adapterName: String? = null
+    /** True once the adapter has finished a reply with its ">" prompt since [start]: it's there and talking. */
+    @Volatile protected var adapterAnswered = false
+        private set
+    /** True once the car has answered the first request during [start]. */
+    @Volatile protected var carAnswered = false
+        private set
 
     /** True from a [restoreFormat] that had to stop until one finishes: the format may still be a laptop's. */
     @Volatile final override var formatRestorePending = false
@@ -65,18 +71,30 @@ abstract class Elm327Link(protected val log: (String) -> Unit) : ObdLink {
 
     /**
      * Use [input] and [output] and set the adapter up for the app. On failure the connection is
-     * closed (a half-open adapter would be found busy by the next attempt) and the error rethrown.
+     * closed (a half-open adapter would be found busy by the next attempt) and the error rethrown,
+     * an I/O error as a [ConnectFailedException] saying which step failed (see [setupFailed]).
      */
     @Throws(IOException::class)
     protected fun start(input: InputStream, output: OutputStream) {
         this.input = input
         this.output = output
+        adapterAnswered = false
+        carAnswered = false
         try {
             initialise()
         } catch (e: Exception) {
             close()
-            throw e
+            throw if (e is IOException && e !is ConnectFailedException) setupFailed(e) else e
         }
+    }
+
+    /**
+     * An I/O error [e] while setting the adapter up, as a plain reason for the step it stopped at; the raw
+     * message goes to the log. A subclass can say more about its own connection's errors.
+     */
+    protected open fun setupFailed(e: IOException): ConnectFailedException {
+        log("Set-up stopped: ${e.message ?: e.javaClass.simpleName}")
+        return ConnectFailedException(ConnectFailure.duringSetup(adapterAnswered, carAnswered), e)
     }
 
     /**
@@ -102,8 +120,8 @@ abstract class Elm327Link(protected val log: (String) -> Unit) : ObdLink {
         adapterName = bannerName
         // echoed requests would be read as replies, so this is the one setting the app can't do without
         if (ask(AdapterChip.ECHO_OFF) == Answer.REFUSED) {
-            throw IOException("The adapter refused to turn echo off (${AdapterChip.ECHO_OFF}), so its replies can't be read. " +
-                "It may not be an OBD adapter.")
+            log("The adapter refused to turn echo off (${AdapterChip.ECHO_OFF}), so its replies can't be read")
+            throw ConnectFailedException(ConnectFailure.NOT_AN_ADAPTER)
         }
         val identity = if (bannerName != null) {
             AdapterChip.adapterName(send(AdapterChip.IDENTIFY, timing.settingMs))?.let { adapterName = it }
@@ -131,10 +149,8 @@ abstract class Elm327Link(protected val log: (String) -> Unit) : ObdLink {
         val r = send("0100", SEARCH_TIMEOUT_MS)
         // a newer car may answer only OBD on UDS: asked only when 0100 got no classic answer
         usesObdOnUds = ObdOnUds.detect(r, { cmd, timeout -> send(cmd, timeout) }, log)
-        if (ObdParser.isError(r) && !usesObdOnUds) {
-            throw IOException("Adapter connected, but the car did not answer.\n" +
-                "Is the ignition ON? Reply was: ${r.trim()}")
-        }
+        if (ObdParser.isError(r) && !usesObdOnUds) throw carDidNotAnswer(r)
+        carAnswered = true
         protocol = readProtocol() ?: UNKNOWN_PROTOCOL.also {
             log("Couldn't read which protocol the car uses (ATDPN): treated as unknown, so as not CAN, until it reconnects")
         }
@@ -143,13 +159,21 @@ abstract class Elm327Link(protected val log: (String) -> Unit) : ObdLink {
             log("A 22 F400 answer came on protocol $protocol, which isn't CAN: not taken as OBD on UDS")
             usesObdOnUds = false
             // after the probes (the search found nothing) there's no classic car to carry on with
-            if (ObdParser.isError(r)) throw IOException("Adapter connected, but the car did not answer.\n" +
-                "Is the ignition ON? Reply was: ${r.trim()}")
+            if (ObdParser.isError(r)) throw carDidNotAnswer(r)
         }
         // the faster timing is checked with 0100, which an OBD-on-UDS car doesn't answer
         if (!usesObdOnUds && AdapterChip.timingFor(firmware) == AdapterChip.TIMING_FAST) useFastTiming(AdapterChip.answeringComputers(r))
         adapterInfo?.let { log(it.summary) }
         log("Protocol: $protocol (${if (isCan) "CAN" else "legacy"})" + if (usesObdOnUds) ", OBD on UDS (SAE J1979-2)" else "")
+    }
+
+    /**
+     * The failure when the car didn't answer the first request (0100). The raw reply (NO DATA, UNABLE TO CONNECT,
+     * BUS INIT: ...ERROR) is for the log, not the message.
+     */
+    private fun carDidNotAnswer(r: String): ConnectFailedException {
+        log("The car didn't answer the first request (0100): ${r.trim().replace("\n", " | ").ifEmpty { "nothing" }}")
+        return ConnectFailedException(ConnectFailure.carSilent(adapterAnswered))
     }
 
     /** ATDPN's protocol number, asked once more after getting back in step; null when no clear answer came. */
@@ -471,6 +495,7 @@ abstract class Elm327Link(protected val log: (String) -> Unit) : ObdLink {
                 val c = inp.read()
                 if (c < 0) throw IOException("Connection closed")
                 if (c.toChar() == '>') {
+                    adapterAnswered = true
                     val reply = sb.toString().replace("\u0000", "").trim()
                     log("< ${reply.replace("\r", " | ")}")
                     return reply

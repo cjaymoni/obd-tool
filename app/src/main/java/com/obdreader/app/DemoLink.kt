@@ -251,8 +251,8 @@ class DemoLink(
      * UDS service 19 (read codes), answered at Toyota-style addresses ([AllComputers.DEMO_MAKE]):
      * - engine (7E0 → 7E8): the same codes as Mode 03 / 07, each with its status byte;
      * - gearbox (7E1 → 7E9): refuses, "service not supported" (7F 19 11), like a gearbox that only speaks OBD;
-     * - ABS (7B0 → 7B8): stored C0035 (warning light on) and U0100, pending C0040; a code clear (Mode 04)
-     *   doesn't touch them, as on a real car;
+     * - ABS (7B0 → 7B8): stored C0035 (warning light on) and U0100, pending C0040 and C0077 (low tyre pressure,
+     *   so the tyres show up); a code clear (Mode 04) doesn't touch them, as on a real car;
      * - airbag (780 → 788): "busy, the answer follows" (7F 19 78) the first time it's asked, no codes after;
      * - instruments (7C0) and everything else: no answer.
      * Nothing answers a broadcast.
@@ -270,9 +270,9 @@ class DemoLink(
                 record("0302", 0, UDS_PENDING).takeIf { t >= NEW_CODE_AFTER_S },
             )))
             "7E1" -> format(refusal + UDS_NOT_SUPPORTED, Ecu.GEARBOX)
-            // C0035 and C0040 are 40 35 / 40 40 (01 in the top two bits is C), U0100 is C1 00
+            // C0035, C0040 and C0077 are 40 35 / 40 40 / 40 77 (01 in the top two bits is C), U0100 is C1 00
             "7B0" -> format(answer(listOf(record("4035", 0x1C, UDS_STORED or UDS_WARNING), record("4040", 0x29, UDS_PENDING),
-                record("C100", 0x87, UDS_STORED))), Ecu.ABS)
+                record("C100", 0x87, UDS_STORED), record("4077", 0, UDS_PENDING))), Ecu.ABS)
             "780" -> {
                 airbagAsked++
                 if (airbagAsked == 1) format(refusal + UDS_RESPONSE_PENDING, Ecu.AIRBAG) else format(answer(emptyList()), Ecu.AIRBAG)
