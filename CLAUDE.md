@@ -104,8 +104,8 @@ There is also a demo **electric** car: developer menu → "Demo electric car" (`
 CAN only). It reports fuel type electric (PID 51 = 08), so `ObdController.powerType` is ELECTRIC, and of the
 standard values only what a car with no engine has: speed, the battery pack (PID 5B, running down from 80 to
 70 % over each 15 minutes), control module voltage (the 12 V battery), ambient temperature, distances, run
-time and odometer. No RPM, coolant, fuel or misfires; readiness lists no monitors; no emissions codes (Mode 03/07/0A), freeze frame or
-self-test results; no gearbox answering; its own VIN (`DemoLink.EV_VIN`), calibration ID and computer name.
+time and odometer. No RPM, coolant, fuel or misfires; readiness lists no monitors; no emissions codes (Mode 03/07/0A),
+freeze frame or self-test results; no gearbox answering; its own VIN (`DemoLink.EV_VIN`), calibration ID and computer name.
 "Read codes from every computer" finds the ABS and airbag codes as on the usual demo car, and none from the
 engine range.
 Its 12 V battery follows the same script (not charging from 6 to 9 minutes in, the alert at about 8
@@ -577,9 +577,11 @@ export notice next to the VIN and check times. The developer menu has "Saved car
 **Power type** (electric and hybrid cars, #70): `ObdController.powerType: PowerType` (PETROL, DIESEL,
 HYBRID, PLUG_IN_HYBRID, ELECTRIC, UNKNOWN; `label` is a name to show, "Plug-in hybrid") and the details in
 `ObdController.power: PowerInfo`: `type` (the same), `source` (CAR = the car's fuel-type value, SAVED_CAR =
-the saved car's `powerType`, NONE), `reported` (what the car says, null = nothing usable), `saved` (the saved
-car's choice, null = none), `savedDisagrees` (the car says something else and was believed: offer to update
-the saved car, e.g. "This car reports it's electric. Update Mum's car?") and `notApplicable: Set<CarArea>`:
+the saved car's `powerType`, NONE), `reported` (the car's fuel-type value as it sent it, null = nothing usable;
+it can differ from `type`: "electric" from a car that also lists RPM or coolant is taken as HYBRID), `saved` (the
+saved car's choice, null = none), `savedDisagrees` (the type taken from the car differs from the saved choice:
+offer to save `type`, not `reported`, e.g. "This car reports it's electric. Update Mum's car?", or for that
+hybrid case "This car has an engine as well as its battery. Save it as a hybrid?") and `notApplicable: Set<CarArea>`:
 the areas this car doesn't have, to hide rather than show "—". `CarArea`: ENGINE_TEMPERATURE (coolant and oil
 temperature, overheating), ENGINE_SPEED (RPM, rev dial), MISFIRES, EMISSIONS_READINESS, FUEL (fuel level, use,
 economy, range, trims) and BATTERY_PACK (the hybrid / electric battery). An electric car has none of the first

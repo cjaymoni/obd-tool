@@ -127,6 +127,9 @@ data class PowerInfo(
 ) {
     enum class Source { CAR, SAVED_CAR, NONE }
 
-    /** The car and the saved car disagree, and the car's answer was used: offer to update the saved car. */
+    /**
+     * The type taken from the car ([type], [source] CAR) differs from the saved choice: offer to change the saved
+     * car to [type]. Not to [reported], which can be ELECTRIC where [type] is HYBRID.
+     */
     val savedDisagrees: Boolean get() = saved != null && reported != null && type != saved
 }

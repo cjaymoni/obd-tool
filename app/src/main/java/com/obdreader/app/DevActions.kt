@@ -297,7 +297,7 @@ object DevActions {
             "From: ${p.source.name.lowercase().replace('_', ' ')}",
             "The car says: ${p.reported?.label ?: "nothing (or offline)"}",
             "Saved car: ${p.saved?.label ?: "not given"}",
-            if (p.savedDisagrees) "The saved car's choice differs from what the car says." else null,
+            if (p.savedDisagrees) "The saved car's choice differs from what the app goes by (${p.type.label})." else null,
             "Not applicable: ${p.notApplicable.joinToString { it.name.lowercase() }.ifEmpty { "none" }}",
             "Battery pack (5B): $pack",
         ).filterNotNull().joinToString("\n")

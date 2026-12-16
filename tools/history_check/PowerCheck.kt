@@ -77,7 +77,21 @@ internal fun powerChecks(check: (String, Boolean) -> Unit) {
     PowerType.decide(0x08, PowerType.ELECTRIC, hasEngineValues = true).let {
         check("decide: a saved electric for a car that says electric but lists engine values: hybrid, and the saved choice differs",
             it.type == PowerType.HYBRID && it.savedDisagrees)
+        check("decide: ...while 'reported' is still electric from the car, so the offer must name 'type'",
+            it.reported == PowerType.ELECTRIC && it.source == PowerInfo.Source.CAR)
     }
+    PowerType.decide(0x08, PowerType.HYBRID, hasEngineValues = true).let {
+        check("decide: a saved hybrid for a car that says electric and lists engine values: hybrid, nothing to offer",
+            it.type == PowerType.HYBRID && it.source == PowerInfo.Source.SAVED_CAR && !it.savedDisagrees &&
+                it.reported == PowerType.ELECTRIC)
+    }
+    PowerType.decide(0x08, PowerType.PETROL, hasEngineValues = true).let {
+        check("decide: a saved petrol for a car that says electric and lists engine values: offer hybrid",
+            it.type == PowerType.HYBRID && it.source == PowerInfo.Source.CAR && it.savedDisagrees &&
+                it.reported == PowerType.ELECTRIC)
+    }
+    check("decide: offline (no fuel code), a saved electric stays electric whatever the engine values",
+        PowerType.decide(null, PowerType.ELECTRIC, hasEngineValues = true).type == PowerType.ELECTRIC)
     check("decide: 'electric' with no engine values stays electric", PowerType.decide(0x08, null, hasEngineValues = false).type == PowerType.ELECTRIC)
     check("decide: engine values don't change other codes", PowerType.decide(0x04, null, hasEngineValues = true).type == PowerType.DIESEL)
 
