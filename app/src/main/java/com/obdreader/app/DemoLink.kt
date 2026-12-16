@@ -52,7 +52,7 @@ interface ObdLink {
  * answers are framed and how fast they come differ. On an older bus it also has no ECU name, no
  * permanent codes, no Mode 06 in the CAN layout and no manufacturer data, like a pre-2008 car.
  *
- * [electric] makes it an electric car instead (#70), on CAN: fuel type electric (PID 51 = 08), and of the
+ * [electric] makes it an electric car instead (#70), on classic OBD over CAN: fuel type electric (PID 51 = 08), and of the
  * Mode 01 values only what a car with no engine has: speed, the battery pack (5B), control module voltage
  * (the 12 V battery, which follows the same not-charging script), ambient temperature, distances, run time
  * and odometer. No RPM, coolant or fuel; readiness lists no monitors; no codes, freeze frame, Mode 06 or
@@ -65,8 +65,8 @@ interface ObdLink {
  * @param bus how the car talks: CAN (default) or an older protocol.
  * @param clock milliseconds, for the drive loop and alert script (checks pass a fixed one).
  * @param pause waits as long as a real car would take to answer (checks pass one that doesn't wait).
- * @param electric the electric car (CAN only).
- * @throws IllegalArgumentException for [electric] on an older bus.
+ * @param electric the electric car (classic OBD on CAN only).
+ * @throws IllegalArgumentException for [electric] on any bus but [Bus.CAN] (older buses and OBD on UDS).
  */
 class DemoLink(
     val bus: Bus = Bus.CAN,
@@ -77,7 +77,7 @@ class DemoLink(
 ) : ObdLink {
 
     init {
-        require(!electric || bus.isCan) { "The demo electric car talks CAN only" }
+        require(!electric || bus == Bus.CAN) { "The demo electric car talks classic OBD on CAN only" }
     }
 
     /**

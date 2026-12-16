@@ -546,8 +546,8 @@ object ObdController {
      * Connect to the simulated car. [bus] picks how it talks: CAN like most 2008 and newer cars (the
      * default), or an older car's protocol (ISO 9141-2, J1850 VPW, KWP2000) with that protocol's reply
      * format and slower replies, for trying the app as an older car would show it. [electric] = the demo
-     * electric car instead (CAN only, see [DemoLink]): fuel type electric, no engine values, battery pack 5B.
-     * @throws IllegalArgumentException for [electric] on an older bus (no electric car uses one).
+     * electric car instead (classic OBD on CAN only, see [DemoLink]): fuel type electric, no engine values, battery pack 5B.
+     * @throws IllegalArgumentException for [electric] on any bus but [DemoLink.Bus.CAN].
      */
     fun connectDemo(bus: DemoLink.Bus = DemoLink.Bus.CAN, electric: Boolean = false) {
         require(!electric || bus == DemoLink.Bus.CAN) { "The demo electric car talks classic OBD on CAN only" }
@@ -1850,13 +1850,20 @@ object ObdController {
     val powerType: PowerType get() = power.type
 
     /**
-     * The high-voltage battery pack, in %, from PID 5B, or null (offline, the car doesn't report it, or no
-     * reading in the last minute). SAE J1979 names it "battery pack remaining life", but cars seem to use it
+     * The high-voltage battery pack, in %, from PID 5B, or null (offline, the car doesn't report it, not read yet
+     * on this connection, or no reading in the last [PACK_MAX_AGE_MS]; [reportsBatteryPack] tells these apart). SAE J1979 names it "battery pack remaining life", but cars seem to use it
      * for the charge left (docs/ev-research.md): call it the battery's charge, not its health. It's also a
      * live value ([Session.activePids]); new readings come with [ObdView.onLiveValue].
      */
     val batteryPackPercent: Double?
         get() = if (state == State.OFFLINE) null else History.latest(BATTERY_PACK_PID, PACK_MAX_AGE_MS)
+
+    /**
+     * True while connected to a car that lists PID 5B (the battery pack): then a null [batteryPackPercent] means
+     * not read yet, not "this car doesn't report it". False offline and for cars that don't list it.
+     */
+    val reportsBatteryPack: Boolean
+        get() = state != State.OFFLINE && BATTERY_PACK_PID in Session.supported
 
     /** The car whose learned fuel use the range uses: the demo car, the saved car connected (a first guess too), or none. */
     private fun fuelUseKey(): String? = if (Session.isDemo) FuelRange.DEMO_KEY else CheckHistory.carForNewChecks

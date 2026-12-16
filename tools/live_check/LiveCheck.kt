@@ -354,8 +354,10 @@ private fun backgroundChecks() {
             maxGap(asked[Pids.SPEED]) <= freshMs)
         if (reportsVoltage) check("$label: the 12 V voltage within 5 s (longest gap ${maxGap(asked[0x42])} ms)",
             maxGap(asked[0x42]) <= 5_000)
-        check("$label: the battery pack about once a minute (kept 2 minutes)",
-            asked[0x5B]!!.size in 2..3 && maxGap(asked[0x5B]) <= 120_000)
+        // each reading must come before the last one ages out (kept 2 minutes): about every minute, with slack
+        // for a code step or a slow reply
+        check("$label: the battery pack about once a minute (longest gap ${maxGap(asked[0x5B])} ms)",
+            asked[0x5B]!!.size in 2..3 && maxGap(asked[0x5B]) <= PollScheduler.BACKGROUND_PACK_MS + 5_000)
     }
     val (fast, _) = simulateBackground(car, alerts, 60)
     check("background: throttle and ordinary values wait for the screen", THROTTLE !in fast && ordinary.none { it in fast })

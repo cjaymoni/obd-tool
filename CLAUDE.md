@@ -653,8 +653,9 @@ economy, range, trims) and BATTERY_PACK (the hybrid / electric battery). An elec
 five; a hybrid or plug-in has everything (its engine is often off while driving, so RPM 0 and a cool engine are
 normal there); petrol, diesel and UNKNOWN have no battery pack, unless the car reports PID 5B. BATTERY_PACK
 applying means the car has one, not that the app can read it: many hybrids and EVs don't report PID 5B, so
-with `batteryPackPercent` null show something like "This car doesn't report its battery level" rather than a
-bare "—". UNKNOWN means
+when `ObdController.reportsBatteryPack` is false show something like "This car doesn't report its battery
+level" rather than a bare "—"; when it's true and `batteryPackPercent` is still null, the first reading hasn't
+come yet (a few seconds after connecting). UNKNOWN means
 neither the car nor the saved car says: treat it as a car with an engine (show everything, as today).
 How it's decided (`PowerType.decide`): the car's fuel-type value (PID 51, read while connecting, also shown as
 "Fuel type" in `Session.info`) when it gives one and nothing is saved; the saved car's when the car says
@@ -664,8 +665,8 @@ code follows its running mode and some report just their fuel). A car that says 
 speed or coolant temperature counts as HYBRID, so its engine areas stay. Ethanol, LPG, CNG and other spark-ignition
 fuels count as PETROL; the exact fuel stays in "Fuel type". Redraw at `onVehicleChanged()`, `onCarsChanged()`
 and `onStateChanged`. Both read the saved cars (in memory): fine on the main thread.
-`ObdController.batteryPackPercent: Double?` is the battery pack value (PID 5B, %), null when offline or not
-reported. SAE calls it "battery pack remaining life", but cars seem to use it as the charge left (see
+`ObdController.batteryPackPercent: Double?` is the battery pack value (PID 5B, %), null when offline, not
+reported or not read yet (`reportsBatteryPack` says which). SAE calls it "battery pack remaining life", but cars seem to use it as the charge left (see
 `docs/ev-research.md`), so show it as the battery's charge ("Battery 72 %"), never as its health. It's also an
 ordinary live value (label "Battery pack remaining", until now "Hybrid battery life", which also renames
 its drive-recording column), so new readings come with `onLiveValue`. Battery health,

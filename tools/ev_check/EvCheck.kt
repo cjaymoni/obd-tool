@@ -66,6 +66,8 @@ fun main() {
     })
     check("electric demo: a request that isn't hex gets '?'", ev.send("01ZZ") == "?")
     check("electric demo: CAN only", try { DemoLink(bus = DemoLink.Bus.ISO_9141, electric = true) {}; false } catch (e: IllegalArgumentException) { true })
+    check("electric demo: not on OBD on UDS (which counts as CAN)",
+        try { DemoLink(bus = DemoLink.Bus.OBD_ON_UDS, electric = true) {}; false } catch (e: IllegalArgumentException) { true })
 
     // ---- the usual demo car is unchanged
     val petrol = demo(Clock(), electric = false)
