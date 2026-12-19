@@ -3,6 +3,13 @@
 One CSV per car maker: `code,description,applies_to,source_url`, sorted by code, one row per
 (code, applies_to). Codes are the maker ranges only: P1xxx, P3000–P33FF and B/C/U 1xxx–2xxx.
 
+## Licence
+
+The repo's MIT License doesn't cover the code meanings in these CSVs. They come from the third-party sites named in
+each row's `source_url` (mostly troublecodes.net), reworded, and any rights in them belong to those sources. The MIT
+License covers only this project's own work: the CSV format, the `applies_to` grouping and the code that reads it.
+If you reuse the rows, check the source site's terms first.
+
 ## How to read `applies_to`
 
 - **Empty**: the source gives the meaning without years or models (mostly the per-maker lists on

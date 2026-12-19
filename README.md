@@ -74,3 +74,10 @@ during a session.
 
 To add another live value, add a line to `Pids.LIVE` in `ObdParser.kt` with the PID number, label, unit and formula from the
 [OBD-II PID list](https://en.wikipedia.org/wiki/OBD-II_PIDs).
+
+## License
+
+mobilemek is released under the [MIT License](LICENSE). The Manrope font ships under its own licence, the SIL Open Font
+License (`app/src/main/assets/licenses/Manrope-OFL.txt`).
+The maker fault-code meanings in `maker-codes/*.csv` come from third-party sites and aren't covered by the MIT License;
+see `maker-codes/README.md`.
