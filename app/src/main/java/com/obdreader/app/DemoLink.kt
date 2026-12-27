@@ -16,6 +16,12 @@ interface ObdLink {
     /** What chip the adapter turned out to be (OBDLink/STN, ELM327 or clone); null for the demo car. */
     val adapterInfo: AdapterInfo? get() = null
     fun send(cmd: String, timeoutMs: Long = 4000): String
+    /**
+     * The voltage at the car's diagnostic socket (its 12V battery), measured by the adapter itself: nothing is
+     * asked of the car, so it also works while the engine is being started. Each kind of adapter has its own
+     * way to do this; one that can't gives no voltage.
+     */
+    fun readVoltage(timeoutMs: Long = 4000): AdapterVoltage = AdapterVoltage(null)
     /** Put echo/spaces/headers back to what the app's parser expects (after a laptop used the bridge). */
     fun restoreFormat() {}
     /** True when [restoreFormat] had to stop part-way: nothing may be read until the link is replaced (see FormatGuard). */
@@ -42,6 +48,13 @@ interface ObdLink {
     fun <T> toComputer(target: AdapterChip.CanTarget, block: (addressed: Boolean) -> T): T = block(false)
     fun close()
 }
+
+/**
+ * One voltage reading by the adapter: [volts], null = none (it can't measure, or gave no clear answer).
+ * [restarted]: the adapter shows signs of having lost power and restarted, so its settings are gone and what it
+ * reads from the car can't be trusted until the app reconnects.
+ */
+data class AdapterVoltage(val volts: Double?, val restarted: Boolean = false)
 
 /**
  * Simulated car, so the app (and the Wi-Fi bridge) can be tried without an adapter.
@@ -156,6 +169,8 @@ class DemoLink(
     private val mode9Supported = if (bus.isCan) setOf(0x02, 0x04, 0x0A) else setOf(0x01, 0x02, 0x03, 0x04)
     /** PIDs where a second module answers with FF filler, like the user's real car */
     private val fillerPids = setOf("010C", "0104", "0105")
+
+    override fun readVoltage(timeoutMs: Long): AdapterVoltage = AdapterChip.voltage(send(AdapterChip.READ_VOLTAGE, timeoutMs))
 
     override fun send(cmd: String, timeoutMs: Long): String {
         val c = cmd.uppercase().replace(" ", "")

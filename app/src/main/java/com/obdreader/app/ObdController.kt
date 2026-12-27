@@ -137,8 +137,6 @@ object ObdController {
     private const val FUEL_LEVEL_MAX_AGE_MS = 120_000L
     /** Hybrid / EV battery pack remaining (%), Mode 01 PID 5B. */
     private const val BATTERY_PACK_PID = PowerType.BATTERY_PACK_PID
-    /** Plausible battery readings; anything outside is a garbled reply. */
-    private val VOLTS_RANGE = 5.0..20.0
     /** Values the alert rules watch: the scheduler reads them at least every few seconds. */
     private val ALERT_PIDS = setOf(AlertMonitor.PID_COOLANT, AlertMonitor.PID_OIL, AlertMonitor.PID_MODULE_VOLTAGE)
     /** The driving-alert code check: three requests on separate ticks so live values keep flowing. */
@@ -1279,7 +1277,7 @@ object ObdController {
 
     /** Worker thread. */
     private fun readBasics(l: ObdLink) {
-        Session.battery = l.send("ATRV").trim().ifEmpty { "—" }
+        Session.battery = l.readVoltage().volts?.let { String.format(Locale.US, "%.1fV", it) } ?: "—"
         val info = mutableListOf<Pair<String, String>>()
         for (ip in InfoPids.ALL) {
             if (ip.pid !in Session.supported) continue
@@ -1753,7 +1751,7 @@ object ObdController {
         val carReportsVoltage = Session.activePids.any { it.pid == AlertMonitor.PID_MODULE_VOLTAGE }
         if (!carReportsVoltage && now - lastVoltageCheck >= VOLTAGE_CHECK_MS) {
             lastVoltageCheck = now
-            val volts = l.send("ATRV").filter { it.isDigit() || it == '.' }.toDoubleOrNull()?.takeIf { it in VOLTS_RANGE }
+            val volts = l.readVoltage().volts
             if (volts != null) applyAlerts(alertMonitor.voltage(volts, History.latest(Pids.RPM, RPM_MAX_AGE_MS), now,
                 History.latest(Pids.SPEED, SPEED_MAX_AGE_MS)))
             return true
