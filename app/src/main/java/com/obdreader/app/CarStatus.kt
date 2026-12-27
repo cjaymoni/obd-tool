@@ -48,22 +48,32 @@ object CarStatus {
     /** The live module voltage, if one arrived within [LIVE_BATTERY_MS]; shared so both callers agree. */
     private fun liveBattery(): Double? = History.latest(MODULE_VOLTAGE, LIVE_BATTERY_MS)
 
-    private val engineRunning: Boolean get() = (rpm() ?: 0.0) > 400
+    val engineRunning: Boolean get() = (rpm() ?: 0.0) > AlertMonitor.RUNNING_RPM
 
-    fun batteryLevel(v: Double? = batteryVolts()): Level = when {
-        v == null -> Level.UNKNOWN
-        engineRunning && v < 13.0 -> Level.ATTENTION       // not charging properly
-        engineRunning && v > 15.0 -> Level.ATTENTION       // charging too hard
-        !engineRunning && v < 12.0 -> Level.CRITICAL
-        !engineRunning && v < 12.4 -> Level.ATTENTION
-        else -> Level.GOOD
+    /** The 12V battery should be charging: the engine runs, or an electric car or hybrid is driving. */
+    val carOn: Boolean get() = engineRunning ||
+        ObdController.powerType.hasTractionBattery && (History.latest(Pids.SPEED, 10_000) ?: 0.0) > AlertMonitor.DRIVING_KMH
+
+    /** What one 12V voltage says, by the same limits as the 12V checks and the driving alerts. */
+    fun battery12V(v: Double? = batteryVolts()): Battery12VLive = Battery12V.live(v, carOn, ObdController.battery12VType)
+
+    fun batteryLevel(v: Double? = batteryVolts()): Level = when (battery12V(v)) {
+        Battery12VLive.NONE, Battery12VLive.NOT_JUDGED, Battery12VLive.CHARGING_UNCLEAR -> Level.UNKNOWN
+        Battery12VLive.CHARGING, Battery12VLive.OFF_OK -> Level.GOOD
+        Battery12VLive.NOT_CHARGING, Battery12VLive.TOO_HIGH, Battery12VLive.OFF_LOW -> Level.ATTENTION
+        Battery12VLive.OFF_VERY_LOW -> Level.CRITICAL
     }
 
-    fun batteryNote(v: Double? = batteryVolts()): String = when (batteryLevel(v)) {
-        Level.UNKNOWN -> "Not checked"
-        Level.GOOD -> if (engineRunning) "Charging well" else "Healthy"
-        Level.ATTENTION -> if (engineRunning) "Charging looks off" else "Getting low"
-        Level.CRITICAL -> "Very low"
+    fun batteryNote(v: Double? = batteryVolts()): String = when (battery12V(v)) {
+        Battery12VLive.NONE -> "Not read yet"
+        Battery12VLive.NOT_JUDGED -> "Not judged"
+        Battery12VLive.CHARGING -> "Charging"
+        Battery12VLive.CHARGING_UNCLEAR -> "Can't tell yet"
+        Battery12VLive.NOT_CHARGING -> "May not be charging"
+        Battery12VLive.TOO_HIGH -> "Too high"
+        Battery12VLive.OFF_OK -> "Fine"
+        Battery12VLive.OFF_LOW -> "Low"
+        Battery12VLive.OFF_VERY_LOW -> "Very low"
     }
 
     fun coolantLevel(v: Double? = coolant()): Level = when {
@@ -110,7 +120,7 @@ object CarStatus {
             else -> Area("Engine", Level.GOOD, "No issues", R.drawable.ic_engine_line, Target.CODES)
         }
         val v = batteryVolts()
-        val battery = Area("Battery and charging", batteryLevel(v), v?.let { "%.1f V".format(it) } ?: "Not checked",
+        val battery = Area("12V battery", batteryLevel(v), v?.let { "%.1f V".format(it) } ?: "Not checked",
             R.drawable.ic_battery, Target.BATTERY)
         val c = coolant()
         val temp = Area("Engine temperature", coolantLevel(c), c?.let { Units.temperature(it).text } ?: "Not checked",

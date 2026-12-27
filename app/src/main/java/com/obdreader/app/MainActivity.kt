@@ -25,7 +25,7 @@ import android.widget.Toast
 import com.obdreader.app.ObdController.State
 
 /** What changed, so a screen can decide whether to redraw. */
-enum class Ev { STATE, LIVE_PIDS, LIVE_RUNNING, MIL, CODES, SCAN, CLEARED, FREEZE, VEHICLE, ECU, BRIDGE, LOG, MODULES, TESTS, TRIP, RECORDING, HISTORY, ALERTS, CARS }
+enum class Ev { STATE, LIVE_PIDS, LIVE_RUNNING, MIL, CODES, SCAN, CLEARED, FREEZE, VEHICLE, ECU, BRIDGE, LOG, MODULES, TESTS, TRIP, RECORDING, HISTORY, ALERTS, CARS, BATTERY }
 
 /** One screen. [build] draws it from current state; it is rebuilt when a relevant [Ev] arrives. */
 abstract class Screen(protected val a: MainActivity) {
@@ -672,6 +672,7 @@ class MainActivity : Activity(), ObdView {
     override fun onRecordingChanged() = refresh(Ev.RECORDING)
     override fun onHistoryChanged() { CarWidget.update(this); refresh(Ev.HISTORY) }
     override fun onAlertsChanged() = refresh(Ev.ALERTS)
+    override fun onBattery12VChanged() = refresh(Ev.BATTERY)
     override fun onCarsChanged() {
         CarWidget.update(this)
         linkOnboardingCar()
