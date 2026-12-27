@@ -476,10 +476,9 @@ class DashboardScreen(a: MainActivity) : Screen(a), FullBleed {
                     add(vbox(8) {
                         background = shape(color(R.color.dash_card), Ui.CARD_RADIUS)
                         setPadding(dp(16), dp(16), dp(16), dp(16))
-                        add(hbox(6) {
-                            add(icon(tile.first, sizeDp = 16, colorInt = color(R.color.dash_muted)))
-                            add(text(tile.second, 12f, R.color.dash_muted, maxLines = 1))
-                        })
+                        // the icon above the name: "12V battery" doesn't fit beside it on a 360 dp phone
+                        add(icon(tile.first, sizeDp = 16, colorInt = color(R.color.dash_muted)), width = 16)
+                        add(text(tile.second, 12f, R.color.dash_muted, maxLines = 2))
                         val tv = text(valueWithUnit(shown, stacked), 20f, R.color.dash_text, maxLines = if (stacked) 2 else 1).apply {
                             letterSpacing = -0.02f
                             if (!stacked) setAutoSizeTextTypeUniformWithConfiguration(12, 20, 1, TypedValue.COMPLEX_UNIT_SP)
