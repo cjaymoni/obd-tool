@@ -154,6 +154,18 @@ private fun starting() {
         crank(every, 5_900, curve = startCurve(ms = 1_200)).let { (o3, s3) -> o3 == Battery12VOutcome.START_GOOD && near(s3.held(), 10.8) } })
     check("starting: a weak battery is found at any of those speeds too", (5L..290L step 3).all { every ->
         crank(every, 5_900, curve = startCurve(crank = 9.3, ms = 1_200)).first == Battery12VOutcome.START_LOW })
+    // the voltage is as it was when asked, the time when the reply came: one reply stuck in the phone for a moment
+    check("starting: the jolt doesn't decide either when a reply comes late", (20L..100L step 5).all { every -> (100L..250L step 25).all { late ->
+        val st = Battery12VStart(); var t = 0L; var o4: Battery12VOutcome? = null; var stuck = false
+        while (o4 == null && t < 20_000) {
+            val v = startCurve(ms = 1_200)(t)
+            if (!stuck && t in 5_000L..5_059L && t + every >= 5_060) { stuck = true; t += late }
+            o4 = st.reading(t, v)
+            if (o4 == null && st.phase == Battery12VStart.Phase.ASK_ENGINE) o4 = st.engine(t >= 5_900)
+            t += every
+        }
+        o4 == Battery12VOutcome.START_GOOD || o4 == Battery12VOutcome.START_TOO_SLOW // never a weak battery
+    } })
     check("starting: 9.6 to 10 V is getting weak", crank(80, 5_900, curve = startCurve(crank = 9.8)).first == Battery12VOutcome.START_WEAK &&
         crank(80, 5_900, curve = startCurve(crank = 9.6)).first == Battery12VOutcome.START_WEAK)
     check("starting: under 9.6 V needs a test", crank(80, 5_900, curve = startCurve(crank = 9.4)).first == Battery12VOutcome.START_LOW)

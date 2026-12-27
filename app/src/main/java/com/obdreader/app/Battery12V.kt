@@ -317,13 +317,14 @@ class Battery12VStart {
     }
 
     /**
-     * What the check is judged by: the lowest voltage held for [HOLD_MS], and for two readings in a row. The starter's
-     * first jolt pulls even a healthy battery far down for a moment, and whether a reading (or, with a fast adapter,
-     * several) falls in it is luck. Null when the drop was too short to say.
+     * What the check is judged by: the lowest voltage the battery surely stayed at for [HOLD_MS]. The starter's first
+     * jolt pulls even a healthy battery far down for a moment, and whether a reading (or, with a fast adapter, several)
+     * falls in it is luck. A reply can also come late, so a reading is only known to be from after the reply before
+     * it: a run of readings counts from its first to its last but one. Null when the drop was too short to say.
      */
     fun held(): Double? = drop.indices.mapNotNull { i ->
-        val end = (i + 1 until drop.size).firstOrNull { drop[it].first - drop[i].first >= HOLD_MS } ?: return@mapNotNull null
-        (i..end).maxOf { drop[it].second }
+        val lastButOne = (i + 1 until drop.size - 1).firstOrNull { drop[it].first - drop[i].first >= HOLD_MS } ?: return@mapNotNull null
+        (i..lastButOne + 1).maxOf { drop[it].second }
     }.minOrNull()
 
     companion object {
