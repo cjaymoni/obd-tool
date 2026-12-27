@@ -14,7 +14,10 @@ share the adapter with a laptop over Wi-Fi (the "bridge").
   the car from the side and "No issues found"; overall status (issues count) with "Run diagnostics"
   (scans codes), Live view and Dashboard buttons, reading tiles, and the car's areas with "See all N
   issues" above them.
-- **Health:** the car's areas (engine, battery and charging, engine temperature, engine
+- **Battery health** (from Home): the 12V battery's resting, starting and charging checks with their history (Good / Getting
+  weak / Get it tested / Couldn't check, never a percentage), and for electric cars and hybrids the main battery: its charge
+  when the car reports it, and its health estimated from a charge, always as a range. Limits and sources: `docs/battery-health.md`.
+- **Health:** the car's areas (engine, 12V battery, engine temperature, engine
   performance, emissions readiness), each opening a detail screen; warning codes with
   plain-English meanings, freeze frame, and clearing codes behind the safety warning.
 - **Live view** (from Home or Health): speed and engine speed, a 15-minute graph, and a tile for every
@@ -172,7 +175,8 @@ app/src/main/java/com/obdreader/app/CarStatus.kt      plain-language status from
 app/src/main/java/com/obdreader/app/PlainTitles.kt    fault-code meanings in a driver's words (maker-codes/plain-titles.tsv,
                                                       checked by tools/plain_check)
 maker-codes/plain-titles.tsv                          the plain titles themselves (mechanic's description<TAB>plain title)
-app/src/main/java/com/obdreader/app/ScreensMain.kt    Home, Health, Battery, Readiness, Codes, Fault screens
+app/src/main/java/com/obdreader/app/ScreensMain.kt    Home, Health, Readiness, Codes, Fault screens
+app/src/main/java/com/obdreader/app/ScreensBattery.kt Battery health: 12V battery, main battery, one 12V check, estimate from a charge
 app/src/main/java/com/obdreader/app/ScreensCheck.kt   the check while it runs (ring, steps, result) and CheckRun, its progress from the callbacks
 app/src/main/java/com/obdreader/app/ScreensDrive.kt   Live view and Dashboard screens
 app/src/main/java/com/obdreader/app/DashboardViews.kt the Dashboard's custom views (rev ring, half dials, sideways cluster, graph)
@@ -256,6 +260,11 @@ Cars.kt               saved cars (Car, CarDetails) and their rules: which saved 
                       checks a car takes
 PowerType.kt          power type (petrol, diesel, hybrid, plug-in hybrid, electric) from the fuel-type value
                       (PID 51) and the saved car, and which areas (CarArea) each kind of car doesn't have
+Battery12V.kt         the 12V battery's checks: limits (lead-acid only), results and their words, the resting / charging and
+                      starting check rules; no adapter or Android in it
+Battery12VRunner.kt   runs one 12V check over an ObdLink: the adapter's voltage, engine speed and coolant only
+MainBattery.kt        the main battery's health estimated from a charge (losses, range, refused figures), the source labels
+BatteryLog.kt         the battery checks' own log, cleaned of the VIN and the adapter's address as lines are added
 Trip.kt               History (value history for graphs), Trip / TripStats (trip computer)
 FuelRange.kt          range on the fuel left: fuel use learned per car (last 500 km, kept on the phone)
 Recorder.kt           drive recording to CSV + RecordingsProvider (sharing files)
@@ -302,7 +311,7 @@ PollScheduler.kt      which live value to ask for next (RPM ~every 200 ms, speed
                       never answer) and LiveTiming (the "Live timing:" log line every 10 s)
 CodeCheck.kt          the driving-alert code check, one request per polling tick
 tools/                laptop-side scripts; tools/alerts_check, history_check, live_check, dtc_check,
-                      vin_check, units_check, adapter_check, maker_check, range_check, legacy_check, uds_check and ev_check
+                      vin_check, units_check, adapter_check, maker_check, range_check, legacy_check, uds_check, ev_check and battery_check
                       (each run.sh) check the alert rules, the history format, saved cars and the power type, the live
                       polling order, the fault-code descriptions and every computer's codes (UDS),
                       the VIN read, the units and Wi-Fi addresses, Bluetooth LE, auto-connect, the ELM327 connection (with
@@ -675,6 +684,31 @@ its drive-recording column), so new readings come with `onLiveValue`. Battery he
 cell voltages and pack temperature are maker data (Mode 21/22), not read yet: `docs/ev-research.md` lists
 where they are for some models, to verify on real cars with the extra-data probe.
 
+**12V battery checks:** `ObdController.battery12VType: Battery12VType?` is what the limits go by: LEAD_ACID, LITHIUM, or
+null = ask the user (an electric car or hybrid, or an unknown car with no engine values). `battery12VChosen` is what the
+user said (null = nothing; a car with only an engine then counts as lead-acid), set with `setBattery12VType(type)`: kept
+with a saved car, else until the next connection → `onCarsChanged()`. For anything but LEAD_ACID show the voltage without
+judging it. `battery12VKinds` lists the checks this car can have (no STARTING on an electric car or hybrid, or without
+engine speed). `startBattery12VCheck(kind)` runs one, `stopBattery12VCheck()` stops it (call it when the screen is left).
+Both report through `onBattery12VChanged()`: `battery12VProgress` (`kind`, `volts`, and `step`: READING; or for the starting
+check GET_READY = don't start yet, START_ENGINE = tell the user to start now, STARTING; null = none running) and then
+`battery12VResult: Battery12VCheck?` (the last one of this connection: `verdict` with its `label`, `outcome.text` to show
+as is, `volts` it was judged by, `lowest` single reading). The resting check takes about 5 s and the charging one 5 s to
+2 minutes, with live values going on; the starting one holds the adapter for up to 90 s, so live values pause. A result with
+a verdict is saved (`battery12VChecks()`, the current car's, newest first; `deleteBatteryResult(id)`); "Couldn't check" isn't.
+An adapter that restarts during a start gives no verdict and the app reconnects. The voltage comes through
+`ObdLink.readVoltage()`, so another kind of adapter only has to supply that. A lithium battery (when the user said so)
+also gets no voltage driving alerts; an electric car whose type isn't given keeps them. Never show a 12V health percentage.
+On the demo car the resting and starting checks act out a parked car and a start.
+
+**Main battery:** no health is read from a car yet. `batteryEstimates(): List<CapacityEstimate>` (the current car's, newest
+first): `health.text` ("85–97 %"), `input`. `estimateBattery(ChargeInput)` works one out and saves it, with no connection
+needed, or throws `IllegalArgumentException` with a sentence to show. Always show `ChargeEstimate.explanation(input)` (the
+losses allowed for) and `ChargeEstimate.DISCLAIMER` with it, and label each figure with `BatterySource.label` ("Read from
+your car" / "Estimate"); never average two sources. Changes → `onHistoryChanged()`. `batteryResultCount(carId)` counts a
+car's saved results for the question before deleting it. `batteryLogText()` is the checks' log to share, without the VIN
+and the adapter's address.
+
 **Trip computer:** `ObdController.trip: TripStats` (`durationS`, `movingS`, `idleS`,
 `distanceKm`, `avgSpeedKmh`, `maxSpeedKmh`, `maxRpm`, `fuelUsedL?`, `avgLPer100km?`,
 `instantLPer100km?` (null when stopped), `instantLPerHour?`, `fuelSource?`) →
@@ -814,7 +848,7 @@ a full code scan by itself, so `onScanRunning`, `onCodesChanged` and `onHistoryC
 Value alerts end by themselves once the reading is back to normal (battery ones only while the
 engine runs, or for a hybrid or electric car also while driving above 5 km/h: its 12 V battery is charged
 from the high-voltage battery whenever the car is on, engine or not, so `BATTERY_NOT_CHARGING` is judged
-then too, titled "12 V battery isn't charging"; a parked electric car isn't judged, since standard OBD can't
+then too, titled "12V battery isn't charging"; a parked electric car isn't judged, since standard OBD can't
 tell "ready" from switched on); code alerts end when codes are cleared. Alerts survive an automatic reconnect and
 are cleared on disconnect, when that reconnect fails, and when a new connection is started. They are checked only while live data is on (they need the readings).
 The scan a code alert starts pauses live values for a few seconds (longer on pre-2008 cars).
