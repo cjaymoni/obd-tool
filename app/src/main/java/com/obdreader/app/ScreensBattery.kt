@@ -278,7 +278,7 @@ class BatteryScreen(a: MainActivity) : Screen(a) {
                 add(text("Not available for this car", 20f, weight = Ui.Weight.MEDIUM))
                 add(body("The app can't read this car's battery health. If you can plug it in, you can estimate it from one long charge.", R.color.text_secondary))
             }
-            add(button(if (latest == null) "Estimate from a charge" else "New estimate", Ui.Btn.SECONDARY) { a.push(BatteryEstimateScreen(a)) })
+            add(button(if (latest == null) "Estimate health" else "New estimate", Ui.Btn.SECONDARY) { a.push(BatteryEstimateScreen(a)) })
         })
         if (a.ctl.state == State.CONNECTED) out += card(pad = 24, gap = 8) {
             val charge = a.ctl.batteryPackPercent
@@ -387,7 +387,7 @@ class Battery12VCheckScreen(a: MainActivity, private val kind: Battery12VCheckKi
             Battery12VCheckKind.CHARGING -> "Live values go on during the check."
         }
         val go = when (kind) {
-            Battery12VCheckKind.RESTING -> "It's been off ${Battery12V.REST_HOURS}+ hours: check"
+            Battery12VCheckKind.RESTING -> "Off ${Battery12V.REST_HOURS}+ hours: check"
             else -> "Start the check"
         }
         return listOf(
@@ -458,7 +458,7 @@ class BatteryEstimateScreen(a: MainActivity) : Screen(a) {
 
     override fun build(): View = with(ui) {
         vbox(12) {
-            add(header("Estimate from a charge", { a.back() }))
+            add(header("Estimate health", { a.back() }))
             add(page(gap = 12) { result?.let { done(it) } ?: form() })
         }
     }
