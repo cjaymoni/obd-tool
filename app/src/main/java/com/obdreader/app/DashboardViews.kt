@@ -513,7 +513,7 @@ class CapsuleView(context: Context) : View(context) {
         bigP.color = if (m.rpm == null) faint else rev.text(m.revZone(), white)
         canvas.drawText(m.rpm?.let { "%.1f".format(it / 1000) } ?: Units.NO_VALUE, 619f, baseline(bigP, 152f), bigP)
         canvas.drawText("rpm × 1000", 619f, baseline(unitP, 210f), unitP)
-        iconLine(canvas, 619f, 234f, R.drawable.ic_tt_battery, "Battery ${m.battery}")
+        iconLine(canvas, 619f, 234f, R.drawable.ic_tt_battery, "12V battery ${m.battery}")
     }
 
     private fun iconLine(canvas: Canvas, cx: Float, cy: Float, iconRes: Int, text: String) {

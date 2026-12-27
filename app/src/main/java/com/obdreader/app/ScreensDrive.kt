@@ -49,7 +49,7 @@ private fun readingLevel(pid: Int, v: Double?): Level = when {
 private val EVERYDAY = listOf(COOLANT, BATTERY, FUEL, OIL, 0x04)
 
 /** Shorter, plainer names than the PID table's for the values a driver knows. */
-private val PLAIN_NAMES = mapOf(COOLANT to "Engine temp", BATTERY to "Battery", FUEL to "Fuel", OIL to "Oil temp", 0x04 to "Engine load")
+private val PLAIN_NAMES = mapOf(COOLANT to "Engine temp", BATTERY to "12V battery", FUEL to "Fuel", OIL to "Oil temp", 0x04 to "Engine load")
 
 /** A line under a mechanic's value saying what it is. Values not listed show none. */
 private val MEANINGS = mapOf(
@@ -93,7 +93,7 @@ private fun plainName(p: Pid) = PLAIN_NAMES[p.pid] ?: p.label
 private fun readingWord(pid: Int, v: Double?, level: Level): String? = when {
     v == null || level == Level.GOOD || level == Level.UNKNOWN -> null
     pid == COOLANT || pid == OIL -> if (level == Level.CRITICAL) "Too hot" else "Running hot"
-    pid == BATTERY -> if (v > 15.0) "Too high" else "Low"
+    pid == BATTERY -> if (v > Battery12V.TOO_HIGH_V) "Too high" else "Low"
     pid == FUEL -> "Low"
     else -> "Unusual"
 }
@@ -111,7 +111,7 @@ class LiveScreen(a: MainActivity) : Screen(a) {
     private var selected: Int? = null
 
     /** What the graph can switch between, when the car reports it. */
-    private val choices = listOf(Pids.SPEED to "Speed", Pids.RPM to "Engine speed", COOLANT to "Engine temp", BATTERY to "Battery")
+    private val choices = listOf(Pids.SPEED to "Speed", Pids.RPM to "Engine speed", COOLANT to "Engine temp", BATTERY to "12V battery")
 
     override fun build(): View = with(ui) {
         tiles.clear()
@@ -468,7 +468,7 @@ class DashboardScreen(a: MainActivity) : Screen(a), FullBleed {
                     fuelDescription(m)) { fuelLabel = it }
                 add(fuelCard!!, weight = 1f)
             }, top = if (m.banner != null) 12 else 24))
-            val tiles = listOf(R.drawable.ic_tt_battery to "Battery", R.drawable.ic_tt_road to "Trip", R.drawable.ic_tt_drop to "Fuel use")
+            val tiles = listOf(R.drawable.ic_tt_battery to "12V battery", R.drawable.ic_tt_road to "Trip", R.drawable.ic_tt_drop to "Fuel use")
             val values = mutableListOf<TextView>()
             add(wrap(hbox(12, center = false) {
                 tiles.zip(tileValues(m)).forEach { (tile, value) ->
@@ -604,7 +604,7 @@ class DashboardScreen(a: MainActivity) : Screen(a), FullBleed {
     }
 
     /** "14.1 V" as a big number with a small muted unit. */
-    /** Battery, trip and fuel use, each saying whether its unit goes under the number ("L/100 km" is too wide beside it). */
+    /** 12V battery, trip and fuel use, each saying whether its unit goes under the number ("L/100 km" is too wide beside it). */
     private fun tileValues(m: DashModel) = listOf(m.battery to false, m.trip to false, m.average to true)
 
     private fun valueWithUnit(s: String, stacked: Boolean = false): CharSequence {
@@ -675,7 +675,7 @@ class DashboardScreen(a: MainActivity) : Screen(a), FullBleed {
         val lights = listOfNotNull(
             DashLight("Check engine", R.drawable.ic_tt_engine, engineLight),
             DashLight("Engine too hot", R.drawable.ic_tt_coolant, hotLight),
-            DashLight("Battery not charging", R.drawable.ic_tt_battery,
+            DashLight("12V battery not charging", R.drawable.ic_tt_battery,
                 alertColor(setOf(AlertKind.BATTERY_NOT_CHARGING, AlertKind.BATTERY_OVERCHARGING))),
             if (FUEL in supported) DashLight("Fuel low", R.drawable.ic_tt_fuel, if (fuelPct != null && fuelPct < 15) c.getColor(R.color.amber) else null) else null,
             DashLight("Adapter not connected", R.drawable.ic_tt_plug, if (state != State.CONNECTED) c.getColor(R.color.amber) else null),
@@ -723,8 +723,8 @@ class DashboardScreen(a: MainActivity) : Screen(a), FullBleed {
     private fun alertLine(alert: Alert) = when (alert.kind) {
         AlertKind.COOLANT_HOT -> "Engine too hot. Pull over safely and switch off."
         AlertKind.OIL_HOT -> "Oil too hot. Ease off and let the engine cool."
-        AlertKind.BATTERY_NOT_CHARGING -> "Battery isn't charging. Get it checked soon."
-        AlertKind.BATTERY_OVERCHARGING -> "Battery is overcharging. Get it checked soon."
+        AlertKind.BATTERY_NOT_CHARGING -> "12V battery isn't charging. Get it checked soon."
+        AlertKind.BATTERY_OVERCHARGING -> "12V battery is overcharging. Get it checked soon."
         AlertKind.CHECK_ENGINE -> "Check-engine light came on."
         AlertKind.NEW_CODE -> "New issue found. Check it when you stop."
     }
