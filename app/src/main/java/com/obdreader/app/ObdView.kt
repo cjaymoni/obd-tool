@@ -77,6 +77,13 @@ interface ObdView {
     /** A check was saved, deleted or codes were cleared ([ObdController.checkHistory]). */
     fun onHistoryChanged() {}
 
+    /**
+     * A 12V battery check started, moved on, finished or was stopped: [ObdController.battery12VProgress] (about once
+     * a second at most, null once it's over) and [ObdController.battery12VResult]. A saved result also sends
+     * [onHistoryChanged].
+     */
+    fun onBattery12VChanged() {}
+
     /** An alert started, changed or ended ([Session.alerts], newest first). */
     fun onAlertsChanged() {}
 
