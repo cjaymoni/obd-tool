@@ -72,7 +72,7 @@ class ObdService : Service() {
                     .apply { description = "Overheating, check-engine light, new stored fault codes" }
             } else {
                 NotificationChannel(ALERT_CHANNEL_WARNING, "Driving warnings", NotificationManager.IMPORTANCE_DEFAULT)
-                    .apply { description = "Battery charging problems, new pending fault codes" }
+                    .apply { description = "12V battery charging problems, new pending fault codes" }
             }
             nm.createNotificationChannel(channel)
             if (!nm.areNotificationsEnabled()) {
