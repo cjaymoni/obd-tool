@@ -11,8 +11,14 @@ import java.util.TimeZone
 /** A code clear: when, the codes that were showing just before it, and the saved car it was on ([Car.id], null = none). */
 data class CodeClear(val timeMs: Long, val codes: List<String>, val demo: Boolean, val carId: String? = null)
 
-/** The saved history: every check, every code clear and the saved cars they belong to. */
-data class HistoryData(val checks: List<CheckRecord>, val clears: List<CodeClear>, val cars: List<Car> = emptyList())
+/**
+ * The saved history: every check, every code clear, the saved cars they belong to, the 12V battery checks and the
+ * main-battery estimates.
+ */
+data class HistoryData(
+    val checks: List<CheckRecord>, val clears: List<CodeClear>, val cars: List<Car> = emptyList(),
+    val battery12V: List<Battery12VCheck> = emptyList(), val estimates: List<CapacityEstimate> = emptyList(),
+)
 
 /** A file that isn't a usable history backup. [message] is a plain sentence for the user. */
 class BackupFormatException(message: String) : Exception(message)
@@ -31,6 +37,8 @@ data class ImportResult(
     val clearsAdded: Int = 0,
     /** Saved cars that weren't on this phone yet. */
     val carsAdded: Int = 0,
+    /** Battery checks and estimates that weren't on this phone yet. */
+    val batteryAdded: Int = 0,
 ) {
     /** One or two plain sentences for the user. */
     fun summary(): String {
@@ -40,6 +48,7 @@ data class ImportResult(
         if (skipped > 0) parts += if (skipped == 1) "1 entry was left out (damaged, or dated in the future)."
             else "$skipped entries were left out (damaged, or dated in the future)."
         if (clearsAdded > 0) parts += if (clearsAdded == 1) "Added 1 code clear." else "Added $clearsAdded code clears."
+        if (batteryAdded > 0) parts += if (batteryAdded == 1) "Added 1 battery result." else "Added $batteryAdded battery results."
         if (carsAdded > 0) parts += if (carsAdded == 1) "Added 1 car." else "Added $carsAdded cars."
         if (droppedOldest > 0) parts += "The oldest $droppedOldest were removed to stay within ${HistoryBackup.MAX_CHECKS}."
         return parts.joinToString(" ")
@@ -52,8 +61,8 @@ data class ImportResult(
  *
  * The format is versioned. A file from a newer app version is refused rather than half-read.
  * Version 2 added saved cars ("cars", and "car" on checks and clears); version 1 files still read,
- * with no cars. Optional fields added to a car since then ("tank", "power") keep version 2: a file
- * without them reads with none, and an older app reading a newer file just ignores them, where a
+ * with no cars. Optional fields added since then (a car's "tank", "power" and "battery12v"; the lists "battery12v"
+ * and "estimates") keep version 2: a file without them reads with none, and an older app reading a newer file just ignores them, where a
  * version 3 would make it refuse the whole backup.
  * Every entry is checked when reading. Imports get the strict rules, because a shared file can
  * contain anything; the app's own file only has to be well formed, so a wrong phone clock or an
@@ -107,6 +116,8 @@ object HistoryBackup {
             }
         })
         root.put("cars", JSONArray().apply { h.cars.forEach { put(carToJson(it)) } })
+        if (h.battery12V.isNotEmpty()) root.put("battery12v", JSONArray().apply { h.battery12V.forEach { put(battery12VToJson(it)) } })
+        if (h.estimates.isNotEmpty()) root.put("estimates", JSONArray().apply { h.estimates.forEach { put(estimateToJson(it)) } })
         return root.toString()
     }
 
@@ -165,7 +176,7 @@ object HistoryBackup {
         if (format.isNotEmpty() && format != FORMAT || format.isEmpty() && !root.has("checks")) {
             throw BackupFormatException(notBackup)
         }
-        if ((root.optJSONArray("checks")?.length() ?: 0) > MAX_ENTRIES || (root.optJSONArray("clears")?.length() ?: 0) > MAX_ENTRIES ||
+        if (listOf("checks", "clears", "battery12v", "estimates").any { (root.optJSONArray(it)?.length() ?: 0) > MAX_ENTRIES } ||
             (root.optJSONArray("cars")?.length() ?: 0) > MAX_CAR_ENTRIES) {
             throw BackupFormatException("This file has more entries than a history backup can hold.")
         }
@@ -196,7 +207,13 @@ object HistoryBackup {
                 if (c == null) skipped++ else clears += c
             }
         }
-        return Decoded(withKnownCars(HistoryData(checks, clears, uniqueCars(cars))), skipped)
+        fun <T> list(key: String, read: (JSONObject) -> T?): List<T> {
+            val a = root.optJSONArray(key) ?: return emptyList()
+            return (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let(read).also { if (it == null) skipped++ } }
+        }
+        val battery12V = list("battery12v") { battery12VFromJson(it, nowMs, strict) }
+        val estimates = list("estimates") { estimateFromJson(it, nowMs, strict) }
+        return Decoded(withKnownCars(HistoryData(checks, clears, uniqueCars(cars), battery12V, estimates)), skipped)
     }
 
     /** One car per id and per VIN (the first wins; a later car with the same VIN keeps its checks but loses the VIN). */
@@ -205,12 +222,14 @@ object HistoryBackup {
         return cars.distinctBy { it.id }.map { c -> if (c.vin == null || vins.add(c.vin)) c else c.copy(vin = null) }
     }
 
-    /** Checks and clears pointing at a car that isn't in [h] are left unassigned. */
+    /** Entries pointing at a car that isn't in [h] are left unassigned. */
     private fun withKnownCars(h: HistoryData): HistoryData {
         val ids = h.cars.mapTo(HashSet()) { it.id }
         return h.copy(
             checks = h.checks.map { if (it.carId == null || it.carId in ids) it else it.copy(carId = null) },
             clears = h.clears.map { if (it.carId == null || it.carId in ids) it else it.copy(carId = null) },
+            battery12V = h.battery12V.map { if (it.carId == null || it.carId in ids) it else it.copy(carId = null) },
+            estimates = h.estimates.map { if (it.carId == null || it.carId in ids) it else it.copy(carId = null) },
         )
     }
 
@@ -218,7 +237,7 @@ object HistoryBackup {
 
     /** Result of [merge]: the new history to save, and what happened (with [Decoded.skipped] from the caller). */
     data class Merged(val history: HistoryData, val added: Int, val alreadyThere: Int, val droppedOldest: Int, val clearsAdded: Int,
-        val carsAdded: Int = 0)
+        val carsAdded: Int = 0, val batteryAdded: Int = 0)
 
     /**
      * Add [fromFile] to [current]. A check is the same check when its id matches; the one on this
@@ -245,13 +264,23 @@ object HistoryBackup {
         val freshClears = incoming.clears.filter { (it.timeMs to it.demo) !in clearKeys }.distinctBy { it.timeMs to it.demo }
         val clears = (current.clears + freshClears).sortedBy { it.timeMs }.takeLast(max)
         val keptIds = kept.mapTo(HashSet()) { it.id }
+        // battery results follow their car the same way; the phone's own copy wins, the newest [max] stay
+        fun <T> mergeBattery(mine: List<T>, theirs: List<T>, id: (T) -> Long): List<T> {
+            val have = mine.mapTo(HashSet(), id)
+            return (mine + theirs.distinctBy(id).filter { id(it) !in have }).sortedBy(id).takeLast(max)
+        }
+        val battery12V = mergeBattery(current.battery12V, fromFile.battery12V.map { it.copy(carId = it.carId?.let(carMerge::idOnThisPhone)) }) { it.id }
+        val estimates = mergeBattery(current.estimates, fromFile.estimates.map { it.copy(carId = it.carId?.let(carMerge::idOnThisPhone)) }) { it.id }
+        val myBattery = current.battery12V.mapTo(HashSet()) { it.id }
+        val myEstimates = current.estimates.mapTo(HashSet()) { it.id }
         return Merged(
-            HistoryData(kept, clears, cars),
+            HistoryData(kept, clears, cars, battery12V, estimates),
             added = fresh.count { it.id in keptIds },
             alreadyThere = incoming.checks.distinctBy { it.id }.size - fresh.size,
             droppedOldest = all.size - kept.size,
             clearsAdded = freshClears.count { it in clears },
             carsAdded = cars.size - current.cars.size,
+            batteryAdded = battery12V.count { it.id !in myBattery } + estimates.count { it.id !in myEstimates },
         )
     }
 
@@ -305,6 +334,22 @@ object HistoryBackup {
         if (c.reportsNoVin) put("noVin", true)
         c.tankLitres?.let { put("tank", it) }
         c.powerType?.let { put("power", it.name) }
+        c.battery12V?.let { put("battery12v", it.name) }
+    }
+
+    private fun battery12VToJson(b: Battery12VCheck) = JSONObject().apply {
+        put("id", b.id); put("time", b.timeMs); put("demo", b.demo)
+        put("kind", b.kind.name); put("outcome", b.outcome.name)
+        b.volts?.let { put("volts", it) }; b.lowest?.let { put("lowest", it) }
+        b.carId?.let { put("car", it) }
+    }
+
+    private fun estimateToJson(e: CapacityEstimate) = JSONObject().apply {
+        put("id", e.id); put("time", e.timeMs); put("demo", e.demo)
+        put("originalKwh", e.input.originalKwh); put("start", e.input.startPercent); put("end", e.input.endPercent)
+        put("addedKwh", e.input.addedKwh); put("meter", e.input.meter.name)
+        e.input.chargeType?.let { put("charge", it.name) }
+        e.carId?.let { put("car", it) }
     }
 
     /** A stored power type; null for a name this version doesn't know (or "UNKNOWN", which is never stored). */
@@ -331,7 +376,40 @@ object HistoryBackup {
             reportsNoVin = o.optBoolean("noVin"),
             tankLitres = o.optDouble("tank", Double.NaN).takeIf { it.isFinite() && (!strict || it in Cars.TANK_LITRES) },
             powerType = optText(o, "power")?.let(::powerTypeOf),
+            battery12V = optText(o, "battery12v")?.let { name -> Battery12VType.entries.firstOrNull { it.name == name } },
         )
+    }
+
+    /** One 12V battery check, or null if it's damaged or of a kind this version doesn't know. */
+    private fun battery12VFromJson(o: JSONObject, nowMs: Long, strict: Boolean): Battery12VCheck? = try {
+        val (id, time) = idAndTime(o, nowMs, strict)
+        fun volts(k: String) = optFinite(o, k)?.takeIf { !strict || it in BATTERY_RANGE }
+        Battery12VCheck(id, time, o.optBoolean("demo"), Battery12VCheckKind.valueOf(o.getString("kind")),
+            Battery12VOutcome.valueOf(o.getString("outcome")), volts("volts"), volts("lowest"), carRef(o))
+    } catch (e: JSONException) {
+        null
+    } catch (e: IllegalArgumentException) {
+        null
+    }
+
+    /** One main-battery estimate, or null if it's damaged or its figures couldn't have been accepted ([ChargeEstimate.problem]). */
+    private fun estimateFromJson(o: JSONObject, nowMs: Long, strict: Boolean): CapacityEstimate? = try {
+        val (id, time) = idAndTime(o, nowMs, strict)
+        val input = ChargeInput(o.getDouble("originalKwh"), o.getDouble("start"), o.getDouble("end"), o.getDouble("addedKwh"),
+            EnergyMeter.valueOf(o.getString("meter")), optText(o, "charge")?.let { ChargeType.valueOf(it) })
+        require(ChargeEstimate.problem(input) == null)
+        CapacityEstimate(id, time, o.optBoolean("demo"), input, carRef(o))
+    } catch (e: JSONException) {
+        null
+    } catch (e: IllegalArgumentException) {
+        null
+    }
+
+    private fun idAndTime(o: JSONObject, nowMs: Long, strict: Boolean): Pair<Long, Long> {
+        val id = o.getLong("id"); val time = o.getLong("time")
+        require(id > 0 && time > 0)
+        require(!strict || time <= nowMs + FUTURE_SLACK_MS)
+        return id to time
     }
 
     /**
