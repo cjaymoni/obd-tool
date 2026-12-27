@@ -122,7 +122,7 @@ fun main() {
     }
 
     // ---- Battery on cars with a high-voltage battery (#70): no RPM on an electric car, the engine often
-    // off on a hybrid; the 12 V battery is charged whenever the car is on, so driving counts too
+    // off on a hybrid; the 12V battery is charged whenever the car is on, so driving counts too
     fun feedDriving(m: AlertMonitor, v: Double, rpm: Double?, speed: Double?, from: Long, to: Long): List<AlertChange> {
         val out = mutableListOf<AlertChange>()
         var t = from
@@ -139,8 +139,8 @@ fun main() {
         check("electric: not before 2 min driving below 12.3", feedDriving(m, 12.0, null, 50.0, 0, 110_000).isEmpty())
         val up = feedDriving(m, 12.0, null, 50.0, 120_000, 120_000)
         check("electric: not charging after 2 min driving", up.raised() == listOf(AlertKind.BATTERY_NOT_CHARGING))
-        check("electric: the message is about the 12 V battery, not an alternator",
-            m.alerts.single().title.startsWith("12 V") && "alternator" !in m.alerts.single().message)
+        check("electric: the message is about the 12V battery, not an alternator",
+            m.alerts.single().title.startsWith("12V") && "alternator" !in m.alerts.single().message)
         check("electric: a stop neither ends nor re-raises it", feedDriving(m, 12.0, null, 0.0, 130_000, 400_000).isEmpty() && m.alerts.size == 1)
         check("electric: charging again for 2 min while driving ends it",
             feedDriving(m, 13.9, null, 40.0, 410_000, 530_000).cleared() == listOf(AlertKind.BATTERY_NOT_CHARGING))

@@ -93,6 +93,11 @@ class AlertMonitor(
      * rule also judges it while driving. Asked at each reading: the power type can become known mid-drive.
      */
     private val chargesWhileDriving: () -> Boolean = { false },
+    /**
+     * False for a car whose 12V battery the user said is lithium: the voltage limits are for lead-acid ones, so the
+     * battery rules are off. Asked at each reading: the user can say so mid-drive.
+     */
+    private val leadAcidLimitsApply: () -> Boolean = { true },
     // last, so `AlertMonitor { code -> … }` keeps meaning the description, as before
     private val describe: (String) -> String = { "" },
 ) {
@@ -164,6 +169,10 @@ class AlertMonitor(
      * [rpm] and [speedKmh]: latest engine and road speed, null = unknown.
      */
     fun voltage(volts: Double, rpm: Double?, nowMs: Long, speedKmh: Double? = null): List<AlertChange> {
+        if (!leadAcidLimitsApply()) {
+            lowVoltage.reset(); highVoltage.reset()
+            return listOfNotNull(clear(AlertKind.BATTERY_NOT_CHARGING), clear(AlertKind.BATTERY_OVERCHARGING))
+        }
         val engineRunning = rpm != null && rpm > RUNNING_RPM
         // An electric car has no RPM, and a hybrid's engine is often off while it drives; their 12 V battery
         // is charged from the high-voltage one while the car is on, so driving counts too. Parked "ready"
@@ -178,18 +187,18 @@ class AlertMonitor(
         if (!running) lowVoltage.pause(nowMs)
         else if (lowVoltage.update(raise = volts < LOW_V_RAISE, clear = volts >= LOW_V_CLEAR, nowMs)) {
             out += if (lowVoltage.isActive) raise(if (electrified) Alert(AlertKind.BATTERY_NOT_CHARGING, critical = false,
-                "12 V battery isn't charging",
+                "12V battery isn't charging",
                 "${tenths(volts)} V while the car is running. Its high-voltage battery should be charging it; " +
-                    "the car can shut down once the 12 V battery runs down.", nowMs)
+                    "the car can shut down once the 12V battery runs down.", nowMs)
             else Alert(AlertKind.BATTERY_NOT_CHARGING, critical = false,
-                "Battery isn't charging",
+                "12V battery isn't charging",
                 "${tenths(volts)} V with the engine running. The alternator may not be charging; " +
                     "the car can stop once the battery runs down.", nowMs))
             else clear(AlertKind.BATTERY_NOT_CHARGING)
         }
         if (highVoltage.update(raise = volts > HIGH_V_RAISE, clear = volts < HIGH_V_CLEAR, nowMs)) {
             out += if (highVoltage.isActive) raise(Alert(AlertKind.BATTERY_OVERCHARGING, critical = false,
-                "Battery is overcharging",
+                "12V battery is overcharging",
                 "${tenths(volts)} V. A faulty voltage regulator can damage the battery and electronics.", nowMs))
             else clear(AlertKind.BATTERY_OVERCHARGING)
         }
