@@ -111,7 +111,9 @@ class FakeAdapter(
     init {
         thread(isDaemon = true) {
             try {
-                server.accept().use { clientCame.countDown(); serve(it) }
+                // no delay: Linux would otherwise hold a second small write back until the first is acknowledged,
+                // which makes the slow-adapter checks fail there (each reply arrives later than latencyMs says)
+                server.accept().apply { tcpNoDelay = true }.use { clientCame.countDown(); serve(it) }
             } catch (e: IOException) {
                 // the check closed the server, or the app reset the connection: nothing more to answer
                 clientGone.countDown()
