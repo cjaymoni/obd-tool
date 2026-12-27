@@ -1950,9 +1950,13 @@ object ObdController {
     private fun isCurrentCars(demo: Boolean, carId: String?, timeMs: Long): Boolean =
         demo == batteryOfDemo && carId == currentCar?.id && (demo || !unsavedCarConnected || timeMs >= connectedSinceMs)
 
-    /** Saved 12V checks of the current car (the demo car's in demo mode), newest first. */
-    fun battery12VChecks(): List<Battery12VCheck> =
-        appContext?.let { ctx -> CheckHistory.battery12V(ctx).filter { isCurrentCars(it.demo, it.carId, it.timeMs) } } ?: emptyList()
+    /** Saved 12V checks of the current car, newest first; in demo mode the demo cars', without the checks this one can't have. */
+    fun battery12VChecks(): List<Battery12VCheck> {
+        val kinds = battery12VKinds
+        return appContext?.let { ctx ->
+            CheckHistory.battery12V(ctx).filter { isCurrentCars(it.demo, it.carId, it.timeMs) && (!it.demo || it.kind in kinds) }
+        } ?: emptyList()
+    }
 
     /** Saved main-battery estimates of the current car, newest first; like [battery12VChecks]. */
     fun batteryEstimates(): List<CapacityEstimate> =
@@ -1981,6 +1985,11 @@ object ObdController {
         if (battery12VResult?.id == id) battery12VResult = null
         emit { it.onHistoryChanged() }
     }
+
+    /** How many battery results (12V checks and estimates) are saved under a car, for the question before deleting it. */
+    fun batteryResultCount(carId: String): Int = appContext?.let { ctx ->
+        CheckHistory.battery12V(ctx).count { it.carId == carId } + CheckHistory.estimates(ctx).count { it.carId == carId }
+    } ?: 0
 
     /** The battery checks' own log, to share: without the VIN or the adapter's address ([BatteryLog]). Empty = nothing yet. */
     fun batteryLogText(): String = BatteryLog.text()
