@@ -1879,17 +1879,20 @@ object ObdController {
         batteryLog("Adapter: ${l.adapterInfo?.name ?: l.elmVersion}. Protocol: ${l.protocol}. Car: ${powerType.label}. " +
             "12V battery: ${Battery12VType.LEAD_ACID.label}${if (battery12VChosen == null) " (assumed)" else ""}")
         emit { it.onBattery12VChanged() }
-        if (Session.isDemo) demoCar?.play(when (kind) {
-            Battery12VCheckKind.RESTING -> DemoLink.BatteryScene.RESTED
-            Battery12VCheckKind.STARTING -> DemoLink.BatteryScene.START
-            Battery12VCheckKind.CHARGING -> null
-        })
         val stopped = { battery12VRun !== run || Session.link !== l || Session.bridgeBusy }
         val runner = Battery12VRunner(l, kind, powerType.hasTractionBattery, Session.supported, SystemClock::elapsedRealtime, Thread::sleep,
             ::batteryLog, stopped) { p ->
             if (battery12VRun === run) { battery12VProgress = p; emit { it.onBattery12VChanged() } }
         }
-        worker.execute { battery12VStep(l, run, runner, stopped) }
+        worker.execute {
+            // the demo car acts from here, not from the tap: a scan before this in the queue could outlast its start
+            if (Session.isDemo && !stopped()) demoCar?.play(when (kind) {
+                Battery12VCheckKind.RESTING -> DemoLink.BatteryScene.RESTED
+                Battery12VCheckKind.STARTING -> DemoLink.BatteryScene.START
+                Battery12VCheckKind.CHARGING -> null
+            })
+            battery12VStep(l, run, runner, stopped)
+        }
     }
 
     /** Stop the 12V check under way, if any. Nothing is saved. */
