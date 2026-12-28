@@ -55,7 +55,9 @@ class BatteryScreen(a: MainActivity) : Screen(a) {
 
     override fun build(): View = with(ui) {
         val power = a.ctl.powerType
-        val hasMain = power.hasTractionBattery || mainAsked || a.ctl.reportsBatteryPack
+        // an estimate saved for a car whose type isn't known says it has one too
+        val hasMain = power.hasTractionBattery || mainAsked || a.ctl.reportsBatteryPack ||
+            (power == PowerType.UNKNOWN && a.ctl.batteryEstimates().isNotEmpty())
         vbox(12) {
             add(header("Battery health", { a.back() }))
             add(page(gap = 12) {
