@@ -206,7 +206,7 @@ fun Ui.checkSteps(state: State = State.CONNECTED): List<View> {
             State.OFFLINE -> checkStep("Connected to adapter", "Not connected", ok = false, busy = false)
         },
         row("Engine, gearbox and exhaust", CheckRun.Phase.CODES, "Looking…") { found(engine) },
-        row("Battery and temperature", CheckRun.Phase.READINGS, "Reading…") { "Done" to R.color.green_text },
+        row("12V battery and temperature", CheckRun.Phase.READINGS, "Reading…") { "Done" to R.color.green_text },
         row("Emissions self-checks", CheckRun.Phase.READINGS, "Reading…") {
             val all = Session.readiness?.second?.filter { it.state != Readiness.State.NOT_SUPPORTED }
             when {

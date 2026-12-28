@@ -137,8 +137,6 @@ object ObdController {
     private const val FUEL_LEVEL_MAX_AGE_MS = 120_000L
     /** Hybrid / EV battery pack remaining (%), Mode 01 PID 5B. */
     private const val BATTERY_PACK_PID = PowerType.BATTERY_PACK_PID
-    /** Plausible battery readings; anything outside is a garbled reply. */
-    private val VOLTS_RANGE = 5.0..20.0
     /** Values the alert rules watch: the scheduler reads them at least every few seconds. */
     private val ALERT_PIDS = setOf(AlertMonitor.PID_COOLANT, AlertMonitor.PID_OIL, AlertMonitor.PID_MODULE_VOLTAGE)
     /** The driving-alert code check: three requests on separate ticks so live values keep flowing. */
@@ -552,7 +550,7 @@ object ObdController {
     fun connectDemo(bus: DemoLink.Bus = DemoLink.Bus.CAN, electric: Boolean = false) {
         require(!electric || bus == DemoLink.Bus.CAN) { "The demo electric car talks classic OBD on CAN only" }
         Session.isDemo = true
-        runConnect { DemoLink(bus, electric = electric) { Session.log(it) } }
+        runConnect { DemoLink(bus, electric = electric) { Session.log(it) }.also { demoCar = it } }
     }
 
     fun connectBluetooth(device: BluetoothDevice) = connectBluetooth(device, quiet = false)
@@ -807,6 +805,8 @@ object ObdController {
         cancelPending = cancel
         Session.resetVehicle(keepIds)
         if (!keepIds) {
+            battery12VThisDrive = null
+            battery12VResult = null
             connectedSinceMs = System.currentTimeMillis() // a reconnect after a dropout is the same drive
             appContext?.let { apply(it, Cars.Outcome.NONE) } // a new drive starts with no car until it's matched
         }
@@ -1279,7 +1279,7 @@ object ObdController {
 
     /** Worker thread. */
     private fun readBasics(l: ObdLink) {
-        Session.battery = l.send("ATRV").trim().ifEmpty { "—" }
+        Session.battery = l.readVoltage().volts?.let { String.format(Locale.US, "%.1fV", it) } ?: "—"
         val info = mutableListOf<Pair<String, String>>()
         for (ip in InfoPids.ALL) {
             if (ip.pid !in Session.supported) continue
@@ -1718,6 +1718,8 @@ object ObdController {
 
     private fun newAlertMonitor() = AlertMonitor(
         chargesWhileDriving = { powerType.hasTractionBattery },
+        // only what the user said counts here: an electric car not asked yet keeps the alerts it always had
+        leadAcidLimitsApply = { battery12VChosen != Battery12VType.LITHIUM },
         describe = { code -> currentCar.let { car -> PlainTitles.of(DtcDescriptions.describe(code, Session.vin, car?.model, car?.year)) } },
         temperatureText = { Units.temperature(it).text },
     )
@@ -1753,7 +1755,7 @@ object ObdController {
         val carReportsVoltage = Session.activePids.any { it.pid == AlertMonitor.PID_MODULE_VOLTAGE }
         if (!carReportsVoltage && now - lastVoltageCheck >= VOLTAGE_CHECK_MS) {
             lastVoltageCheck = now
-            val volts = l.send("ATRV").filter { it.isDigit() || it == '.' }.toDoubleOrNull()?.takeIf { it in VOLTS_RANGE }
+            val volts = l.readVoltage().volts
             if (volts != null) applyAlerts(alertMonitor.voltage(volts, History.latest(Pids.RPM, RPM_MAX_AGE_MS), now,
                 History.latest(Pids.SPEED, SPEED_MAX_AGE_MS)))
             return true
@@ -1804,6 +1806,199 @@ object ObdController {
         }
         emit { it.onAlertsChanged() }
     }
+
+    // ================================================================ battery health
+
+    /** The demo car connected last, so a 12V check can have it act out a parked car or a start ([DemoLink.play]). */
+    @Volatile private var demoCar: DemoLink? = null
+    /** What the user said the 12V battery is on a car that isn't saved (or the demo car), until the next connection. */
+    @Volatile private var battery12VThisDrive: Battery12VType? = null
+    /** The 12V check under way: its own object, so one that was stopped can tell it's no longer the current one. */
+    private class Battery12VRun(val kind: Battery12VCheckKind)
+    @Volatile private var battery12VRun: Battery12VRun? = null
+
+    /** What the user said the current car's 12V battery is; null = not said. Set it with [setBattery12VType]. */
+    val battery12VChosen: Battery12VType? get() = currentCar.let { if (it != null) it.battery12V else battery12VThisDrive }
+
+    /**
+     * What the 12V limits go by: what the user said, or lead-acid for a car with only an engine, or null = ask
+     * (an electric car or hybrid: many have a lithium one, which none of the limits fit). [Battery12V.typeFor].
+     */
+    val battery12VType: Battery12VType?
+        get() = Battery12V.typeFor(battery12VChosen, powerType,
+            noEngineValues = state == State.CONNECTED && Pids.RPM !in Session.supported && AlertMonitor.PID_COOLANT !in Session.supported)
+
+    /**
+     * Say what the current car's 12V battery is (null = not sure). Kept with a saved car (and in backups); for the demo
+     * car, or one that isn't saved, until the next connection. Then [ObdView.onCarsChanged].
+     */
+    fun setBattery12VType(type: Battery12VType?) {
+        val ctx = requireContext("setBattery12VType")
+        val car = currentCar
+        battery12VThisDrive = if (car == null) type else null
+        if (car != null) reportSave(CheckHistory.saveCar(ctx, car.copy(battery12V = type)), "the car")
+        emit { it.onCarsChanged() }
+    }
+
+    /** The 12V checks that fit this car: the starting one only for a car whose engine it starts. */
+    val battery12VKinds: List<Battery12VCheckKind>
+        get() = Battery12V.kindsFor(powerType, reportsRpm = state != State.CONNECTED || Pids.RPM in Session.supported)
+
+    /** The 12V check under way, or null. Changes arrive with [ObdView.onBattery12VChanged]. */
+    @Volatile var battery12VProgress: Battery12VProgress? = null
+        private set
+
+    /** The last 12V check of this connection, also one that "couldn't check" (those aren't saved); null = none yet. */
+    @Volatile var battery12VResult: Battery12VCheck? = null
+        private set
+
+    /**
+     * Start a 12V battery check ([Battery12VCheckKind]); see [battery12VProgress] for what to tell the user to do.
+     * Read-only. Live values go on during the resting and charging checks (5 s; up to 2 minutes when it isn't clearly
+     * charging) and pause during the starting one (up to 90 s). A check with a verdict is saved ([battery12VChecks]).
+     * Refused, with an [ObdView.onMessage], when nothing is connected, a laptop has the adapter, or the battery is
+     * lithium or its type isn't known ([battery12VType]).
+     */
+    fun startBattery12VCheck(kind: Battery12VCheckKind) {
+        if (bridgeBlocks()) return
+        val l = Session.link
+        if (l == null || state != State.CONNECTED) { message("Connect to the car first."); return }
+        if (battery12VRun != null) return
+        when (battery12VType) {
+            Battery12VType.LITHIUM -> { message("The app's limits are for lead-acid batteries, so it can't judge a lithium one."); return }
+            null -> { message("Choose the type of 12V battery first."); return }
+            Battery12VType.LEAD_ACID -> Unit
+        }
+        if (kind !in battery12VKinds) { message("This car can't have that check."); return }
+        val run = Battery12VRun(kind)
+        battery12VRun = run
+        battery12VResult = null
+        battery12VProgress = Battery12VProgress(kind,
+            if (kind == Battery12VCheckKind.STARTING) Battery12VProgress.Step.GET_READY else Battery12VProgress.Step.READING, null)
+        batteryLog("${kind.label}, ${SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date())}" + if (Session.isDemo) " (demo car)" else "")
+        batteryLog("Adapter: ${l.adapterInfo?.name ?: l.elmVersion}. Protocol: ${l.protocol}. Car: ${powerType.label}. " +
+            "12V battery: ${Battery12VType.LEAD_ACID.label}${if (battery12VChosen == null) " (assumed)" else ""}")
+        emit { it.onBattery12VChanged() }
+        val stopped = { battery12VRun !== run || Session.link !== l || Session.bridgeBusy }
+        val runner = Battery12VRunner(l, kind, powerType.hasTractionBattery, Session.supported, SystemClock::elapsedRealtime, Thread::sleep,
+            ::batteryLog, stopped) { p ->
+            if (battery12VRun === run) { battery12VProgress = p; emit { it.onBattery12VChanged() } }
+        }
+        worker.execute {
+            // the demo car acts from here, not from the tap: a scan before this in the queue could outlast its start
+            if (Session.isDemo && !stopped()) demoCar?.play(when (kind) {
+                Battery12VCheckKind.RESTING -> DemoLink.BatteryScene.RESTED
+                Battery12VCheckKind.STARTING -> DemoLink.BatteryScene.START
+                Battery12VCheckKind.CHARGING -> null
+            })
+            battery12VStep(l, run, runner, stopped)
+        }
+    }
+
+    /** Stop the 12V check under way, if any. Nothing is saved. */
+    fun stopBattery12VCheck() {
+        if (battery12VRun == null) return
+        endBattery12VRun()
+        emit { it.onBattery12VChanged() }
+    }
+
+    private fun endBattery12VRun() {
+        battery12VRun = null
+        battery12VProgress = null
+        if (Session.isDemo) demoCar?.play(null)
+    }
+
+    /** One reading of a resting or charging check, then the next a second later with live values in between; or the whole starting check. Worker thread. */
+    private fun battery12VStep(l: ObdLink, run: Battery12VRun, runner: Battery12VRunner, stopped: () -> Boolean) {
+        if (stopped() || !formatReady(l)) { dropBattery12VRun(run); return }
+        val result = try {
+            if (run.kind == Battery12VCheckKind.STARTING) runner.start() ?: return dropBattery12VRun(run)
+            else runner.step()
+        } catch (e: IOException) {
+            batteryLog("Connection lost: ${if (e is AdapterRestartedException) e.message else e.javaClass.simpleName}")
+            finishBattery12VRun(run, Battery12VRunner.Result(
+                if (run.kind == Battery12VCheckKind.STARTING) Battery12VOutcome.START_ADAPTER_LOST else Battery12VOutcome.ADAPTER_LOST, null))
+            linkLost(l, e) // reconnecting also sets a restarted adapter up again
+            return
+        } catch (e: Exception) {
+            Session.log("12V battery check failed: ${e.message}")
+            return dropBattery12VRun(run)
+        }
+        if (result != null) finishBattery12VRun(run, result)
+        else worker.schedule({ battery12VStep(l, run, runner, stopped) }, Battery12VWatch.STEP_MS, TimeUnit.MILLISECONDS)
+    }
+
+    /** A check that ended without a result (stopped, disconnected, the bridge took over). Worker thread. */
+    private fun dropBattery12VRun(run: Battery12VRun) {
+        if (battery12VRun !== run) return
+        endBattery12VRun()
+        emit { it.onBattery12VChanged() }
+    }
+
+    /** Keep the result, and save it when it's a verdict. Worker thread. */
+    private fun finishBattery12VRun(run: Battery12VRun, r: Battery12VRunner.Result) {
+        if (battery12VRun !== run) return // stopped just now: the user doesn't want it
+        endBattery12VRun()
+        val now = System.currentTimeMillis()
+        val check = Battery12VCheck(now, now, Session.isDemo, run.kind, r.outcome, r.volts, r.lowest)
+        battery12VResult = check
+        val saved = r.outcome.verdict != BatteryVerdict.NOT_CHECKED && appContext?.let { CheckHistory.addBattery12V(it, check) } == true
+        emit { it.onBattery12VChanged(); if (saved) it.onHistoryChanged() }
+    }
+
+    /** Battery results are the demo car's: it's connected, or was last with no saved car to show instead. */
+    private val batteryOfDemo: Boolean get() = Session.isDemo && currentCar == null
+
+    /** Whether a battery result is the current car's. Of a connected car that isn't saved, only this drive's are surely its own. */
+    private fun isCurrentCars(demo: Boolean, carId: String?, timeMs: Long): Boolean =
+        demo == batteryOfDemo && carId == currentCar?.id && (demo || !unsavedCarConnected || timeMs >= connectedSinceMs)
+
+    /** Saved 12V checks of the current car, newest first; in demo mode the demo cars', without the checks this one can't have. */
+    fun battery12VChecks(): List<Battery12VCheck> {
+        val kinds = battery12VKinds
+        return appContext?.let { ctx ->
+            CheckHistory.battery12V(ctx).filter { isCurrentCars(it.demo, it.carId, it.timeMs) && (!it.demo || it.kind in kinds) }
+        } ?: emptyList()
+    }
+
+    /** Saved main-battery estimates of the current car, newest first; like [battery12VChecks]. */
+    fun batteryEstimates(): List<CapacityEstimate> =
+        appContext?.let { ctx -> CheckHistory.estimates(ctx).filter { isCurrentCars(it.demo, it.carId, it.timeMs) } } ?: emptyList()
+
+    /**
+     * Work out the main battery's health from a charge and save it for the current car. Needs no connection.
+     * Then [ObdView.onHistoryChanged].
+     * @throws IllegalArgumentException when the figures can't be used; the message is a sentence for the user.
+     */
+    fun estimateBattery(input: ChargeInput): CapacityEstimate {
+        val ctx = requireContext("estimateBattery")
+        ChargeEstimate.problem(input)?.let { throw IllegalArgumentException(it) }
+        val now = System.currentTimeMillis()
+        val e = CapacityEstimate(now, now, batteryOfDemo, input, currentCar?.id)
+        reportSave(CheckHistory.addEstimate(ctx, e), "the estimate")
+        batteryLog("Estimate: ${input.addedKwh} kWh from ${input.startPercent} to ${input.endPercent} %, original ${input.originalKwh} kWh, " +
+            "${input.meter.name}${input.chargeType?.let { " " + it.name } ?: ""}: ${e.health.text}")
+        emit { it.onHistoryChanged() }
+        return e
+    }
+
+    /** Delete one saved 12V check or estimate. Then [ObdView.onHistoryChanged]. */
+    fun deleteBatteryResult(id: Long) {
+        appContext?.let { CheckHistory.deleteBatteryResult(it, id) }
+        if (battery12VResult?.id == id) battery12VResult = null
+        emit { it.onHistoryChanged() }
+    }
+
+    /** How many battery results (12V checks and estimates) are saved under a car, for the question before deleting it. */
+    fun batteryResultCount(carId: String): Int = appContext?.let { ctx ->
+        CheckHistory.battery12V(ctx).count { it.carId == carId } + CheckHistory.estimates(ctx).count { it.carId == carId }
+    } ?: 0
+
+    /** The battery checks' own log, to share: without the VIN or the adapter's address ([BatteryLog]). Empty = nothing yet. */
+    fun batteryLogText(): String = BatteryLog.text()
+
+    private fun batteryLog(line: String) =
+        BatteryLog.add(line, listOfNotNull(Session.vin.takeIf { it.length == Cars.VIN_LENGTH }, Session.lastAdapter?.key))
 
     // ================================================================ trip computer
 
@@ -2035,7 +2230,7 @@ object ObdController {
         if (cars.size >= Cars.MAX_CARS) { message("You can save up to ${Cars.MAX_CARS} cars. Delete one first."); return null }
         if (isConnectedCar && !connectedToRealCar()) { message("Connect to the car first."); return null }
         val car = Car(UUID.randomUUID().toString(), d.name, null, d.make, d.model, d.year, null, 0L, tankLitres = d.tankLitres,
-            powerType = Cars.powerTypeToSave(d, current = null))
+            powerType = Cars.powerTypeToSave(d, current = null), battery12V = battery12VThisDrive.takeIf { isConnectedCar })
         if (isConnectedCar) {
             val vin = ConnectedVin.of(Session.vin)
             Cars.refusalToConnect(car, cars, vin)?.let { message(it); return null }

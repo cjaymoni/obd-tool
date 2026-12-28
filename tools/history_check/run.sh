@@ -5,4 +5,5 @@ here="$(cd "$(dirname "$0")" && pwd)"
 app="$here/../../app/src/main/java/com/obdreader/app"
 exec "$here/../kotlin_check.sh" HistoryCheckKt \
   "$app/HistoryBackup.kt" "$app/CheckHistory.kt" "$app/Cars.kt" "$app/PowerType.kt" "$app/Diagnostics.kt" "$app/Units.kt" "$app/ObdParser.kt" \
+  "$app/Battery12V.kt" "$app/MainBattery.kt" "$app/Alerts.kt" \
   "$here/SessionStub.kt" "$here/CarsCheck.kt" "$here/PowerCheck.kt" "$here/HistoryCheck.kt"

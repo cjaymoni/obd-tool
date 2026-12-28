@@ -478,6 +478,8 @@ abstract class Elm327Link(protected val log: (String) -> Unit) : ObdLink {
         adapterInfo = AdapterChip.identify(now)
     }
 
+    override fun readVoltage(timeoutMs: Long): AdapterVoltage = AdapterChip.voltage(send(AdapterChip.READ_VOLTAGE, timeoutMs))
+
     /**
      * Send one command and return everything the adapter printed before its ">" prompt.
      */

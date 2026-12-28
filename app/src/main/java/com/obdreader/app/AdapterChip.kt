@@ -80,6 +80,8 @@ object AdapterChip {
     const val DEVICE_ID = "STDI"
     /** Activity monitor count: read-only, prints a hex byte; only ELM327 v2.0 and later have it. */
     const val ACTIVITY_COUNT = "ATAMC"
+    /** The voltage at the diagnostic socket, measured by the adapter: never reaches the car. */
+    const val READ_VOLTAGE = "ATRV"
     /** Back to receiving every address after [CanTarget.filter] (v1.2). */
     const val ALL_ADDRESSES = "ATAR"
     /** Clears the receive filter too (v1.4b): tried when [ALL_ADDRESSES] doesn't take. */
@@ -88,6 +90,9 @@ object AdapterChip {
     val CLEAR_FILTERS = listOf(ALL_ADDRESSES, FILTER_RESET)
 
     private const val REFUSED_REPLY = "?"
+    private val VOLTAGE = Regex("(\\d{1,2}(?:\\.\\d{1,2})?)\\s*[Vv]?")
+    /** A car's 12V system, from a battery flattened by cranking to an alternator out of control; anything else is a misread. */
+    private val VOLTAGE_RANGE = 5.0..20.0
     private const val OK_REPLY = "OK"
     /** Shorter than this isn't taken as the adapter's name (e.g. a stray "OK"). */
     private const val MIN_NAME = 3
@@ -208,6 +213,20 @@ object AdapterChip {
     /** The protocol number in a reply to ATDPN ("A6" → "6"), null when the reply isn't one (a timeout, "?"…). */
     fun protocolNumber(reply: String): String? =
         replyLines(reply, "ATDPN").singleOrNull()?.let { PROTOCOL.matchEntire(it.uppercase())?.groupValues?.get(1) }
+
+    /**
+     * The voltage in a reply to ATRV ("12.6V"); none for a "?", a timeout or anything that isn't one plain voltage.
+     * An ELM327 whose supply dipped too far resets itself and prints "LV RESET" (data sheet, "Error Messages and
+     * Alerts"), or its power-up banner. That can come between two commands and be dropped, but the reset also turns
+     * echo back on, which the app had turned off: an echoed command says the same.
+     */
+    fun voltage(reply: String): AdapterVoltage {
+        val lines = replyLines(reply, READ_VOLTAGE)
+        val restarted = reply.lines().any { it.trim().equals(READ_VOLTAGE, ignoreCase = true) } ||
+            lines.any { it.contains("LV RESET", ignoreCase = true) || it.contains("ELM327", ignoreCase = true) }
+        val volts = lines.singleOrNull()?.let { VOLTAGE.matchEntire(it)?.groupValues?.get(1)?.toDoubleOrNull() }
+        return AdapterVoltage(volts?.takeIf { it in VOLTAGE_RANGE }, restarted)
+    }
 
     /** How many computers answered a 0100 sent with headers off: one "4100…" line each. */
     fun answeringComputers(reply: String): Int =

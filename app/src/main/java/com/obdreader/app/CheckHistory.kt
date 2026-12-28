@@ -51,6 +51,8 @@ object CheckHistory {
     private val checks = mutableListOf<CheckRecord>()  // oldest first
     private val clears = mutableListOf<CodeClear>()
     private val cars = mutableListOf<Car>()
+    private val battery12V = mutableListOf<Battery12VCheck>()
+    private val estimates = mutableListOf<CapacityEstimate>()
 
     /**
      * The saved car new checks and clears go under (null = none: offline, demo, or an unsaved car).
@@ -87,9 +89,36 @@ object CheckHistory {
         load(ctx); checks.removeAll { it.id == id }; save(ctx)
     }
 
-    /** Removes every check and code clear. The saved cars stay. */
+    /** Removes every check, code clear and battery result. The saved cars stay. */
     fun clearAll(ctx: Context): Boolean = synchronized(this) {
-        load(ctx); checks.clear(); clears.clear(); save(ctx)
+        load(ctx); checks.clear(); clears.clear(); battery12V.clear(); estimates.clear(); save(ctx)
+    }
+
+    // ------------------------------------------------------------------ battery results
+
+    /** 12V battery checks, newest first. */
+    fun battery12V(ctx: Context): List<Battery12VCheck> = synchronized(this) { load(ctx); battery12V.reversed() }
+
+    /** Main-battery estimates, newest first. */
+    fun estimates(ctx: Context): List<CapacityEstimate> = synchronized(this) { load(ctx); estimates.reversed() }
+
+    /** Save a 12V battery check. Like [add], it goes under [carForNewChecks] (demo ones under none). */
+    fun addBattery12V(ctx: Context, b: Battery12VCheck): Boolean = synchronized(this) {
+        load(ctx); battery12V += b.copy(carId = if (b.demo) null else carForNewChecks)
+        while (battery12V.size > MAX) battery12V.removeAt(0)
+        save(ctx)
+    }
+
+    /** Save an estimate under its own [CapacityEstimate.carId]: it needs no connection, so it goes by the car on screen. */
+    fun addEstimate(ctx: Context, e: CapacityEstimate): Boolean = synchronized(this) {
+        load(ctx); estimates += e.copy(carId = e.carId?.takeIf { id -> !e.demo && cars.any { it.id == id } })
+        while (estimates.size > MAX) estimates.removeAt(0)
+        save(ctx)
+    }
+
+    /** Delete one battery result, a 12V check or an estimate, by its id. */
+    fun deleteBatteryResult(ctx: Context, id: Long): Boolean = synchronized(this) {
+        load(ctx); battery12V.removeAll { it.id == id }; estimates.removeAll { it.id == id }; save(ctx)
     }
 
     // ------------------------------------------------------------------ saved cars
@@ -157,7 +186,8 @@ object CheckHistory {
                 replace(before)
                 throw HistorySaveException("Couldn't save the imported checks. The phone's storage may be full.")
             }
-            ImportResult(merged.added, merged.alreadyThere, decoded.skipped, merged.droppedOldest, merged.clearsAdded, merged.carsAdded)
+            ImportResult(merged.added, merged.alreadyThere, decoded.skipped, merged.droppedOldest, merged.clearsAdded, merged.carsAdded,
+                merged.batteryAdded)
         }
     }
 
@@ -186,7 +216,7 @@ object CheckHistory {
         save(ctx)
     }
 
-    private fun snapshot() = HistoryData(checks.toList(), clears.toList(), cars.toList())
+    private fun snapshot() = HistoryData(checks.toList(), clears.toList(), cars.toList(), battery12V.toList(), estimates.toList())
 
     private fun file(ctx: Context) = AtomicFile(File(ctx.filesDir, FILE))
 
@@ -194,6 +224,8 @@ object CheckHistory {
         checks.clear(); checks += h.checks
         clears.clear(); clears += h.clears
         cars.clear(); cars += h.cars
+        battery12V.clear(); battery12V += h.battery12V
+        estimates.clear(); estimates += h.estimates
     }
 
     private fun load(ctx: Context) {
@@ -238,7 +270,7 @@ object CheckHistory {
      * If even that fails, never save over it.
      */
     private fun setAside(ctx: Context, f: File, why: String) {
-        checks.clear(); clears.clear(); cars.clear()
+        replace(HistoryData(emptyList(), emptyList()))
         val bad = File(ctx.filesDir, "$FILE.bad-${System.currentTimeMillis()}")
         if (f.renameTo(bad)) {
             Session.log("Check history $why; kept as ${bad.name}, starting a new one")
@@ -260,7 +292,7 @@ object CheckHistory {
             return false
         }
         val bytes = try {
-            HistoryBackup.encode(HistoryData(checks, clears, cars)).toByteArray(Charsets.UTF_8) // before touching the file
+            HistoryBackup.encode(snapshot()).toByteArray(Charsets.UTF_8) // before touching the file
         } catch (e: Exception) {
             Session.log("Couldn't save check history: ${e.message}"); return false
         }
@@ -326,6 +358,12 @@ internal object HistoryRules {
         clears = h.clears.map {
             if (claimSinceMs != null && it.carId == null && !it.demo && it.timeMs >= claimSinceMs) it.copy(carId = car.id) else it
         },
+        battery12V = h.battery12V.map {
+            if (claimSinceMs != null && it.carId == null && !it.demo && it.timeMs >= claimSinceMs) it.copy(carId = car.id) else it
+        },
+        estimates = h.estimates.map {
+            if (claimSinceMs != null && it.carId == null && !it.demo && it.timeMs >= claimSinceMs) it.copy(carId = car.id) else it
+        },
     )
 
     /**
@@ -345,6 +383,8 @@ internal object HistoryRules {
     fun movedSince(h: HistoryData, sinceMs: Long, from: String, to: String?): HistoryData = h.copy(
         checks = h.checks.map { if (it.carId == from && it.timeMs >= sinceMs) it.copy(carId = to) else it },
         clears = h.clears.map { if (it.carId == from && it.timeMs >= sinceMs) it.copy(carId = to) else it },
+        battery12V = h.battery12V.map { if (it.carId == from && it.timeMs >= sinceMs) it.copy(carId = to) else it },
+        estimates = h.estimates.map { if (it.carId == from && it.timeMs >= sinceMs) it.copy(carId = to) else it },
     )
 
     /** [h] without the car [id]: its checks and clears go too when [deleteChecks], or else stay without a car. */
@@ -354,6 +394,8 @@ internal object HistoryRules {
             checks = if (deleteChecks) h.checks.filter { it.carId != id } else h.checks.map { if (it.carId == id) it.copy(carId = null) else it },
             clears = if (deleteChecks) h.clears.filter { it.carId != id } else h.clears.map { if (it.carId == id) it.copy(carId = null) else it },
             cars = h.cars.filter { it.id != id },
+            battery12V = if (deleteChecks) h.battery12V.filter { it.carId != id } else h.battery12V.map { if (it.carId == id) it.copy(carId = null) else it },
+            estimates = if (deleteChecks) h.estimates.filter { it.carId != id } else h.estimates.map { if (it.carId == id) it.copy(carId = null) else it },
         )
     }
 

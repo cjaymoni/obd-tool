@@ -199,7 +199,7 @@ object MakerProbe {
     fun samplesCsv(r: Result): String = buildString {
         val refs = REFERENCE_PIDS.map { p -> Pids.LIVE.firstOrNull { it.pid == p } }
         val header = listOf("time_s") + refs.mapIndexed { i, p -> p?.let { "${it.label} (${it.unit})" } ?: "PID %02X".format(REFERENCE_PIDS[i]) } +
-            "Battery (V)" + r.sampled.map(::key)
+            "12V battery (V)" + r.sampled.map(::key)
         appendLine(header.joinToString(",") { csv(it) })
         for (s in r.samples) {
             val cells = listOf(String.format(Locale.US, "%.1f", s.timeMs / 1000.0)) +

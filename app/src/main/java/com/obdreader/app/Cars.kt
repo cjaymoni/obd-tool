@@ -24,6 +24,8 @@ data class Car(
     val tankLitres: Double? = null,
     /** What moves it (petrol, diesel, hybrid, plug-in, electric), as the user gave it; null = not given (never [PowerType.UNKNOWN]). */
     val powerType: PowerType? = null,
+    /** What its 12V battery is made of, as the user said ([ObdController.setBattery12VType]); null = not said. */
+    val battery12V: Battery12VType? = null,
 )
 
 /**

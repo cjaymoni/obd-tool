@@ -468,7 +468,7 @@ class AdvancedScreen(a: MainActivity) : Screen(a) {
                 add(card(gap = 0) {
                     add(label("About this car").apply { setPadding(0, 0, 0, dp(6)) })
                     add(kv("Chassis number (VIN)", Session.vin))
-                    add(kv("Battery", Session.battery))
+                    add(kv("12V battery", Session.battery))
                     Session.info.forEach { (k, v) -> add(kv(k, v)) }
                     add(kv("Connection type", protocolName(l?.protocol ?: "")))
                     add(kv("Adapter", l?.elmVersion ?: "—"))

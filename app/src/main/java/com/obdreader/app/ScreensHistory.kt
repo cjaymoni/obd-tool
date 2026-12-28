@@ -372,7 +372,7 @@ class HistoryScreen(a: MainActivity) : Screen(a) {
         vbox(16) {
             add(iconTile(R.drawable.ic_trash, R.color.red_text, color(R.color.red_bg), 48, 22, 24f))
             add(title("Delete all history?", 24f))
-            add(body("This removes every saved check from this phone, for every car. It can’t be undone. Back up first if you might need them."))
+            add(body("This removes every saved check and battery result from this phone, for every car. It can’t be undone. Back up first if you might need them."))
             add(hbox(12) {
                 add(button("Keep history", Ui.Btn.SECONDARY) { dismiss() }, weight = 1f)
                 add(button("Delete all", Ui.Btn.DANGER) { dismiss(); a.ctl.clearHistory() }, weight = 1f)
@@ -501,7 +501,7 @@ class CheckDetailScreen(a: MainActivity, private val opened: CheckRecord) : Scre
 
     /** Only the readings this check actually saved: the card and the shared report both list these (not the VIN). */
     private fun readings(r: CheckRecord): List<Reading> = buildList {
-        r.batteryV?.let { add(Reading("Battery", Units.of(it, "V", 1).text)) }
+        r.batteryV?.let { add(Reading("12V battery", Units.of(it, "V", 1).text)) }
         r.coolantC?.let { c -> add(Reading("Engine temp", Units.temperature(c).text, levelText(CarStatus.coolantLevel(c)))) }
         if (r.readinessComplete != null && r.readinessTotal != null) {
             if (r.readinessTotal == 0) add(Reading("Emissions self-checks", "Not reported"))
@@ -579,7 +579,7 @@ class CheckDetailScreen(a: MainActivity, private val opened: CheckRecord) : Scre
                 }, weight = 1f)
             })
             add(vbox {
-                if (hasReadings) add(switchRow("Readings at the time", "Battery, engine temp, emissions self-checks", withReadings) { withReadings = it; refresh() })
+                if (hasReadings) add(switchRow("Readings at the time", "12V battery, engine temp, emissions self-checks", withReadings) { withReadings = it; refresh() })
                 if (r.vin != null) add(switchRow("Chassis number (VIN)", "Identifies your car. Only add it for people you trust.", withVin) { withVin = it; refresh() })
             })
             add(button("Share", iconRes = R.drawable.ic_share) { dismiss(); a.share(reportText(r, withReadings, withVin), "Share this check") })

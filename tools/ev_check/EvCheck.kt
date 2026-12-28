@@ -118,7 +118,7 @@ fun main() {
     val raisedAt = raised.firstOrNull()?.second ?: -1
     check("electric demo alerts: 12 V not charging raised about 8 minutes in (after 2 min of driving below 12.3 V)",
         raisedAt in 470_000L..540_000L)
-    check("electric demo alerts: it's the 12 V wording", titles.isNotEmpty() && titles.all { it.startsWith("12 V") })
+    check("electric demo alerts: it's the 12V wording", titles.isNotEmpty() && titles.all { it.startsWith("12V") })
     val clearedAt = cleared.firstOrNull { it.first == AlertKind.BATTERY_NOT_CHARGING }?.second ?: -1
     check("electric demo alerts: it ends after 2 min of driving charged again (by about 11 minutes)", clearedAt in 650_000L..720_000L)
 

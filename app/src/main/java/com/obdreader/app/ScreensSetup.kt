@@ -457,6 +457,56 @@ class VehicleTypeScreen(
     }
 }
 
+// Form rows -------------------------------------------------------------------------------------
+
+/** Looks like [formField], but opens a picker instead of the keyboard. */
+fun Ui.formPicker(label: String, value: String, hint: String, leading: View? = null, onClick: () -> Unit): View = hbox(12) {
+    minimumHeight = dp(72)
+    setPadding(0, dp(12), 0, dp(12))
+    if (leading != null) add(leading)
+    add(vbox(4) {
+        add(text(label, 12f, R.color.muted))
+        add(text(value.ifBlank { hint }, 20f, if (value.isBlank()) R.color.muted else R.color.text, maxLines = 1))
+    }, weight = 1f)
+    add(icon(R.drawable.ic_chevron, R.color.muted, 16))
+    background = pressable(shape(Color.TRANSPARENT, 12f))
+    contentDescription = "$label: ${value.ifBlank { "not chosen" }}. Change"
+    isClickable = true; setOnClickListener { onClick() }
+}
+
+/** A labelled text box as a row of a form card. */
+fun Ui.formField(label: String, value: String, hint: String, numeric: Boolean = false, decimal: Boolean = false,
+                     last: Boolean = false, onChange: (String) -> Unit): View = vbox(4) {
+    gravity = Gravity.CENTER_VERTICAL
+    minimumHeight = dp(72)
+    setPadding(0, dp(12), 0, dp(12))
+    add(text(label, 12f, R.color.muted))
+    add(EditText(c).apply {
+        setText(value)
+        this.hint = hint
+        setHintTextColor(color(R.color.muted))
+        setTextColor(color(R.color.text))
+        textSize = 20f
+        typeface = regular
+        background = null
+        setPadding(0, 0, 0, 0)
+        setSingleLine()
+        inputType = when {
+            decimal -> InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+            numeric -> InputType.TYPE_CLASS_NUMBER
+            else -> InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS
+        }
+        imeOptions = if (last) EditorInfo.IME_ACTION_DONE else EditorInfo.IME_ACTION_NEXT
+        filters = arrayOf(InputFilter.LengthFilter(when { decimal -> 5; numeric -> 4; else -> Cars.MAX_TEXT }))
+        contentDescription = label
+        addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: Editable?) { onChange(s?.toString().orEmpty()) }
+        })
+    })
+}
+
 // Your car (add / edit) --------------------------------------------------------------------------
 
 /**
@@ -484,6 +534,8 @@ class AddCarScreen(
     /** In the user's fuel unit (litres or gallons), as typed; [tankAsShown] is how the saved size was shown. */
     private var tank: String
     private val tankAsShown: String
+    /** Null = never said. Picking "Not sure" clears what was saved. */
+    private var power: PowerType? = null
     private var error: String? = null
     /** Makes the connected car's VIN points to ("Toyota/Lexus" → Toyota, Lexus), shown first in the make picker. */
     private val vinMakes: List<String> = if (connectedCar) CarModels.named(a.ctl.connectedCarMake()) else emptyList()
@@ -495,6 +547,7 @@ class AddCarScreen(
         model = c?.model.orEmpty()
         year = c?.year?.toString().orEmpty()
         name = c?.name.orEmpty()
+        power = c?.powerType
         tankAsShown = c?.tankLitres?.let { Units.volume(it, a.ctl.units, decimals = 1).number.removeSuffix(".0") }.orEmpty()
         tank = tankAsShown
     }
@@ -532,7 +585,8 @@ class AddCarScreen(
             add(vbox {
                 background = shape(color(R.color.surface), Ui.CARD_RADIUS)
                 setPadding(dp(20), dp(8), dp(20), dp(8))
-                add(pickerField("Make", make, "Choose", leading = make.takeIf { it.isNotBlank() }?.let { makerTile(it) }) {
+                add(formPicker("Make", make, "Choose", leading = make.takeIf { it.isNotBlank() }?.let { makerTile(it) }) {
+                    error = null
                     a.push(PickScreen(a, "Make", CarModels.makes, make, suggested = vinMakes, leading = { makerTile(it) },
                         suggestedLabel = "From your car's chassis number") { picked ->
                         if (CarModels.fold(picked) != CarModels.fold(make)) model = ""
@@ -540,17 +594,26 @@ class AddCarScreen(
                     })
                 })
                 add(divider())
-                add(pickerField("Model", model, if (make.isBlank()) "Choose the make first" else "Choose") {
+                add(formPicker("Model", model, if (make.isBlank()) "Choose the make first" else "Choose") {
+                    error = null
                     if (make.isBlank()) showError("Choose the make first.")
                     else a.push(PickScreen(a, "${CarModels.known(make) ?: make.trim()} model", CarModels.models(make), model) { model = it })
                 })
                 add(divider())
-                add(field("Year", year, "e.g. 2014", numeric = true) { year = it })
+                add(formField("Year", year, "e.g. 2014", numeric = true) { year = it })
                 add(divider())
-                add(field(if (tankInLitres) "Fuel tank size in litres (optional)" else "Fuel tank size in gallons (optional)",
+                add(formPicker("What powers it (optional)", power?.let(::powerName).orEmpty(), "Choose") {
+                    error = null
+                    val options = PowerType.entries.filter { it != PowerType.UNKNOWN } + PowerType.UNKNOWN
+                    android.app.AlertDialog.Builder(a).setTitle("What powers it")
+                        .setSingleChoiceItems(options.map(::powerName).toTypedArray(), options.indexOf(power)) { d, i -> d.dismiss(); power = options[i]; a.rerender() }
+                        .show()
+                })
+                add(divider())
+                add(formField(if (tankInLitres) "Fuel tank size in litres (optional)" else "Fuel tank size in gallons (optional)",
                     tank, if (tankInLitres) "e.g. 50" else "e.g. 13", decimal = true) { tank = it })
                 add(divider())
-                add(field("Name in the app (optional)", name, "e.g. Mum's car", last = true) { name = it })
+                add(formField("Name in the app (optional)", name, "e.g. Mum's car", last = true) { name = it })
             })
             add(text("With the tank size, the dashboard shows how far you can go on the fuel left.", 12f, R.color.muted,
                 spacing = Ui.PARAGRAPH).apply { setPadding(dp(8), 0, dp(8), 0) })
@@ -565,53 +628,6 @@ class AddCarScreen(
         })
     }
 
-    /** Looks like [field], but opens a picker instead of the keyboard. */
-    private fun Ui.pickerField(label: String, value: String, hint: String, leading: View? = null, onClick: () -> Unit): View = hbox(12) {
-        minimumHeight = dp(72)
-        setPadding(0, dp(12), 0, dp(12))
-        if (leading != null) add(leading)
-        add(vbox(4) {
-            add(text(label, 12f, R.color.muted))
-            add(text(value.ifBlank { hint }, 20f, if (value.isBlank()) R.color.muted else R.color.text, maxLines = 1))
-        }, weight = 1f)
-        add(icon(R.drawable.ic_chevron, R.color.muted, 16))
-        background = pressable(shape(Color.TRANSPARENT, 12f))
-        contentDescription = "$label: ${value.ifBlank { "not chosen" }}. Change"
-        isClickable = true; setOnClickListener { error = null; onClick() }
-    }
-
-    private fun Ui.field(label: String, value: String, hint: String, numeric: Boolean = false, decimal: Boolean = false,
-                         last: Boolean = false, onChange: (String) -> Unit): View = vbox(4) {
-        gravity = Gravity.CENTER_VERTICAL
-        minimumHeight = dp(72)
-        setPadding(0, dp(12), 0, dp(12))
-        add(text(label, 12f, R.color.muted))
-        add(EditText(c).apply {
-            setText(value)
-            this.hint = hint
-            setHintTextColor(color(R.color.muted))
-            setTextColor(color(R.color.text))
-            textSize = 20f
-            typeface = regular
-            background = null
-            setPadding(0, 0, 0, 0)
-            setSingleLine()
-            inputType = when {
-                decimal -> InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
-                numeric -> InputType.TYPE_CLASS_NUMBER
-                else -> InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS
-            }
-            imeOptions = if (last) EditorInfo.IME_ACTION_DONE else EditorInfo.IME_ACTION_NEXT
-            filters = arrayOf(InputFilter.LengthFilter(when { decimal -> 5; numeric -> 4; else -> Cars.MAX_TEXT }))
-            contentDescription = label
-            addTextChangedListener(object : TextWatcher {
-                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
-                override fun afterTextChanged(s: Editable?) { onChange(s?.toString().orEmpty()) }
-            })
-        })
-    }
-
     private fun save() {
         val y = year.trim()
         if (y.isNotEmpty() && y.toIntOrNull() == null) { showError("Type the year as a number, like 2014."); return }
@@ -621,7 +637,7 @@ class AddCarScreen(
         val shown = name.trim().ifEmpty { listOf(make, model).joinToString(" ") { it.trim() }.trim().ifEmpty { "My car" } }
         // untouched, the saved size stays exact (gallons shown rounded would drift it on every save)
         val tankLitres = if (tank == tankAsShown) car?.tankLitres else tankVolume?.let { Units.litres(it, a.ctl.units) }
-        val details = CarDetails(shown, make, model, y.toIntOrNull(), tankLitres)
+        val details = CarDetails(shown, make, model, y.toIntOrNull(), tankLitres, power)
         try {
             if (mode == Mode.EDIT) {
                 val id = carId ?: return
@@ -644,12 +660,14 @@ class AddCarScreen(
         }
     }
 
+    private fun powerName(p: PowerType) = if (p == PowerType.UNKNOWN) "Not sure" else p.label
+
     private fun showError(s: String) { error = s; a.rerender() }
 
     /** Deleting asks what happens to the car's checks: deleted with it, or kept without a car. */
     private fun confirmDelete() {
         val c = car ?: return
-        val checks = a.ctl.checkHistory().count { it.carId == c.id }
+        val checks = a.ctl.checkHistory().count { it.carId == c.id } + a.ctl.batteryResultCount(c.id)
         a.sheet { dismiss ->
             vbox(12) {
                 add(title("Delete ${c.name}?", 20f))

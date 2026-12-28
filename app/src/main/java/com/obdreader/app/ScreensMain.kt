@@ -116,7 +116,7 @@ fun reportText(a: MainActivity): String {
     }
     if (CarStatus.scanned) lines += CarStatus.checkedLine()
     lines += ""; lines += "Readings at the time:"
-    CarStatus.batteryVolts()?.let { lines += "• Battery: %.1f V".format(it) }
+    CarStatus.batteryVolts()?.let { lines += "• 12V battery: %.1f V".format(it) }
     CarStatus.coolant()?.let { lines += "• Engine temperature: ${Units.temperature(it).text}" }
     Session.readiness?.second?.let { m ->
         val tested = m.filter { it.state != Readiness.State.NOT_SUPPORTED }
@@ -606,7 +606,7 @@ class HomeScreen(a: MainActivity) : Screen(a) {
         val sub = when {
             ready && CarStatus.lightOnUnread -> "Your check-engine light is on. Check your car to see why."
             ready && before -> "Check again to see how your car is doing now."
-            ready -> "We’ll check the engine, gearbox, brakes, airbags, battery and exhaust, and tell you what we find."
+            ready -> "We’ll check the engine, gearbox, brakes, airbags, 12V battery and exhaust, and tell you what we find."
             else -> "Plug in the adapter to see how your car is doing."
         }
         add(text(sub, 14f, R.color.muted, center = true, spacing = 1.1f).apply { setPadding(dp(24), 0, dp(24), 0) }).gapAbove(dp(8))
@@ -618,6 +618,7 @@ class HomeScreen(a: MainActivity) : Screen(a) {
             add(listCard(CONNECT_STEPS.mapIndexed { i, s -> stepRow(i + 1, s) })).gapAbove(dp(20))
             add(button("Connect adapter", Ui.Btn.BRAND, iconRes = R.drawable.ic_bluetooth) { a.push(ConnectScreen(a)) }).gapAbove(dp(16))
         }
+        add(listCard(listOf(batteryRow()))).gapAbove(dp(16))
     }
 
     private fun Ui.stepRow(n: Int, s: String): View = hbox(12) {
@@ -740,8 +741,8 @@ class HomeScreen(a: MainActivity) : Screen(a) {
         val reports = Session.activePids.map { it.pid }.toSet()
         val cards = mutableListOf<View>()
         val v = CarStatus.batteryVolts()
-        cards += readingCard(0x42, "Battery", R.drawable.ic_tt_battery, v, { "%.1f".format(it) }, "V", null,
-            { CarStatus.batteryLevel(it) }, { ((it - 11) / 4.5).toFloat() }) { a.push(BatteryScreen(a)) }
+        cards += readingCard(0x42, "12V battery", R.drawable.ic_tt_battery, v, { "%.1f".format(it) }, "V", null,
+            { CarStatus.batteryLevel(it) }, { ((it - 11) / 5).toFloat() }) { a.push(BatteryScreen(a)) }
         cards += readingCard(0x05, "Engine temp", R.drawable.ic_tt_coolant, CarStatus.coolant(), { Units.temperature(it).number },
             Units.temperature(CarStatus.coolant()).unit, null, { CarStatus.coolantLevel(it) }, { ((it - 40) / 80).toFloat() }) { a.push(LiveScreen(a)) }
         val fuel = CarStatus.fuel()
@@ -786,7 +787,12 @@ class HomeScreen(a: MainActivity) : Screen(a) {
         parts.map { p -> areaRow(p.part.label, p.part.iconRes, p.note, p.level) { a.push(CodesScreen(a)) } } +
             (CarStatus.readinessNote() ?: (Level.UNKNOWN to "Not checked yet")).let { (level, note) ->
                 areaRow("Emissions self-checks", R.drawable.ic_cloud, note, level) { a.push(ReadinessScreen(a)) }
-            }
+            } + batteryRow()
+
+    /** Battery health, with the last 12V results in a word. It's there before the first check and offline too: the estimate needs no adapter. */
+    private fun Ui.batteryRow(): View = battery12VSummary(a.ctl.battery12VChecks(), a.ctl.battery12VType).let { (level, note) ->
+        areaRow("Battery health", R.drawable.ic_battery, note, level) { a.push(BatteryScreen(a)) }
+    }
 
     override fun onLiveValue(pid: Pid, value: Double?, extra: String?) {
         // the map's states depend on live readings (temperature, battery): redraw now and then
@@ -807,7 +813,8 @@ class HomeScreen(a: MainActivity) : Screen(a) {
         e in setOf(Ev.STATE, Ev.MIL, Ev.CODES, Ev.SCAN, Ev.CLEARED, Ev.VEHICLE, Ev.BRIDGE, Ev.LIVE_PIDS, Ev.ALERTS, Ev.CARS, Ev.HISTORY)
 
     // the reading cards' numbers are left out: onLiveValue updates them in place
-    override fun shownKey(): Any = statusKey(a, CarStatus.oilLevel(), CarStatus.fuelLevel(), a.ctl.rangeKm?.roundToInt())
+    override fun shownKey(): Any = statusKey(a, CarStatus.oilLevel(), CarStatus.fuelLevel(), a.ctl.rangeKm?.roundToInt(),
+        battery12VSummary(a.ctl.battery12VChecks(), a.ctl.battery12VType))
 
     /**
      * The app connects to the last adapter by itself when it opens. Away from the car that can take
@@ -886,220 +893,6 @@ fun Ui.areaRow(title: String, iconRes: Int, status: String, level: Level, onClic
         isClickable = true; setOnClickListener { onClick() }
     }
     contentDescription = "$title. $status"
-}
-
-// Battery ----------------------------------------------------------------------------------------
-
-class BatteryScreen(a: MainActivity) : Screen(a) {
-    private companion object {
-        const val LO = 11.0
-        const val HI = 15.5
-        const val MODULE_VOLTAGE = 0x42
-    }
-
-    override fun build(): View = with(ui) {
-        val v = CarStatus.batteryVolts()
-        val running = (CarStatus.rpm() ?: 0.0) > 400
-        val (level, state) = judge(v, running)
-        val band = if (running) 13.7..14.7 else 12.4..12.9
-        vbox(12) {
-            add(header("Battery", { a.back() }))
-            add(page(gap = 12) {
-                add(card(pad = 24, gap = 16) {
-                    add(hbox(12, center = false) {
-                        add(hbox(4, center = false) {
-                            gravity = Gravity.BOTTOM
-                            add(text(v?.let { "%.1f".format(it) } ?: Units.NO_VALUE, 56f).apply { letterSpacing = -0.04f })
-                            add(text("V", 20f, R.color.muted).apply { setPadding(0, 0, 0, dp(6)) })
-                        }, weight = 1f)
-                        add(vbox(4) {
-                            gravity = Gravity.END
-                            add(statusDot(state, if (level == Level.UNKNOWN) R.color.muted else CarStatus.fill(level), CarStatus.textColor(level)))
-                            if (v != null) add(text(if (running) "Engine running" else "Engine off", 12f, R.color.muted))
-                        })
-                    })
-                    add(TickBar(c, 24, 44).apply {
-                        this.band = ((band.start - LO) / (HI - LO)).toFloat()..((band.endInclusive - LO) / (HI - LO)).toFloat()
-                        flatBand = true
-                        dimOutsideBand = level == Level.GOOD
-                        bandOffColor = color(R.color.green_bg)
-                        set(v?.let { ((it - LO) / (HI - LO)).toFloat() } ?: 0f, color(CarStatus.fill(level)))
-                        if (intro) fillIn(200)
-                    }.apply {
-                        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
-                        contentDescription = (v?.let { "Battery %.1f volts. ".format(it) } ?: "") +
-                            "Good range %.1f to %.1f volts.".format(band.start, band.endInclusive)
-                    })
-                    add(hbox {
-                        add(text("11 V", 12f, R.color.muted), weight = 1f)
-                        add(text("Good: %.1f–%.1f V".format(band.start, band.endInclusive), 12f, R.color.green_text, Ui.Weight.MEDIUM))
-                        add(text("15.5 V", 12f, R.color.muted).apply { gravity = Gravity.END }, weight = 1f)
-                    })
-                    if (level != Level.GOOD) add(body(message(v, level, running), R.color.text_secondary))
-                })
-
-                // the latest reading with the engine running and with it off (last 15 minutes)
-                val (off, on) = splitByEngine(v, running)
-                add(listCard(listOf(engineRow("Engine running", on, true), engineRow("Engine off", off, false))))
-
-                lastChecks()?.let { add(it) }
-
-                val series = History.series(MODULE_VOLTAGE).map { it.value }
-                if (series.size > 1) add(lastMinutes(series, v, band))
-            })
-        }
-    }
-
-    /** Level and a word or two for a reading, by whether the engine is running (same limits as Home). */
-    private fun judge(v: Double?, running: Boolean): Pair<Level, String> = when {
-        v == null -> Level.UNKNOWN to "Not checked"
-        running && v < 13.0 -> Level.ATTENTION to "Not charging"
-        running && v > 15.0 -> Level.ATTENTION to "Charging too hard"
-        running -> Level.GOOD to "Charging"
-        v < 12.0 -> Level.CRITICAL to "Very low"
-        v < 12.4 -> Level.ATTENTION to "Getting low"
-        else -> Level.GOOD to "Healthy"
-    }
-
-    private fun message(v: Double?, level: Level, running: Boolean): String = when {
-        v == null -> "Connect and check your car to read the battery."
-        running && level == Level.GOOD -> "Charging well. Nothing to do."
-        running && v < 13.0 -> "Your battery isn't charging. Get it checked soon, or the car may not start."
-        running -> "It's charging too hard, which can wear the battery. Get the charging checked."
-        level == Level.GOOD -> "Healthy. With the engine running it should read 13.7–14.7 V."
-        level == Level.ATTENTION -> "Getting low. A longer drive tops it up. If this keeps happening, get the battery tested."
-        else -> "Very low. The car may not start. Get the battery tested."
-    }
-
-    /**
-     * The newest reading taken with the engine off and with it running, from the last 15 minutes
-     * of live readings (engine running = more than 400 rpm at about the same moment), else the reading now.
-     */
-    private fun splitByEngine(now: Double?, running: Boolean): Pair<Double?, Double?> {
-        val volts = History.series(MODULE_VOLTAGE)
-        val rpms = History.series(Pids.RPM)
-        fun runningAt(t: Long): Boolean? {
-            if (rpms.isEmpty()) return null
-            val i = rpms.binarySearch { it.timeMs.compareTo(t) }.let { if (it >= 0) it else (-it - 1).coerceAtMost(rpms.size - 1) }
-            val near = listOfNotNull(rpms.getOrNull(i), rpms.getOrNull(i - 1)).minByOrNull { kotlin.math.abs(it.timeMs - t) } ?: return null
-            return if (kotlin.math.abs(near.timeMs - t) <= 5_000) near.value > 400 else null
-        }
-        var off: Double? = null; var on: Double? = null
-        for (s in volts.asReversed()) {
-            when (runningAt(s.timeMs)) {
-                true -> if (on == null) on = s.value
-                false -> if (off == null) off = s.value
-                null -> {}
-            }
-            if (off != null && on != null) break
-        }
-        if (running) on = on ?: now else off = off ?: now
-        return off to on
-    }
-
-    /** "Engine running   14.2 V", or what to do to get the reading. */
-    private fun Ui.engineRow(label: String, v: Double?, running: Boolean): View {
-        if (v == null) return vbox(2) {
-            gravity = Gravity.CENTER_VERTICAL
-            minimumHeight = dp(64)
-            setPadding(0, dp(12), 0, dp(12))
-            add(text("$label: not read yet", 15f, weight = Ui.Weight.MEDIUM))
-            add(text(if (running) "Start the engine and we read it in a few seconds."
-                else "We read it when you connect before starting the engine.", 12f, R.color.muted, spacing = 1.2f))
-        }
-        val (level, state) = judge(v, running)
-        return hbox(12) {
-            minimumHeight = dp(64)
-            setPadding(0, dp(12), 0, dp(12))
-            add(text(label, 15f, weight = Ui.Weight.MEDIUM), weight = 1f)
-            add(text("%.1f V".format(v), 20f, if (level == Level.GOOD) R.color.text else CarStatus.textColor(level), maxLines = 1)
-                .apply { letterSpacing = -0.02f })
-            contentDescription = "$label: %.1f volts, %s".format(v, state.lowercase())
-        }
-    }
-
-    /** The battery at each of the last three checks, as bars on the same 11–15.5 V scale. Null when there are fewer than two. */
-    private fun Ui.lastChecks(): View? {
-        val checks = currentCarChecks().filter { it.batteryV != null }.take(3).reversed()
-        if (checks.size < 2) return null
-        val low = checks.minOf { it.batteryV!! }
-        val (level, word) = when {
-            low < 12.0 -> Level.CRITICAL to "Very low at a check"
-            low < 12.4 -> Level.ATTENTION to "Low at a check"
-            low >= 13.7 -> Level.GOOD to "Charging well"
-            else -> Level.GOOD to "Healthy"
-        }
-        val today = SimpleDateFormat("yyyyMMdd", Locale.getDefault()).format(Date())
-        fun whenLabel(ms: Long): String {
-            val day = SimpleDateFormat("yyyyMMdd", Locale.getDefault()).format(Date(ms))
-            return SimpleDateFormat(if (day == today) "HH:mm" else "d MMM", Locale.getDefault()).format(Date(ms))
-        }
-        return card(pad = 24, gap = 16) {
-            add(hbox(12) {
-                add(label("Your last checks"), weight = 1f)
-                add(statusDot(word, CarStatus.fill(level), CarStatus.textColor(level)))
-            })
-            add(hbox(8, center = false) {
-                gravity = Gravity.BOTTOM
-                minimumHeight = dp(120)
-                checks.forEach { r ->
-                    val x = r.batteryV!!
-                    val barColor = when { x < 12.0 -> R.color.red; x < 12.4 -> R.color.amber_bar; else -> R.color.green }
-                    add(vbox(8) {
-                        gravity = Gravity.CENTER_HORIZONTAL or Gravity.BOTTOM
-                        add(View(c).apply { background = shape(color(barColor), 8f) },
-                            height = (((x - LO) / (HI - LO)).coerceIn(0.06, 1.0) * 110).toInt())
-                        add(text("${whenLabel(r.timeMs)}\u00A0· %.1f\u00A0V".format(x), 12f, R.color.muted, center = true, spacing = 1.2f))
-                    }, weight = 1f, height = ViewGroup.LayoutParams.MATCH_PARENT)
-                }
-                contentDescription = "Battery at each check: " + checks.joinToString { "%s, %.1f volts".format(whenLabel(it.timeMs), it.batteryV) } + ". $word."
-            })
-        }
-    }
-
-    /** The last 15 minutes as a line over the good band, with its scale, its time span and a key. */
-    private fun Ui.lastMinutes(series: List<Double>, now: Double?, band: ClosedFloatingPointRange<Double>): View = card(pad = 24, gap = 12) {
-        add(hbox(12) {
-            add(label("Last 15 minutes"), weight = 1f)
-            if (now != null) add(text("Now %.1f V".format(now), 15f, weight = Ui.Weight.MEDIUM, maxLines = 1))
-        })
-        add(hbox(8, center = false) {
-            add(vbox {
-                minimumWidth = dp(40)
-                gravity = Gravity.END
-                val wrap = ViewGroup.LayoutParams.WRAP_CONTENT
-                add(text("15.5\u00A0V", 12f, R.color.muted, maxLines = 1), width = wrap)
-                add(View(c), weight = 1f, width = 1)
-                add(text("11\u00A0V", 12f, R.color.muted, maxLines = 1), width = wrap)
-            }, height = 96)
-            add(SparkView(c).apply {
-                set(series, LO, HI, color(R.color.ink), band, color(R.color.green_bg))
-                bandEdgeColor = color(R.color.green)
-            }, weight = 1f)
-            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
-            contentDescription = "Battery over the last 15 minutes, between %.1f and %.1f volts.".format(series.min(), series.max()) +
-                (now?.let { " Now %.1f volts.".format(it) } ?: "")
-        })
-        add(hbox {
-            setPadding(dp(48), 0, 0, 0)
-            add(text("15 min ago", 12f, R.color.muted), weight = 1f)
-            add(text("Now", 12f, R.color.muted))
-            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
-        })
-        add(hbox(8) {
-            add(View(c).apply {
-                background = android.graphics.drawable.GradientDrawable().apply {
-                    setColor(color(R.color.green_bg)); cornerRadius = dp(2).toFloat()
-                    setStroke(dp(1), color(R.color.green), dp(3).toFloat(), dp(3).toFloat())
-                }
-            }, width = 16, height = 10)
-            add(text("Green band: good, %.1f–%.1f V".format(band.start, band.endInclusive), 12f, R.color.muted))
-        })
-    }
-
-    override fun refreshesOn(e: Ev) = e in setOf(Ev.STATE, Ev.VEHICLE, Ev.HISTORY, Ev.CARS)
-
-    override fun onLiveValue(pid: Pid, value: Double?, extra: String?) { redrawNowAndThen() }
 }
 
 // Emissions readiness ----------------------------------------------------------------------------

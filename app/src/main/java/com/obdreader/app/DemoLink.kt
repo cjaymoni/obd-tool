@@ -16,6 +16,12 @@ interface ObdLink {
     /** What chip the adapter turned out to be (OBDLink/STN, ELM327 or clone); null for the demo car. */
     val adapterInfo: AdapterInfo? get() = null
     fun send(cmd: String, timeoutMs: Long = 4000): String
+    /**
+     * The voltage at the car's diagnostic socket (its 12V battery), measured by the adapter itself: nothing is
+     * asked of the car, so it also works while the engine is being started. Each kind of adapter has its own
+     * way to do this; one that can't gives no voltage.
+     */
+    fun readVoltage(timeoutMs: Long = 4000): AdapterVoltage = AdapterVoltage(null)
     /** Put echo/spaces/headers back to what the app's parser expects (after a laptop used the bridge). */
     fun restoreFormat() {}
     /** True when [restoreFormat] had to stop part-way: nothing may be read until the link is replaced (see FormatGuard). */
@@ -42,6 +48,13 @@ interface ObdLink {
     fun <T> toComputer(target: AdapterChip.CanTarget, block: (addressed: Boolean) -> T): T = block(false)
     fun close()
 }
+
+/**
+ * One voltage reading by the adapter: [volts], null = none (it can't measure, or gave no clear answer).
+ * [restarted]: the adapter shows signs of having lost power and restarted, so its settings are gone and what it
+ * reads from the car can't be trusted until the app reconnects.
+ */
+data class AdapterVoltage(val volts: Double?, val restarted: Boolean = false)
 
 /**
  * Simulated car, so the app (and the Wi-Fi bridge) can be tried without an adapter.
@@ -156,6 +169,37 @@ class DemoLink(
     private val mode9Supported = if (bus.isCan) setOf(0x02, 0x04, 0x0A) else setOf(0x01, 0x02, 0x03, 0x04)
     /** PIDs where a second module answers with FF filler, like the user's real car */
     private val fillerPids = setOf("010C", "0104", "0105")
+
+    /** What the car acts out for a 12V battery check: its engine otherwise always runs. */
+    enum class BatteryScene {
+        /** Parked for hours: engine off and cold, the 12V battery at rest. Ends after [REST_SCENE_MS]. */
+        RESTED,
+        /** Engine off, then started after [START_AFTER_MS]: the voltage drops while the starter turns, then the engine runs as usual. */
+        START,
+    }
+
+    @Volatile private var scene: BatteryScene? = null
+    @Volatile private var sceneT0 = 0L
+
+    /** Act out [s] from now (null = back to the usual drive). */
+    fun play(s: BatteryScene?) { sceneT0 = clock(); scene = s }
+
+    /** The scene's engine speed and 12V voltage right now, or null when none is playing. */
+    private fun sceneNow(): Pair<Double, Double>? {
+        val ms = clock() - sceneT0
+        return when (scene) {
+            BatteryScene.RESTED -> (0.0 to 12.6).takeIf { ms < REST_SCENE_MS }
+            BatteryScene.START -> when (ms - START_AFTER_MS) {
+                in Long.MIN_VALUE until 0 -> 0.0 to 12.5
+                in 0 until STARTER_JOLT_MS -> 0.0 to 9.3
+                in STARTER_JOLT_MS until STARTER_MS -> 250.0 to 10.8 + 0.2 * sin(ms / 60.0)
+                else -> null
+            }
+            null -> null
+        }
+    }
+
+    override fun readVoltage(timeoutMs: Long): AdapterVoltage = AdapterChip.voltage(send(AdapterChip.READ_VOLTAGE, timeoutMs))
 
     override fun send(cmd: String, timeoutMs: Long): String {
         val c = cmd.uppercase().replace(" ", "")
@@ -429,10 +473,11 @@ class DemoLink(
         val t = fixedT ?: ((clock() - t0) / 1000.0)
         // a car pulling away, cruising and slowing in a loop
         val drive = 0.5 + 0.5 * sin(t / 4.0)
-        val rpm = 780 + 3600 * drive + 120 * sin(t * 1.7)
-        val speed = max(0.0, 110 * drive - 8)
+        val scene = if (fixedT == null) sceneNow() else null
+        val rpm = scene?.first ?: (780 + 3600 * drive + 120 * sin(t * 1.7))
+        val speed = if (scene != null) 0.0 else max(0.0, 110 * drive - 8)
         val throttle = 12 + 60 * max(0.0, sin(t / 4.0 + 0.6))
-        val coolant = coolantAt(t)
+        val coolant = if (scene != null) 31.0 else coolantAt(t)
 
         return when (cmd) {
             "0100" -> "4100" + mask(0x00)
@@ -581,7 +626,7 @@ class DemoLink(
         return warm + 28 * sin(PI * (c - OVERHEAT_S.start) / length)
     }
 
-    private fun batteryAt(t: Double): Double =
+    private fun batteryAt(t: Double): Double = sceneNow()?.second ?:
         (if (cycleS(t) in NOT_CHARGING_S) 11.9 else 14.1) + 0.1 * sin(t)
 
     /** P0171 until cleared; P0302 shows up 90 s in (again straight after a clear, like a fault that's back). */
@@ -612,6 +657,11 @@ class DemoLink(
         private const val BROADCAST = "7DF"
         private const val NO_DATA = "NO DATA"
         private const val AT_REPLY_MS = 30L
+        /** [BatteryScene.RESTED] lasts this long; [BatteryScene.START] cranks from [START_AFTER_MS] for [STARTER_MS]. */
+        const val REST_SCENE_MS = 30_000L
+        const val START_AFTER_MS = 6_000L
+        const val STARTER_MS = 1_200L
+        private const val STARTER_JOLT_MS = 60L
         /** The demo car's VIN (a well-known example VIN). */
         const val VIN = "1HGCM82633A004352"
         /** The electric demo car's VIN: made up, Hyundai-style (KM8), with a valid check digit. */
